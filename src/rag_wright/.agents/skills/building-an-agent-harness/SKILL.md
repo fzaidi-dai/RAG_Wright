@@ -454,6 +454,13 @@ not an error, and raising would put a foreign identifier on the model's path ins
    seventeen times. So once one call is served a second time, the next model call has no tools and the model
    must answer. Count what ran by the served marker (`ToolMessage.artifact["served_from_record"]`), never by
    the calls a model emitted.
+   **And a quote says what it is** (PS-90): a served reply quoted the first 400 of 1,875 characters as "this
+   is what it returned", and two runs reported a truncated tool result and asked the person, unable to tell a
+   cut tool from a cut quote. A cut quote says it is the start, gives both lengths and says the tool did not
+   cut it. A tool that returns a dict with a `result`, `detail`, `answer` or `note` sentence is quoted by that
+   sentence instead of the start of its payload. **And a quote only saves what the context already holds**: the
+   record is the run's but a context is the dispatch's, so a re-dispatched worker never saw the first result; it is
+   served the whole of it (the tool still does not run), where 400 characters of it read as a broken tool 4/4.
 2. **Progressive disclosure for the rare procedure.** What a tier needs on every turn belongs in its prompt
    and must stay decisive at the margin. What it needs occasionally - how to batch a clarification, which
    arises only when a worker comes back blocked - belongs in a skill it sees as a name and one line until it

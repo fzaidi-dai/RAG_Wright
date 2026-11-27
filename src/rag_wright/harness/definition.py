@@ -195,7 +195,10 @@ class AgentDefinition:
     #: Tools whose answer is the same twice in one run, so a repeat is served from the record, on every tier: the
     #: chat-manager, the orchestrator and each worker (PS-73). A tool not listed runs every time it is called. A
     #: served reply carries `artifact={"served_from_record": n}`, and once one call is served a second time the
-    #: model's next call has no tools, so it answers from what it has (PS-74).
+    #: model's next call has no tools, so it answers from what it has (PS-74). When the earlier result is in the
+    #: asking context, a served reply quotes it (its `result`/`detail`/`answer`/`note` headline when it is a dict
+    #: carrying one) and says which it quotes; a quote over 400 characters says it is cut, with both lengths. When it
+    #: is not (a re-dispatched worker), the reply carries the whole result; the tool still does not run (PS-90).
     repeatable: frozenset[str]
     #: `{tool: argument}` -- which argument carries a QUESTION, so two phrasings of one ask are one ask.
     question_argument: dict[str, str]

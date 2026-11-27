@@ -539,3 +539,92 @@ def test_THE_COLLAPSE_HAPPENS_BEFORE_THE_FRAMEWORK_SEES_IT() -> None:
 
     assert ran == ["q"], f"the tool ran {len(ran)} times for one repeated call"
     assert len(_answers(state, "ask_a_mill")) == 1, "more than one tool message entered the context"
+
+
+# --- what a quote claims to be (PS-90) -----------------------------------------------------------------------------
+#
+# **A model that sees a cut cannot tell a cut tool from a cut quote, and the two want opposite answers.** TexWright's
+# served repeat quoted 400 of 1,875 characters as "this is what it returned"; two gold runs then reported a truncated
+# tool result and asked the person.
+
+
+def _served_twice(result: Any) -> str:
+    @make_tool
+    def read_swatch(swatch: str, question: str) -> Any:
+        """Read one swatch."""
+        return result
+
+    call = {"swatch": "s1", "question": "weight?"}
+    state = _run(read_swatch, [_call("read_swatch", call, "a"), _call("read_swatch", call, "b")], _seen())
+    return str(_answers(state, "read_swatch")[-1].content)
+
+
+def test_A_CUT_QUOTE_SAYS_IT_IS_CUT_AND_HOW_MUCH() -> None:
+    """The result is a product's dataclass repr, so no headline can stand in for it: the quote is its start."""
+    row = "Table(rows=({'trial_row_id': 1, 'machine_gauge': 2, 'remarks': 'pilling after wash'},)) "
+    long = (row * 25)[:1875]
+
+    served = _served_twice(long)
+
+    assert "and this is what it returned" not in served, "a cut quote still claims to be the whole result"
+    assert "the start of what it returned" in served
+    assert "400" in served and "1,875" in served, "the quote does not say how much of the result it is"
+    assert "not the tool's result" in served, "the model cannot tell the quote's cut from the tool's"
+    assert "the whole of it is in your earlier result" in served, "the model is not told where the rest is"
+    assert long[:400] + "…" in served, "the excerpt does not end where the cut is"
+
+
+def test_A_WHOLE_QUOTE_IS_NOT_MARKED() -> None:
+    """Within the budget the claim is true, and a mark there would invent a cut."""
+    served = _served_twice("it weighs 120 gsm")
+
+    assert "and this is what it returned" in served
+    assert "characters" not in served and "…" not in served
+
+
+def test_A_QUOTED_HEADLINE_IS_CALLED_A_SUMMARY() -> None:
+    """The headline is the result's own sentence about itself, not the result: its other fields are not quoted."""
+    served = _served_twice({"answer": "120 gsm", "rows": [{"swatch": "s1", "gsm": 120}]})
+
+    assert "its own summary of what it returned" in served
+    assert "and this is what it returned" not in served
+    assert "120 gsm" in served
+
+
+def test_THE_RELATED_QUESTION_NOTE_MARKS_ITS_CUT() -> None:
+    """**The note quotes earlier answers too**, cut shorter, and the same mistake is available from it."""
+    class SomewhatAlike:
+        def encode_dense(self, text: str) -> list[float]:
+            return [1.0, 0.0] if text == "Is this a heavy fabric?" else [0.7, 0.714]
+
+    long = "it weighs 120 gsm; " * 16  # 304 characters
+    tool, asked = _reader([long, "the weave is plain"])
+
+    state = _twice(tool, "Is this a heavy fabric?", "Describe the weave.", encoder=SomewhatAlike())
+
+    note = json.loads(_answers(state, "read_swatch")[-1].content)["already_asked_here"]
+    assert "160" in note and "304" in note, "the note's quote does not say it is cut"
+    assert "not the tool's result" in note
+
+
+def test_A_RE_DISPATCH_IS_SERVED_THE_WHOLE_RESULT_IT_NEVER_SAW() -> None:
+    """**The record is the run's, the context is the dispatch's.** A re-dispatched worker's repeat is served from a
+    call made in another dispatch, whose result it never saw: quoted 400 characters live, it reported the tool's
+    result truncated four times of four. The tool still does not run."""
+    long = "row " * 200
+
+    @make_tool
+    def read_swatch(swatch: str, question: str) -> str:
+        """Read one swatch."""
+        return long
+
+    record = _seen()  # one run: both dispatches key to the same record
+    call = {"swatch": "s1", "question": "weight?"}
+    _run(read_swatch, [_call("read_swatch", call, "a")], record)
+    state = _run(read_swatch, [_call("read_swatch", call, "b")], record)
+
+    served = str(_answers(state, "read_swatch")[-1].content)
+    assert "already made this exact call" in served, "the second dispatch was not served from the run's record"
+    assert long in served, "a context that never saw the result was given a part of it"
+    assert "in full" in served and "not to this conversation" in served
+    assert "in your earlier result" not in served

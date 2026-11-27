@@ -43,8 +43,9 @@ from langchain.agents.middleware.types import AgentMiddleware
 logger = logging.getLogger(__name__)
 
 
-#: How much of an earlier answer to quote back when refusing a repeat. Enough to be usable if the original
-#: has been summarised away, small enough that repeating is never cheaper than remembering.
+#: How much of an earlier answer to quote back when refusing a repeat whose original is still in the asking context:
+#: enough to recognise it, small enough that repeating is never cheaper than remembering. A context that no longer
+#: holds the original (a re-dispatch, or summarised away) is served the whole of it (PS-90).
 DIGEST = 400
 
 
@@ -87,20 +88,33 @@ class Call:
     args: dict[str, Any]
     result: Any
     turn: int
+    #: The id of the tool call that ran, so a served repeat can say whether its whole result is in the context that
+    #: asks again: a re-dispatched worker's is not, the record being the run's (PS-90).
+    call_id: str = ""
 
     @property
     def key(self) -> str:
         return f"{self.tool}({json.dumps(self.args, sort_keys=True, default=str)})"
 
-    @property
-    def digest(self) -> str:
-        """The answer in brief. Prefers a result's own headline over a truncation of its payload."""
+    def quoted(self, limit: int = DIGEST) -> tuple[str, str, bool]:
+        """`(what the quote is, the quote, whether it is cut)`. Prefers a result's own headline over its payload.
+
+        **A quote says what it is** (PS-90): the whole result, the result's own summary, or the start of either, with
+        both lengths and an ellipsis where it is cut. A model that sees an unmarked cut cannot tell a cut tool from a
+        cut quote, and reported a truncated result to the person when the whole of it was in its context.
+        """
+        whole, what = str(self.result), "what it returned"
         if isinstance(self.result, dict):
             for field_name in ("result", "detail", "answer", "note"):
                 said = self.result.get(field_name)
                 if isinstance(said, str) and said.strip():
-                    return said[:DIGEST]
-        return str(self.result)[:DIGEST]
+                    whole, what = said, "its own summary of what it returned"
+                    break
+        if len(whole) <= limit:
+            return f"this is {what}", whole, False
+        return f"this is the start of {what}", (
+            f"{whole[:limit]}… [quoted to the first {limit:,} of its {len(whole):,} characters: the quote is cut "
+            "here, not the tool's result]"), True
 
 
 @dataclass
@@ -116,8 +130,8 @@ class RunRecord:
     #: How many times each call (by `Call.key`) has been answered from the record instead of running.
     served: dict[str, int] = field(default_factory=dict)
 
-    def remember(self, tool: str, args: dict[str, Any], result: Any) -> Call:
-        call = Call(tool=tool, args=dict(args or {}), result=result, turn=len(self.calls) + 1)
+    def remember(self, tool: str, args: dict[str, Any], result: Any, call_id: str = "") -> Call:
+        call = Call(tool=tool, args=dict(args or {}), result=result, turn=len(self.calls) + 1, call_id=call_id)
         self.calls.append(call)
         return call
 
@@ -339,11 +353,20 @@ class RememberWhatWasCalled(AgentMiddleware):
         then = ("Use it, or ask something this does not cover -- naming the part you want." if times < TOLD else
                 f"You have been given this answer {times} times. Your next step has no tools: answer from what "
                 "you have, and say plainly what it does not show.")
+        if _in_view(request, earlier):
+            what, quote, cut = earlier.quoted()
+            if cut:
+                what += " (the whole of it is in your earlier result for that call)"
+        else:
+            # **The quote saves a second copy of what this context already holds** (PS-90); a re-dispatch never saw
+            # the first, and quoted 400 of it, reported the tool's result as truncated, four runs of four.
+            what, quote = ("this is what it returned, in full: it went to an earlier step of this run, not to this "
+                           "conversation"), str(earlier.result)
         return ToolMessage(
             content=(
-                f"{said}, and this is what it returned. Asking again the same way will not produce a "
+                f"{said}, and {what}. Asking again the same way will not produce a "
                 f"different answer. {then}\n\n"
-                f"{earlier.digest}"
+                f"{quote}"
             ),
             tool_call_id=call.get("id", ""), name=tool,
             # **The marker a product counts by** (PS-74): an emitted call is not a call that ran, and a product
@@ -406,7 +429,7 @@ class RememberWhatWasCalled(AgentMiddleware):
         content = _content_of(result)
         amended = ((self._carry_forward(here, tool, content) if self._carry_forward else None)
                    or self._what_was_already_asked(here, tool, args, content))
-        here.remember(tool, args, content)
+        here.remember(tool, args, content, call.get("id") or "")
         return _replacing(result, amended) if amended is not None else result
 
     def _what_was_already_asked(self, here: RunRecord, tool: str, args: dict[str, Any],
@@ -428,7 +451,7 @@ class RememberWhatWasCalled(AgentMiddleware):
         ]
         if not related:
             return None
-        already = "; ".join(f"{_the_question(call, self._facts.question_argument)!r} -> {call.digest[:160]}" for call in related[-2:])
+        already = "; ".join(f"{_the_question(call, self._facts.question_argument)!r} -> {call.quoted(160)[1]}" for call in related[-2:])
         return {**content, "already_asked_here": (
             f"You have already asked {len(related)} related question(s) of this subject in this "
             f"dispatch: {already}. If that is the same ground, stop here rather than rephrasing again."
@@ -548,6 +571,12 @@ def _replacing(result: Any, content: Any) -> Any:
         result.content = json.dumps(content, default=str)
         return result
     return content
+
+
+def _in_view(request, call: Call) -> bool:
+    """Whether `call`'s own result is among the messages of the context asking again."""
+    messages = (getattr(request, "state", None) or {}).get("messages") or []
+    return bool(call.call_id) and any(getattr(m, "tool_call_id", None) == call.call_id for m in messages)
 
 
 def _content_of(result: Any) -> Any:
