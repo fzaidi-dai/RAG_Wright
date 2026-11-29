@@ -112,8 +112,11 @@ def outcome_of(snapshot: Any) -> RunOutcome:
 
 
 def _is_an_answer(message: Any) -> bool:
-    """An AI message carrying content and no outstanding tool calls."""
-    if type(message).__name__ != "AIMessage":
+    """An AI message carrying content and no outstanding tool calls, and not a tier's stop, on a reply that did
+    nothing or on the run's budget (PS-94): a stop hands on what came back, so the run was cut off after real work."""
+    from rag_wright.harness.stalled import STOPPED
+
+    if type(message).__name__ != "AIMessage" or STOPPED in (getattr(message, "additional_kwargs", None) or {}):
         return False
     if getattr(message, "tool_calls", None):
         return False

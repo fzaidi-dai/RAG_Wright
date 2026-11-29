@@ -471,7 +471,16 @@ from the reply and never runs; a reply left with nothing to do is asked once mor
 everything that came back stands, and a second ends the tier with what came back, as a budget stop does. "Stands" is
 load-bearing: told only that `task` was not available, a chat-manager holding the orchestrator's report told the
 person nothing had been dispatched. Past its tool share the budget refuses the call itself and stops the tier, and an
-empty result is never passed on as something that came back.
+empty result is never passed on as something that came back. Two more do nothing as well (PS-94): a tool call written as
+text, which TexWright's person was shown as the answer in four forms (a doubled `<tool_call>`, bare
+`{"tool": ..., "arguments": ...}` JSON, a lone `</invoke>`, `<tool_call> <function=NAME> <parameter=NAME>`), and a call
+whose arguments did not parse, which langchain keeps in `invalid_tool_calls` and never runs. Both are asked once more,
+told to make the call as a tool call or answer in text, or, offered no tools, that it has none: measured live, a
+spent orchestrator told to make the call wrote it as text again. A stop says what came back stands, and a refused
+dispatch is not listed among it: listed beside a worker's report, it had a chat-manager tell the person that report was
+not real. A chat-manager that ends on any of these stops, or on the run's budget, does
+not read back as an answer: `outcome_of` says `PARTIAL` or `NOTHING_CAME_BACK`, never `COMPLETE`, so a product sees one
+rule for every stop.
 
 **One worker's own caps** are `worker_spec(..., model_calls=, tool_calls=)`, bounding each dispatch of that worker
 alone, for a worker measured to need fewer calls than the harness's caps allow.

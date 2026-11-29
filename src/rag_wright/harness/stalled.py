@@ -10,11 +10,16 @@
   byte-identical, until the budget stopped it. Nothing had changed between them, so a third could only return the same.
   A call whose result changes (a job's status) is not this, and runs every time.
 - **No text and no call.** An orchestrator's last reply was reasoning only, and `''` was handed up as its report.
+- **A call written as text, or one that could not be read (PS-94).** TexWright's person was answered with
+  `<tool_call><tool_call>{"function": ...}</tool_call>`, and later with bare `{"tool": ..., "arguments": ...}` JSON, a
+  lone `</invoke>` and `<tool_call> <function=NAME> <parameter=NAME>`; nothing ran and the run read as finished. A call
+  whose arguments do not parse is kept in `invalid_tool_calls`, which langchain never routes (1.4.2 `factory.py`), so
+  that reply has no call and, without text, nothing. Here the tier is told to make the call as a tool call or answer.
 
 **Each is asked once more, saying what did not happen and that everything that came back stands; a second ends the
-tier with what came back**, as a budget stop does. "Stands" is load-bearing: told only that `task` "is not
-available", a chat-manager holding the orchestrator's report told the person nothing had been dispatched and the
-report was not real. A reply that still calls an offered tool beside a dropped call goes on, without the dropped one.
+tier with what came back**, as a budget stop does, and at the top it is not an answer (`RunOutcome`). "Stands" is
+load-bearing: told only that `task` "is not available", a chat-manager holding the orchestrator's report told the
+person nothing had been dispatched and the report was not real. A reply that still calls an offered tool beside a dropped call goes on, without the dropped one.
 
 **Just outside the run budget, on every tier and worker**, so the re-ask is counted and the request seen is the one the
 model is given; past its tool share the budget refuses a call itself (`SpendTheRunBudget`).
@@ -23,6 +28,7 @@ model is given; past its tool share the budget refuses a call itself (`SpendTheR
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -34,6 +40,21 @@ from rag_wright.harness.withhold import offered_names
 #: The signpost a re-asked tier is shown.
 STALLED = "reply_did_nothing"
 
+#: The key a tier's stop carries in `additional_kwargs` (this guard's, or the run budget's), so a run that ended on
+#: one does not read back as answered.
+STOPPED = "rag_wright_stopped"
+
+#: Tool-call markup in a reply's text: the four forms measured live (PS-94) and the tags of the same families. A bare
+#: JSON call is a tool's name beside its arguments; data quoted in an answer has neither pair.
+_MARKUP = re.compile(
+    r"</?tool_call>|<function=[^>\s]+>|<parameter=[^>\s]+>|</?invoke\b|</?function_calls>"
+    r'|\{\s*"(?:function|tool|name)"\s*:\s*"[^"]+"\s*,\s*"(?:args|arguments|parameters|input)"\s*:')
+
+_ANSWER = "Reply in text now, from it."
+_CALL_OR_ANSWER = "To call a tool, make it as a tool call, never in your text; otherwise reply in text, from it."
+#: Measured live: offered no tools, a spent orchestrator told to "make it as a tool call" wrote the call as text again.
+_NO_TOOLS = "You have no tools on this call: reply in text, from it."
+
 
 @dataclass(frozen=True)
 class _Stall:
@@ -41,6 +62,7 @@ class _Stall:
 
     told: str
     stopped: str
+    then: str = _ANSWER
 
 
 class NoStalledReplies(AgentMiddleware):
@@ -73,7 +95,8 @@ class NoStalledReplies(AgentMiddleware):
         """The re-asked reply, or the tier's last word when it did nothing again."""
         if stall is None:
             return response
-        return AIMessage(content=stalled_stop(request, stall.stopped, latest=self._top))
+        return AIMessage(content=stalled_stop(request, stall.stopped, latest=self._top),
+                         additional_kwargs={STOPPED: STALLED})
 
 
 def _read(request: Any, response: Any) -> tuple[Any, _Stall | None]:
@@ -85,11 +108,7 @@ def _read(request: Any, response: Any) -> tuple[Any, _Stall | None]:
     repeated = [call for call in calls if call["name"] in offered and _back_the_same_twice(earlier, call)]
     dropped = {id(call) for call in (*unoffered, *repeated)}
     if not dropped:
-        if calls or response.structured_response is not None or any(
-                m.text.strip() for m in response.result if isinstance(m, AIMessage)):
-            return response, None
-        return response, _Stall("Your last reply was empty: it had no text and called nothing.",
-                                "its replies were empty")
+        return response, None if calls or response.structured_response is not None else _said(response)
     kept = _without(response, dropped)
     if len(calls) > len(dropped):
         return kept, None
@@ -101,6 +120,24 @@ def _read(request: Any, response: Any) -> tuple[Any, _Stall | None]:
     return kept, _Stall(f"The call to {names} in your last reply did not run: you made that exact call twice just "
                         "before it, and it returned the same both times.",
                         f"it kept repeating {names}, which returned the same each time")
+
+
+def _said(response: Any) -> _Stall | None:
+    """Why a reply that calls nothing did nothing: a call that could not be read, a call written as text, or no text."""
+    replies = [m for m in response.result if isinstance(m, AIMessage)]
+    unreadable = [call for m in replies for call in m.invalid_tool_calls]
+    if unreadable:
+        names = _names(unreadable)
+        why = (unreadable[0].get("error") or "its arguments did not parse")[:200]
+        return _Stall(f"The call to {names} in your last reply could not be read ({why}), so it did not run.",
+                      f"its calls to {names} could not be read", _CALL_OR_ANSWER)
+    text = " ".join(m.text for m in replies).strip()
+    if _MARKUP.search(text):
+        return _Stall("Your last reply wrote a tool call as text, so it did not run.",
+                      "it kept writing tool calls as text", _CALL_OR_ANSWER)
+    if text:
+        return None
+    return _Stall("Your last reply was empty: it had no text and called nothing.", "its replies were empty")
 
 
 def _back_the_same_twice(messages: list, call: dict) -> bool:
@@ -119,7 +156,7 @@ def _key(call: dict) -> str:
 
 
 def _names(calls: list[dict]) -> str:
-    return ", ".join(f"`{name}`" for name in dict.fromkeys(call["name"] for call in calls))
+    return ", ".join(f"`{name}`" for name in dict.fromkeys(call.get("name") or "a tool" for call in calls))
 
 
 def _without(response: Any, dropped: set[int]) -> Any:
@@ -137,7 +174,7 @@ def _without(response: Any, dropped: set[int]) -> Any:
 def _told(request: Any, stall: _Stall) -> Any:
     """The same call again, told what did not happen. Added to this call only; the tier's state is not written."""
     told = HumanMessage(content=f"<{STALLED}>{stall.told} Everything your tools returned earlier, above, is real and "
-                                f"stands. Reply in text now, from it.</{STALLED}>")
+                                f"stands. {stall.then if offered_names(request) else _NO_TOOLS}</{STALLED}>")
     return request.override(messages=[*(request.messages or []), told])
 
 
@@ -147,10 +184,12 @@ def stalled_stop(request: Any, why: str, *, latest: bool) -> str:
 
     answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
     came_back = _what_came_back(request.messages or [], latest=latest, answered=answered)
-    stopped = f"This tier stops here: {why}, so nothing more could run"
+    stopped = f"This tier stops here: {why}"
     if not came_back:
         return f"{stopped}, and nothing came back before it did."
-    return f"{stopped}. What came back before it did:\n\n" + "\n\n".join(came_back)
+    # "stands", as on the re-ask: told "nothing more could run" over a worker's report, a chat-manager called it an
+    # artifact (measured live, PS-94)
+    return f"{stopped}. What came back before it did is real and stands:\n\n" + "\n\n".join(came_back)
 
 
 def stall_guard(tier: str, *, top: bool = False) -> NoStalledReplies:

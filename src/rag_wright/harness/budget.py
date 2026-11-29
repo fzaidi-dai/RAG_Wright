@@ -30,9 +30,10 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from rag_wright.harness.batch import ANSWERS
 from rag_wright.harness.clarify import ASK_THE_USER
 from rag_wright.harness.definition import RunBudget
+from rag_wright.harness.dispatch import REFUSED
 from rag_wright.harness.rules import FILE_TOOLS
 from rag_wright.harness.seen import run_key
-from rag_wright.harness.stalled import stall_guard
+from rag_wright.harness.stalled import STOPPED, stall_guard
 from rag_wright.harness.withhold import unoffered
 
 #: How deep each kind of tier sits, which is how many tiers above it keep a reserve.
@@ -169,7 +170,8 @@ class SpendTheRunBudget(AgentMiddleware):
         answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
         ran_out = f"This question's budget ran out ({model_calls} model calls for this tier)"
         return run, AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
-                                                                            answered=answered)))
+                                                                            answered=answered)),
+                              additional_kwargs={STOPPED: "budget"})
 
     def _within_tools(self, request: Any, run: RunSpend) -> Any:
         """The request, with no tools once the run's tool calls reach this tier's share."""
@@ -194,7 +196,8 @@ class SpendTheRunBudget(AgentMiddleware):
         ran_out = (f"This question's budget ran out ({tool_calls} tool calls for this tier), so {names} did not "
                    "run")
         return AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
-                                                                   answered=answered)))
+                                                                   answered=answered)),
+                         additional_kwargs={STOPPED: "budget"})
 
     def _count(self, run: RunSpend, response: Any) -> None:
         here = run.of(self._tier)
@@ -222,9 +225,10 @@ def _what_came_back(messages: list, *, latest: bool, answered: frozenset[str] = 
         if isinstance(m, HumanMessage) and str(m.content).startswith(f"<{ANSWERS}>"):
             came_back.append(str(m.content))
             continue
-        # an empty result is not something that came back (PS-93): a stop listed `''` as an orchestrator's report
+        # an empty result is not something that came back (PS-93): a stop listed `''` as an orchestrator's report;
+        # nor is a refused dispatch (PS-94): listed beside a worker's report, it had that report called an artifact
         if (not isinstance(m, ToolMessage) or m.status == "error" or m.tool_call_id in answered
-                or not str(m.content).strip()):
+                or not str(m.content).strip() or (isinstance(m.artifact, dict) and m.artifact.get(REFUSED))):
             continue
         call = called.get(m.tool_call_id) or {}
         name = m.name or call.get("name")

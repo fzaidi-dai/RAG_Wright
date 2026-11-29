@@ -39,6 +39,9 @@ logger = logging.getLogger(__name__)
 #: name="task", ...)`). Confirmed in the installed source rather than recalled.
 DISPATCH = "task"
 
+#: The key a refused dispatch's result carries in its `artifact`: a refusal is not something that came back (PS-94).
+REFUSED = "refused_dispatch"
+
 #: **One. Never two, and never two at once** (decided 2026-09-26).
 #:
 #: **Because planning is the orchestrator's domain, not the conversation tier's.** A message carrying two
@@ -187,6 +190,7 @@ class OnlySoManyDispatches(AgentMiddleware):
             content=f"{self._instead(budget.spent)}\n\nWhat came back:\n{already}",
             tool_call_id=call.get("id", ""),
             name=DISPATCH,
+            artifact={REFUSED: True},
         )
 
     def _instead(self, spent: int) -> str:
