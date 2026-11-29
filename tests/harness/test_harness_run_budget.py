@@ -53,7 +53,8 @@ def _spend(spent: WhatTheRunSpent, run: Any) -> Any:
 
 
 def test_EACH_TIER_IS_COUNTED_UNDER_ITS_OWN_NAME() -> None:
-    agent, spent, _ = _agent(_delegate(), _call("case_dossier", {"case": "3146"}, "o1"),
+    # the orchestrator's own todo list: it is offered no product operation (PS-84), and one it calls never runs (PS-93)
+    agent, spent, _ = _agent(_delegate(), _call("write_todos", {"todos": []}, "o1"),
                              AIMessage(content="SDF 3204 is the closest."), AIMessage(content="SDF 3204."))
 
     run = asyncio.run(start_run(agent, _a_context(), message=QUESTION))

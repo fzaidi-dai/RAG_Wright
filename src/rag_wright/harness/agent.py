@@ -40,6 +40,7 @@ from rag_wright.harness.routing import RouteTheTurn
 from rag_wright.harness.scope import RunScope
 from rag_wright.harness.seen import WhatTheRunCalled
 from rag_wright.harness.tiers import chat_manager_tools, orchestrator_subagent, remembering
+from rag_wright.harness.stalled import stall_guard
 from rag_wright.harness.withhold import WITHHELD_FROM_CHAT, withhold
 
 #: **What a chat-manager turn may produce, and why there is a number here at all**. With
@@ -181,6 +182,8 @@ def build_chat_agent(
                             delegating=definition.prompts.orchestrator_description, orchestrator=orchestrator["name"],
                             thresholds=definition.routing, force=forces_a_tool(definition, settings, model))]
               if definition.routing is not None else []),
+            # A reply that does nothing is asked for once, then ends the tier (PS-93); outside the budget, so it counts.
+            stall_guard("chat-manager", top=True),
             # Innermost: it counts the calls that reached the model, and holds the tier to the run's budget.
             run_budget(tally, definition, tier="chat-manager", depth=CHAT_MANAGER),
         ],

@@ -233,8 +233,9 @@ def test_THE_REAL_CHAT_AGENT_STOPS_OFFERING_TASK_ONCE_THE_BUDGET_IS_SPENT(monkey
                  config={"configurable": {"thread_id": "w1:bound"}})
 
     with_task = [n for n, tools in enumerate(offered_per_turn, 1) if "task" in tools]
-    # **Anti-vacuity first**: an upper bound passes trivially if the run stopped after two turns.
-    assert len(offered_per_turn) >= DISPATCHES_PER_RUN + 3, f"only {len(offered_per_turn)} turn(s) ran"
+    # **And it ends** (PS-93): the `task` it calls once not offered is dropped, it is asked once more, and the second
+    # such reply ends the turn -- before, every one of them was refused by the bound, until the call cap.
+    assert len(offered_per_turn) == DISPATCHES_PER_RUN + 2, f"{len(offered_per_turn)} turn(s) ran"
     assert with_task == list(range(1, DISPATCHES_PER_RUN + 1)), (
         f"`task` was offered on turns {with_task} of {len(offered_per_turn)}"
     )

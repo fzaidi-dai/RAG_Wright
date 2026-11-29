@@ -171,7 +171,8 @@ def test_ROUTED_D2_READS_NO_WORKER_OFF_THE_LEDGER_WHILE_THE_ORCHESTRATOR_READS(d
     says nothing about D2 -- the ledger does."""
     decides(lambda inputs: {w: {"noul": 0.1} for w in inputs["questions"]})
 
-    decide = deciders.tier_d2(model=scripted(_calls(("list_mills", {}))))
+    # its own todo list: the orchestrator is offered no product operation (PS-84), and one it calls never runs (PS-93)
+    decide = deciders.tier_d2(model=scripted(_calls(("write_todos", {"todos": []}))))
 
     assert asyncio.run(decide(_item(brief="List the mills and their minimum orders.", view={}))) == ["none"]
 

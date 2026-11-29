@@ -197,6 +197,7 @@ def build_orchestrator(
     from rag_wright.harness.routing import RouteTheBrief
     from rag_wright.harness.seen import WhatTheRunCalled
     from rag_wright.harness.skills import orchestrator_skill
+    from rag_wright.harness.stalled import stall_guard
     from rag_wright.harness.withhold import WITHHELD_FROM_ORCHESTRATOR, withhold
     from rag_wright.harness.workers import with_its_model
 
@@ -264,6 +265,8 @@ def build_orchestrator(
                              ledger=decisions, threshold=definition.routing.d2)]
               if definition.routing is not None else []),
             *(extra_middleware or []),
+            # A reply that does nothing is asked for once, then ends the tier (PS-93); outside the budget, so it counts.
+            stall_guard("orchestrator"),
             # Innermost: it counts the calls that reached the model, and holds the tier to the run's budget.
             run_budget(tally, definition, tier="orchestrator", depth=ORCHESTRATOR),
         ],

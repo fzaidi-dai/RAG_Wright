@@ -223,6 +223,8 @@ FACTORIES = {
     "graded": ("RecordTheContext", "GradeThisTier"),
     # PS-80: the run's tally and budget, on every tier
     "run_budget": "SpendTheRunBudget",
+    # PS-93: a reply that does nothing is asked for once, then ends the tier, on every tier
+    "stall_guard": "NoStalledReplies",
 }
 
 #: Lowercase calls in a builder that build something other than middleware, or whose middleware is carried by

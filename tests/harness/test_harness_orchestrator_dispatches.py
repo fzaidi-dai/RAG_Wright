@@ -117,7 +117,9 @@ def test_THE_TALLY_NAMES_THE_DISPATCHES_RUN_AND_REFUSED() -> None:
     _, spend, _ = _fan_out(3, dispatches=2)
 
     assert spend.of("orchestrator").dispatched == [WORKER, WORKER]
-    assert spend.of("orchestrator").refused == [WORKER]
+    # spent, it is offered no `task`, so the third is dropped from its reply before the bound sees it (PS-93); the
+    # bound still refuses a dispatch beside the one that spends it, in the same reply
+    assert spend.of("orchestrator").refused == []
     assert spend.of("chat-manager").dispatched == ["orchestrator"] and spend.of("chat-manager").refused == []
 
 

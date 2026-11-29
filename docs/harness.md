@@ -459,6 +459,20 @@ the allowance, so it can be carried down to the worker. A dispatch past the boun
 one) never runs, and is answered with what came back; a call refused beside the one that ran in the same turn is told
 that reply arrives beside it.
 
+**A reply that does nothing is asked for once, and then the tier ends with what came back** (PS-93). Three such
+replies each looped a tier live until its cap or the run's budget. A call to a tool the model was not offered: every
+bound above narrows what the model is shown, and langchain sends every call in the reply to a tool node holding all
+the tier's tools, so a spent orchestrator, offered no tools, called `write_todos` 22 times and every call ran; which
+provider serves the model changes how often that happens, never whether the call runs. The same call back with the
+same result twice running: a chat-manager called `ls('/')` sixteen times, byte-identical, until the budget stopped
+it; a call whose result changes (a job's status) is not this and runs every time. No text and no call: an
+orchestrator's reasoning-only reply was handed up as an empty report. On every tier and worker such a call is dropped
+from the reply and never runs; a reply left with nothing to do is asked once more, told what did not happen and that
+everything that came back stands, and a second ends the tier with what came back, as a budget stop does. "Stands" is
+load-bearing: told only that `task` was not available, a chat-manager holding the orchestrator's report told the
+person nothing had been dispatched. Past its tool share the budget refuses the call itself and stops the tier, and an
+empty result is never passed on as something that came back.
+
 **One worker's own caps** are `worker_spec(..., model_calls=, tool_calls=)`, bounding each dispatch of that worker
 alone, for a worker measured to need fewer calls than the harness's caps allow.
 

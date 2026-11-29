@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from langchain.agents.middleware.types import AgentMiddleware
+from langchain_core.messages import AIMessage
 
 #: What the conversation tier does not get, and why. The discipline `WITHHELD`, `PLANNING` and
 #: `NON_OPERATION_TOOLS` all carry: a removal nobody wrote down is one nobody can revisit.
@@ -142,3 +143,29 @@ class WithheldTools(AgentMiddleware):
 def withhold(*names: str) -> WithheldTools:
     """A middleware that keeps `names` off the tier it is attached to."""
     return WithheldTools(frozenset(names))
+
+
+def offered_names(request: Any) -> frozenset[str]:
+    """What this model call may call: its tools, and the report tools langchain adds after every middleware.
+
+    **The report tool is not in `request.tools`**: `create_agent` appends a `ToolStrategy`'s tools when it binds the
+    model, from `request.response_format` (langchain 1.4.2 `_get_bound_model`), so a worker's report reads as
+    unoffered without it.
+    """
+    names = {_name_of(tool) for tool in (request.tools or [])}
+    response_format = getattr(request, "response_format", None)
+    if response_format is not None:
+        from langchain.agents.structured_output import ToolStrategy
+
+        specs = getattr(response_format, "schema_specs", None)
+        if specs is None and hasattr(response_format, "schema"):
+            specs = ToolStrategy(schema=response_format.schema).schema_specs
+        names |= {spec.name for spec in specs or ()}
+    return frozenset(names)
+
+
+def unoffered(request: Any, response: Any) -> list[str]:
+    """The tools the reply calls that this model call was not offered, in the order called."""
+    offered = offered_names(request)
+    return [call["name"] for message in response.result if isinstance(message, AIMessage)
+            for call in message.tool_calls if call["name"] not in offered]

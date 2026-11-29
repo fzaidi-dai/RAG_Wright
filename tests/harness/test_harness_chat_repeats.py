@@ -76,7 +76,9 @@ def test_A_CHAT_MANAGER_CYCLING_THE_SAME_CALLS_RUNS_EACH_ONCE() -> None:
 
     assert surface.ran == [f"case_dossier:{case}" for case in cases], surface.ran
     served = [m for m in run.state["messages"] if isinstance(m, ToolMessage)][len(cases):]
-    assert len(served) == 6
+    # served twice, `1256` leaves the tier with no tools (PS-74); the repeats it calls after that never reach the
+    # record, and the tier ends on its second (PS-93)
+    assert len(served) == 4
     assert all("You already made this exact call" in str(m.content) for m in served), served
 
 
@@ -84,9 +86,11 @@ def test_A_TOOL_NOT_DECLARED_REPEATABLE_RUNS_EVERY_TIME() -> None:
     """**Opt-in, never opt-out**: a job's status changes while the run watches it, so asking again must ask again."""
     surface = CountingSurface()
 
-    _run(surface, *[_call("job_status", {"job": "j1"}, n) for n in range(3)], AIMessage(content="Still running."))
+    _run(surface, *[_call("job_status", {"job": "j1"}, n) for n in range(2)], AIMessage(content="Still running."))
 
-    assert surface.ran == ["job_status:j1"] * 3
+    # a third straight after two that came back the same does not run (PS-93): a status that changes runs every time
+    # (`test_harness_stalled_replies.py`)
+    assert surface.ran == ["job_status:j1"] * 2
 
 
 def test_ONE_RESPONSE_REPEATING_ONE_CALL_RUNS_IT_ONCE() -> None:

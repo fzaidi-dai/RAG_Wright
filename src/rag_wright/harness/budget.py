@@ -32,6 +32,8 @@ from rag_wright.harness.clarify import ASK_THE_USER
 from rag_wright.harness.definition import RunBudget
 from rag_wright.harness.rules import FILE_TOOLS
 from rag_wright.harness.seen import run_key
+from rag_wright.harness.stalled import stall_guard
+from rag_wright.harness.withhold import unoffered
 
 #: How deep each kind of tier sits, which is how many tiers above it keep a reserve.
 CHAT_MANAGER, ORCHESTRATOR, WORKER = 0, 1, 2
@@ -135,17 +137,19 @@ class SpendTheRunBudget(AgentMiddleware):
         run, stop = self._held(request)
         if stop is not None:
             return stop
-        response = handler(self._within_tools(request, run))
+        narrowed = self._within_tools(request, run)
+        response = handler(narrowed)
         self._count(run, response)
-        return response
+        return self._refused(narrowed, request, response)
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
         run, stop = self._held(request)
         if stop is not None:
             return stop
-        response = await handler(self._within_tools(request, run))
+        narrowed = self._within_tools(request, run)
+        response = await handler(narrowed)
         self._count(run, response)
-        return response
+        return self._refused(narrowed, request, response)
 
     def wrap_tool_call(self, request: Any, handler: Any) -> Any:
         self._spent.of(run_key(request)).of(self._tier).tool_calls += 1
@@ -163,7 +167,8 @@ class SpendTheRunBudget(AgentMiddleware):
             return run, None
         run.of(self._tier).stopped_by_budget = True
         answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
-        return run, AIMessage(content=_stopped(model_calls, _what_came_back(request.messages or [], latest=self._top,
+        ran_out = f"This question's budget ran out ({model_calls} model calls for this tier)"
+        return run, AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
                                                                             answered=answered)))
 
     def _within_tools(self, request: Any, run: RunSpend) -> Any:
@@ -174,6 +179,22 @@ class SpendTheRunBudget(AgentMiddleware):
         run.of(self._tier).stopped_by_budget = True
         # a worker's report is unaffected: the framework adds its tools after this, from the response format
         return request.override(tools=[], tool_choice=None)
+
+    def _refused(self, narrowed: Any, request: Any, response: Any) -> Any:
+        """The reply, or the tier's last word when it called a tool after its tool share took them all (PS-93).
+
+        A call the model was not offered would still run: langchain's tool node holds every tool the tier has.
+        """
+        called = unoffered(narrowed, response) if narrowed is not request else []
+        if not called:
+            return response
+        answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
+        names = ", ".join(f"`{name}`" for name in dict.fromkeys(called))
+        _, tool_calls = self._spent.of(run_key(request)).this_question()
+        ran_out = (f"This question's budget ran out ({tool_calls} tool calls for this tier), so {names} did not "
+                   "run")
+        return AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
+                                                                   answered=answered)))
 
     def _count(self, run: RunSpend, response: Any) -> None:
         here = run.of(self._tier)
@@ -201,7 +222,9 @@ def _what_came_back(messages: list, *, latest: bool, answered: frozenset[str] = 
         if isinstance(m, HumanMessage) and str(m.content).startswith(f"<{ANSWERS}>"):
             came_back.append(str(m.content))
             continue
-        if not isinstance(m, ToolMessage) or m.status == "error" or m.tool_call_id in answered:
+        # an empty result is not something that came back (PS-93): a stop listed `''` as an orchestrator's report
+        if (not isinstance(m, ToolMessage) or m.status == "error" or m.tool_call_id in answered
+                or not str(m.content).strip()):
             continue
         call = called.get(m.tool_call_id) or {}
         name = m.name or call.get("name")
@@ -213,13 +236,12 @@ def _what_came_back(messages: list, *, latest: bool, answered: frozenset[str] = 
     return came_back
 
 
-def _stopped(model_calls: int, came_back: list[str]) -> str:
+def _stopped(ran_out: str, came_back: list[str]) -> str:
     """What a tier ends with past its share (PS-88): what came back, which the tier above answers from.
 
     **Measured live, three times**: an orchestrator that stopped with only "stops here with what it has" passed on none
     of it, and the chat-manager, reading no findings, said it had no ticket tool and asked the person for one.
     """
-    ran_out = f"This question's budget ran out ({model_calls} model calls for this tier)"
     if not came_back:
         return f"{ran_out} and nothing came back before it did, so it stops here."
     return f"{ran_out}, so it stops here. What came back before it did:\n\n" + "\n\n".join(came_back)
@@ -231,6 +253,7 @@ def run_budget(spent: WhatTheRunSpent, definition: Any, *, tier: str, depth: int
 
 
 def budgeted(spec: dict[str, Any], spent: WhatTheRunSpent, budget: RunBudget) -> dict[str, Any]:
-    """A worker's spec with the run's budget innermost, under the worker's own name."""
-    return {**spec, "middleware": [*spec.get("middleware", []),
+    """A worker's spec with the run's budget innermost, under the worker's own name, and just outside it the guard
+    against a reply that does nothing (PS-93)."""
+    return {**spec, "middleware": [*spec.get("middleware", []), stall_guard(spec["name"]),
                                    SpendTheRunBudget(spent, budget, tier=spec["name"], depth=WORKER)]}
