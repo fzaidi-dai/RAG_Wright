@@ -7,7 +7,7 @@ substrate goes quiet rather than failing. It was drafted by RuleWright, the firs
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails
 if they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables. Today:
 <!-- generated:counts -->
-83 public names; `AgentDefinition` has 17 fields (15 required; optional: `routing`, `budget`); `AgentPrompts` has 11 fields, every one required.
+84 public names; `AgentDefinition` has 17 fields (15 required; optional: `routing`, `budget`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 **What it is not**, so the documents do not overlap:
@@ -70,7 +70,7 @@ workers. A derived value crossing the boundary would become a convention the nex
 | `message_for` | `Any` | `(error) -> str \| None`: what the model is told about a failure, or `None` to let it surface. Never asked about a failure in `retry_on`: that one is retried, and surfaces once the retries are spent. |
 | `model_id_for` | `Any` | `(settings) -> str`: the ENGINE model id this product's agent reasons with (a registered profile's key). A model id is configuration: adopting a better model is a new profile and a changed setting. |
 | `prompts` | `AgentPrompts` | Every word this product says to its model (`AgentPrompts`). |
-| `repeatable` | `frozenset[str]` | Tools whose answer is the same twice in one run, so a repeat is served from the record, on every tier: the chat-manager, the orchestrator and each worker (PS-73). A tool not listed runs every time it is called. A served reply carries `artifact={"served_from_record": n}`, and once one call is served a second time the model's next call has no tools, so it answers from what it has (PS-74). When the earlier result is in the asking context, a served reply quotes it (its `result`/`detail`/`answer`/`note` headline when it is a dict carrying one) and says which it quotes; a quote over 400 characters says it is cut, with both lengths. When it is not (a re-dispatched worker), the reply carries the whole result; the tool still does not run (PS-90). |
+| `repeatable` | `frozenset[str]` | Tools whose answer is the same twice in one run, so a repeat is served from the record, on every tier: the chat-manager, the orchestrator and each worker (PS-73). A tool not listed runs every time it is called. A served reply carries `artifact={"served_from_record": n}`, and once one call is served a second time the model's next call has no tools, so it answers from what it has (PS-74). When the earlier result is in the asking context, a served reply quotes it (its `result`/`detail`/`answer`/`note` headline when it is a dict carrying one) and says which it quotes; a quote over 400 characters says it is cut, with both lengths. When it is not (a re-dispatched worker), the reply carries the whole result; the tool still does not run (PS-90). A run resumed on a rebuilt agent keeps its record when both are built with the same `seen=` (PS-91). |
 | `question_argument` | `dict[str, str]` | `{tool: argument}` -- which argument carries a QUESTION, so two phrasings of one ask are one ask. |
 | `framings` | `tuple[str, ...]` | Tools that FRAME a request rather than answer it, for the framing decision point. |
 | `carry_forward` | `Any` | `(record, tool, content) -> content \| None`, or `None`: the product's chance to amend a result in the light of what this run already found. `None` amends nothing. |
@@ -479,4 +479,23 @@ assert worker.model_calls <= 6
 Counted where the call reaches the model and the tool runs: a turn the router settled without a model call, or a
 repeat served from the run's record, costs nothing and is not counted. A run resumed on a rebuilt agent counts into
 the `spent` it is given, so pass the same one to both halves to see the whole run.
+
+**The run's call record is passed the same way** (PS-91). A product that builds a fresh agent to resume, as it must to
+find a paused thread through a durable checkpointer, resumed with an empty record, so a call the paused half made ran
+again: a worker re-dispatched after the person answered re-made its opening call. `WhatTheRunCalled` holds every tier's
+and every worker's record, each kept apart; build both halves with the same one:
+
+```python
+from rag_wright.harness import WhatTheRunCalled, WhatTheRunSpent, build_chat_agent, resume_run, start_run
+
+seen, spent = WhatTheRunCalled(), WhatTheRunSpent()
+paused = await start_run(build_chat_agent(context, resources, settings, definition=definition,
+                                          checkpointer=saver, spent=spent, seen=seen),
+                         context, message="Which earlier development is closest to SDF 3146?")
+resumed = await resume_run(build_chat_agent(context, resources, settings, definition=definition,
+                                            checkpointer=saver, spent=spent, seen=seen),
+                           context, answer="SS26", run_id=paused.run_id)
+```
+
+Like the ledger and the tally, it lives in the process that holds it: a resume in another process starts with none.
 

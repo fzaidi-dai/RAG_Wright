@@ -268,8 +268,8 @@ def test_EVERY_TIER_MIDDLEWARE_IS_ON_WORKERS_OR_EXPLAINED() -> None:
         return {n for n in names if n[:1].isupper()} | {m for f, made in made_by.items() if f in names for m in made}
 
     on_tiers = built_in(agent_module.build_chat_agent) | built_in(tiers_module.build_orchestrator)
-    # Capitalised calls that construct something other than middleware: the run's record and its saver.
-    on_tiers -= {"WhatTheRunDecided", "WhatTheRunSpent", "InMemorySaver"}
+    # Capitalised calls that construct something other than middleware: the run's records and its saver.
+    on_tiers -= {"WhatTheRunDecided", "WhatTheRunSpent", "WhatTheRunCalled", "InMemorySaver"}
     # **Built the way production builds a worker**, with a run ledger: bare, the recorder is missing.
     carried = {type(m).__name__ for m in worker_middleware(WhatTheRunDecided(), "composition_worker")}
     # **And what a GRADED run adds to it** (PS-72): the orchestrator hands each worker its own recorder and grader.

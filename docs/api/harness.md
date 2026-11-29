@@ -274,6 +274,22 @@ The model and tool calls since the person's latest message: what the budget hold
 
 What one tier spent in one run, every invocation of it together.
 
+### `WhatTheRunCalled(tiers: 'dict[str, dict[str, RunRecord]]' = <factory>) -> None`
+
+Every tier's and every worker's call record, held by the product so a resumed run keeps them (PS-91).
+
+**Passed as `build_chat_agent(seen=)`, beside `ledger=` and `spent=`.** Built inside the agent, the record lived as long as the agent object, so a product that builds a fresh agent to resume (as one must, to find the paused thread through a durable checkpointer) resumed with none, and a call the paused half made ran again. Held in this process only, as the ledger and the tally are.
+
+**Kept apart, as before**: `tiers` maps a tier's or a worker's name to its own records by run, so a tier is still served from its own calls, and the filesystem signpost still reads the asking tier's last one.
+
+#### `WhatTheRunCalled.keep(self, tier: 'str', seen: 'WhatTheRunHasSeen') -> 'None'`
+
+`seen` holds `tier`'s records from here on: the ones kept so far, or its own when there are none.
+
+#### `WhatTheRunCalled.keep_the_workers(self, spec: 'dict[str, Any]') -> 'dict[str, Any]'`
+
+A worker's spec, its record held here under its name: the worker's factory is the product's, so the record its `worker_spec` made is taken in after it, as the builders add grading and the budget.
+
 ### `RecordTheContext(sink: 'dict[str, Any]', label: 'str') -> 'None'`
 
 Capture the system prompt and every message an agent sees, and what it said, on every turn, into `sink`.
@@ -646,7 +662,7 @@ So the scope is part of the key rather than a comparison somebody must remember 
 
 The run id stays the PUBLIC identity: it is what `usage_run.correlation_id` joins on and what a client keeps to reconnect. The thread id is ours and never leaves the process.
 
-### `build_chat_agent(context: 'RunScope', resources: 'Any', settings: 'Any', *, model: 'Any' = None, definition: 'Any', checkpointer: 'Any' = None, store: 'Any' = None, ledger: 'Any' = None, grading: 'Grading | None' = None, spent: 'WhatTheRunSpent | None' = None) -> 'Any'`
+### `build_chat_agent(context: 'RunScope', resources: 'Any', settings: 'Any', *, model: 'Any' = None, definition: 'Any', checkpointer: 'Any' = None, store: 'Any' = None, ledger: 'Any' = None, grading: 'Grading | None' = None, spent: 'WhatTheRunSpent | None' = None, seen: 'WhatTheRunCalled | None' = None) -> 'Any'`
 
 The chat-manager for one run, holding the manifest bound to that run's scope.
 
@@ -656,7 +672,7 @@ The chat-manager for one run, holding the manifest bound to that run's scope.
 
 **The checkpointer defaults to in-memory, which is a real limitation.** A run outlives the view that started it, and an in-memory saver does not outlive the process. A durable checkpointer is the caller's to pass, and re-attaching to a run by id is the requirement that forces it.
 
-### `build_orchestrator(context: 'Any', resources: 'Any', settings: 'Any', *, model: 'Any' = None, tools: 'Any' = None, system_prompt: 'str | None' = None, extra_middleware: 'list | None' = None, definition: 'Any', checkpointer: 'Any' = None, store: 'Any' = None, ledger: 'Any' = None, grading: 'Any' = None, spent: 'Any' = None) -> 'Any'`
+### `build_orchestrator(context: 'Any', resources: 'Any', settings: 'Any', *, model: 'Any' = None, tools: 'Any' = None, system_prompt: 'str | None' = None, extra_middleware: 'list | None' = None, definition: 'Any', checkpointer: 'Any' = None, store: 'Any' = None, ledger: 'Any' = None, grading: 'Any' = None, spent: 'Any' = None, seen: 'Any' = None) -> 'Any'`
 
 The planning tier, compiled as an agent in its own right.
 

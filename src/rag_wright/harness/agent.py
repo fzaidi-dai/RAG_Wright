@@ -38,6 +38,7 @@ from rag_wright.harness.memory import (
 from rag_wright.harness.models import agent_chat_model, catch_all_disabled
 from rag_wright.harness.routing import RouteTheTurn
 from rag_wright.harness.scope import RunScope
+from rag_wright.harness.seen import WhatTheRunCalled
 from rag_wright.harness.tiers import chat_manager_tools, orchestrator_subagent, remembering
 from rag_wright.harness.withhold import WITHHELD_FROM_CHAT, withhold
 
@@ -91,6 +92,10 @@ def build_chat_agent(
     #: The run's tally of what each tier spent (`WhatTheRunSpent`), for the product to read after the run (PS-80). One
     #: is made when none is given: every tier is held to `definition.budget` either way.
     spent: WhatTheRunSpent | None = None,
+    #: The run's call records (`WhatTheRunCalled`), every tier's and every worker's. **Pass the same one to the agent a
+    #: resume is built with**, as `ledger` and `spent`: without it a resumed run starts with none, and a call the paused
+    #: half made runs again (PS-91). One is made when none is given.
+    seen: WhatTheRunCalled | None = None,
 ) -> Any:
     """The chat-manager for one run, holding the manifest bound to that run's scope.
 
@@ -117,8 +122,9 @@ def build_chat_agent(
                  else WhatTheRunDecided(points=definition.decision_points))
 
     tally = spent if spent is not None else WhatTheRunSpent()
+    calls = seen if seen is not None else WhatTheRunCalled()
     orchestrator = orchestrator_subagent(context, resources, settings, ledger=decisions, definition=definition,
-                                         model=model, grading=grading, spent=tally)
+                                         model=model, grading=grading, spent=tally, seen=calls)
 
     memory: dict[str, Any] = {}
     if store is not None:
@@ -165,7 +171,7 @@ def build_chat_agent(
             TheReportIsTheAnswer(direct=direct, asking=asking),
             RecordTheDecisions(decisions, tier="chat-manager",
                                read_framing=definition.read_framing),  # the top tier: nobody dispatches it
-            *remembering(definition), ConfirmTheView(), *error_middleware(retry_on=definition.retry_on,
+            *remembering(definition, calls, "chat-manager"), ConfirmTheView(), *error_middleware(retry_on=definition.retry_on,
                              message_for=definition.message_for),
             # Outer of the router, so a turn it settles without a model call is still recorded.
             *graded("chat-manager", "chat-manager", definition, settings, grading),

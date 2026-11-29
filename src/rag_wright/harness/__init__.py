@@ -58,7 +58,7 @@ from rag_wright.harness.runs import (
     thread_for,
 )
 from rag_wright.harness.scope import RunScope, scope_namespace, shared_namespace, thread_key, validate_scope
-from rag_wright.harness.seen import run_key
+from rag_wright.harness.seen import WhatTheRunCalled, run_key
 from rag_wright.harness.skills import ORCHESTRATING_PATH
 from rag_wright.harness.tiers import (
     build_orchestrator,
@@ -95,6 +95,8 @@ __all__ = [
     "WhatTheRunDecided", "RecordTheDecisions",
     # what a run spent, tier by tier (PS-80)
     "WhatTheRunSpent", "RunSpend", "TierSpend",
+    # what a run called, tier by tier, kept across a resume (PS-91)
+    "WhatTheRunCalled",
     "ORCHESTRATING_PATH",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",

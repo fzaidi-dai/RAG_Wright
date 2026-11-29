@@ -167,6 +167,9 @@ def build_orchestrator(
     grading: Any = None,
     #: The run's tally of what each tier spent (`WhatTheRunSpent`), to read after the run. One is made when none is given.
     spent: Any = None,
+    #: The run's call records (`WhatTheRunCalled`), passed again to the agent a resume is built with (PS-91). One is
+    #: made when none is given.
+    seen: Any = None,
 ) -> Any:
     """The planning tier, compiled as an agent in its own right.
 
@@ -192,6 +195,7 @@ def build_orchestrator(
     from rag_wright.harness.errors import error_middleware
     from rag_wright.harness.grading import graded
     from rag_wright.harness.routing import RouteTheBrief
+    from rag_wright.harness.seen import WhatTheRunCalled
     from rag_wright.harness.skills import orchestrator_skill
     from rag_wright.harness.withhold import WITHHELD_FROM_ORCHESTRATOR, withhold
     from rag_wright.harness.workers import with_its_model
@@ -205,8 +209,11 @@ def build_orchestrator(
                  else WhatTheRunDecided(points=definition.decision_points))
     # **One tally for the run, as one ledger**: every tier counts into it and is held to the run's budget (PS-80).
     tally = spent if spent is not None else WhatTheRunSpent()
-    workers = [with_its_model(budgeted(_graded_worker(worker(context, resources, decisions), definition, settings,
-                                                      grading), tally, definition.budget), settings)
+    # **One holder of the run's call records**, and each worker's taken into it under its name (PS-91).
+    calls = seen if seen is not None else WhatTheRunCalled()
+    workers = [with_its_model(budgeted(_graded_worker(calls.keep_the_workers(worker(context, resources, decisions)),
+                                                      definition, settings, grading), tally, definition.budget),
+                              settings)
                for worker in definition.workers]
 
     return create_deep_agent(
@@ -247,7 +254,7 @@ def build_orchestrator(
             # middleware, so workers stay without a todo list -- which is what `WITHHELD_FROM_WORKERS`
             # was asking for by hand when the framework still forced one on them.
             TodoListMiddleware(),
-            *remembering(definition), *_recording(decisions, definition), BatchTheQuestions(), *error_middleware(retry_on=definition.retry_on,
+            *remembering(definition, calls, "orchestrator"), *_recording(decisions, definition), BatchTheQuestions(), *error_middleware(retry_on=definition.retry_on,
                              message_for=definition.message_for),
             # Outer of the router, so a brief it dispatches in code, with no model call, is still recorded.
             *graded("orchestrator", "orchestrator", definition, settings, grading),
@@ -295,7 +302,7 @@ def _recording(ledger: Any, definition: Any) -> list:
             if ledger is not None else [])
 
 
-def remembering(definition: Any) -> list:
+def remembering(definition: Any, seen: Any = None, tier: str = "") -> list:
     """The run record and the middlewares that read it, on each tier (each worker builds its own).
 
     **The chat-manager repeats itself too** (PS-73): with direct tools and no orchestrator, it cycled five
@@ -313,12 +320,14 @@ def remembering(definition: Any) -> list:
         WhatTheRunHasSeen,
     )
 
-    seen = WhatTheRunHasSeen(repeatable=definition.repeatable,
-                             question_argument=definition.question_argument)
+    record = WhatTheRunHasSeen(repeatable=definition.repeatable,
+                               question_argument=definition.question_argument)
+    if seen is not None:  # the run's records, which a resumed run is built with again (PS-91)
+        seen.keep(tier, record)
     return [OneAnswerPerTurn(), TheModelWasTold(),
-            RememberWhatWasCalled(seen, encoder=question_encoder(),
+            RememberWhatWasCalled(record, encoder=question_encoder(),
                                   carry_forward=definition.carry_forward),
-            TheSubjectIsNotAFilesystem(seen, signposts=definition.prompts)]
+            TheSubjectIsNotAFilesystem(record, signposts=definition.prompts)]
 
 
 

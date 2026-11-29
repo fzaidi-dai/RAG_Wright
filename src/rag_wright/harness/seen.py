@@ -207,6 +207,34 @@ class WhatTheRunHasSeen:
                                                    question_argument=self.question_argument))
 
 
+@dataclass
+class WhatTheRunCalled:
+    """Every tier's and every worker's call record, held by the product so a resumed run keeps them (PS-91).
+
+    **Passed as `build_chat_agent(seen=)`, beside `ledger=` and `spent=`.** Built inside the agent, the record lived as
+    long as the agent object, so a product that builds a fresh agent to resume (as one must, to find the paused
+    thread through a durable checkpointer) resumed with none, and a call the paused half made ran again. Held in this
+    process only, as the ledger and the tally are.
+
+    **Kept apart, as before**: `tiers` maps a tier's or a worker's name to its own records by run, so a tier is still
+    served from its own calls, and the filesystem signpost still reads the asking tier's last one.
+    """
+
+    tiers: dict[str, dict[str, RunRecord]] = field(default_factory=dict)
+
+    def keep(self, tier: str, seen: WhatTheRunHasSeen) -> None:
+        """`seen` holds `tier`'s records from here on: the ones kept so far, or its own when there are none."""
+        seen.runs = self.tiers.setdefault(tier, seen.runs)
+
+    def keep_the_workers(self, spec: dict[str, Any]) -> dict[str, Any]:
+        """A worker's spec, its record held here under its name: the worker's factory is the product's, so the record
+        its `worker_spec` made is taken in after it, as the builders add grading and the budget."""
+        for middleware in spec.get("middleware", []):
+            if isinstance(middleware, RememberWhatWasCalled):
+                self.keep(spec["name"], middleware.record)
+        return spec
+
+
 def run_key(request: Any) -> str:
     """What separates one run from another, and what must NOT separate a run from itself.
 
@@ -301,6 +329,11 @@ class RememberWhatWasCalled(AgentMiddleware):
     @property
     def name(self) -> str:
         return "RememberWhatWasCalled"
+
+    @property
+    def record(self) -> WhatTheRunHasSeen:
+        """The record it writes, which its readers share."""
+        return self._seen
 
     def wrap_tool_call(self, request, handler):
         here = self._seen.of(run_key(request))

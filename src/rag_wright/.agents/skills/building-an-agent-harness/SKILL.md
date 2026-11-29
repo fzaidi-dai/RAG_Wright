@@ -461,6 +461,9 @@ not an error, and raising would put a foreign identifier on the model's path ins
    sentence instead of the start of its payload. **And a quote only saves what the context already holds**: the
    record is the run's but a context is the dispatch's, so a re-dispatched worker never saw the first result; it is
    served the whole of it (the tool still does not run), where 400 characters of it read as a broken tool 4/4.
+   **And a resumed run keeps it only if you pass it** (PS-91): the record lived in the agent object, so a resume on a
+   rebuilt agent re-ran a call its paused half had made. Build both halves with the same
+   `build_chat_agent(seen=WhatTheRunCalled())`, as you pass the same `ledger=` and `spent=`.
 2. **Progressive disclosure for the rare procedure.** What a tier needs on every turn belongs in its prompt
    and must stay decisive at the margin. What it needs occasionally - how to batch a clarification, which
    arises only when a worker comes back blocked - belongs in a skill it sees as a name and one line until it
