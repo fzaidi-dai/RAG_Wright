@@ -113,3 +113,44 @@ def test_EVERY_TIER_AND_EVERY_WORKER_CARRIES_IT() -> None:
     """**The orchestrator and a worker loop the same way**, so the guard is wherever the record is."""
     assert any(isinstance(m, TheModelWasTold) for m in tiers_module.remembering(_fabric()))
     assert any(isinstance(m, TheModelWasTold) for m in worker_middleware(retry_on=(), message_for=None))
+
+
+# --- told in THIS context -------------------------------------------------------------------------------------
+
+
+def _redispatched(times: int) -> list[list[str]]:
+    """One worker dispatched `times` times, each making the same call; the tools each worker call was offered."""
+    from rag_wright.harness import worker_spec
+    from tests.harness.fabric import FabricFindings
+    from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call as call, _delegate
+
+    surface = PrecedentSurface()
+
+    def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
+        return worker_spec("precedent_worker", "Finds the earlier cases closest to one.", "You find precedents.",
+                           surface.build(context, resources, only=["product.find_precedents"]), FabricFindings,
+                           ledger=ledger, definition=definition)
+
+    definition = dataclasses.replace(
+        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"}, workers=(worker,),
+        routing=None, repeatable=frozenset({"find_precedents"}), question_argument={})
+    dispatches = [message for n in range(times) for message in (
+        call("task", {"description": f"Precedents of 3146, attempt {n}.", "subagent_type": "precedent_worker"},
+             f"t{n}"),
+        call("find_precedents", {"case": "3146"}, f"w{n}"),
+        call("FabricFindings", {"status": "done", "need": "", "swatches": ["3204"]}, f"r{n}"))]
+    model, offered = recording(_delegate(), *dispatches, AIMessage(content="SDF 3204."), AIMessage(content="3204."))
+    asyncio.run(start_run(build_chat_agent(_a_context(), _resources(), _settings(), definition=definition,
+                                           model=model), _a_context(), message="Closest to 3146?"))
+    assert surface.ran == ["find_precedents"]
+    return [names for names in offered if "FabricFindings" in names]
+
+
+def test_A_REDISPATCHED_WORKER_SERVED_ONCE_KEEPS_ITS_TOOLS() -> None:
+    """**Told is per context, as a quote is** (PS-92): the record is the run's, but each dispatch is a fresh context.
+    Live on Qwen, a third dispatch was served the answer once, lost its tools on its first repeat, and reported to the
+    person that its tool was missing from its toolset."""
+    worker_calls = _redispatched(3)
+
+    assert len(worker_calls) == 6
+    assert all("find_precedents" in names for names in worker_calls), worker_calls

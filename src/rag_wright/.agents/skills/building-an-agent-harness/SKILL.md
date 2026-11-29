@@ -451,8 +451,9 @@ not an error, and raising would put a foreign identifier on the model's path ins
    **Every tier carries it, the chat-manager included** (PS-73): a chat-manager with direct tools and no
    orchestrator cycled five identical calls until the run's call limit stopped it.
    **And the record stops the tool, not the model** (PS-74): with every repeat served, one model still asked
-   seventeen times. So once one call is served a second time, the next model call has no tools and the model
-   must answer. Count what ran by the served marker (`ToolMessage.artifact["served_from_record"]`), never by
+   seventeen times. So once one call is served a second time to the same context, the next model call has no
+   tools and the model must answer. A re-dispatched worker is a fresh context and counts afresh (PS-92): counted
+   run-wide, a third dispatch lost its tools on its first repeat and asked the person to give its tool back. Count what ran by the served marker (`ToolMessage.artifact["served_from_record"]`), never by
    the calls a model emitted.
    **And a quote says what it is** (PS-90): a served reply quoted the first 400 of 1,875 characters as "this
    is what it returned", and two runs reported a truncated tool result and asked the person, unable to tell a

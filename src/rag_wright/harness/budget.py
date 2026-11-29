@@ -27,6 +27,8 @@ from typing import Any
 from langchain.agents.middleware.types import AgentMiddleware
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
+from rag_wright.harness.batch import ANSWERS
+from rag_wright.harness.clarify import ASK_THE_USER
 from rag_wright.harness.definition import RunBudget
 from rag_wright.harness.rules import FILE_TOOLS
 from rag_wright.harness.seen import run_key
@@ -160,7 +162,9 @@ class SpendTheRunBudget(AgentMiddleware):
         if model_calls < self._model_calls:
             return run, None
         run.of(self._tier).stopped_by_budget = True
-        return run, AIMessage(content=_stopped(model_calls, _what_came_back(request.messages or [], latest=self._top)))
+        answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
+        return run, AIMessage(content=_stopped(model_calls, _what_came_back(request.messages or [], latest=self._top,
+                                                                            answered=answered)))
 
     def _within_tools(self, request: Any, run: RunSpend) -> Any:
         """The request, with no tools once the run's tool calls reach this tier's share."""
@@ -180,14 +184,33 @@ class SpendTheRunBudget(AgentMiddleware):
             here.output_tokens += usage.get("output_tokens", 0)
 
 
-def _what_came_back(messages: list, *, latest: bool) -> list[str]:
-    """The tool results a tier has gathered: in its whole invocation, or since the person's latest message."""
+def _what_came_back(messages: list, *, latest: bool, answered: frozenset[str] = frozenset()) -> list[str]:
+    """The tool results a tier has gathered, and the person's answers: in its whole invocation, or since the person's
+    latest message.
+
+    **A need the person answered is passed on as its answer** (PS-92): `answered` names the blocked reports
+    `BatchTheQuestions` put to the person. Measured live, a stop that passed on the old `blocked` report beside the
+    step's later `done` one had the chat-manager tell the person the step still waited on a season they had given.
+    """
     if latest:
         opened = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=-1)
         messages = messages[opened + 1:]
-    called = {call.get("id"): call.get("name") for m in messages if isinstance(m, AIMessage) for call in m.tool_calls}
-    return [str(m.content) for m in messages if isinstance(m, ToolMessage) and m.status != "error"
-            and (m.name or called.get(m.tool_call_id)) not in OWN_TOOLS]
+    called = {call.get("id"): call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls}
+    came_back = []
+    for m in messages:
+        if isinstance(m, HumanMessage) and str(m.content).startswith(f"<{ANSWERS}>"):
+            came_back.append(str(m.content))
+            continue
+        if not isinstance(m, ToolMessage) or m.status == "error" or m.tool_call_id in answered:
+            continue
+        call = called.get(m.tool_call_id) or {}
+        name = m.name or call.get("name")
+        if name == ASK_THE_USER:
+            came_back.append(f"Asked the person {(call.get('args') or {}).get('question', '')!r}; they answered: "
+                             f"{m.content}")
+        elif name not in OWN_TOOLS:
+            came_back.append(str(m.content))
+    return came_back
 
 
 def _stopped(model_calls: int, came_back: list[str]) -> str:

@@ -127,8 +127,6 @@ class RunRecord:
     #: suppression rather than guessing, because a substrate that hardcoded tool names would know one product's.
     repeatable: frozenset[str] = frozenset()
     question_argument: dict[str, str] = field(default_factory=dict)
-    #: How many times each call (by `Call.key`) has been answered from the record instead of running.
-    served: dict[str, int] = field(default_factory=dict)
 
     def remember(self, tool: str, args: dict[str, Any], result: Any, call_id: str = "") -> Call:
         call = Call(tool=tool, args=dict(args or {}), result=result, turn=len(self.calls) + 1, call_id=call_id)
@@ -382,7 +380,7 @@ class RememberWhatWasCalled(AgentMiddleware):
                 return None
             said = (f"You already asked this in different words ({alike:.2f} alike) -- "
                     f"{_the_question(earlier, self._facts.question_argument)!r}")
-        times = here.served[earlier.key] = here.served.get(earlier.key, 0) + 1
+        times = _told_here(request, earlier) + 1
         then = ("Use it, or ask something this does not cover -- naming the part you want." if times < TOLD else
                 f"You have been given this answer {times} times. Your next step has no tools: answer from what "
                 "you have, and say plainly what it does not show.")
@@ -404,7 +402,7 @@ class RememberWhatWasCalled(AgentMiddleware):
             tool_call_id=call.get("id", ""), name=tool,
             # **The marker a product counts by** (PS-74): an emitted call is not a call that ran, and a product
             # that counted emitted calls read seventeen served repeats as seventeen runs.
-            artifact={"served_from_record": times},
+            artifact={"served_from_record": times, "serves": earlier.key},
         )
 
     def _same_question_asked(self, here: RunRecord, tool: str,
@@ -604,6 +602,17 @@ def _replacing(result: Any, content: Any) -> Any:
         result.content = json.dumps(content, default=str)
         return result
     return content
+
+
+def _told_here(request, call: Call) -> int:
+    """How many times the context asking has already been served `call` (PS-92).
+
+    **Counted in the asking context, not the run**, as a quote is (PS-90): the record is the run's, but a re-dispatched
+    worker is a fresh context, and a run-wide count took its tools away on its first repeat.
+    """
+    messages = (getattr(request, "state", None) or {}).get("messages") or []
+    return sum(1 for m in messages if isinstance(getattr(m, "artifact", None), dict)
+               and m.artifact.get("serves") == call.key)
 
 
 def _in_view(request, call: Call) -> bool:

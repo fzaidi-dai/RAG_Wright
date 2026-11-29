@@ -198,7 +198,7 @@ def test_AN_ANSWER_TO_A_QUESTION_CONTINUES_THE_QUESTION_IT_ANSWERS() -> None:
 # --- a stop on the budget carries what came back (PS-88) ------------------------------------------------------------
 
 
-def _stopped(tier: str, depth: int, *messages: Any) -> str:
+def _stopped(tier: str, depth: int, *messages: Any, answered_needs: tuple[str, ...] = ()) -> str:
     """The message a tier ends with when its share of this question's model calls is already spent."""
     from types import SimpleNamespace
 
@@ -206,8 +206,8 @@ def _stopped(tier: str, depth: int, *messages: Any) -> str:
 
     spent = WhatTheRunSpent()
     spent.of("run-1").of("other").model_calls = 10
-    request = SimpleNamespace(messages=list(messages), runtime=SimpleNamespace(
-        config={"configurable": {"thread_id": "run-1"}}))
+    request = SimpleNamespace(messages=list(messages), state={"answered_needs": list(answered_needs)},
+                              runtime=SimpleNamespace(config={"configurable": {"thread_id": "run-1"}}))
     _, stop = SpendTheRunBudget(spent, RunBudget(model_calls=10), tier=tier, depth=depth)._held(request)
     return stop.content
 
@@ -249,3 +249,71 @@ def test_THE_CHAT_MANAGER_HANDS_ON_ONLY_WHAT_CAME_BACK_FOR_THIS_QUESTION() -> No
                        AIMessage(content="P-3 and P-7."), HumanMessage(content="Fans?"), *_dispatched("F-2.", "t2"))
 
     assert "F-2." in content and "P-3 and P-7." not in content, content
+
+
+# --- a need the person answered is handed on answered (PS-92) ---------------------------------------------------------
+
+BLOCKED = '{"status":"blocked","need":"Which season?","swatches":[]}'
+DONE = '{"status":"done","need":"","swatches":["b-1"]}'
+
+
+def test_A_NEED_THE_PERSON_ANSWERED_IS_HANDED_ON_WITH_THE_ANSWER_NOT_AS_OUTSTANDING() -> None:
+    """**Measured live on Qwen**: an orchestrator stopped on the budget after the person answered its worker's need
+    handed up the old `blocked` report beside the new `done` one, and the chat-manager told the person the step was
+    still blocked on a season they had already given."""
+    from langchain_core.messages import HumanMessage
+
+    from rag_wright.harness.batch import ANSWERS
+
+    content = _stopped("orchestrator", 1, HumanMessage(content="Three steps."), *_dispatched(BLOCKED, "t1"),
+                       HumanMessage(content=f"<{ANSWERS}>\nWhich season?\n\nThey answered: SS26\n</{ANSWERS}>"),
+                       *_dispatched(DONE, "t2"), answered_needs=("t1",))
+
+    assert '"blocked"' not in content, content
+    assert "They answered: SS26" in content and '"b-1"' in content, content
+
+
+def test_AN_ANSWER_TO_THE_TIERS_OWN_QUESTION_IS_HANDED_ON_WITH_ITS_QUESTION() -> None:
+    """The person's reply alone ("SS26") says nothing to the tier reading it: what it answers goes with it."""
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    asked = AIMessage(content="", tool_calls=[{"name": "ask_the_user", "args": {"question": "Which season?"},
+                                               "id": "q1"}])
+    content = _stopped("orchestrator", 1, HumanMessage(content="Three steps."), asked,
+                       ToolMessage(content="SS26", tool_call_id="q1", name="ask_the_user"), *_dispatched(DONE, "t2"))
+
+    assert "Which season?" in content and "SS26" in content, content
+
+
+def test_A_STOPPED_ORCHESTRATOR_RESUMED_AFTER_A_NEED_HANDS_UP_THE_ANSWERED_STEP_AS_DONE() -> None:
+    """**End to end**: a worker blocks, the person answers, the step is re-run and done, and the orchestrator's budget
+    runs out before it writes its own report. What the chat-manager is handed is what the run found."""
+    from langchain_core.messages import ToolMessage
+
+    from rag_wright.harness import resume_run, worker_spec
+
+    surface = PrecedentSurface()
+
+    def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
+        return worker_spec("w", "Finds precedents.", "You find precedents.",
+                           surface.build(context, resources, only=["product.find_precedents"]), FabricFindings,
+                           ledger=ledger, definition=definition)
+
+    definition = dataclasses.replace(
+        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"}, workers=(worker,),
+        routing=None, repeatable=frozenset(), question_argument={}, budget=RunBudget(model_calls=8, reserve=1))
+    dispatch = lambda brief, ident: _call("task", {"description": brief, "subagent_type": "w"}, ident)  # noqa: E731
+    report = lambda status, ident, **kw: _call("FabricFindings", {"status": status, **kw}, ident)  # noqa: E731
+    # The orchestrator keeps dispatching after step B is done, as it did live, until its share is spent.
+    model, _ = recording(_delegate(), dispatch("Step B.", "t1"), report("blocked", "r1", need="Which season?"),
+                         dispatch("Step B in SS26.", "t2"), report("done", "r2", swatches=["b-1"]),
+                         dispatch("Step C.", "t3"), dispatch("Step D.", "t4"), AIMessage(content="B: b-1."))
+    agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model)
+    started = asyncio.run(start_run(agent, _a_context(), message="Steps B, C and D."))
+    assert started.waiting_on is not None and started.waiting_on.kind == "batched_needs"
+
+    run = asyncio.run(resume_run(agent, _a_context(), answer="SS26", run_id=started.run_id))
+
+    (handed,) = [str(m.content) for m in run.state["messages"] if isinstance(m, ToolMessage) and m.name == "task"]
+    assert "budget" in handed and '"b-1"' in handed and "They answered: SS26" in handed, handed
+    assert '"blocked"' not in handed, handed
