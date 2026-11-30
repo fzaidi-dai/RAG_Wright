@@ -354,13 +354,15 @@ Examples: !!! example "Retry on error"
 
 ```python async def awrap_model_call(self, request, handler): for attempt in range(3): try: return await handler(request) except Exception: if attempt == 2: raise ```
 
-### `Grading(on_evaluation: 'Callable[[dict[str, Any]], Any]', model: 'Any' = None) -> None`
+### `Grading(on_evaluation: 'Callable[[dict[str, Any]], Any]', model: 'Any' = None, threshold: 'float' = 0.8) -> None`
 
 A product's request that a run be graded against its definition's rules (PS-72). Opt-in, per run.
 
 Passed to `build_chat_agent` (or `build_orchestrator`), it records and grades every tier the definition has a rule for -- the chat-manager, the orchestrator and each worker -- and hands each verdict to `on_evaluation`, tagged with `tier` (`chat-manager`, `orchestrator`, or the worker's name) and `model`, the model id that tier ran on (a worker's own `model_id`, else the product's; PS-78). A tier with no rule of its own is not graded, so no grader call judges nothing. `model`, when given, is the grader's model; otherwise the grader uses the product's configured one (`definition.model_id_for`), whichever model the graded tier ran on.
 
-### `GradeThisTier(tier: 'Tier', recording: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, on_evaluation: 'Any' = None, consulted: 'list[dict[str, Any]] | None' = None, deadline: 'float' = 120.0, attempt: 'float' = 25.0, retry_on: 'tuple[type[BaseException], ...]' = (), model_id: 'str | None' = None, rules: 'tuple[Any, ...]' = ()) -> 'None'`
+**Graded by the decision model first** (PS-79): a rule with a detector is settled in code, and a judgement rule is asked of the decision model, one yes/no per part of its criterion (parts separated by `;`). The LLM grader judges a tier only when a part's answer is below `threshold`, or the decision model is unavailable. The verdict says which did, `graded_by`: `code`, `decision_model` or `llm`.
+
+### `GradeThisTier(tier: 'Tier', recording: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, on_evaluation: 'Any' = None, consulted: 'list[dict[str, Any]] | None' = None, deadline: 'float' = 120.0, attempt: 'float' = 25.0, retry_on: 'tuple[type[BaseException], ...]' = (), model_id: 'str | None' = None, rules: 'tuple[Any, ...]' = (), decider: 'Any' = None, threshold: 'float' = 0.8) -> 'None'`
 
 Grade one tier against ITS OWN rules, holding the rubric rather than storing it.
 

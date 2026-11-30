@@ -132,7 +132,7 @@ def _warn_once() -> None:
     global _warned
     if not _warned:
         _warned = True
-        logger.warning("decision_model_unavailable: routing as before", exc_info=True)
+        logger.warning("decision_model_unavailable: deciding as before", exc_info=True)
 
 
 def _read(answer: dict, question: dict) -> Any:

@@ -571,3 +571,25 @@ def test_A_BADLY_FORMATTED_VERDICT_IS_ASKED_AGAIN_AND_THE_SECOND_ANSWER_COUNTS(m
     assert verdicts[0]["result"] == "needs_revision", verdicts[0]
     assert verdicts[0]["criteria"][0]["name"] == "one-dispatch-per-worker"
     assert verdicts[0]["criteria"][0]["gap"] == "composition_worker ran twice"
+
+
+def test_A_SLOW_ATTEMPT_THAT_ESCAPES_IS_NOT_REPORTED_AS_THE_PASS_DEADLINE() -> None:
+    """**Measured live (PS-79)**: with nothing to retry it, a 25 s attempt clock's `ModelAttemptTooSlow`, a
+    `TimeoutError`, was reported as "passed its 120s deadline" at 25-27 s. The verdict names what actually fired."""
+
+    class Slow(GenericFakeChatModel):
+        def bind_tools(self, tools: Any, **kwargs: Any):
+            return self
+
+        async def _agenerate(self, messages: Any, stop: Any = None, run_manager: Any = None, **kwargs: Any):
+            await asyncio.sleep(30)
+
+    verdicts: list = []
+    grading = GradeThisTier("worker", {}, _settings(), rules=RULES, model=Slow(messages=iter([])),
+                            on_evaluation=verdicts.append, deadline=20.0, attempt=0.3)
+    agent = create_agent(scripted(AIMessage(content="done")), tools=[], system_prompt="s", middleware=[grading])
+
+    asyncio.run(agent.ainvoke({"messages": [{"role": "user", "content": "go"}]}))
+
+    (verdict,) = verdicts
+    assert "ModelAttemptTooSlow" in verdict["explanation"] and "20s deadline" not in verdict["explanation"], verdict

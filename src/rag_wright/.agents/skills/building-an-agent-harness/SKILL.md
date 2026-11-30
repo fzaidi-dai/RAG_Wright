@@ -573,7 +573,11 @@ its own decision reports an intention.
 `grading=Grading(on_evaluation=...)` to `build_chat_agent`: each tier with a rule of its own (`chat-manager`,
 `orchestrator`, `worker`) is recorded and graded when it finishes, and its verdict arrives tagged with the tier.
 What stays yours is the rules themselves, delivering each `instruction` into its tier's prompt, and a test that it is
-there (`instructions_for`). The rest of this section is why the grader is built the way it is.
+there (`instructions_for`). A rule with a detector is settled in code; a judgement rule is asked of the decision model,
+one yes/no per `;`-separated part of its criterion, with each sentence of the answer asked whether it breaks it, and
+the LLM grader judges a tier only below `Grading(threshold=)` or without the decision model (PS-79: the LLM grader had
+only ever copied the detectors' answers, and a judgement rule is a yes/no). The rest of this section is why the
+grader is built the way it is.
 
 **Grading checks how a run behaved, not whether its answer was the right kind.** A rule holds or breaks the same way
 for every question. Whether a question should have been answered, refused or declined differs per question, so it

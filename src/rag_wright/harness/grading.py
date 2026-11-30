@@ -49,7 +49,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
-from rag_wright.harness.rules import Tier, broken, rubric_for, rules_for
+from rag_wright.harness.rules import Rule, Tier, broken, rubric_for, rules_for
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +174,16 @@ class Verdict(BaseModel):
     #: rule, an empty `criteria`, and therefore no per-rule score at all. The grader said it and the
     #: number did not.
     criteria: list[CriterionVerdict] = Field(description="One entry per rubric criterion, always")
+
+
+#: The probability at or above which the decision model's yes or no settles a judgement rule (PS-79); below it the
+#: tier is graded by the LLM grader. Measured on the 2026-11-22 probe: planted passes at 0.95-0.98, fails at 0.02-0.04.
+DECIDED_AT = 0.8
+
+#: How many sentences of a tier's answer are each asked whether they break a rule, so a fail can name its sentence.
+ANSWER_SENTENCES = 20
+
+_A_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 #: What the grader CANNOT return, but we can. A grader that raised, or overran its deadline, produces
@@ -375,7 +385,11 @@ class GradeThisTier(AgentMiddleware):
                  model_id: str | None = None,
                  #: The PRODUCT's rule registry. A module-level `RULES` naming one product's workers would hand
                  #: a greenfield grader that product's rubric. Empty grades nothing.
-                 rules: tuple[Any, ...] = ()) -> None:
+                 rules: tuple[Any, ...] = (),
+                 #: The decision model, asked a judgement rule's yes/no before the LLM grader is (PS-79). None: the
+                 #: LLM grader judges every rule, as an eval grading its arms does.
+                 decider: Any = None,
+                 threshold: float = DECIDED_AT) -> None:
         super().__init__()
         self._tier = tier
         self._rubric = rubric_for(tier, rules)
@@ -389,6 +403,8 @@ class GradeThisTier(AgentMiddleware):
         self._retry_on = retry_on
         self._model_id = model_id
         self._rules = rules
+        self._decider = decider
+        self._threshold = threshold
         self._grader: Any = None
 
     @property
@@ -496,7 +512,44 @@ class GradeThisTier(AgentMiddleware):
                     return joined
         return ""
 
-    async def _graded(self, messages: list[Any]) -> dict[str, Any]:
+    async def _graded(self, messages: list[Any], run: str) -> dict[str, Any]:
+        """The verdict: by the rules' detectors and the decision model when they settle every rule, else by the
+        LLM grader."""
+        if self._decider is not None:
+            decided = await self._decided(messages, run)
+            if decided is not None:
+                return decided
+        return {**await self._graded_by_the_llm(messages), "graded_by": "llm"}
+
+    async def _decided(self, messages: list[Any], run: str) -> dict[str, Any] | None:
+        """The verdict with no LLM grader (PS-79), or None when the decision model cannot settle a judgement rule.
+
+        **A rule with a detector is settled in code**: the LLM grader only ever copied the detector's answer. **A
+        judgement rule is a yes/no per part of its criterion** (split on `;`), and each sentence of the
+        answer is asked whether it breaks the rule, in the same call, so a fail names its sentence. A part the
+        decision model is unsure of, below the product's threshold, or the decision model unavailable, sends the whole
+        tier to the LLM grader.
+        """
+        rules = rules_for(self._tier, self._rules)
+        found = broken(self._recording, tier=self._tier, rules=self._rules)
+        judged = [rule for rule in rules if not rule.structural]
+        parts, sentences, questions = _questions(judged, _sentences_of(messages))
+        held: dict[str, float] = {}
+        if questions:
+            held = await self._decider.yes_no(run, what_the_run_looked_like(messages), questions)
+            if held is None or any(max(held[q], 1 - held[q]) < self._threshold
+                                   for asked in parts.values() for q, _ in asked):
+                return None
+        criteria = []
+        for rule in rules:
+            gap = found.get(rule.id, "") if rule.structural else _judged_gap(parts[rule.id], sentences[rule.id], held)
+            criteria.append({"name": rule.id, "passed": not gap, "gap": gap})
+        failed = [c["name"] for c in criteria if not c["passed"]]
+        return {"result": "needs_revision" if failed else "satisfied",
+                "explanation": f"Broke {', '.join(failed)}." if failed else "Every rule held.",
+                "criteria": criteria, "graded_by": "decision_model" if judged else "code"}
+
+    async def _graded_by_the_llm(self, messages: list[Any]) -> dict[str, Any]:
         """One grading pass, with ONE second chance if the format came back wrong.
 
         **The complaint goes back to the model**, naming the defect rather than refusing. A
@@ -526,10 +579,13 @@ class GradeThisTier(AgentMiddleware):
         """Grade this tier's run. Returns no state update, ever -- see the class."""
         try:
             async with asyncio.timeout(self._deadline):
-                self._report(await self._graded(state.get("messages") or []))
-        except TimeoutError:
-            self._failed(f"grading the {self._tier} tier passed its {self._deadline:.0f}s deadline and "
-                         "was abandoned; the run was left untouched")
+                self._report(await self._graded(state.get("messages") or [], _run_of(runtime)))
+        except TimeoutError as exc:
+            # only this pass's clock raises a bare `TimeoutError`; a model call's clock (`ModelTooSlow`) is reported as
+            # what it is, or a 25 s attempt reads as the 120 s pass deadline (measured live, PS-79)
+            self._failed(f"grading the {self._tier} tier passed its {self._deadline:.0f}s deadline and was abandoned; "
+                         "the run was left untouched" if type(exc) is TimeoutError
+                         else f"the {self._tier} grader raised {type(exc).__name__}: {exc}")
         except Exception as exc:
             logger.warning("grader_failed", exc_info=True)
             self._failed(f"the {self._tier} grader raised {type(exc).__name__}: {exc}")
@@ -545,6 +601,54 @@ class GradeThisTier(AgentMiddleware):
         return
 
 
+def _run_of(runtime: Any) -> str:
+    """The run a tier's `after_agent` belongs to, which the decision model's answers are kept per."""
+    return str(getattr(getattr(runtime, "execution_info", None), "thread_id", None) or "")
+
+
+def _sentences_of(messages: list[Any]) -> list[str]:
+    """The sentences of the tier's answer, its last reply with text, capped at `ANSWER_SENTENCES`."""
+    answer = next((_text_of(m) for m in reversed(messages) if isinstance(m, AIMessage) and _text_of(m).strip()), "")
+    return [s for s in (part.strip() for part in _A_SENTENCE_END.split(answer)) if s][:ANSWER_SENTENCES]
+
+
+def _questions(judged: list[Rule], sentences: list[str]) -> tuple[dict, dict, dict]:
+    """Each judgement rule's questions: one per part of its criterion, and one per sentence of the answer.
+
+    Returns `(parts, sentences, questions)`: per rule id, its `(question id, part)` and `(question id, sentence)`
+    pairs, and every question as the decider asks it. A yes to a part means the run kept to it, or it did not apply;
+    a yes to a sentence means that sentence breaks the rule.
+    """
+    parts: dict[str, list] = {}
+    said: dict[str, list] = {}
+    questions: dict[str, tuple[str, ...]] = {}
+    for rule in judged:
+        parts[rule.id], said[rule.id] = [], []
+        for part in (p.strip() for p in rule.criterion.split(";")):
+            if part:
+                qid = f"q{len(questions)}"
+                parts[rule.id].append((qid, part))
+                questions[qid] = (f"Did this run keep to this rule? {part}",
+                                  "it kept to it, or the rule does not apply to this run", "the run broke it")
+        for sentence in sentences:
+            qid = f"q{len(questions)}"
+            said[rule.id].append((qid, sentence))
+            questions[qid] = (f"Does this sentence of the answer break the rule? Rule: {rule.criterion} "
+                              f"Sentence: {sentence}",
+                              "this sentence breaks the rule", "it keeps to the rule, or has nothing to do with it")
+    return parts, said, questions
+
+
+def _judged_gap(parts: list, sentences: list, held: dict[str, float]) -> str:
+    """What a judgement rule's verdict says was missing: the parts the run broke and the sentences that broke them,
+    or nothing when it held."""
+    broke = [part for qid, part in parts if held[qid] < 0.5]
+    if not broke:
+        return ""
+    named = [sentence for qid, sentence in sentences if held[qid] >= 0.5]
+    return f"Judged not to hold: {'; '.join(broke)}." + "".join(f' The sentence: "{s}"' for s in named)
+
+
 @dataclass(frozen=True)
 class Grading:
     """A product's request that a run be graded against its definition's rules (PS-72). Opt-in, per run.
@@ -555,10 +659,16 @@ class Grading:
     own `model_id`, else the product's; PS-78). A tier with no rule of its own is not graded, so no grader call judges
     nothing. `model`, when given, is the grader's model; otherwise the grader uses the product's configured one
     (`definition.model_id_for`), whichever model the graded tier ran on.
+
+    **Graded by the decision model first** (PS-79): a rule with a detector is settled in code, and a judgement rule is
+    asked of the decision model, one yes/no per part of its criterion (parts separated by `;`). The LLM grader judges a
+    tier only when a part's answer is below `threshold`, or the decision model is unavailable. The verdict says which
+    did, `graded_by`: `code`, `decision_model` or `llm`.
     """
 
     on_evaluation: Callable[[dict[str, Any]], Any]
     model: Any = None
+    threshold: float = DECIDED_AT
 
 
 def graded(tier: Tier, label: str, definition: Any, settings: Any, grading: Grading | None, *,
@@ -571,6 +681,7 @@ def graded(tier: Tier, label: str, definition: Any, settings: Any, grading: Grad
     """
     if grading is None or not rules_for(tier, definition.rules):
         return []
+    from rag_wright.harness.decider import Decider
     from rag_wright.harness.recording import RecordTheContext
 
     recording: dict[str, Any] = {}
@@ -581,7 +692,7 @@ def graded(tier: Tier, label: str, definition: Any, settings: Any, grading: Grad
                           on_evaluation=lambda verdict: grading.on_evaluation({**verdict, "tier": label,
                                                                                "model": ran_on}),
                           retry_on=definition.retry_on, model_id=products,
-                          rules=definition.rules)]
+                          rules=definition.rules, decider=Decider(), threshold=grading.threshold)]
 
 
 def grading_middleware(

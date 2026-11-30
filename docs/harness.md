@@ -316,12 +316,18 @@ The order matters:
 can be counted), and pass `grading=Grading(on_evaluation=...)` to `build_chat_agent`. Every tier with a rule of its
 own -- the chat-manager, the orchestrator, each worker -- is then recorded and graded when it finishes, and each
 verdict reaches `on_evaluation` carrying its `tier` (`chat-manager`, `orchestrator`, or the worker's name). A tier
-with no rule is not graded, and without `grading` nothing is built. Each graded tier costs a grader call (two when
-it reads its evidence first) every time it finishes, a worker each time it is dispatched, so grade evals and
-sampled runs rather than every served one. `applies_to` names `chat-manager`,
+with no rule is not graded, and without `grading` nothing is built. **A rule with a `detect` is settled in code**,
+with no model call. **A judgement rule is asked of the decision model** (PS-79), one yes/no per part of its
+`criterion` (separate several parts with `;`), and each sentence of the tier's answer is asked whether
+it breaks the rule in the same call, so a fail names its sentence. The LLM grader judges a tier only when a part's
+answer is below `Grading(threshold=...)` (0.8 by default) or the decision model is unavailable; each verdict says which
+did, `graded_by`: `code`, `decision_model` or `llm`. So a tier whose rules all have detectors costs nothing to grade,
+one with judgement rules a decision-model call, and only an unsure one a grader call (two when it reads its evidence
+first). Grade evals and sampled runs rather than every served one. `applies_to` names `chat-manager`,
 `orchestrator` or `worker` (and `coded`, for an eval that grades a coded arm it drives itself). Grading observes and never changes the run: a
-grader that fails or overruns reports `GRADER_ERROR` and the run is untouched. `Grading(model=...)` sets the grader's
-model; otherwise it is your `model_id_for`.
+grader that fails or overruns reports `GRADER_ERROR` and the run is untouched. `Grading(model=...)` sets the LLM
+grader's model; otherwise it is your `model_id_for`. `grading_middleware`, for an eval grading its own arms, keeps the
+LLM grader on every rule.
 
 **A rule's instruction is yours to deliver.** Put it in the prompt of the tier it applies to (`carried_by` records
 where), and test that it is there: `instructions_for(tier, rules)` lists what each tier must be told, and

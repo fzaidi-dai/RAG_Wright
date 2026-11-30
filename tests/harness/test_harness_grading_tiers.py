@@ -114,7 +114,8 @@ def test_A_CHAT_MANAGER_ONLY_PRODUCT_IS_GRADED_AGAINST_ITS_OWN_RULE() -> None:
     assert verdict["result"] == "needs_revision"
     assert verdict["criteria"] == [{"name": "answers-from-a-tool", "passed": False,
                                     "gap": "answered without calling any tool"}]
-    assert "The answer came from a tool call." in asked[0], "the chat-manager's rubric did not reach the grader"
+    # PS-79: a rule with a detector is settled in code, from this tier's recording, so the LLM grader is not asked
+    assert asked == [] and verdict["graded_by"] == "code"
 
 
 def test_THE_SAME_RULE_HOLDS_WHEN_THE_RUN_KEEPS_IT() -> None:
