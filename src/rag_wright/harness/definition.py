@@ -18,6 +18,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
+#: The default threshold for holding a result by reference (PS-96): a product tool's result, or a worker report's field,
+#: longer than this as JSON is held, and the model shown a reference with a summary. About a thousand tokens: a page
+#: of a table is held, a count or a short answer is not.
+HOLD_OVER = 4000
+
 
 @runtime_checkable
 class ToolSurface(Protocol):
@@ -222,3 +227,10 @@ class AgentDefinition:
     routing: RoutingThresholds | None = RoutingThresholds()
     #: What one question may spend across every tier, each tier keeping a reserve for the tiers above it (PS-80, PS-88).
     budget: RunBudget = RunBudget()
+    #: Results longer than this, as JSON characters, are held by reference (PS-96): a product tool's result where the
+    #: tool runs, and a worker report's field on the orchestrator. The model is shown a reference and the result's own
+    #: summary (`result`/`detail`/`answer`/`note`) or its shape; the data stays in the LangGraph store, so a durable run
+    #: needs `store=`. `None` turns holding off: every result is shown in full.
+    hold_over: int | None = HOLD_OVER
+    #: Tools whose results are always shown in full, for a worker that must reason over the whole of one.
+    shown_in_full: frozenset[str] = frozenset()

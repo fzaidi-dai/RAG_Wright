@@ -79,6 +79,10 @@ WORTH_MENTIONING = 0.6
 #: TexWright: one call served seventeen times, the model asking again after every one until the run's call limit.
 TOLD = 2
 
+#: The fields a result states its own summary in, first non-empty wins: what a served repeat quotes, and what a result
+#: held by reference is described by (PS-96). The product's words about its own data say more than its shape.
+SUMMARY_FIELDS = ("result", "detail", "answer", "note")
+
 
 @dataclass
 class Call:
@@ -105,7 +109,7 @@ class Call:
         """
         whole, what = str(self.result), "what it returned"
         if isinstance(self.result, dict):
-            for field_name in ("result", "detail", "answer", "note"):
+            for field_name in SUMMARY_FIELDS:
                 said = self.result.get(field_name)
                 if isinstance(said, str) and said.strip():
                     whole, what = said, "its own summary of what it returned"

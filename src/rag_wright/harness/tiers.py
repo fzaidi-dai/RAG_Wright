@@ -194,6 +194,7 @@ def build_orchestrator(
     from rag_wright.harness.dispatch import dispatch_bound
     from rag_wright.harness.errors import error_middleware
     from rag_wright.harness.grading import graded
+    from rag_wright.harness.handover import by_reference, store_for_holding
     from rag_wright.harness.routing import RouteTheBrief
     from rag_wright.harness.seen import WhatTheRunCalled
     from rag_wright.harness.skills import orchestrator_skill
@@ -255,6 +256,8 @@ def build_orchestrator(
             # middleware, so workers stay without a todo list -- which is what `WITHHELD_FROM_WORKERS`
             # was asking for by hand when the framework still forced one on them.
             TodoListMiddleware(),
+            # Each worker's report held, its large fields shown as references (PS-96); outer of the run record.
+            *by_reference(definition, reports=True),
             *remembering(definition, calls, "orchestrator"), *_recording(decisions, definition), BatchTheQuestions(), *error_middleware(retry_on=definition.retry_on,
                              message_for=definition.message_for),
             # Outer of the router, so a brief it dispatches in code, with no model call, is still recorded.
@@ -274,7 +277,8 @@ def build_orchestrator(
         # conversation tier would put planning on the path of an unambiguous listing.
         subagents=workers,
         checkpointer=checkpointer,
-        store=store,
+        # Run nested, it holds on the chat-manager's store; driven directly, on this one.
+        store=store_for_holding(definition, store, checkpointer),
         name="orchestrator",
     )
 

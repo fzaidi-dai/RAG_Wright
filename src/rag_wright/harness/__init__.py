@@ -25,6 +25,7 @@ from rag_wright.harness.errors import ModelAttemptTooSlow, ModelTooSlow, ModelTu
 from rag_wright.harness.events import RunEvent, translate, what_was_finished
 from rag_wright.harness.faults import Fault, InjectFaults
 from rag_wright.harness.grading import GRADER_ERROR, GradeThisTier, Grading, Verdict, grading_middleware, rule_tools
+from rag_wright.harness.handover import aforget_held, forget_held
 from rag_wright.harness.memory import MemoryWithoutTenancy, scope_namespace_of, shared_namespace_of
 from rag_wright.harness.models import agent_chat_model
 from rag_wright.harness.preflight import (
@@ -97,6 +98,8 @@ __all__ = [
     "WhatTheRunSpent", "RunSpend", "TierSpend",
     # what a run called, tier by tier, kept across a resume (PS-91)
     "WhatTheRunCalled",
+    # results held by reference in the store, removed with a thread (PS-96)
+    "forget_held", "aforget_held",
     "ORCHESTRATING_PATH",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",

@@ -107,7 +107,7 @@ def _dispatches(recording: dict[str, Any]) -> list[str]:
 
 def _calls(recording: dict[str, Any]) -> list[dict[str, Any]]:
     return [
-        {"turn": turn["n"], "tool": call["name"], "args": call.get("args") or {}}
+        {"turn": turn["n"], "tool": call["name"], "args": call.get("args") or {}, "received": call.get("received")}
         for turn in (recording.get("turns") or [])
         for message in (turn.get("said") or [])
         for call in (message.get("tool_calls") or [])
@@ -173,18 +173,28 @@ def guessed_identifiers(arguments: dict[str, str]) -> Callable[[dict[str, Any]],
     system prompt. **Named, not inferred** (PS-48d): this detector once named one product's tool and argument, so
     for every other product it could never fire. Inferring every `*_id` argument instead would misfire, because a
     recording clips long tool results and an id a tool returned would look unsupplied.
+
+    **An id passed by reference was supplied, by code** (PS-96): a reference names a result the run holds, and the
+    recording carries what it resolved to, so an argument that resolved is not reported, however the reference was
+    narrowed from the one in the brief.
     """
 
     def guessed_an_identifier(recording: dict[str, Any]) -> str | None:
         supplied = " ".join(_dispatches(recording)) + " " + str(recording.get("system_prompt", ""))
         invented = [(c["tool"], c["args"].get(arguments[c["tool"]])) for c in _calls(recording)
                     if c["tool"] in arguments
+                    and not _by_reference(c, arguments[c["tool"]])
                     and str(c["args"].get(arguments[c["tool"]], "")) not in supplied]
         if not invented:
             return None
         return f"{len(invented)} id(s) were used that nobody supplied: {invented[:3]}"
 
     return guessed_an_identifier
+
+
+def _by_reference(call: dict[str, Any], argument: str) -> bool:
+    """Whether `argument` of a recorded call was written as a reference and resolved to a held value (PS-96)."""
+    return "@h" in str(call["args"].get(argument, "")) and argument in (call.get("received") or {})
 
 
 def _report_of(recording: dict[str, Any]) -> dict[str, Any]:

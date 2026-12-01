@@ -1,6 +1,6 @@
 # PS-96: large results passed by reference (design)
 
-Status: design, revised 2026-12-02 after TexWright's review
+Status: built, unreleased; design revised 2026-12-02 after TexWright's review
 (`TexWright/docs/engine-requests/2026-12-01-ps-96-review-results-by-reference.md`) and approved by the user. Nothing
 here is released.
 
@@ -43,7 +43,8 @@ Large data stays where it was produced. Models pass around a short reference to 
    words about its own data say more than a shape, and a product keeps one summary, not two.
 
 3. **Workers return their report objects as they do now.** A report field can carry a reference instead of the data
-   (`"lots": "@h3f9a2c41d0"`). If a report field is still large (the worker wrote the data out itself), the harness
+   (`"lots": "@h3f9a2c41d0.lots"`): the report is read with the value the reference names, and validated against the
+   worker's report schema with it, so a field typed as a list takes a reference. If a report field is still large (the worker wrote the data out itself), the harness
    holds that field too and shows the orchestrator a reference to it. `status`, `need` and other small fields are
    shown as they are, so everything that reads a report today still reads it.
 
@@ -98,8 +99,9 @@ Large data stays where it was produced. Models pass around a short reference to 
 
 ### Where the data is stored
 
-**Each held result is its own item in the LangGraph store** (`BaseStore`), under the run's thread, written once.
-**The run's state keeps only a small index**: each reference and its summary.
+**Each held result is its own item in the LangGraph store** (`BaseStore`), under `("rag_wright", "held", <thread
+id>)`, written once, holding the value and its summary. Nothing is added to the run's state: the signpost lists what
+is held from the store.
 
 - **Why not one key in the run state.** LangGraph saves a state key in full at every version it changes. A key that
   accumulates held results would rewrite every earlier result each time a new one is held, as `messages` does today.
@@ -107,8 +109,9 @@ Large data stays where it was produced. Models pass around a short reference to 
   1,687 checkpoints. LangGraph cannot add a state key per result at run time, so a per-result entry means the store.
 - Workers reach the same store: a tool sees it as `ToolRuntime.store`, and a nested graph uses its parent's store.
 - **A product passes a durable store** (for example `PostgresStore`) to `build_chat_agent`, as it already may for
-  memory. With holding on and no store passed, the harness refuses to build and names the two choices: pass a store,
-  or turn holding off. It does not fall back silently to an in-memory store that a resumed run would not find.
+  memory. With holding on, a durable checkpointer and no store, the harness refuses to build and names the two
+  choices: pass a store, or turn holding off. It does not fall back silently to an in-memory store that a resumed run
+  would not find. A run on the in-memory checkpointer, which a restart loses anyway, holds in an in-memory store.
 - A follow-up message in the same thread can use a reference from an earlier turn, because the item outlives the
   turn.
 - **Held results are not removed with the thread**, since the store is not the checkpointer. The harness ships one
@@ -148,10 +151,8 @@ Two repeats TexWright paid for are not caused by references: a call differing on
 of identifiers in a different order. Whether those are the same question is a question for repeat suppression as a
 whole, and is carded on its own.
 
-## What has been built so far
+## What has been built
 
-Unreleased and uncommitted, from before this revision: holding a worker's report on the orchestrator, reference
-selection, resolution in tool arguments, `read_result` and the signpost, with tests. The revision changes where results
-are held (the store), how ids are made, the order of resolution and suppression, and adds holding tool results where
-they run, the summary from the result, the threshold settings, the recording's second half, the detector, and the
-final-answer substitution.
+All of the above, unreleased: `harness/handover.py` (`PassByReference` on every tier, `read_result`, `forget_held`),
+`AgentDefinition.hold_over` and `shown_in_full`, the recording's `received`, and `guessed_identifiers` reading it.
+ADR-0148; `docs/harness.md` section 11.

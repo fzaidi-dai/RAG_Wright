@@ -209,8 +209,12 @@ def worker_middleware(ledger: Any = None, name: str = "", *,
                       retry_on: tuple[type[BaseException], ...] = (),
                       message_for: Any = None,
                       model_calls: int | None = None,
-                      tool_calls: int | None = None) -> list:
+                      tool_calls: int | None = None,
+                      holding: list | None = None) -> list:
     """What every worker carries.
+
+    `holding` is the worker's `handover.PassByReference` (PS-96), outer of its run record so a repeat is recognised by
+    the values a tool receives; `worker_spec(definition=)` makes it from the product's `hold_over`.
 
     **The audit that produced this list, and the defect it closes.** Workers were never bare -- every deep
     agent carries `FRAMEWORK_DEFAULTS`, summarization included. What they lacked was OURS:
@@ -250,7 +254,7 @@ def worker_middleware(ledger: Any = None, name: str = "", *,
                                     dispatched_by=DISPATCHER_OF_A_WORKER)]
                  if ledger is not None and name else [])
     return [withhold(*WITHHELD_FROM_WORKERS),
-            OneAnswerPerTurn(), TheModelWasTold(), *recording,
+            OneAnswerPerTurn(), TheModelWasTold(), *recording, *(holding or []),
             RememberWhatWasCalled(seen, encoder=question_encoder(),
                                   carry_forward=carry_forward),
             TheSubjectIsNotAFilesystem(seen, signposts=signposts, then=STOP_LOOKING),
@@ -308,11 +312,15 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
         note = definition.prompts.worker_filesystem_note
         if note and note not in prompt:
             prompt = f"{prompt}\n\n{note}"
+    from rag_wright.harness.handover import by_reference
+
+    # **A large result of its own tools held where they run** (PS-96), at the product's threshold.
+    holding = by_reference(definition, product=frozenset(t.name for t in tools)) if definition is not None else []
     spec = _spec(name, description, prompt, tools, report, ledger, retry_on=retry_on,
                  message_for=message_for, signposts=signposts, repeatable=repeatable,
                  question_argument=question_argument, framings=framings,
                  carry_forward=carry_forward, read_framing=read_framing,
-                 model_calls=model_calls, tool_calls=tool_calls)
+                 model_calls=model_calls, tool_calls=tool_calls, holding=holding)
     return {**spec, "model_id": model_id} if model_id else spec
 
 
@@ -320,7 +328,8 @@ def _spec(name: str, description: str, prompt: str, tools: list, report: type, l
           retry_on: tuple[type[BaseException], ...], message_for: Any, signposts: Any,
           repeatable: frozenset[str], question_argument: dict[str, str] | None,
           framings: tuple[str, ...], carry_forward: Any, read_framing: Any,
-          model_calls: int | None = None, tool_calls: int | None = None) -> dict[str, Any]:
+          model_calls: int | None = None, tool_calls: int | None = None,
+          holding: list | None = None) -> dict[str, Any]:
     """The spec itself, once every policy value is settled.
 
     **No `ask_the_user` in any worker's tools**, and that absence is the mechanism: a prompt
@@ -334,7 +343,8 @@ def _spec(name: str, description: str, prompt: str, tools: list, report: type, l
                                             question_argument=question_argument, framings=framings,
                                             carry_forward=carry_forward,
                                             read_framing=read_framing,
-                                            model_calls=model_calls, tool_calls=tool_calls)}
+                                            model_calls=model_calls, tool_calls=tool_calls,
+                                            holding=holding)}
 
 
 

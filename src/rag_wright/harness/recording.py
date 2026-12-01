@@ -26,7 +26,8 @@ The shape, as the detectors read it::
      "turns": [{"n": int, "context_chars": int, "new": [message], "messages": [message],
                 "tools_offered": [str] | None, "said": [message], "tokens": {"input": int, "output": int}}]}
 
-where a message is `{"role", "text", "tool_calls"?: [{"name", "args"}], "name"?, "clipped_from"?}`.
+where a message is `{"role", "text", "tool_calls"?: [{"name", "args", "received"?}], "name"?, "clipped_from"?}`, and
+`received` is a call's arguments as the tool receives them, when they name a result held by reference (PS-96).
 """
 
 from __future__ import annotations
@@ -40,6 +41,32 @@ from rag_wright.harness.models import _as_recorded
 #: Longest message text kept verbatim. A whole document in a tool result would make the record unreadable without
 #: telling a reader anything the first few thousand characters do not.
 KEEP_CHARS = 6000
+
+
+def _store_of(request: Any) -> tuple[Any, Any]:
+    """The store held results are kept in, and the config naming the run's thread, read in the graph's own context."""
+    from langgraph.config import get_config
+
+    store = getattr(getattr(request, "runtime", None), "store", None)
+    try:
+        return store, get_config()
+    except RuntimeError:
+        return store, None
+
+
+def _with_what_was_received(said: list[dict[str, Any]], store: Any, config: Any) -> None:
+    """Each tool call that names a held result, given its arguments as the tool receives them (PS-96).
+
+    **Both halves are kept**: `args` is what the model wrote, which a grader reads as the model's own work; `received`
+    is what the tool got, which a detector that checks values needs.
+    """
+    from rag_wright.harness.handover import received
+
+    for message in said:
+        for call in message.get("tool_calls") or []:
+            values = received(call.get("args") or {}, store, config)
+            if values is not None:
+                call["received"] = values
 
 
 def _message(message: Any) -> dict[str, Any]:
@@ -74,16 +101,18 @@ class RecordTheContext(AgentMiddleware):
     def wrap_model_call(self, request, handler):
         turn = self._capture(request)
         response = handler(request)
-        self._reply(turn, response)
+        self._reply(turn, response, _store_of(request))
         return response
 
     async def awrap_model_call(self, request, handler):
+        import asyncio
+
         turn = self._capture(request)
         response = await handler(request)
-        self._reply(turn, response)
+        await asyncio.to_thread(self._reply, turn, response, _store_of(request))
         return response
 
-    def _reply(self, turn: dict[str, Any], response: Any) -> None:
+    def _reply(self, turn: dict[str, Any], response: Any, store: tuple[Any, Any] = (None, None)) -> None:
         """What the model said in answer to this turn, recorded ON this turn.
 
         **Reading the calls out of the NEXT turn's history is off by one**: a call made on turn 1 first appears in
@@ -93,6 +122,7 @@ class RecordTheContext(AgentMiddleware):
         """
         replies = getattr(response, "result", None) or []
         turn["said"] = [_message(m) for m in replies]
+        _with_what_was_received(turn["said"], *store)
         used = [getattr(m, "usage_metadata", None) for m in replies]
         turn["tokens"] = {
             "input": sum((u or {}).get("input_tokens", 0) for u in used),

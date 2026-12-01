@@ -7,7 +7,7 @@ substrate goes quiet rather than failing. It was drafted by RuleWright, the firs
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails
 if they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables. Today:
 <!-- generated:counts -->
-84 public names; `AgentDefinition` has 17 fields (15 required; optional: `routing`, `budget`); `AgentPrompts` has 11 fields, every one required.
+86 public names; `AgentDefinition` has 19 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 **What it is not**, so the documents do not overlap:
@@ -79,6 +79,8 @@ workers. A derived value crossing the boundary would become a convention the nex
 | `read_framing` | `Any` | `(tool_name, parsed_result) -> {chose, confidence, inputs} \| None`: how this product reads its own framing tool's reply. |
 | `routing` | `RoutingThresholds \| None` | When the decision model's routing answers are taken (ADR-0146). Optional: the measured defaults. `None` turns routing off: no tier asks the decision model, and nothing is sent to its provider (HD-10). |
 | `budget` | `RunBudget` | What one question may spend across every tier, each tier keeping a reserve for the tiers above it (PS-80, PS-88). |
+| `hold_over` | `int \| None` | Results longer than this, as JSON characters, are held by reference (PS-96): a product tool's result where the tool runs, and a worker report's field on the orchestrator. The model is shown a reference and the result's own summary (`result`/`detail`/`answer`/`note`) or its shape; the data stays in the LangGraph store, so a durable run needs `store=`. `None` turns holding off: every result is shown in full. |
+| `shown_in_full` | `frozenset[str]` | Tools whose results are always shown in full, for a worker that must reason over the whole of one. |
 <!-- /generated -->
 
 ---
@@ -530,3 +532,48 @@ resumed = await resume_run(build_chat_agent(context, resources, settings, defini
 
 Like the ledger and the tally, it lives in the process that holds it: a resume in another process starts with none.
 
+
+## 11. Large results, passed by reference
+
+**Nothing passed one worker's result to the next except the models** (PS-96, ADR-0148). A tool's result landed whole
+in the worker's context, the worker wrote it out again in its report, the report stayed in the orchestrator's context
+for every later call, and the orchestrator wrote what the next worker needed into a brief, which that worker wrote out
+again as a tool's arguments. Measured on TexWright, 63% of one run's input was four dossiers carried across later
+turns. And every value was copied by a model, which can change what it copies.
+
+**So a large result stays where it was produced, and models pass a reference to it.** A product tool's result longer
+than `AgentDefinition.hold_over` (4,000 characters as JSON by default) is held where the tool runs, on every tier, and
+the model is shown `{"$ref": "@h3f9a2c41d0", "holds": ...}`. `holds` is the result's own summary when it states one
+(`result`, `detail`, `answer` or `note`, the fields a served repeat quotes), else its shape, so fill one: it is the
+model's only view of a held result. A worker's report is held on the orchestrator with each large field shown as a
+reference, and its small fields, `status` and `need` among them, as they are.
+
+A reference names a result or a part of it: `@h3f9a2c41d0.lots` a field, `.lots[2]` one item, `.lots[].lot_id` that
+field of every item. **Passed as a tool's argument it is the value, exactly, before your tool runs**, so what your tool
+records is the real values. Written into a worker's report it is the value, and the report is validated against your
+`WorkerReport` subclass with it, so a field typed as a list takes a reference. Left in the chat-manager's answer it is
+replaced with the value as plain lines. `read_result`, offered on every tier, shows a model the part it names; a
+reference that names nothing is answered with what is held, and no tool runs. Each model shown a reference is told how
+they work, and that a reference counts as given, so a rule like "use only identifiers you were given" holds.
+
+Repeat suppression compares what a tool receives, so two references to the same values are one question. The
+recording keeps a call's arguments as the model wrote them and, as `received`, as the tool got them;
+`guessed_identifiers` counts an id passed by reference as supplied.
+
+**Where it is held: the LangGraph store, one item per result, under the run's thread.** A durable run needs a durable
+store, so pass one beside a durable checkpointer, or the build refuses; a run on the in-memory checkpointer holds in
+memory. Held results outlive the turn, so a follow-up in the thread can name one, and they are not removed with the
+thread: remove them where you remove a thread. They are your data at rest in your store.
+
+```python
+from langgraph.store.memory import InMemoryStore
+
+from rag_wright.harness import build_chat_agent, forget_held
+
+store = InMemoryStore()  # a durable product passes its PostgresStore
+agent = build_chat_agent(context, resources, settings, definition=definition, checkpointer=saver, store=store)
+forget_held(store, thread_id)  # when the thread is removed; `aforget_held` on an async store
+```
+
+A tool whose result a worker must reason over whole goes in `AgentDefinition.shown_in_full`; a smaller projection at the
+source is usually the better answer. `hold_over=None` turns holding off, and every result is shown in full.

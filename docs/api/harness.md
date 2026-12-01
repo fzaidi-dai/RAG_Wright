@@ -4,7 +4,7 @@
 
 ## Types
 
-### `AgentDefinition(surface: 'ToolSurface', planning: 'dict[str, str]', workers: 'tuple[Any, ...]', context_schema: 'Any', retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_id_for: 'Any', prompts: 'AgentPrompts', repeatable: 'frozenset[str]', question_argument: 'dict[str, str]', framings: 'tuple[str, ...]', carry_forward: 'Any', rules: 'tuple[Any, ...]', decision_points: 'tuple[Any, ...]', read_framing: 'Any', routing: 'RoutingThresholds | None' = RoutingThresholds(d1=0.7, d2=0.5, b1=0.6), budget: 'RunBudget' = RunBudget(model_calls=60, tool_calls=100, reserve=2, dispatches=6)) -> None`
+### `AgentDefinition(surface: 'ToolSurface', planning: 'dict[str, str]', workers: 'tuple[Any, ...]', context_schema: 'Any', retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_id_for: 'Any', prompts: 'AgentPrompts', repeatable: 'frozenset[str]', question_argument: 'dict[str, str]', framings: 'tuple[str, ...]', carry_forward: 'Any', rules: 'tuple[Any, ...]', decision_points: 'tuple[Any, ...]', read_framing: 'Any', routing: 'RoutingThresholds | None' = RoutingThresholds(d1=0.7, d2=0.5, b1=0.6), budget: 'RunBudget' = RunBudget(model_calls=60, tool_calls=100, reserve=2, dispatches=6), hold_over: 'int | None' = 4000, shown_in_full: 'frozenset[str]' = frozenset()) -> None`
 
 One product's agent, as the substrate needs to see it.
 
@@ -846,6 +846,8 @@ A detector for ids a tier used that nobody supplied, over the tool arguments the
 
 `arguments` maps a tool to its argument that must carry an id the run was given -- in a dispatch brief or the system prompt. **Named, not inferred** (PS-48d): this detector once named one product's tool and argument, so for every other product it could never fire. Inferring every `*_id` argument instead would misfire, because a recording clips long tool results and an id a tool returned would look unsupplied.
 
+**An id passed by reference was supplied, by code** (PS-96): a reference names a result the run holds, and the recording carries what it resolved to, so an argument that resolved is not reported, however the reference was narrowed from the one in the brief.
+
 ### `blocked_without_saying_what_it_needs(recording: 'dict[str, Any]') -> 'str | None'`
 
 Reported `blocked` with an empty `need`, which tells the caller nothing.
@@ -865,6 +867,14 @@ Which rules this recording breaks, and the gap for each. `{}` means it held to a
 ### `instructions_for(tier: 'Tier', rules: 'tuple[Rule, ...]' = ()) -> 'Sequence[str]'`
 
 The sentences a tier is actually told, in the words the model reads them in.
+
+### `forget_held(store: 'Any', thread_id: 'str') -> 'int'`
+
+Remove a thread's held results from `store`, and say how many; for a product to run where it removes a thread.
+
+### `aforget_held(store: 'Any', thread_id: 'str') -> 'int'`
+
+`forget_held` on an async store.
 
 ### `every_call(sink: 'dict[str, Any]') -> 'list[dict[str, Any]]'`
 

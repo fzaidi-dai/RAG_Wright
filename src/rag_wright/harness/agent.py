@@ -30,6 +30,7 @@ from rag_wright.harness.decisions import RecordTheDecisions, WhatTheRunDecided
 from rag_wright.harness.dispatch import TheReportIsTheAnswer, dispatch_bound
 from rag_wright.harness.errors import error_middleware
 from rag_wright.harness.grading import Grading, graded
+from rag_wright.harness.handover import by_reference, store_for_holding
 from rag_wright.harness.memory import (
     MEMORY_SOURCES,
     build_memory_backend,
@@ -124,6 +125,8 @@ def build_chat_agent(
 
     tally = spent if spent is not None else WhatTheRunSpent()
     calls = seen if seen is not None else WhatTheRunCalled()
+    # Where large results are held (PS-96): refused here, before anything is built, for a durable run with no store.
+    holding = store_for_holding(definition, store, checkpointer)
     orchestrator = orchestrator_subagent(context, resources, settings, ledger=decisions, definition=definition,
                                          model=model, grading=grading, spent=tally, seen=calls)
 
@@ -172,6 +175,8 @@ def build_chat_agent(
             TheReportIsTheAnswer(direct=direct, asking=asking),
             RecordTheDecisions(decisions, tier="chat-manager",
                                read_framing=definition.read_framing),  # the top tier: nobody dispatches it
+            # Outer of the run record, so a repeat is recognised by the values a tool receives (PS-96).
+            *by_reference(definition, product=direct, answers=True),
             *remembering(definition, calls, "chat-manager"), ConfirmTheView(), *error_middleware(retry_on=definition.retry_on,
                              message_for=definition.message_for),
             # Outer of the router, so a turn it settles without a model call is still recorded.
@@ -188,5 +193,7 @@ def build_chat_agent(
             run_budget(tally, definition, tier="chat-manager", depth=CHAT_MANAGER),
         ],
         checkpointer=checkpointer if checkpointer is not None else InMemorySaver(),
+        # Every tier's held results: the orchestrator and the workers run nested, on this graph's store.
+        store=holding,
         **memory,
     )

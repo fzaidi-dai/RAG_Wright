@@ -225,6 +225,8 @@ FACTORIES = {
     "run_budget": "SpendTheRunBudget",
     # PS-93: a reply that does nothing is asked for once, then ends the tier, on every tier
     "stall_guard": "NoStalledReplies",
+    # PS-96: large results held by reference, on every tier
+    "by_reference": "PassByReference",
 }
 
 #: Lowercase calls in a builder that build something other than middleware, or whose middleware is carried by
@@ -245,6 +247,8 @@ NOT_MIDDLEWARE = {
     "with_its_model",
     # adds the run's budget to a worker's spec (PS-80): checked below as what a worker under a run carries
     "budgeted",
+    # where large results are held (PS-96): picks the store, or refuses a durable run with none; builds no middleware
+    "store_for_holding",
 }
 
 
@@ -282,6 +286,9 @@ def test_EVERY_TIER_MIDDLEWARE_IS_ON_WORKERS_OR_EXPLAINED() -> None:
     # **And the run's budget** (PS-80): the orchestrator holds each worker to it.
     carried |= {type(m).__name__ for m in budgeted({"name": "composition_worker"}, WhatTheRunSpent(),
                                                    RunBudget())["middleware"]}
+    # **And what the product's definition adds** (PS-96): a worker holds its own tools' large results.
+    carried |= {type(m).__name__ for m in worker_spec("composition_worker", "d", "p", [], WorkerReport,
+                                                      definition=_fabric())["middleware"]}
 
     unexplained = {n for n in on_tiers if n not in carried and n not in NOT_ON_WORKERS}
     assert not unexplained, f"{sorted(unexplained)} is on a tier but neither on workers nor in NOT_ON_WORKERS"
