@@ -7,7 +7,7 @@ substrate goes quiet rather than failing. It was drafted by RuleWright, the firs
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails
 if they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables. Today:
 <!-- generated:counts -->
-86 public names; `AgentDefinition` has 19 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`); `AgentPrompts` has 11 fields, every one required.
+87 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 **What it is not**, so the documents do not overlap:
@@ -81,6 +81,7 @@ workers. A derived value crossing the boundary would become a convention the nex
 | `budget` | `RunBudget` | What one question may spend across every tier, each tier keeping a reserve for the tiers above it (PS-80, PS-88). |
 | `hold_over` | `int \| None` | Results longer than this, as JSON characters, are held by reference (PS-96): a product tool's result where the tool runs, and a worker report's field on the orchestrator. The model is shown a reference and the result's own summary (`result`/`detail`/`answer`/`note`) or its shape; the data stays in the LangGraph store, so a durable run needs `store=`. `None` turns holding off: every result is shown in full. |
 | `shown_in_full` | `frozenset[str]` | Tools whose results are always shown in full, for a worker that must reason over the whole of one. |
+| `same_question` | `dict[str, SameQuestion]` | `{tool: SameQuestion}`: when two calls to a `repeatable` tool written differently ask the same question, so the second is served from the record (PS-97): an argument whose order does not matter, and a page size with the product's test of whether a page held every match. A tool not listed is the same question only byte for byte. |
 <!-- /generated -->
 
 ---
@@ -209,6 +210,7 @@ still wins:
 | `model_id` | `None` | not from the definition: this worker's own model; without it, `definition.model_id_for` |
 | `model_calls` | `None` | not from the definition: this worker's own cap on one dispatch; without it, the harness's `MODEL_CALLS_PER_INVOCATION` / `TOOL_CALLS_PER_INVOCATION` |
 | `tool_calls` | `None` | not from the definition: this worker's own cap on one dispatch; without it, the harness's `MODEL_CALLS_PER_INVOCATION` / `TOOL_CALLS_PER_INVOCATION` |
+| `same_question` | `None` | `definition.same_question` |
 <!-- /generated -->
 
 With `definition=`, the worker's prompt also gains `definition.prompts.worker_filesystem_note`, unless the prompt already carries it, so a worker is told where its own notes live before it runs `ls('/')` to find out.
@@ -577,3 +579,36 @@ forget_held(store, thread_id)  # when the thread is removed; `aforget_held` on a
 
 A tool whose result a worker must reason over whole goes in `AgentDefinition.shown_in_full`; a smaller projection at the
 source is usually the better answer. `hold_over=None` turns holding off, and every result is shown in full.
+
+## 12. When two calls written differently ask the same question
+
+**A repeat was recognised only when it was written byte for byte the same** (PS-97). Measured on TexWright, two
+were not: the same cases named in a different order, and the same filter with a page size of 50, then 20, then 8, when
+every page held all 8 matches. Each ran as a new question. Whether a difference changes the answer is yours to say,
+per `repeatable` tool, in `AgentDefinition.same_question`:
+
+```python
+from rag_wright.harness import AgentDefinition, SameQuestion
+
+
+def every_match_on_the_page(result: dict) -> bool:  # your result's shape, your test
+    return len(result["trials"]) >= result["matched"]
+
+
+definition = AgentDefinition(
+    ...,
+    repeatable=frozenset({"bulk_case_dossiers", "filter_trials"}),
+    same_question={
+        "bulk_case_dossiers": SameQuestion(unordered=frozenset({"sdf_numbers"})),
+        "filter_trials": SameQuestion(page_size="per_page", complete=every_match_on_the_page),
+    },
+)
+```
+
+An `unordered` argument's list is compared as a set, so the same ids in another order are the same question, including
+two such calls in one turn. A call that differs only in `page_size` is served from an earlier page when your
+`complete` says that page held every match; a page that was cut never answers another, and a `complete` that raises
+is read as "not complete". Two page sizes in one turn both run, since no page has come back yet. Every other argument
+must match as written. The served reply says what differed ("differing only in the order of sdf_numbers"). A tool in
+`same_question` must be in `repeatable`, or the definition is refused. Resolved references count (PS-96): two
+references to the same values are compared by the values.

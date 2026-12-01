@@ -15,7 +15,7 @@ so its chat-manager could directly call an operation that needs planning, silent
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
 #: The default threshold for holding a result by reference (PS-96): a product tool's result, or a worker report's field,
@@ -171,6 +171,29 @@ class RunBudget:
 
 
 @dataclass(frozen=True, slots=True)
+class SameQuestion:
+    """When two calls to one tool, written differently, ask the same question (PS-97).
+
+    **A repeat was recognised only when written byte for byte the same.** Measured on TexWright: the same cases named
+    in a different order, and the same filter with a page size of 50, then 20, then 8 when every page held all 8
+    matches, each ran as a new question. Whether a difference changes the answer is the product's to say, per tool.
+    """
+
+    #: Arguments whose order does not matter: their list values are compared as sets.
+    unordered: frozenset[str] = frozenset()
+    #: The argument that sets a page's size. A call that differs from an earlier one only in it (and in `unordered`)
+    #: is the same question when the earlier result held every match, by `complete`.
+    page_size: str | None = None
+    #: `(result) -> bool`: whether a result, as the tool returned it, held every match. One that raises means no.
+    complete: Any = None
+
+    def __post_init__(self) -> None:
+        if self.page_size is not None and self.complete is None:
+            raise ValueError(f"page size {self.page_size!r} needs `complete`: whether an earlier page held every match "
+                             "is the product's to say, and a page that did not cannot answer a larger one")
+
+
+@dataclass(frozen=True, slots=True)
 class AgentDefinition:
     """One product's agent, as the substrate needs to see it.
 
@@ -234,3 +257,13 @@ class AgentDefinition:
     hold_over: int | None = HOLD_OVER
     #: Tools whose results are always shown in full, for a worker that must reason over the whole of one.
     shown_in_full: frozenset[str] = frozenset()
+    #: `{tool: SameQuestion}`: when two calls to a `repeatable` tool written differently ask the same question, so the
+    #: second is served from the record (PS-97): an argument whose order does not matter, and a page size with the
+    #: product's test of whether a page held every match. A tool not listed is the same question only byte for byte.
+    same_question: dict[str, SameQuestion] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        unserved = sorted(set(self.same_question) - set(self.repeatable))
+        if unserved:
+            raise ValueError(f"same_question names {unserved}, which `repeatable` does not: a tool not repeatable is "
+                             "never served from the record, so how its calls are written cannot matter")

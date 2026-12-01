@@ -131,6 +131,8 @@ class RunRecord:
     #: suppression rather than guessing, because a substrate that hardcoded tool names would know one product's.
     repeatable: frozenset[str] = frozenset()
     question_argument: dict[str, str] = field(default_factory=dict)
+    #: `{tool: SameQuestion}`: when two calls written differently are the same question (PS-97).
+    same_question: dict[str, Any] = field(default_factory=dict)
 
     def remember(self, tool: str, args: dict[str, Any], result: Any, call_id: str = "") -> Call:
         call = Call(tool=tool, args=dict(args or {}), result=result, turn=len(self.calls) + 1, call_id=call_id)
@@ -141,6 +143,27 @@ class RunRecord:
         """The earlier call with these exact arguments, if this run made one."""
         wanted = Call(tool=tool, args=dict(args or {}), result=None, turn=0).key
         return next((call for call in self.calls if call.key == wanted), None)
+
+    def written_differently(self, tool: str, args: dict[str, Any]) -> tuple[Call | None, str]:
+        """The earlier call that asked this question written differently, and what differed (PS-97).
+
+        **Only as the product declared it**: an argument whose order does not matter, and a page size, which matches
+        only an earlier result that held every match, so a cut page never answers a larger one.
+        """
+        same = self.same_question.get(tool)
+        if same is None:
+            return None, ""
+        wanted = _as_asked(same, args)
+        for call in reversed(self.by_tool(tool)):
+            if _as_asked(same, call.args) != wanted:
+                continue
+            differed = [f"the order of {name}" for name in sorted(same.unordered) if call.args.get(name) != args.get(name)]
+            if same.page_size is not None and call.args.get(same.page_size) != args.get(same.page_size):
+                if not _held_every_match(same, call.result):
+                    continue
+                differed.append("the page size")
+            return call, " and ".join(differed)
+        return None, ""
 
     def by_tool(self, *tools: str) -> list[Call]:
         return [call for call in self.calls if call.tool in tools]
@@ -157,6 +180,26 @@ class RunRecord:
             if call.tool in self.repeatable and answered_nothing(call.result):
                 return call
         return None
+
+
+def _as_asked(same: Any, args: dict[str, Any], *, page: bool = False) -> str:
+    """`args` as the question they ask: its unordered lists as sets, its page size left out unless `page`."""
+    asked = {}
+    for name, value in (args or {}).items():
+        if name == same.page_size and not page:
+            continue
+        if name in same.unordered and isinstance(value, list):
+            value = sorted({json.dumps(item, sort_keys=True, default=str) for item in value})
+        asked[name] = value
+    return json.dumps(asked, sort_keys=True, default=str)
+
+
+def _held_every_match(same: Any, result: Any) -> bool:
+    """The product's test of a page; never a reason a run fails, so one that raises says no."""
+    try:
+        return bool(same.complete(result))
+    except Exception:  # noqa: BLE001 -- a product's test, read as "not known to be complete"
+        return False
 
 
 def answered_nothing(result: Any) -> bool:
@@ -202,11 +245,13 @@ class WhatTheRunHasSeen:
     #: Passed to every record it makes. See `RunRecord`.
     repeatable: frozenset[str] = frozenset()
     question_argument: dict[str, str] = field(default_factory=dict)
+    same_question: dict[str, Any] = field(default_factory=dict)
 
     def of(self, key: str) -> RunRecord:
         """This run's record, made on first use."""
         return self.runs.setdefault(key, RunRecord(repeatable=self.repeatable,
-                                                   question_argument=self.question_argument))
+                                                   question_argument=self.question_argument,
+                                                   same_question=self.same_question))
 
 
 @dataclass
@@ -379,6 +424,9 @@ class RememberWhatWasCalled(AgentMiddleware):
         earlier = here.identical(tool, args)
         said = "You already made this exact call in this run"
         if earlier is None:
+            earlier, differed = here.written_differently(tool, args)
+            said = f"You already asked this in this run, differing only in {differed}"
+        if earlier is None:
             earlier, alike = self._same_question_asked(here, tool, args)
             if earlier is None:
                 return None
@@ -509,7 +557,16 @@ class OneAnswerPerTurn(AgentMiddleware):
     **Identity is `(name, arguments)`, never the name alone.** Five reads of five documents in one turn is
     the behaviour we want; collapsing on name would destroy the parallel fan-out that makes a worker
     efficient. Only an exactly repeated call is repetition.
+
+    **Or the same arguments in another order, where the product said order does not matter** (PS-97). Live, a worker
+    asked to price three lots and then the same three in reverse sent both calls in one turn; both ran, because calls
+    in one turn run side by side and neither is in the run's record when the other is checked. A page size is not
+    collapsed here: no page has come back yet to say it held every match.
     """
+
+    def __init__(self, same_question: dict[str, Any] | None = None) -> None:
+        super().__init__()
+        self._same = same_question or {}
 
     @property
     def name(self) -> str:
@@ -531,6 +588,13 @@ class OneAnswerPerTurn(AgentMiddleware):
         response.result = settled
         return response
 
+    def _asks(self, call: dict[str, Any]) -> str:
+        """What a call asks: its arguments, with the product's unordered lists as sets (PS-97)."""
+        same = self._same.get(call.get("name"))
+        if same is None:
+            return json.dumps(call.get("args"), sort_keys=True, default=str)
+        return _as_asked(same, call.get("args") or {}, page=True)
+
     def _settled(self, message: Any) -> Any:
         """The message with exact repeats of a call removed, or the message itself if there are none."""
         calls = getattr(message, "tool_calls", None) or []
@@ -538,7 +602,7 @@ class OneAnswerPerTurn(AgentMiddleware):
             return message
         kept, seen = [], set()
         for call in calls:
-            key = (call.get("name"), json.dumps(call.get("args"), sort_keys=True, default=str))
+            key = (call.get("name"), self._asks(call))
             if key in seen:
                 continue
             seen.add(key)

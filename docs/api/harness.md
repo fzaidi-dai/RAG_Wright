@@ -4,7 +4,7 @@
 
 ## Types
 
-### `AgentDefinition(surface: 'ToolSurface', planning: 'dict[str, str]', workers: 'tuple[Any, ...]', context_schema: 'Any', retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_id_for: 'Any', prompts: 'AgentPrompts', repeatable: 'frozenset[str]', question_argument: 'dict[str, str]', framings: 'tuple[str, ...]', carry_forward: 'Any', rules: 'tuple[Any, ...]', decision_points: 'tuple[Any, ...]', read_framing: 'Any', routing: 'RoutingThresholds | None' = RoutingThresholds(d1=0.7, d2=0.5, b1=0.6), budget: 'RunBudget' = RunBudget(model_calls=60, tool_calls=100, reserve=2, dispatches=6), hold_over: 'int | None' = 4000, shown_in_full: 'frozenset[str]' = frozenset()) -> None`
+### `AgentDefinition(surface: 'ToolSurface', planning: 'dict[str, str]', workers: 'tuple[Any, ...]', context_schema: 'Any', retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_id_for: 'Any', prompts: 'AgentPrompts', repeatable: 'frozenset[str]', question_argument: 'dict[str, str]', framings: 'tuple[str, ...]', carry_forward: 'Any', rules: 'tuple[Any, ...]', decision_points: 'tuple[Any, ...]', read_framing: 'Any', routing: 'RoutingThresholds | None' = RoutingThresholds(d1=0.7, d2=0.5, b1=0.6), budget: 'RunBudget' = RunBudget(model_calls=60, tool_calls=100, reserve=2, dispatches=6), hold_over: 'int | None' = 4000, shown_in_full: 'frozenset[str]' = frozenset(), same_question: 'dict[str, SameQuestion]' = <factory>) -> None`
 
 One product's agent, as the substrate needs to see it.
 
@@ -29,6 +29,12 @@ What one question may spend across every tier, and what each tier keeps back for
 **A tier stops at the budget less the reserve of every tier above it**: a worker (two tiers above it) at `model_calls - 2 * reserve`, the orchestrator at `model_calls - reserve`, the chat-manager at the whole budget. So a worker that spends all it may still leaves the orchestrator and the chat-manager the calls to compose an answer: a cost control that cannot become a failure. The same holds for tool calls.
 
 **Beside the per-invocation caps, not instead of them** (`errors.MODEL_CALLS_PER_INVOCATION`): those bound one tier's one invocation; this bounds the run's bill, which a run with several dispatches would otherwise multiply.
+
+### `SameQuestion(unordered: 'frozenset[str]' = frozenset(), page_size: 'str | None' = None, complete: 'Any' = None) -> None`
+
+When two calls to one tool, written differently, ask the same question (PS-97).
+
+**A repeat was recognised only when written byte for byte the same.** Measured on TexWright: the same cases named in a different order, and the same filter with a page size of 50, then 20, then 8 when every page held all 8 matches, each ran as a new question. Whether a difference changes the answer is the product's to say, per tool.
 
 ### `RunResult(run_id: 'str', context: 'RunScope', state: 'dict[str, Any]', outcome: 'RunOutcome | None' = None, waiting_on: 'Pending | None' = None) -> None`
 
@@ -768,7 +774,7 @@ The operations some worker holds, derived from the workers themselves.
 
 A middleware that keeps `names` off the tier it is attached to.
 
-### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None) -> 'dict[str, Any]'`
+### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None, same_question: 'dict[str, Any] | None' = None) -> 'dict[str, Any]'`
 
 A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 

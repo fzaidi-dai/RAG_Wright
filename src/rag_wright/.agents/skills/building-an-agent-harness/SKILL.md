@@ -89,6 +89,7 @@ and to verify it, not to build it again; a product that cards them as its own wo
 | a changed subject confirmed deterministically | **the tier's** (`ConfirmTheView`); your continuation type and its resolution are yours |
 | memory that refuses without a context | **the tier's** (`MemoryWithoutTenancy`); you pass the `store` |
 | large results passed by reference between tiers | **the tier's** (PS-96, ADR-0148): a result over `AgentDefinition.hold_over` is held in the store and the model shown a reference with the result's own `result`/`detail`/`answer`/`note`, so fill one; your tool receives real values, your report's fields take references, the person's answer carries values. **Yours**: a durable `store` beside a durable checkpointer (the build refuses without one), `forget_held` where you remove a thread, `shown_in_full` for a tool a worker must read whole, `hold_over=None` to turn it off |
+| two calls written differently that ask the same question | **yours to declare** (PS-97): `AgentDefinition.same_question`, per `repeatable` tool, a `SameQuestion` naming the arguments whose order does not matter (`unordered`) and a page size with your test of whether a page held every match (`page_size`, `complete`); **the tier's** to serve the second from the record, in one turn or across turns, saying what differed |
 | routing D1, B1, D2 with a decision model | **the tier's** (ADR-0146); your descriptions are what it reads, `routing=None` turns it off |
 | the durable checkpointer, in its own schema | **yours**, passed as `checkpointer=`; the default is in-memory and loses a suspended run on restart |
 | tracing, metering, the run's duration | **the tier's** (`accounted_run`, `harness_tracing_on`, `spend`), on the engine's configuration; the `accounting` object is yours |
@@ -202,8 +203,11 @@ planning classification (`planning`), the worker roster (`workers`) and the cont
 The other eleven are the customization surface, and an agent without them runs but is quietly less capable:
 `retry_on`, `message_for`, `model_id_for`, `prompts` (an `AgentPrompts`, eleven fields of its own: every word
 the model reads), `repeatable`, `question_argument`, `framings`, `carry_forward`, `rules`, `decision_points` and
-`read_framing`; a sixteenth, `routing`, is optional. The field-by-field reference, generated from the tier, is
-`docs/harness.md` in the engine repository.
+`read_framing`. The rest are optional, with defaults: `routing`, `budget`, `hold_over` and `shown_in_full` (results
+passed by reference, PS-96), and `same_question` (PS-97: per `repeatable` tool, a `SameQuestion` saying which
+differences in how a call is written leave it the same question -- an argument whose order does not matter, and a
+page size with your test of whether a page held every match -- so the second is served from the record). The
+field-by-field reference, generated from the tier, is `docs/harness.md` in the engine repository.
 
 **Build every worker with `worker_spec(..., definition=...)`.** `worker_spec`'s policy parameters default to
 inert values, and all but the ledger are fields of the definition you already declared; a worker built

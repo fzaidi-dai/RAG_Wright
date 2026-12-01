@@ -210,7 +210,8 @@ def worker_middleware(ledger: Any = None, name: str = "", *,
                       message_for: Any = None,
                       model_calls: int | None = None,
                       tool_calls: int | None = None,
-                      holding: list | None = None) -> list:
+                      holding: list | None = None,
+                      same_question: dict[str, Any] | None = None) -> list:
     """What every worker carries.
 
     `holding` is the worker's `handover.PassByReference` (PS-96), outer of its run record so a repeat is recognised by
@@ -245,7 +246,8 @@ def worker_middleware(ledger: Any = None, name: str = "", *,
     from rag_wright.harness.withhold import WITHHELD_FROM_WORKERS, withhold
 
     seen = WhatTheRunHasSeen(repeatable=repeatable,
-                             question_argument=question_argument or {})
+                             question_argument=question_argument or {},
+                             same_question=same_question or {})
     # **The dispatch is recorded HERE, by the tier that was dispatched.** A sandbox `task()`
     # never routes through the parent's `ToolNode`, so counting dispatches at the orchestrator is blind in
     # exactly the arm where the fan-out happened. A worker's opening turn is one human message in both.
@@ -254,7 +256,7 @@ def worker_middleware(ledger: Any = None, name: str = "", *,
                                     dispatched_by=DISPATCHER_OF_A_WORKER)]
                  if ledger is not None and name else [])
     return [withhold(*WITHHELD_FROM_WORKERS),
-            OneAnswerPerTurn(), TheModelWasTold(), *recording, *(holding or []),
+            OneAnswerPerTurn(same_question), TheModelWasTold(), *recording, *(holding or []),
             RememberWhatWasCalled(seen, encoder=question_encoder(),
                                   carry_forward=carry_forward),
             TheSubjectIsNotAFilesystem(seen, signposts=signposts, then=STOP_LOOKING),
@@ -278,7 +280,8 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
             definition: Any = None,
             model_id: str | None = None,
             model_calls: int | None = None,
-            tool_calls: int | None = None) -> dict[str, Any]:
+            tool_calls: int | None = None,
+            same_question: dict[str, Any] | None = None) -> dict[str, Any]:
     """A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 
     A worker has no middleware and no subagents of its own, so letting the parent build it keeps one model
@@ -303,6 +306,7 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
         signposts = signposts if signposts is not None else definition.prompts
         repeatable = repeatable or definition.repeatable
         question_argument = question_argument if question_argument is not None else definition.question_argument
+        same_question = same_question if same_question is not None else definition.same_question
         framings = framings or definition.framings
         carry_forward = carry_forward if carry_forward is not None else definition.carry_forward
         read_framing = read_framing if read_framing is not None else definition.read_framing
@@ -320,7 +324,7 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
                  message_for=message_for, signposts=signposts, repeatable=repeatable,
                  question_argument=question_argument, framings=framings,
                  carry_forward=carry_forward, read_framing=read_framing,
-                 model_calls=model_calls, tool_calls=tool_calls, holding=holding)
+                 model_calls=model_calls, tool_calls=tool_calls, holding=holding, same_question=same_question)
     return {**spec, "model_id": model_id} if model_id else spec
 
 
@@ -329,7 +333,7 @@ def _spec(name: str, description: str, prompt: str, tools: list, report: type, l
           repeatable: frozenset[str], question_argument: dict[str, str] | None,
           framings: tuple[str, ...], carry_forward: Any, read_framing: Any,
           model_calls: int | None = None, tool_calls: int | None = None,
-          holding: list | None = None) -> dict[str, Any]:
+          holding: list | None = None, same_question: dict[str, Any] | None = None) -> dict[str, Any]:
     """The spec itself, once every policy value is settled.
 
     **No `ask_the_user` in any worker's tools**, and that absence is the mechanism: a prompt
@@ -344,7 +348,7 @@ def _spec(name: str, description: str, prompt: str, tools: list, report: type, l
                                             carry_forward=carry_forward,
                                             read_framing=read_framing,
                                             model_calls=model_calls, tool_calls=tool_calls,
-                                            holding=holding)}
+                                            holding=holding, same_question=same_question)}
 
 
 
