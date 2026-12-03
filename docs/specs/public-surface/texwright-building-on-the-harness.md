@@ -1,5 +1,9 @@
 # TexWright: building T-6 on the harness tier
 
+> **A snapshot from 0.19.1 (2026-11-20).** The harness has changed since, some of it breaking: read
+> [`migration-unreleased.md`](migration-unreleased.md) for what changed and what to do, and
+> [`docs/harness.md`](../../harness.md) for the current design.
+
 What TexWright needs to know before it starts T-6, the agent: which of its carded work the engine's harness tier
 already ships, and what stays TexWright's. Written from a review of the harness guide as a new product would read it
 (PS-69), checked against T-6.0..T-6.7 as carded on 2026-11-19. Nothing here is edited from the engine repo; re-card

@@ -18,6 +18,7 @@ if they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerat
 | [`docs/api/harness.md`](api/harness.md) | the generated signatures and docstrings, exhaustively |
 | `building-an-agent-harness` (skill) | the *practice*: the doors the domain comes through, the build order, the lessons |
 | [`configuration.md`](configuration.md#the-agent-harness-rag_wrightharness) | the tier's environment variables, beside the engine's others |
+| [`migration-unreleased.md`](specs/public-surface/migration-unreleased.md) | what changed since the last release, and what a product must change |
 | this document | the design, and what a product must declare |
 
 ---
@@ -499,7 +500,9 @@ alone, for a worker measured to need fewer calls than the harness's caps allow.
 tally is `WhatTheRunSpent`, keyed by run as the decision ledger is. Per tier (`chat-manager`, `orchestrator`, or a
 worker's name) it records how often the tier was started, its model and tool calls, its input and output tokens,
 whether the budget stopped it, and the dispatches it made and the ones its bound refused, by name (`dispatched`,
-`refused`). Pass one to read it, as a regression test on a tier's calls would:
+`refused`). `spent.of(thread)` is the run's `RunSpend`, and its `.of(tier)` that tier's `TierSpend` (`invocations`,
+`model_calls`, `tool_calls`, `input_tokens`, `output_tokens`, `stopped_by_budget`, `dispatched`, `refused`). Pass one
+to read it, as a regression test on a tier's calls would:
 
 ```python
 from rag_wright.harness import RunBudget, WhatTheRunSpent, build_chat_agent, start_run, thread_for

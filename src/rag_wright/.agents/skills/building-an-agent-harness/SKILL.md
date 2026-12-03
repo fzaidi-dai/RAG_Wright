@@ -88,7 +88,7 @@ and to verify it, not to build it again; a product that cards them as its own wo
 | the ask-only tool, workers that cannot ask | **the tier's** (`clarification_tool`, `CANNOT_ASK`): a worker reports `status: "blocked"` with its `need`; what a paused run asked, of every kind, is `RunResult.waiting_on` (a `Pending`), and a `waiting` event on the stream (PS-83) |
 | a changed subject confirmed deterministically | **the tier's** (`ConfirmTheView`); your continuation type and its resolution are yours |
 | memory that refuses without a context | **the tier's** (`MemoryWithoutTenancy`); you pass the `store` |
-| large results passed by reference between tiers | **the tier's** (PS-96, ADR-0148): a result over `AgentDefinition.hold_over` is held in the store and the model shown a reference with the result's own `result`/`detail`/`answer`/`note`, so fill one; your tool receives real values, your report's fields take references, the person's answer carries values. **Yours**: a durable `store` beside a durable checkpointer (the build refuses without one), `forget_held` where you remove a thread, `shown_in_full` for a tool a worker must read whole, `hold_over=None` to turn it off |
+| large results passed by reference between tiers | **the tier's** (PS-96, ADR-0148): a result over `AgentDefinition.hold_over` is held in the store and the model shown a reference with the result's own `result`/`detail`/`answer`/`note`, so fill one; your tool receives real values, your report's fields take references, the person's answer carries values, and `read_result` on every tier reads part of a held result. **Yours**: a durable `store` beside a durable checkpointer (the build refuses without one), `forget_held` (`aforget_held` on an async store) where you remove a thread, `shown_in_full` for a tool a worker must read whole, `hold_over=None` to turn it off |
 | two calls written differently that ask the same question | **yours to declare** (PS-97): `AgentDefinition.same_question`, per `repeatable` tool, a `SameQuestion` naming the arguments whose order does not matter (`unordered`) and a page size with your test of whether a page held every match (`page_size`, `complete`); **the tier's** to serve the second from the record, in one turn or across turns, saying what differed |
 | routing D1, B1, D2 with a decision model | **the tier's** (ADR-0146); your descriptions are what it reads, `routing=None` turns it off |
 | the durable checkpointer, in its own schema | **yours**, passed as `checkpointer=`; the default is in-memory and loses a suspended run on restart |
@@ -581,7 +581,8 @@ What stays yours is the rules themselves, delivering each `instruction` into its
 there (`instructions_for`). A rule with a detector is settled in code; a judgement rule is asked of the decision model,
 one yes/no per `;`-separated part of its criterion, with each sentence of the answer asked whether it breaks it, and
 the LLM grader judges a tier only below `Grading(threshold=)` or without the decision model (PS-79: the LLM grader had
-only ever copied the detectors' answers, and a judgement rule is a yes/no). The rest of this section is why the
+only ever copied the detectors' answers, and a judgement rule is a yes/no). Each verdict says which did, `graded_by`:
+`code`, `decision_model` or `llm`. The rest of this section is why the
 grader is built the way it is.
 
 **Grading checks how a run behaved, not whether its answer was the right kind.** A rule holds or breaks the same way
