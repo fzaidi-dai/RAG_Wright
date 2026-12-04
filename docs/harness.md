@@ -18,7 +18,7 @@ if they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerat
 | [`docs/api/harness.md`](api/harness.md) | the generated signatures and docstrings, exhaustively |
 | `building-an-agent-harness` (skill) | the *practice*: the doors the domain comes through, the build order, the lessons |
 | [`configuration.md`](configuration.md#the-agent-harness-rag_wrightharness) | the tier's environment variables, beside the engine's others |
-| [`migration-unreleased.md`](specs/public-surface/migration-unreleased.md) | what changed since the last release, and what a product must change |
+| [`migration-0.21.0.md`](specs/public-surface/migration-0.21.0.md) | what changed in 0.21.0, and what a product must change |
 | this document | the design, and what a product must declare |
 
 ---

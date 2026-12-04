@@ -55,7 +55,12 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 
 ## Start of every session
 
-> **CURRENT STATE (2026-11-21): `rag-wright` 0.20.1 is RELEASED** (PR #29; PS-73, TexWright's request: the
+> **CURRENT STATE (2026-12-04): `rag-wright` 0.21.0 is RELEASED** (PR #30; PS-74 to PS-98, TexWright's harness
+> requests held unreleased from 2026-11-22: repeats and stalled replies, a run budget and per-tier spend, a worker on
+> its own model, grading by the decision model (PS-79, PS-95), the orchestrator plans and never executes, large results
+> held by reference, two calls asking the same question; a new shipped `decision-model` skill; guide
+> `docs/specs/public-surface/migration-0.21.0.md`, with the breaking changes). Next: EV-7, PS-30, PS-33. Before it,
+> **`rag-wright` 0.20.1 is RELEASED** (PR #29; PS-73, TexWright's request: the
 > chat-manager answers an identical repeat from the run's record, as the orchestrator and workers do; opt-in per tool
 > via `AgentDefinition.repeatable`). Next: EV-7, PS-30, PS-33. Before it, **`rag-wright` 0.20.0 is RELEASED** (PR #28; PS-72, TexWright's query: rules and
 > grading on every tier, the chat-manager included: `build_chat_agent(..., grading=Grading(on_evaluation=...))`

@@ -1,9 +1,9 @@
-# Migrating to the next release: the harness changes since 0.20.1
+# Migrating to 0.21.0: the harness changes since 0.20.1
 
-For a product building on `rag_wright.harness` (TexWright, RuleWright). Everything here is on the engine's `main` and
-not yet released (PS-74 to PS-97, the release hold of 2026-11-22). **A product that installs the engine editable from
-a checkout already runs all of it**, so the breaking changes below apply from its next run, not from the release. At
-the release this note becomes that version's guide.
+For a product building on `rag_wright.harness` (TexWright, RuleWright). Released as `rag-wright` 0.21.0 on
+2026-12-04: PS-74 to PS-98, the work held unreleased from 2026-11-22. **A product that installs the engine editable
+from a checkout already runs all of it**; a product on a released version meets the breaking changes below when it
+moves to 0.21.0.
 
 The design behind each change is in [`docs/harness.md`](../../harness.md) and the `building-an-agent-harness` skill;
 the plan row for each PS id is in [`plan.md`](plan.md).
