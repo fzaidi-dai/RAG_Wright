@@ -5,9 +5,8 @@ description: >-
   short text (spans, clauses, sentences, snippets). Use it when framing a decision as classification, or when
   building/improving a few-shot-to-full-data text classifier: problem framing, data & evaluation design,
   backbone selection, soft-tagging/top-k, ensembling, rare-class data curation (including sourcing examples
-  online), calibration, and checkpointing. ALSO covers when NOT to train -- Phase 0.5: A/B a zero/few-shot
-  System-1 decision model (Jev / Laya) first, which often wins on scarce or label-ambiguous data (the hard-won
-  CIC-1c lesson). It exists so the NEXT classifier converges faster and re-uses hard-won lessons instead of
+  online), calibration, and checkpointing. Phase 0.5 says when NOT to train: A/B a zero/few-shot decision model
+  first (the `decision-model` skill), which often wins on scarce or label-ambiguous data. It exists so the NEXT classifier converges faster and re-uses hard-won lessons instead of
   re-discovering them.
 ---
 
@@ -42,52 +41,17 @@ your label set, data volume, and confusable structure differ, so re-measure ever
   label end to end. (ADR-0114's SetFit clause classifier passed >0.65 top-3 recall on gold snippets; in the pipeline
   its top-1 confused Cap / Uncapped Liability, which silently broke exception linking.)
 
-## Phase 0.5 — Before you train: A/B a System-1 decision model (Jev / Laya)
+## Phase 0.5 — Before you train: A/B a System-1 decision model
 
-Once the task is framed as a closed-set decision (Phase 0), a trained classifier is NOT the only option — and
-often not the best. A **System-1 decision model** returns a CALIBRATED typed answer (yes/no, choice, score) with
-**no training, no text, in ~70–500 ms**. Evaluate one *before* committing to training; it frequently wins when:
-- **data is scarce or label-ambiguous** (training plateaus; the decision model is zero/few-shot). Measured
-  (RAG_Wright CIC-1c, ADR-0119): a trained SetFit operative-rule classifier capped at ~0.82 on a 0.905-agreement
-  gold (confident, unroutable errors; Laya no better; no public labeled negatives), while **Jev zero-shot hit 0.92**
-  (the label ceiling), with claim_types micro-F1 0.85 / actor 0.90 few-shot;
-- **you need honest uncertainty to route/gate** — a decision model's probabilities are calibrated; a SetFit
-  logistic head is overconfident, so a confidence-routed hybrid couldn't be rescued (ADR-0119);
-- **low-to-moderate volume** where there's no reason to host a local model (~$0.00002/call for a managed one).
+Once the task is framed as a closed-set decision (Phase 0), a trained classifier is NOT the only option, and often not
+the best: a decision model (Jev zero- or few-shot) answers with calibrated probabilities and no training. On the
+reference pack's operative-rule gate it reached 0.92 where a trained SetFit capped near 0.82 (ADR-0119). When to
+prefer it, how to wire it and how to ask it are the **`decision-model`** skill.
 
-Newer measurements (ingestion, ADR-0122 / ADR-0040 ING-9/9b): the provision-boundary residue on Jev 460/461
-(99.8%) with zero flips across 3 calls; the extraction judge on Jev 95.3% vs the LLM judge's 90.1% (192 blind
-hand-labelled cases); residual values (deterministic candidates + a Jev role choice) value-level recall 0.83 /
-precision 0.88 vs the LLM's 0.60 / 0.79. Live, one contract's 131 provisions took 215 Jev calls and 0 LLM calls
-for $0.013 (the LLM path: 277 calls, 276 of them LLM, $0.277).
-
-**Unstable answers mean an ambiguous question.** Jev flipped 5/181 answers across identical calls, all at scores
-0.47-0.56; temperature/seed did not help and majority voting barely helped. Rewriting the question did: state the
-rubric ONCE in the `state`, phrase each criterion structurally (what the line IS, not what it might mean), and
-pass the lines to decide without their surrounding text. Measure repeatability (the `creating-evals` skill).
-
-**Prefer a trained classifier** when: high volume where per-call API cost compounds AND you have a large labeled
-corpus (the contract Step-3a fleet, ADR-0115/0116); on-prem-only with no managed API (then fine-tune **Laya**, the
-open decision model — the `laya` skill); or the decision needs features a prompt can't express.
-
-Two decision models:
-- **Jev** (TypeSafe, managed) — the **OpenRouter Decisions API** (`typesafe/jev-1.13`, POST `/api/alpha/decisions`,
-  NOT chat completions). `questions` keyed by id: `noul` (yes/no → P(yes)), `choice` (options + probabilities),
-  `score`. **Multi-label = several `noul` in one call.** **Few-shot = labeled exemplars in the `state`** (helps
-  choice/multi-label; can BIAS a binary gate — zero-shot the gate). Tune the `noul` threshold for precision/recall
-  (and note the threshold is a config knob, not a precision fix for confident errors).
-- **Laya** (Convai, open, Apache-2.0, ModernBERT-large + RL head) — on-prem; near-random zero-shot so **fine-tune
-  it** (the `laya` skill). The open fallback when a managed API is unacceptable.
-
-**Wire it as a capability, don't hand-call it** (route-production-through-the-capability-layer): register a
-`kind="model"` capability with an `impl_ref` client (RAG_Wright ships `jev_decision`, an ASYNC model cap invoked via
-`ainvoke_model`) and keep the model id / endpoint / thresholds in a decision-model **profile**
-(`DecisionModelProfile`), never hardcoded — so swapping Jev ↔ Laya ↔ a future open-weight alternative is config.
-See `authoring-a-capability` + ADR-0119. The decision knowledge (the questions / criteria) belongs in the ontology
-(`.ttl`), not the capability (ADR-0066).
-
-**Rule of thumb: for a closed-set decision, A/B a decision model (Jev zero/few-shot) against a trained classifier
-on your REAL gold, and select on accuracy + calibration + cost — do not assume training is the answer.**
+**Rule of thumb: for a closed-set decision, A/B a decision model against a trained classifier on your REAL gold, and
+select on accuracy + calibration + cost — do not assume training is the answer.** Train (this skill) at high volume
+with a large labelled corpus, or when the decision needs features a question cannot express; on-prem with no managed
+API, fine-tune Laya (the `laya` skill).
 
 ## Phase 1 — Data & evaluation design (do this FIRST; it is the foundation)
 - **Judge by the per-class FLOOR, not overall accuracy.** A high average hides dead classes. Set an explicit

@@ -54,6 +54,10 @@ the plan row for each PS id is in [`plan.md`](plan.md).
 - A graded verdict gains `graded_by`: `code` (a detector rule, no model call), `decision_model` (a judgement rule,
   one yes/no per `;`-separated part of the criterion and per sentence of the answer) or `llm` (below
   `Grading(threshold=)`, default 0.8, or the decision model unavailable). Its other fields are unchanged (PS-79).
+- The decision model grading a tier reads the run as named fields (the tier, the request, its tools, every call in order
+  with its arguments and result, the answer), and a rule breaks once one part is surely broken. Measured on 32 cases,
+  it settles about 85% of gradings without the LLM grader, up from about a half, with none wrong (PS-95). A verdict's
+  gap names only the parts surely broken.
 
 **Large results**
 - A tool result over `AgentDefinition.hold_over` (default 4,000 characters as JSON) is shown to the model as

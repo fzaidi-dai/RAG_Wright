@@ -324,7 +324,13 @@ verdict reaches `on_evaluation` carrying its `tier` (`chat-manager`, `orchestrat
 with no rule is not graded, and without `grading` nothing is built. **A rule with a `detect` is settled in code**,
 with no model call. **A judgement rule is asked of the decision model** (PS-79), one yes/no per part of its
 `criterion` (separate several parts with `;`), and each sentence of the tier's answer is asked whether
-it breaks the rule in the same call, so a fail names its sentence. The LLM grader judges a tier only when a part's
+it breaks the rule in the same call, so a fail names its sentence. It reads the tier's run as named fields
+(PS-95): the tier graded, what was asked, what each of its tools does, every call in order with its arguments, its
+result, whether it was a dispatch or a question to the person and whether it failed, and the answer; so a rule about
+what was called after what, or about a call not made, is decided from the calls themselves. A rule breaks as soon as
+one part is surely broken, and holds only when every part surely held. Split a rule's criterion into short, literal
+`;`-separated parts: the decision model reads a criterion literally, and "rather than" or "not about" clauses are where
+it is least sure. The LLM grader judges a tier only when a part's
 answer is below `Grading(threshold=...)` (0.8 by default) or the decision model is unavailable; each verdict says which
 did, `graded_by`: `code`, `decision_model` or `llm`. So a tier whose rules all have detectors costs nothing to grade,
 one with judgement rules a decision-model call, and only an unsure one a grader call (two when it reads its evidence

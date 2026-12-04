@@ -1,6 +1,6 @@
 ---
 name: laya
-description: Recipe for fine-tuning and serving a Laya (ModernBERT-large, RL-trained typed-decision) classifier -- the OPEN-weight System-1 decision model -- to replace an LLM decision that a SetFit/encoder classifier PLATEAUS on. Also explains Jev, the MANAGED zero-shot sibling (OpenRouter Decisions API), and when to A/B Jev first (usually) vs fine-tune Laya (on-prem / no managed API). Use when confusable/relational/subjective closed-vocab values won't clear the bar with any encoder backbone. Covers uv install + env-isolation gotchas, the JSONL schema, per-value criteria, single-T4 fine-tune (RLCD), few-shot-in-context, balance, OOM knobs, Modal harness, CPU/MPS/GPU serving, and the jev_decision/DecisionModelProfile wiring (ADR-0119).
+description: Recipe for fine-tuning and serving Laya (ModernBERT-large with an RL-trained typed-decision head), the OPEN-weight System-1 decision model, when a managed decision model is unacceptable (on-prem, data residency) or a SetFit/encoder classifier PLATEAUS on a confusable/relational closed-vocab value. Covers uv install and env-isolation gotchas, checkpoints, the JSONL training schema, single-T4 fine-tuning (RLCD), calibration temperatures against the serving range, balance and data starvation, OOM knobs, the Modal harness, and CPU/MPS/GPU serving. Choosing a decision model, wiring one into the engine and asking it well is the `decision-model` skill; read it first.
 ---
 
 # Laya typed-decision classifier recipe
@@ -12,33 +12,12 @@ past SetFit**: use it when the decision — not the representation — is the bo
 
 **Every number below is a DIRECTION from one project, never a target — re-measure on your own data.**
 
-## Laya vs Jev (the managed sibling) — pick the decision model first
-Laya is the **open-weight** System-1 decision model; **Jev** (TypeSafe, https://openrouter.ai, `typesafe/jev-1.13`
-via the OpenRouter **Decisions API**) is the **managed** one — same idea (typed `noul`/`choice`/`score` + calibrated
-probabilities), but **strong ZERO/few-shot with no fine-tuning**, whereas Laya scores near-random zero-shot and MUST
-be fine-tuned. Measured (RAG_Wright CIC-1c, ADR-0119): on the operative-rule gate **Jev zero-shot hit 0.92** where a
-trained SetFit capped ~0.82 and fine-tuned Laya reached ~0.70–0.74. So: **for a closed-set decision, A/B Jev
-(zero-shot, instant) first**; reach for Laya when a **managed API is unacceptable** (on-prem / data-residency) and
-you can fine-tune. In RAG_Wright a decision model is wired as a `kind="model"` capability (`jev_decision`) behind a
-`DecisionModelProfile` (model id / endpoint / thresholds in config) — see `setfit` Phase 0.5 +
-`authoring-a-capability`. The decision questions/criteria live in the `.ttl` (ADR-0066), not the capability.
-
-**Swapping Jev for Laya is config, but not free.** `DECISION_PROFILES` has the Jev entries (`jev-1.14`, the
-default, `jev-1.13` and `jev-latest`) and Perplexity's `pplx-decider-v1.2` (ADR-0147). A Laya swap needs (1) a server that speaks the Decisions API (POST
-`{model, state, questions}`, return `{answers: {<id>: {type, noul|choice|score}}}`), and (2) its profile, registered
-at startup from your product: `register_decision_profile(DecisionModelProfile(model_id="laya-onprem",
-served_model_id=..., endpoint=..., api_key_env=...))`, both on `rag_wright.api` (an unregistered id falls back to the
-OpenRouter endpoint). Then select it with `RAG_DECISION_MODEL=<profile id>` (or the `jev_decision` input `model`);
-`RAG_JEV_TIMEOUT_S` overrides the request timeout.
-
-**Batch the questions.** One call carries one `state` and many keyed questions, so ask everything about a unit in
-ONE call (the reference pack judges all of a provision's values, and labels all of its residual candidates, in one
-call each). That is the cost shape: one call per unit, not per value.
-
-**Repeatability.** Answers near the threshold can flip across identical calls (Jev: 5/181 flips, all at scores
-0.47-0.56; temperature/seed did not help, majority voting barely helped). Fix the ambiguous question instead: state
-the rubric once, use structural criteria, pass the items without surrounding text. Re-measure flips on any Laya
-server you swap in.
+## Read the `decision-model` skill first
+Choosing a decision model (a managed one such as Jev zero-shot usually wins, and needs no training), wiring it into
+the engine, and asking it well (state, questions, criteria, few-shot, thresholds, repeatability) are the
+`decision-model` skill, and hold for a fine-tuned Laya as for any other. This skill is the fine-tuning recipe: reach
+for it when a managed API is unacceptable, or a closed-vocab value plateaus on every encoder. A served Laya plugs in
+behind the engine's decision-model profile like any model that speaks the Decisions API.
 
 ## When to use Laya (vs SetFit)
 - A closed-vocab value **plateaus below the bar with EVERY encoder backbone you try** (we ruled it out with
@@ -73,9 +52,10 @@ One JSONL line per case (`research/scripts/finetune_single_device.py` reads this
  "questions": {"<dim>": {"type":"choice","instructions":"<the question>","criteria":{"<value>":"<description>", ...}}},
  "gold": {"<dim>": {"probabilities": {"<value>": <p>, ...}, "label": "<value>"}}}
 ```
-- **`criteria` = per-value written descriptions = the semantic-guidance lever SetFit never had.** Author them from
-  the ontology (`.ttl`); if the ontology is thin (ours had vocab but no per-value defs), author from the value
-  semantics and CONFIRM with a human before training. Wording matters — it directly shapes what the model learns.
+- **`criteria` = per-value written descriptions = the semantic-guidance lever SetFit never had.** Author them as the
+  `decision-model` skill says (one line per value, what it covers and what it does not), from the ontology (`.ttl`);
+  if the ontology is thin, author from the value semantics and CONFIRM with a human before training. Wording
+  directly shapes what the model learns.
 - **`gold` is a DISTRIBUTION (soft targets), not a hard label** — RLCD trains on the teacher's probability per option.
   One-hot (`{gold:1.0, other:0.0}`) works and is the pragmatic start; true soft targets (teacher per-option probs)
   are the design-intended enhancement.
@@ -129,9 +109,8 @@ One JSONL line per case (`research/scripts/finetune_single_device.py` reads this
   qwen-vllm-modal skill — do not conflate. (Ignored the stated cap once, spawned 29 → 3 waves.)
 
 ## Levers that matter (measured, dim-dependent)
-- **Few-shot-in-`state` is a big BUT dim-dependent lever.** Prepend a few labeled exemplars (from TRAIN, per class)
-  to the state. It lifted subjective/relational dims a lot (favorability 0.17→0.50, party_asymmetry 0.18→0.55) and
-  **HURT a numeric dim** (cap_basis 0.40→0.00, collapsed). **A/B few-shot per dim; never assume it helps.**
+- **Few-shot in the state** is an inference-time lever for any decision model (the `decision-model` skill); on Laya
+  it was dim-dependent. Take its exemplars from TRAIN only.
 - **Balance: don't down-sample to tiny data.** Balancing favorability DOWN to 18/18 (36 rows) + soft targets
   COLLAPSED it (0.00) — the larger imbalanced set did better (0.50). A starved minority value needs balance-**UP**
   (mine more minority data), not down-sampling the majority.

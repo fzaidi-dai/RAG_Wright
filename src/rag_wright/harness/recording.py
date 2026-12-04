@@ -22,7 +22,7 @@ altered a prompt would be measuring itself.
 The shape, as the detectors read it::
 
     {"system_prompt": str, "system_prompt_chars": int, "opening_messages": [message], "tools_offered": [str],
-     "dispatches": [brief, ...],
+     "tools_described": {name: description}, "dispatches": [brief, ...],
      "turns": [{"n": int, "context_chars": int, "new": [message], "messages": [message],
                 "tools_offered": [str] | None, "said": [message], "tokens": {"input": int, "output": int}}]}
 
@@ -133,7 +133,12 @@ class RecordTheContext(AgentMiddleware):
         turns = self._sink.setdefault("turns", [])
         system = _as_recorded(getattr(request, "system_message", None) or "")["text"]
         messages = [_message(m) for m in (getattr(request, "messages", None) or [])]
-        offered = sorted(getattr(t, "name", str(t)) for t in (getattr(request, "tools", None) or []))
+        tools = getattr(request, "tools", None) or []
+        offered = sorted(getattr(t, "name", str(t)) for t in tools)
+        # every tool the tier was offered on any turn, with what it was told the tool does: the decision model grading
+        # the tier is shown them (PS-95)
+        self._sink.setdefault("tools_described", {}).update(
+            {getattr(t, "name", str(t)): getattr(t, "description", "") for t in tools})
 
         if not turns:
             # **The first turn is the whole of what the agent was handed before it did anything** -- the system

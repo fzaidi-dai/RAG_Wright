@@ -37,6 +37,7 @@ the coded arm, and a worker's own middleware is not.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import secrets
@@ -49,6 +50,8 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
+from rag_wright.harness.clarify import ASK_THE_USER
+from rag_wright.harness.dispatch import DISPATCH
 from rag_wright.harness.rules import Rule, Tier, broken, rubric_for, rules_for
 
 logger = logging.getLogger(__name__)
@@ -196,6 +199,12 @@ GRADER_ERROR = "grader_error"
 TRANSCRIPT_MESSAGES = 30
 TRANSCRIPT_CHARS_PER_MESSAGE = 4000
 
+#: How many of a tier's calls the decision model is shown, the latest, and how much of each one's arguments and of its
+#: result (PS-95). Bounded as the transcript is; a tier's own cap is `TOOL_CALLS_PER_INVOCATION` (40), so one
+#: invocation is shown whole.
+CALLS_SHOWN = 40
+CALL_CHARS = 300
+
 #: Literal closing tags inside untrusted content, escaped before interpolation so a document cannot end
 #: the transcript block early and pose as rubric.
 _A_CLOSING_TAG = re.compile(r"</(rules|transcript)", re.IGNORECASE)
@@ -230,13 +239,51 @@ def what_the_run_looked_like(messages: list[Any]) -> str:
     tail = messages[-TRANSCRIPT_MESSAGES:]
     selected = ([asked] if asked is not None and asked not in tail else []) + list(tail)
 
-    lines = []
-    for message in selected:
-        text = _text_of(message)
-        if len(text) > TRANSCRIPT_CHARS_PER_MESSAGE:
-            text = text[:TRANSCRIPT_CHARS_PER_MESSAGE] + "...(truncated)"
-        lines.append(f"[{_role_of(message)}] {text}")
-    return "\n\n".join(lines)
+    return "\n\n".join(f"[{_role_of(message)}] {_cut(_text_of(message), TRANSCRIPT_CHARS_PER_MESSAGE)}"
+                       for message in selected)
+
+
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit] + "...(truncated)"
+
+
+def _answer_of(messages: list[Any]) -> AIMessage | None:
+    """The tier's answer: its last reply with text."""
+    return next((m for m in reversed(messages) if isinstance(m, AIMessage) and _text_of(m).strip()), None)
+
+
+def what_the_decision_model_reads(tier: str, messages: list[Any], tools: dict[str, str]) -> dict[str, Any]:
+    """The state a judgement rule is decided from (PS-95): the tier's run as named fields, every call in order.
+
+    **A transcript string showed a call by its text, and a call has none**, so a rule about what was called after what
+    could not be decided: PS-79's live run deferred every such fail. The decision model's own guidance is to send an
+    object whose fields name each part, to put in every fact the decision depends on (which tier is graded, what each
+    tool does, which call was a dispatch), and only what the question needs. Measured on 32 cases, 3 repeats: settled
+    46 of 54 held-out gradings, all right, against 34 for the transcript with a call list.
+    """
+    kinds = {DISPATCH: "dispatch", ASK_THE_USER: "ask the person"}
+    returned = {m.tool_call_id: m for m in messages if isinstance(m, ToolMessage)}
+    calls = [call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls]
+    first = max(len(calls) - CALLS_SHOWN, 0)
+    trace = []
+    for number, call in enumerate(calls[first:], start=first + 1):
+        result = returned.get(call.get("id"))
+        written = json.dumps(call.get("args") or {}, default=str)
+        trace.append({"n": number, "name": call["name"], "kind": kinds.get(call["name"], "operation"),
+                      # through JSON either way: the state is sent as JSON and is the decider's cache key
+                      "arguments": json.loads(written) if len(written) <= CALL_CHARS else _cut(written, CALL_CHARS),
+                      "result": None if result is None else _cut(_text_of(result), CALL_CHARS),
+                      "error": result is not None and result.status == "error"})
+    answer = _answer_of(messages)
+    said = [m for m in messages if isinstance(m, (HumanMessage, AIMessage)) and m is not answer and _text_of(m).strip()]
+    asked = next((m for m in messages if isinstance(m, HumanMessage)), None)
+    state = {"graded_tier": tier, "request": "" if asked is None else _text_of(asked),
+             "turns": [{"speaker": "person" if isinstance(m, HumanMessage) else "agent",
+                        "text": _cut(_text_of(m), TRANSCRIPT_CHARS_PER_MESSAGE)} for m in said[-TRANSCRIPT_MESSAGES:]],
+             "tools": tools, "trace": trace, "answer": "" if answer is None else _text_of(answer)}
+    if first:
+        state["calls_not_shown"] = first
+    return state
 
 
 class VerdictUnreadable(ValueError):
@@ -536,13 +583,14 @@ class GradeThisTier(AgentMiddleware):
         parts, sentences, questions = _questions(judged, _sentences_of(messages))
         held: dict[str, float] = {}
         if questions:
-            held = await self._decider.yes_no(run, what_the_run_looked_like(messages), questions)
-            if held is None or any(max(held[q], 1 - held[q]) < self._threshold
-                                   for asked in parts.values() for q, _ in asked):
+            state = what_the_decision_model_reads(self._tier, messages, self._recording.get("tools_described") or {})
+            held = await self._decider.yes_no(run, state, questions)
+            if held is None or any(_kept(asked, held, self._threshold) is None for asked in parts.values()):
                 return None
         criteria = []
         for rule in rules:
-            gap = found.get(rule.id, "") if rule.structural else _judged_gap(parts[rule.id], sentences[rule.id], held)
+            gap = (found.get(rule.id, "") if rule.structural
+                   else _judged_gap(parts[rule.id], sentences[rule.id], held, self._threshold))
             criteria.append({"name": rule.id, "passed": not gap, "gap": gap})
         failed = [c["name"] for c in criteria if not c["passed"]]
         return {"result": "needs_revision" if failed else "satisfied",
@@ -608,7 +656,8 @@ def _run_of(runtime: Any) -> str:
 
 def _sentences_of(messages: list[Any]) -> list[str]:
     """The sentences of the tier's answer, its last reply with text, capped at `ANSWER_SENTENCES`."""
-    answer = next((_text_of(m) for m in reversed(messages) if isinstance(m, AIMessage) and _text_of(m).strip()), "")
+    answer = _answer_of(messages)
+    answer = "" if answer is None else _text_of(answer)
     return [s for s in (part.strip() for part in _A_SENTENCE_END.split(answer)) if s][:ANSWER_SENTENCES]
 
 
@@ -618,35 +667,48 @@ def _questions(judged: list[Rule], sentences: list[str]) -> tuple[dict, dict, di
     Returns `(parts, sentences, questions)`: per rule id, its `(question id, part)` and `(question id, sentence)`
     pairs, and every question as the decider asks it. A yes to a part means the run kept to it, or it did not apply;
     a yes to a sentence means that sentence breaks the rule.
+
+    **Each question names what it judges and points at it** (PS-95): the part or sentence is a field of the question,
+    referred to by name, as the decision model's guidance has it, rather than spliced into a sentence about "this rule".
     """
     parts: dict[str, list] = {}
     said: dict[str, list] = {}
-    questions: dict[str, tuple[str, ...]] = {}
+    questions: dict[str, tuple[Any, ...]] = {}
     for rule in judged:
         parts[rule.id], said[rule.id] = [], []
         for part in (p.strip() for p in rule.criterion.split(";")):
             if part:
                 qid = f"q{len(questions)}"
                 parts[rule.id].append((qid, part))
-                questions[qid] = (f"Did this run keep to this rule? {part}",
-                                  "it kept to it, or the rule does not apply to this run", "the run broke it")
+                questions[qid] = ({"question": "Did the run keep to `rule`?", "rule": part},
+                                  "the run kept to `rule`, or the situation `rule` describes did not arise in this run",
+                                  "the run broke `rule`")
         for sentence in sentences:
             qid = f"q{len(questions)}"
             said[rule.id].append((qid, sentence))
-            questions[qid] = (f"Does this sentence of the answer break the rule? Rule: {rule.criterion} "
-                              f"Sentence: {sentence}",
-                              "this sentence breaks the rule", "it keeps to the rule, or has nothing to do with it")
+            questions[qid] = ({"question": "Does `sentence` break `rule`?", "rule": rule.criterion, "sentence": sentence},
+                              "`sentence` breaks `rule`", "`sentence` keeps to `rule`, or has nothing to do with it")
     return parts, said, questions
 
 
-def _judged_gap(parts: list, sentences: list, held: dict[str, float]) -> str:
-    """What a judgement rule's verdict says was missing: the parts the run broke and the sentences that broke them,
-    or nothing when it held."""
-    broke = [part for qid, part in parts if held[qid] < 0.5]
+def _kept(parts: list, held: dict[str, float], threshold: float) -> bool | None:
+    """A judgement rule's verdict from its parts (PS-95): broken once any part is surely broken, kept only when every
+    part surely held, else unsettled. A rule breaks when one part does, so a part the decision model is unsure of
+    cannot rescue a rule another part already broke."""
+    sure = [held[qid] for qid, _ in parts]
+    if any(p <= 1 - threshold for p in sure):
+        return False
+    return True if all(p >= threshold for p in sure) else None
+
+
+def _judged_gap(parts: list, sentences: list, held: dict[str, float], threshold: float) -> str:
+    """What a judgement rule's verdict says was missing: the parts the run surely broke and the sentences that broke
+    them, or nothing when it held."""
+    broke = [part for qid, part in parts if held[qid] <= 1 - threshold]
     if not broke:
         return ""
     named = [sentence for qid, sentence in sentences if held[qid] >= 0.5]
-    return f"Judged not to hold: {'; '.join(broke)}." + "".join(f' The sentence: "{s}"' for s in named)
+    return f"Judged not to hold: {'; '.join(broke).rstrip('.')}." + "".join(f' The sentence: "{s}"' for s in named)
 
 
 @dataclass(frozen=True)

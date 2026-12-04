@@ -159,8 +159,8 @@ Produce a decomposition plan, not prose:
   model — **Jev** (managed, OpenRouter Decisions API, zero/few-shot, calibrated) or **Laya** (open, fine-tuned) —
   BEFORE committing to a trained classifier. It often wins when data is scarce or label-ambiguous, or when you need
   calibrated uncertainty to route/gate (measured: RAG_Wright CIC-1c — Jev zero-shot 0.92 vs a trained SetFit 0.82;
-  ADR-0119). See `setfit` Phase 0.5 (the decision-vs-train A/B) and the `laya` skill; wire it as a `jev_decision`-style
-  model capability with a `DecisionModelProfile`. **Evaluate this first; it may remove the need to train at all.**
+  ADR-0119). The `decision-model` skill covers choosing one, wiring it (a `jev_decision`-style model capability with a
+  `DecisionModelProfile`) and asking it well; `laya` is only for fine-tuning the open one. **Evaluate this first; it may remove the need to train at all.**
   The decision path runs only when `jev_decision` is registered (from `engine_capabilities()`) AND
   `OPENROUTER_API_KEY` is set; otherwise the reference pack's decision paths degrade silently (to the deterministic
   rule or the LLM), so check both before reading a number.

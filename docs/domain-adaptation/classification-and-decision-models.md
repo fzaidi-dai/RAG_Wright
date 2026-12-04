@@ -46,7 +46,8 @@ For a closed-set decision, three realistic builders (A/B them on the same eval �
   judge and the residual values on Jev, ingestion made 215 calls, all Jev and none to the LLM, for $0.013 in 276 s,
   against 277 calls (276 LLM), $0.277 and 459 s with the LLM judge and LLM residual values (ADR-0040).
 - **System-1 decision model (open): Laya** — the open-weight sibling; near-random zero-shot, must be fine-tuned.
-  Use when a managed API is unacceptable (on-prem/data-residency). The **`laya`** skill.
+  Use when a managed API is unacceptable (on-prem/data-residency). The **`laya`** skill. Choosing, wiring and
+  asking either one: the **`decision-model`** skill.
 
 > Directional, from the reference project (re-measure on YOUR data): on one closed-set gate, zero-shot Jev reached
 > the LLM's accuracy where a trained SetFit plateaued below it (ADR-0119). Numbers never transfer — the eval decides.
@@ -62,6 +63,12 @@ For a closed-set decision, three realistic builders (A/B them on the same eval �
 - **Calls are metered.** Each `jev_decision` call is recorded in `measure_usage` with its cost.
 - **Keep a fallback switch.** In the reference pack, `RAG_SEMANTIC_JUDGE=llm` and `RAG_RESIDUAL_EXTRACTOR=llm` put the
   judge and the residual values back on the LLM; the LLM is also used when no decision model is available.
+
+### Asking a decision model well
+
+How to write the state, the questions and the criteria, combine answers in code, set thresholds and evaluate, with
+what was measured to help and to hurt (PS-95: 30 to 46 of 54 held-out decisions settled, none wrong, without
+training), is the `decision-model` skill.
 
 ## 3. Decide with the eval — the `creating-evals` skill (first)
 
@@ -236,6 +243,6 @@ Before you choose an arm:
 
 ## Skills
 
-`classifier-opportunity-analysis` (identify) → `creating-evals` (eval-first) → `setfit` / `laya` (build the
-decision) → `authoring-a-capability` (register). Bulk teacher-labeling for training data runs on the flat-GPU
+`classifier-opportunity-analysis` (identify) → `creating-evals` (eval-first) → `decision-model` (ask a decision
+model, A/B it first) or `setfit` / `laya` (train one) → `authoring-a-capability` (register). Bulk teacher-labeling for training data runs on the flat-GPU
 substrate (`qwen-vllm-modal`), not ad-hoc paid calls.

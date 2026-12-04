@@ -26,6 +26,7 @@ SHIPPED = (
     "building-an-ingestion-capability",
     "creating-evals",
     "classifier-opportunity-analysis",
+    "decision-model",
     "setfit",
     "laya",
     "qwen-vllm-modal",

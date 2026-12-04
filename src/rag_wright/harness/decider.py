@@ -71,14 +71,15 @@ class Decider:
                                                           "criteria": dict(options)}})
         return None if answers is None else answers["choice"]
 
-    async def yes_no(self, run: str, state: str, questions: Mapping[str, tuple[str, ...]]) -> dict[str, float] | None:
+    async def yes_no(self, run: str, state: Any, questions: Mapping[str, tuple[Any, ...]]) -> dict[str, float] | None:
         """The probability of yes for each question (`{id: (question, what a yes means[, what a no means])}`), asked
-        in one call, or None when unavailable."""
+        in one call, or None when unavailable. The state and a question may be text or an object whose fields name
+        their parts (PS-95)."""
         return await self._ask(run, state, {
             qid: {"type": "noul", "instructions": question, "criteria": {"true": yes, "false": no[0] if no else "no"}}
             for qid, (question, yes, *no) in questions.items()})
 
-    async def _ask(self, run: str, state: str, questions: dict) -> dict | None:
+    async def _ask(self, run: str, state: Any, questions: dict) -> dict | None:
         """Each question's answer, already read into its value: a `choice` as `Routed`, a yes/no as
         its probability. None when unavailable, including an answer that is not one of the questions' own."""
         from rag_wright.api import ainvoke_model

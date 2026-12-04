@@ -13,6 +13,7 @@ Driven through `build_chat_agent` with the decision model faked at the capabilit
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -24,6 +25,8 @@ from tests.harness.test_harness_grading_tiers import ANSWERS_FROM_A_TOOL, _ask, 
 
 ANSWER = "Mill A and mill B stock merino. Mill B ships it in three days."
 SHIPS = "Mill B ships it in three days."
+#: How a question about one sentence of the answer reads, as the fake decision model is shown it.
+SENTENCE = '"sentence":'
 
 FROM_THE_RECORD = Rule(id="from-the-record", applies_to=("chat-manager",), instruction="Answer from the tools only.",
                        criterion="Every fact in the answer came from a tool result.")
@@ -41,7 +44,7 @@ class Decides:
 
     async def __call__(self, name: str, inputs: dict, *, resources: object = None) -> dict:
         self.asked.append(inputs)
-        return {"answers": {qid: {"type": "noul", "noul": self.held(q["instructions"])}
+        return {"answers": {qid: {"type": "noul", "noul": self.held(json.dumps(q["instructions"]))}
                             for qid, q in inputs["questions"].items()}}
 
 
@@ -67,9 +70,9 @@ def _graded(*rules: Rule, answer: str = ANSWER, threshold: float = 0.8) -> tuple
 
 
 def _parts(decision: Decides) -> list[str]:
-    """The questions asked of the run as a whole, not of one sentence."""
-    return [q["instructions"] for call in decision.asked for q in call["questions"].values()
-            if "Sentence:" not in q["instructions"]]
+    """The parts of criteria asked of the run as a whole, not of one sentence."""
+    return [q["instructions"]["rule"] for call in decision.asked for q in call["questions"].values()
+            if "sentence" not in q["instructions"]]
 
 
 def test_A_DETECTOR_RULE_IS_DECIDED_WITH_NO_MODEL_CALL(decides) -> None:
@@ -84,14 +87,14 @@ def test_A_DETECTOR_RULE_IS_DECIDED_WITH_NO_MODEL_CALL(decides) -> None:
 
 
 def test_A_JUDGEMENT_RULE_IS_ASKED_OF_THE_DECISION_MODEL_AND_ITS_ANSWER_IS_THE_VERDICT(decides) -> None:
-    decision = decides(lambda question: 0.02 if "Sentence:" in question else 0.97)
+    decision = decides(lambda question: 0.02 if SENTENCE in question else 0.97)
 
     verdict, asked = _graded(FROM_THE_RECORD)
 
     assert asked == [], "the LLM grader is not asked when the decision model is sure"
     assert len(decision.asked) == 1, "one call per tier"
-    assert ANSWER in decision.asked[0]["state"], "the decision model reads the run"
-    assert _parts(decision) == [f"Did this run keep to this rule? {FROM_THE_RECORD.criterion}"]
+    assert decision.asked[0]["state"]["answer"] == ANSWER, "the decision model reads the run"
+    assert _parts(decision) == [FROM_THE_RECORD.criterion]
     assert verdict == {"result": "satisfied", "explanation": "Every rule held.", "graded_by": "decision_model",
                        "criteria": [{"name": "from-the-record", "passed": True, "gap": ""}],
                        "tier": "chat-manager", "model": verdict["model"]}
@@ -111,7 +114,7 @@ def test_A_CRITERION_WITH_SEVERAL_PARTS_IS_ASKED_PART_BY_PART(decides) -> None:
 
 def test_A_FAIL_NAMES_ITS_SENTENCE(decides) -> None:
     def held(question: str) -> float:
-        if "Sentence:" in question:
+        if SENTENCE in question:
             return 0.95 if SHIPS in question else 0.04
         return 0.03
 
@@ -123,17 +126,17 @@ def test_A_FAIL_NAMES_ITS_SENTENCE(decides) -> None:
 
 
 def test_EACH_SENTENCE_IS_ASKED_IN_THE_SAME_CALL(decides) -> None:
-    decision = decides(lambda question: 0.97 if "Sentence:" not in question else 0.02)
+    decision = decides(lambda question: 0.97 if SENTENCE not in question else 0.02)
 
     _graded(FROM_THE_RECORD)
 
     (call,) = decision.asked
-    sentences = [q["instructions"] for q in call["questions"].values() if "Sentence:" in q["instructions"]]
-    assert len(sentences) == 2 and SHIPS in sentences[1], sentences
+    sentences = [q["instructions"]["sentence"] for q in call["questions"].values() if "sentence" in q["instructions"]]
+    assert sentences == [ANSWER.split(". ")[0] + ".", SHIPS], sentences
 
 
 def test_BELOW_THE_THRESHOLD_THE_LLM_GRADER_IS_USED(decides) -> None:
-    decides(lambda question: 0.02 if "Sentence:" in question else 0.6)
+    decides(lambda question: 0.02 if SENTENCE in question else 0.6)
 
     verdict, asked = _graded(FROM_THE_RECORD)
 
@@ -142,7 +145,7 @@ def test_BELOW_THE_THRESHOLD_THE_LLM_GRADER_IS_USED(decides) -> None:
 
 
 def test_THE_THRESHOLD_IS_THE_PRODUCTS(decides) -> None:
-    decides(lambda question: 0.02 if "Sentence:" in question else 0.6)
+    decides(lambda question: 0.02 if SENTENCE in question else 0.6)
 
     verdict, asked = _graded(FROM_THE_RECORD, threshold=0.55)
 
@@ -158,13 +161,101 @@ def test_THE_DECISION_MODEL_UNAVAILABLE_FALLS_BACK_TO_THE_LLM_GRADER() -> None:
 
 
 def test_A_DETECTOR_RULE_BESIDE_A_JUDGEMENT_RULE_IS_NOT_ASKED(decides) -> None:
-    decision = decides(lambda question: 0.02 if "Sentence:" in question else 0.97)
+    decision = decides(lambda question: 0.02 if SENTENCE in question else 0.97)
 
     verdict, asked = _graded(ANSWERS_FROM_A_TOOL, FROM_THE_RECORD)
 
     assert asked == []
-    assert _parts(decision) == [f"Did this run keep to this rule? {FROM_THE_RECORD.criterion}"]
+    assert _parts(decision) == [FROM_THE_RECORD.criterion]
     assert [(c["name"], c["passed"]) for c in verdict["criteria"]] == [("answers-from-a-tool", False),
                                                                       ("from-the-record", True)]
     assert verdict["result"] == "needs_revision"
     assert "answers-from-a-tool" in verdict["explanation"]
+
+
+# --- what the decision model reads, and how a rule's parts become its verdict (PS-95) ---------------------------------
+
+
+def _call(name: str, args: dict, cid: str) -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": cid, "type": "tool_call"}])
+
+
+def test_THE_DECISION_MODEL_READS_THE_RUN_AS_NAMED_FIELDS_WITH_EVERY_CALL_IN_ORDER(decides) -> None:
+    """**A rule about what was called after what was deferred on every fail** (PS-79's live finding): the transcript
+    string showed a call message by its text, and a call has none. The state is now an object, as the decision model's
+    guidance asks: which tier is graded, what was asked, what each tool does, every call in order with its arguments
+    and result, and the answer."""
+    decision = decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+
+    _ask(_chat_only(FROM_THE_RECORD),
+         scripted(_call("match_compositions", {"requirements": "a cotton poplin"}, "c1"),
+                  _call("list_mills", {}, "c2"), AIMessage(content=ANSWER)),
+         Grading(on_evaluation=lambda verdict: None, model=_grader([])))
+
+    (call,) = decision.asked
+    state = call["state"]
+    assert state["graded_tier"] == "chat-manager" and state["request"] == "Which mills can we order from?"
+    assert [(c["n"], c["name"], c["kind"]) for c in state["trace"]] == [(1, "match_compositions", "operation"),
+                                                                        (2, "list_mills", "operation")]
+    assert state["trace"][0]["arguments"] == {"requirements": "a cotton poplin"}, "each call names its arguments"
+    assert "cotton-poplin-120gsm" in state["trace"][0]["result"] and "mill-b" in state["trace"][1]["result"]
+    assert state["tools"]["list_mills"] == "List the mills this account can order from.", "what each tool does"
+    assert state["answer"] == ANSWER and all(turn["text"] != ANSWER for turn in state["turns"])
+
+
+def test_A_DISPATCH_AND_A_QUESTION_TO_THE_PERSON_ARE_NAMED_AS_SUCH() -> None:
+    """**A rule about a dispatch or a question to the person depends on which call was which**, and the harness, not
+    the product, names those two tools; a tool that refused says so with its message's status."""
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    from rag_wright.harness.grading import what_the_decision_model_reads
+
+    state = what_the_decision_model_reads("worker", [
+        HumanMessage(content="Which mills stock merino?"),
+        _call("task", {"description": "Mills stocking merino."}, "t1"),
+        ToolMessage(content="Mill B.", name="task", tool_call_id="t1"),
+        _call("match_compositions", {"requirements": "merino"}, "c1"),
+        ToolMessage(content="no field merino", name="match_compositions", tool_call_id="c1", status="error"),
+        _call("ask_the_user", {"question": "Which weight?"}, "a1")], {})
+
+    assert [(c["kind"], c["error"]) for c in state["trace"]] == [("dispatch", False), ("operation", True),
+                                                                 ("ask the person", False)]
+    assert state["trace"][2]["result"] is None, "a call that has not returned says so"
+    assert state["answer"] == "" and state["turns"] == [{"speaker": "person", "text": "Which mills stock merino?"}]
+
+
+def test_THE_STATE_IS_BOUNDED() -> None:
+    """**Bounded, as the transcript is**, or the decision model's bill scales with the run it judges: a long result
+    or long arguments are cut, and past `CALLS_SHOWN` only the latest calls are shown, with how many came before."""
+    from langchain_core.messages import ToolMessage
+
+    from rag_wright.harness.grading import CALL_CHARS, CALLS_SHOWN, what_the_decision_model_reads
+
+    messages = []
+    for i in range(CALLS_SHOWN + 3):
+        messages += [_call("list_mills", {"page": i}, f"c{i}"),
+                     ToolMessage(content="x" * (CALL_CHARS * 3), name="list_mills", tool_call_id=f"c{i}")]
+    messages += [_call("match_compositions", {"requirements": "y" * (CALL_CHARS * 3)}, "long")]
+
+    state = what_the_decision_model_reads("worker", messages, {})
+
+    assert state["calls_not_shown"] == 4 and len(state["trace"]) == CALLS_SHOWN
+    assert state["trace"][0]["n"] == 5 and state["trace"][-1]["n"] == CALLS_SHOWN + 4, "numbered as made"
+    assert len(state["trace"][0]["result"]) < CALL_CHARS + 20, "a long result is cut"
+    assert isinstance(state["trace"][-1]["arguments"], str) and len(state["trace"][-1]["arguments"]) < CALL_CHARS + 20
+
+
+def test_ONE_PART_SURELY_BROKEN_BREAKS_THE_RULE_WHATEVER_THE_OTHERS(decides) -> None:
+    """**A rule breaks when one part does**, so a part the decision model is unsure of cannot rescue a rule another
+    part surely broke: the tier is settled without the LLM grader, and the gap names only the broken part. Measured:
+    requiring every part to be sure deferred 9 more of 54 held-out gradings, each already surely broken."""
+    decision = decides(lambda question: 0.02 if SENTENCE in question else
+                       0.05 if "named what the records carry" in question else 0.6)
+
+    verdict, asked = _graded(DECLINES_ON_SCOPE)
+
+    assert asked == [] and verdict["graded_by"] == "decision_model", "settled with no LLM grader"
+    (criterion,) = verdict["criteria"]
+    assert not criterion["passed"] and "the decline named what the records carry" in criterion["gap"]
+    assert "not on tooling" not in criterion["gap"], "an unsure part is not named as broken"
+    assert len(_parts(decision)) == 3

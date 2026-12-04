@@ -164,7 +164,7 @@ Work the domain-adaptation guide, grounding each engine call (step 2) and writin
 3. **Build + register capabilities** — compose the engine's generic primitives by import; register YOUR domain
    graphs/models/skills via `register_capability(manifest)` with an `impl_ref`. → `authoring-capabilities.md`.
 4. **Write each capability's eval first (TDD)** → the `creating-evals` skill; A/B rule vs classifier vs decision
-   model vs LLM on it → `classifier-opportunity-analysis`, `setfit`, `laya`.
+   model vs LLM on it → `classifier-opportunity-analysis`, `decision-model`, `setfit`, `laya`.
 5. **Ingest the corpus** → the populated KG. `pipeline = build_ingestion(your_extractor, ...your hooks,
    tuning=IngestionTuning(...))`, then `await pipeline.aingest(ws, sources, cache_dir=...)`. Tune the hooks with
    `evaluate_ingestion` on your own sample documents before a full run. Embedded files and PDF attachments are
@@ -264,7 +264,7 @@ engine PR:
 
 `specifying-a-product-on-the-engine` (your high-level spec into a SPEC mapped to the engine, first),
 `creating-evals` (eval-first), `building-an-ingestion-capability` (your ingestion hooks),
-`classifier-opportunity-analysis` → `setfit`/`laya` (build a decision),
+`classifier-opportunity-analysis` → `decision-model` (ask a decision model) or `setfit`/`laya` (train one),
 `authoring-a-capability` (register a cap), `building-an-agent-harness` (your agent on `rag_wright.harness`),
 `building-a-product-backend` and `building-a-product-frontend` (the backend's operation layer and the front end's
 architecture), `qwen-vllm-modal` (bulk teacher-labeling substrate, with its Modal deploy script). They ship inside the installed engine, at `rag_wright/.agents/skills/<name>/` (the convention

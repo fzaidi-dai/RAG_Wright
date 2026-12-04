@@ -567,7 +567,8 @@ deterministic check with a probabilistic one is a regression however fast it is.
 ask, or delegate), B1 (whether a delegated message is handed over verbatim) and D2 (which workers), each below a
 threshold left to the tier's model. Measured on the engine's routing gold sets against the model alone: D1 85.7%
 against 86.5% on four direct tools and 92.2% against 90.0% on twelve; D2 90.0% against 75.6% per worker. There is nothing to register: the harness calls its own decision model. Your
-tools', orchestrator's and workers' descriptions are what it reads, so write them to tell the options apart. `docs/harness.md` section 9.
+tools', orchestrator's and workers' descriptions are what it reads, so write them to tell the options apart. `docs/harness.md` section 9;
+asking any decision model well is the `decision-model` skill.
 
 **Derive a decision from what the tier DID, never from what the model announces.** A model asked to report
 its own decision reports an intention.
@@ -579,10 +580,15 @@ its own decision reports an intention.
 `orchestrator`, `worker`) is recorded and graded when it finishes, and its verdict arrives tagged with the tier.
 What stays yours is the rules themselves, delivering each `instruction` into its tier's prompt, and a test that it is
 there (`instructions_for`). A rule with a detector is settled in code; a judgement rule is asked of the decision model,
-one yes/no per `;`-separated part of its criterion, with each sentence of the answer asked whether it breaks it, and
+one yes/no per `;`-separated part of its criterion, with each sentence of the answer asked whether it breaks it, over the
+tier's run as named fields with every call in order (PS-95; a rule breaks once one part surely breaks), and
 the LLM grader judges a tier only below `Grading(threshold=)` or without the decision model (PS-79: the LLM grader had
 only ever copied the detectors' answers, and a judgement rule is a yes/no). Each verdict says which did, `graded_by`:
-`code`, `decision_model` or `llm`. The rest of this section is why the
+`code`, `decision_model` or `llm`. **Write a judgement rule's criterion as short, literal `;`-separated parts**: the
+decision model reads literally, and a negated clause ("rather than", "not about which tools") or a conditional one
+("a question that did name a subject ... was not declined") is where it stays unsure and the LLM grader is paid for.
+A rule code can count ("called no further tool after the dispatch") wants a detector instead. How a decision model is
+asked, and what was measured, is the `decision-model` skill. The rest of this section is why the
 grader is built the way it is.
 
 **Grading checks how a run behaved, not whether its answer was the right kind.** A rule holds or breaks the same way
