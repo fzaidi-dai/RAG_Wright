@@ -11,6 +11,11 @@ All notable changes to RAG_Wright are documented here. The format follows
 
 * **PS-85:** rag_wright.pack_sdk no longer exports profile_for; import it from rag_wright.api.
 * **PS-84:** orchestrator_direct, orchestrator_reachable, bridged_tools and js_name are removed, with harness.interpreter; the orchestrator no longer runs operations no worker holds.
+* **PS-96:** large tool results are held in the LangGraph store; `build_chat_agent` with a durable checkpointer and no `store=` refuses to build. Pass a durable store beside it, or set `AgentDefinition.hold_over=None`.
+* **PS-96:** held results are not removed with a thread; call `forget_held(store, thread_id)` (`aforget_held` on an async store) wherever you remove one.
+* **PS-80:** `MODEL_CALLS_PER_RUN` / `TOOL_CALLS_PER_RUN` are renamed `MODEL_CALLS_PER_INVOCATION` / `TOOL_CALLS_PER_INVOCATION` (`rag_wright.harness.errors`); a run's own bound is `AgentDefinition.budget`.
+* **PS-91:** a paused run resumed on a fresh agent needs the same `seen=WhatTheRunCalled()` it started with, beside `ledger=` and `spent=`, or calls the paused half made run again.
+* What to change, and the behaviour you will see with no change: `docs/specs/public-surface/migration-0.21.0.md`.
 
 ### Features
 
