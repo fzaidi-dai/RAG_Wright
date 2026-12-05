@@ -1,6 +1,6 @@
 # Deploying on Modal: plan and ledger (MD)
 
-Status: plan agreed 2026-12-05 (the three questions answered); MD-1 next. Scope: what a product (or the engine's own work) needs to deploy three
+Status: plan agreed 2026-12-05 (the three questions answered); MD-1 done; MD-2 next. Scope: what a product (or the engine's own work) needs to deploy three
 kinds of app on Modal, each with an optional GPU of its choice:
 
 1. **a model server**: an LLM on vLLM, as the engine deploys Qwen today and deployed Gemma before;
@@ -74,7 +74,7 @@ us: whether the skill is Modal-specific, and whether the stores belong in it.
 
 | Id | Task | Acceptance (verify) | Status |
 |---|---|---|---|
-| MD-1 | The skill's shared base: `deploying-on-modal-for-engine-products/SKILL.md` (the shape decision, image, dependency install, layering, secrets and settings, Volumes, account selection, grounding, AST guards); the ADR for the decisions above; the skill registered in `SHIPPED`, linked from `.claude/skills/`, named in CLAUDE.md's skill list | shipped-skills and doc-reference tests pass with the skill and its links; `uv build` carries it; no product or client named except as a cited source | todo |
+| MD-1 | The skill's shared base: `deploying-on-modal-for-engine-products/SKILL.md` (the shape decision, image, dependency install, layering, secrets and settings, Volumes, account selection, grounding, AST guards); the ADR for the decisions above; the skill registered in `SHIPPED`, linked from `.claude/skills/`, named in CLAUDE.md's skill list | shipped-skills and doc-reference tests pass with the skill and its links; `uv build` carries it; no product or client named except as a cited source | done (2026-12-05: the skill, 227 lines, sections 0-10 and a checklist; modal 1.5.3 grounded; ADR-0149; shipped-skills and doc-reference tests 10 passed) |
 | MD-2 | The web-app recipe and template: `resources/web-app.md` and `templates/web_app.py` (FastAPI + a built front end; the stores section and its code separable); an AST guard test over the template (glibc base, Volume mounted once, `max_containers=1` with stores, `--system` install, `add_local_*` last, a shutdown registered for each store started, no secret literals) | guards pass on the template and each fails when its rule is planted broken | todo |
 | MD-3 | Live: deploy the web-app template with a minimal app over the engine (an ArcadeDB store on the Volume) on the separate account; walk it (root, the store, a cold start timed, a write); scale to zero and read the NEXT start's log for a clean shutdown; stop | the walk passes; cold and warm times recorded; a clean-shutdown line after an idle scaledown; apps stopped, test Volume deleted | todo |
 | MD-4 | The job recipe and template: `resources/job.md` and `templates/job.py` (optional `gpu=`, a Volume for progress and results, per-item resume, detached run, fan-out sized to the container cap); AST guard test | guards pass and each fails when broken | todo |
