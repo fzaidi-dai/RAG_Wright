@@ -244,7 +244,8 @@ async def test_status_reports_deployed_running_healthy_and_cached(modal_fake, vo
     from rag_wright.api import amodel_server_status
 
     spec = ModelServerSpec(name="acme-qwen", max_num_seqs=32, api_key_env="ACME_VLLM_KEY")
-    first, second = await amodel_server_status(spec), await amodel_server_status(spec)
+    first, second = (await amodel_server_status(spec, check_health=True),
+                     await amodel_server_status(spec, check_health=True))
     assert (first.deployed, first.running, first.healthy, first.weights_cached) == (True, True, False, True)  # starting
     assert second.healthy  # the fake answers on its second poll
     assert set(volume_fake) == {ms.WEIGHTS_VOLUME} and modal_fake["cli"] == []  # it only looks; it deploys nothing
@@ -425,3 +426,17 @@ def test_the_old_script_path_is_the_same_script():
     gate = old.parent / "rw_gate.py"
     assert old.resolve() == ms.MODEL_SERVER_SCRIPT.resolve() and gate.resolve() == GATE.resolve()
     assert ms.MODEL_SERVER_SCRIPT.parent.name == "templates"
+
+
+
+async def test_status_by_default_never_sends_the_server_a_request(modal_fake, volume_fake):
+    """MD-7, found live: `/health` is a request, and each one restarts the server's idle window, so a status poll
+    every minute kept an idle L4 up (and billing) past 1,100 s against its 600 s window. By default status reads only
+    Modal's records; `check_health=True` asks once."""
+    from rag_wright.api import amodel_server_status
+
+    spec = ModelServerSpec(name="acme-qwen", max_num_seqs=32, api_key_env="ACME_VLLM_KEY")
+    for _ in range(3):
+        status = await amodel_server_status(spec)
+        assert (status.deployed, status.running, status.healthy) == (True, True, None)
+    assert modal_fake["health"] == 0

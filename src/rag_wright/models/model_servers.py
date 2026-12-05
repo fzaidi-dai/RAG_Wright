@@ -94,14 +94,15 @@ class ModelServer:
 @dataclass(frozen=True)
 class ModelServerStatus:
     """What `amodel_server_status` found. `deployed`: the Modal app exists. `running`: a container is up (the GPU is
-    billing); False when scaled to zero after idling. `healthy`: a running container answers `/health` (False while
-    it starts). `weights_cached`: the spec's model weights are in the weights Volume, so a deploy or cold start skips
-    the ~31 GB download (an empty `modal app list` says nothing about this)."""
+    billing); False when scaled to zero after idling. `healthy`: False when nothing runs; for a running container,
+    `None` unless `check_health=True`, then whether it answers `/health` (False while it starts). `weights_cached`:
+    the spec's model weights are in the weights Volume, so a deploy or cold start skips the download (an empty
+    `modal app list` says nothing about this)."""
 
     name: str
     deployed: bool
     running: bool
-    healthy: bool
+    healthy: Optional[bool]
     weights_cached: bool
 
 
@@ -241,10 +242,13 @@ def stop_model_server(name: str) -> None:
     _modal_cli(["app", "stop", name, "--yes"], dict(os.environ))
 
 
-async def amodel_server_status(spec: ModelServerSpec) -> ModelServerStatus:
-    """Look, without deploying or waking anything: is the server deployed, is a container running (billing), does it
-    answer `/health`, and are its model weights cached. `/health` is asked only of a running container: a request to
-    a scaled-down server would start a cold start."""
+async def amodel_server_status(spec: ModelServerSpec, *, check_health: bool = False) -> ModelServerStatus:
+    """Look, without deploying, waking or keeping anything awake: is the server deployed, is a container running
+    (billing), and are its model weights cached, all from Modal's records. `check_health=True` also asks a running
+    container's `/health` (never a scaled-down one, which a request would cold-start); that is a request, and every
+    request restarts the server's idle window, so a loop polling with it keeps the GPU up and billing (MD-7: an idle
+    L4 polled each minute stayed up past 1,100 s against its 600 s window). To wait for a server to be ready, use
+    `await_model_server`."""
     _require_modal()
     cached = await _weights_cached(spec.model)
     try:
@@ -252,7 +256,12 @@ async def amodel_server_status(spec: ModelServerSpec) -> ModelServerStatus:
     except ModelServerNotDeployed:
         return ModelServerStatus(spec.name, deployed=False, running=False, healthy=False, weights_cached=cached)
     running = await _runners(spec.name) > 0
-    healthy = running and await asyncio.to_thread(_healthy, root, os.environ.get(spec.api_key_env))
+    if not running:
+        healthy = False   # nothing running answers nothing: known without asking
+    elif check_health:
+        healthy = await asyncio.to_thread(_healthy, root, os.environ.get(spec.api_key_env))
+    else:
+        healthy = None
     return ModelServerStatus(spec.name, deployed=True, running=running, healthy=healthy, weights_cached=cached)
 
 

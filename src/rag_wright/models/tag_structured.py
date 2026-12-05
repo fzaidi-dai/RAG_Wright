@@ -30,6 +30,7 @@ from typing import Any, get_args, get_origin
 
 from pydantic import BaseModel, ValidationError
 
+from rag_wright.models.profiles import profile_for
 from rag_wright.models.seam import astream_text, build_model
 
 
@@ -241,9 +242,12 @@ class _TagStructuredRunnable:
         full = self._full_prompt(prompt)
         attempts = self._retries + 1
         last: Exception | None = None
+        # the profile's free-text settings (e.g. thinking off), as `astream_text` sends them on the async path
+        text_eb = profile_for(self._model_id).text_extra_body
+        extra = {"extra_body": text_eb} if text_eb else {}
         for i in range(attempts):
             text = str(build_model(
-                self._model_id, temperature=self._temperature, max_tokens=self._max_tokens).invoke(full).content)
+                self._model_id, temperature=self._temperature, max_tokens=self._max_tokens, **extra).invoke(full).content)
             try:
                 return parse_tagged(text, self._schema, lenient=(i == attempts - 1), fields=self._fields)
             except ValidationError as exc:  # malformed/incomplete -> re-ask, bounded

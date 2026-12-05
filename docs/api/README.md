@@ -44,9 +44,9 @@ A deployed server: `model_id` is the model id to use (in `EngineConfig.models` o
 
 No deployed model server has this name (never deployed, or stopped).
 
-### `ModelServerStatus(name: 'str', deployed: 'bool', running: 'bool', healthy: 'bool', weights_cached: 'bool') -> None`
+### `ModelServerStatus(name: 'str', deployed: 'bool', running: 'bool', healthy: 'Optional[bool]', weights_cached: 'bool') -> None`
 
-What `amodel_server_status` found. `deployed`: the Modal app exists. `running`: a container is up (the GPU is billing); False when scaled to zero after idling. `healthy`: a running container answers `/health` (False while it starts). `weights_cached`: the spec's model weights are in the weights Volume, so a deploy or cold start skips the ~31 GB download (an empty `modal app list` says nothing about this).
+What `amodel_server_status` found. `deployed`: the Modal app exists. `running`: a container is up (the GPU is billing); False when scaled to zero after idling. `healthy`: False when nothing runs; for a running container, `None` unless `check_health=True`, then whether it answers `/health` (False while it starts). `weights_cached`: the spec's model weights are in the weights Volume, so a deploy or cold start skips the download (an empty `modal app list` says nothing about this).
 
 ### `DecisionModelProfile(*, model_id: str, served_model_id: Optional[str] = None, endpoint: str = 'https://openrouter.ai/api/alpha/decisions', api_key_env: str = 'OPENROUTER_API_KEY', timeout_s: float = 60.0, op_threshold: float = 0.5, multilabel_threshold: float = 0.6, fallback: Optional[str] = None) -> None`
 
@@ -382,9 +382,9 @@ Wait until the server answers `/health`; progress as `i/N`. A cold start restore
 
 Stop the Modal app `name` (stops billing); its URL stops answering.
 
-### `amodel_server_status(spec: 'ModelServerSpec') -> 'ModelServerStatus'`
+### `amodel_server_status(spec: 'ModelServerSpec', *, check_health: 'bool' = False) -> 'ModelServerStatus'`
 
-Look, without deploying or waking anything: is the server deployed, is a container running (billing), does it answer `/health`, and are its model weights cached. `/health` is asked only of a running container: a request to a scaled-down server would start a cold start.
+Look, without deploying, waking or keeping anything awake: is the server deployed, is a container running (billing), and are its model weights cached, all from Modal's records. `check_health=True` also asks a running container's `/health` (never a scaled-down one, which a request would cold-start); that is a request, and every request restarts the server's idle window, so a loop polling with it keeps the GPU up and billing (MD-7: an idle L4 polled each minute stayed up past 1,100 s against its 600 s window). To wait for a server to be ready, use `await_model_server`.
 
 ### `astop_model_server(name: 'str') -> 'None'`
 

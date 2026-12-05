@@ -83,8 +83,34 @@ below it.
 - **The vLLM image is pinned** (`VLLM_IMAGE`, `vllm/vllm-openai:v0.34.0`, the digest `:latest` had on 2026-12-05).
   `:latest` moves under you: a redeploy could change the server with no change of yours. Move the pin as its own
   change, and check the model's architecture and parsers are in that vLLM release.
-- **Status never wakes it**: `amodel_server_status` reads Modal's container count and asks `/health` only of a
-  running container, because any request to a scaled-down server starts a cold start, and bills it.
+- **Status never wakes it, nor keeps it awake**: `amodel_server_status` reads only Modal's records (the app, its
+  container count, the weights Volume). A request to a scaled-down server starts a cold start, and a request to a
+  running one restarts its idle window: MD-7 polled `/health` each minute and an idle L4 stayed up past 1,100 s
+  against its 600 s window. `check_health=True` asks `/health` once; never put it in a loop.
+
+## Measured (MD-7: Granite 4.2 8B FP8 on one L4, through `adeploy_model_server`)
+
+One deploy, single observations; directions, not targets. The spec: `model="ibm-granite/granite-4.2-8b-fp8"`,
+`served_name="ibm-granite/granite-4.2-8b"`, `gpu="L4:1"`, `kv_cache_dtype="fp8"`, `max_len=16384`, `gpu_util=0.90`,
+`tool_parser="qwen3_coder"`, `reasoning_parser="nemotron_v3"` (the built-in parser the model card names; its own
+`granite_thinking_parser` is a plugin file the template does not carry), `host_memory_mb=24576`, `max_num_seqs=8`; a
+profile `granite-4.2-8b-modal` registered first (function calling; thinking off on structured and free-text calls via
+`chat_template_kwargs`, on for agent turns: the same switch as Qwen's).
+
+| | |
+|---|---|
+| image build on the pinned `vllm/vllm-openai:v0.34.0` | 149 s, once |
+| first boot: weights download, warm-up, GPU snapshot | ready 281 s after the deploy returned |
+| GPU memory in use (`nvidia-smi`, L4 23,034 MiB) | 19,795 MiB (`gpu_util=0.90`) |
+| cold start restored from the snapshot | ready after 22.5 s |
+| structured call (function calling) | 4.6 s, correct |
+| free-text call on the engine's path (`astream_text`, thinking off) | 3.35 s |
+| tag-parsed call (ADR-0045), async / sync | 2.3 s / 2.0-2.7 s (one 16.4 s, the first sync call after the cold start) |
+| idle until scaled down, status polled each minute | 655-679 s against the 600 s window |
+
+Found here and fixed: free-text and tag-parsed calls sent synchronously carried none of the profile's free-text
+settings, so the model thought on each (25.5 s for a tag-parsed call); and status asked `/health` of a running
+server, which restarted its idle window, so a status poll each minute kept the L4 up past 1,100 s.
 
 ## Checklist (on top of `SKILL.md`'s)
 

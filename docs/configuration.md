@@ -250,8 +250,11 @@ holds a service's startup that long when the server is down. Pick what your orch
 to a provider-served model id for those roles.
 
 **Looking without waking it.** `await amodel_server_status(spec)` reports `deployed`, `running` (a container is up,
-so the GPU is billing), `healthy` and `weights_cached`. It asks `/health` only of a running container, because any
-request to a scaled-down server starts a cold start. `weights_cached` is what decides a deploy's cost: the weights
+so the GPU is billing) and `weights_cached` from Modal's records, without sending the server a request: any request
+to a scaled-down server starts a cold start, and any request to a running one restarts its idle window (a status poll
+each minute once kept an idle L4 up and billing indefinitely). `healthy` is `False` when nothing runs and, for a
+running server, `None` unless you pass `check_health=True`, which asks `/health` once; to wait until it is ready, use
+`await_model_server`. `weights_cached` is what decides a deploy's cost: the weights
 live in the Modal Volume `rw-hf-cache` (the vLLM compile cache in `rw-vllm-serve-compile-cache`), and stay there when
 the app is stopped, so an empty `modal app list` does not mean a cold cache. With the weights cached, a deploy is a
 short image build and a cold start; without them, it also downloads about 31 GB. `astop_model_server` is

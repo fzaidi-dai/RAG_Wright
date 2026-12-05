@@ -207,8 +207,9 @@ prompts, skills, guardrails, checkpointer and its own decision points.
 setup of the `qwen-vllm-modal` skill; needs `rag-wright[modal]`, a Modal login and `VLLM_API_KEY` in `.env`), then
 `EngineConfig(models={"general": server.model_id, ...})`. Other processes reconnect with `amodel_server(spec)`;
 call `await_model_server(server, timeout_s=<startup budget>)` before traffic (cold start is minutes; the default
-waits 25 min); `stop_model_server(name)` stops billing. `amodel_server_status(spec)` looks without waking it (deployed,
-running, healthy, weights cached). There is no default `VLLM_API_KEY`. Count concurrency end to end: `aingest` runs
+waits 25 min); `stop_model_server(name)` stops billing. `amodel_server_status(spec)` looks without waking it, or keeping it
+awake (deployed, running, weights cached; `healthy` is `None` for a running server unless `check_health=True`, which
+sends it a request: never in a polling loop). There is no default `VLLM_API_KEY`. Count concurrency end to end: `aingest` runs
 `min(document_concurrency, documents) x extract_concurrency` calls per run, parallel runs add up, and the sum must
 stay below `max_num_seqs` (`aingest` warns when its own peak exceeds it).
 Full walk-through: `docs/configuration.md`, "A self-hosted model server".

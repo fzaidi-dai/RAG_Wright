@@ -318,3 +318,25 @@ def test_build_tag_structured_field_subset_only_emits_and_parses_those(monkeypat
     out = build_tag_structured("m", _Deep, fields={"title"}).invoke("Q")
     assert out.title == "t" and out.rows == []          # rows not in the subset -> not parsed this pass
     assert captured["fields"] == {"title"}              # instructions were restricted too
+
+
+def test_the_sync_path_sends_the_profiles_free_text_settings_as_the_async_path_does(monkeypatch):
+    """MD-7, found live: the sync `invoke` sent no `text_extra_body`, so a reasoning model (Granite 4.2, Qwen) thought
+    on every sync tag-parsed call (25.5 s against 4.6 s for a structured call); the async path sends it."""
+    seen = []
+
+    class _Msg:
+        def __init__(self, c): self.content = c
+
+    class _Client:
+        def invoke(self, prompt):
+            return _Msg("<name>n</name>")
+
+    def build(model_id, **kw):
+        seen.append(kw.get("extra_body"))
+        return _Client()
+
+    monkeypatch.setattr(ts, "build_model", build)
+    build_tag_structured("qwen3.8-27b-modal", _Flat).invoke("q")   # a profile whose free-text call turns thinking off
+    build_tag_structured("any/model", _Flat).invoke("q")           # no profile settings: nothing added
+    assert seen == [{"chat_template_kwargs": {"enable_thinking": False}}, None]
