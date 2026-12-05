@@ -101,7 +101,8 @@ def _build_image() -> modal.Image:
             "rm /tmp/arcadedb.tar.gz",
             f"test -x {ARCADEDB_HOME}/bin/server.sh",
         )
-    image = (_with_metadata(image.pip_install(f"uv=={uv_version}"), ROOT, "/app")
+    image = (image.pip_install(f"uv=={uv_version}")   # only what the export reads, so a README edit costs no install
+             .add_local_file(ROOT / "pyproject.toml", "/app/pyproject.toml", copy=True)
              .add_local_file(ROOT / "uv.lock", "/app/uv.lock", copy=True)
              .workdir("/app"))
     path_deps = _lock_path_dependencies()
@@ -111,12 +112,16 @@ def _build_image() -> modal.Image:
         f"uv export --frozen --no-dev --no-emit-project --no-hashes {skip} -o /tmp/requirements.txt",
         "uv pip install --system -r /tmp/requirements.txt",
     )
+    # --no-sources: each package is installed on its own, so its [tool.uv.sources] are not needed, and uv refuses
+    # a relative source path that climbs above `/` in the image even with --no-deps (MD-3, measured).
+    # Each path dependency is installed in its own layer BEFORE this product's source, so a product code change
+    # does not re-run it (MD-3: in one shared layer a code-only deploy took 104 s).
     for _, src, target in path_deps:   # only what a build backend reads
         image = _with_metadata(image.add_local_dir(src / "src", f"{target}/src", copy=True), src, target)
-    image = image.add_local_dir(ROOT / "src", "/app/src", copy=True)
+        image = image.run_commands(f"uv pip install --system --no-deps --no-sources -e {target}")
+    image = _with_metadata(image, ROOT, "/app").add_local_dir(ROOT / "src", "/app/src", copy=True)
     image = image.run_commands(
-        *[f"uv pip install --system --no-deps -e {target}" for _, _, target in path_deps],
-        "uv pip install --system --no-deps -e /app",
+        "uv pip install --system --no-deps --no-sources -e /app",
         f'python -c "import {PACKAGE}; from typing_extensions import sentinel"',
     )
     image = image.env({"APP_NAME": APP_NAME, "VOLUME_NAME": VOLUME_NAME, "MIN_CONTAINERS": str(MIN_CONTAINERS)})

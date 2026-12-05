@@ -30,15 +30,25 @@ separate from production's.
 - **One container, `max_containers=1`, and `@modal.concurrent`.** One container is what the stores require (one
   writer per data directory); without `@modal.concurrent` Modal hands that one container ONE request at a time and
   the next waits behind it (the engine's model server hit the same, `qwen-vllm-modal`).
+- **A redeploy was a gap, not an overlap, in the one redeploy measured (MD-3).** With `max_containers=1` Modal
+  stopped the old container (its ArcadeDB logged `Server is down`) before the new one started, so the store had one
+  writer throughout, and a request sent in between waited 28.2 s. That is observed, not documented by Modal: read
+  your own logs after a redeploy (the old store's `[stop]` before the new one's `[start]`), and deploy outside the
+  hours people use the app or accept the wait.
 - **The front end is served by the app**, after the app's own routes so the API wins, from a directory added at
   container start (`copy=False`): rebuilding the front end costs no image build. A path that is not a file gets
   `index.html`, so a deep link the front end routes itself (`/cases/123`) loads instead of answering 404 (the URL
   is the state of record, `building-a-product-frontend`); a path outside the directory is never served.
 - **The image, least-changing first**: the base and the JRE, the lock, the third-party dependencies, the engine
-  checkout (if the lock points to one), your source, the two `--no-deps` editable installs and the import check, the
-  settings, then the front end. The template exports the lock **without** its path dependencies
+  checkout (if the lock points to one) with its own editable install, your source with its editable install and the
+  import check, the settings, then the front end. Measured once each on the template (MD-3): with both editable
+  installs in one layer after your source, a code-only deploy took 104 s; with the engine's in its own layer
+  before it, 48 s. Your README and LICENSE are copied just before your own install, so editing them costs no
+  dependency install. The template exports the lock **without** its path dependencies
   (`--no-emit-package`), so an engine change rebuilds only the cheap layers after the third-party install;
-  TexWright carried the engine before the install, so each engine change reinstalled everything.
+  TexWright carried the engine before the install, so each engine change reinstalled everything. Each editable
+  install is `--no-deps --no-sources`, so a source path in `[tool.uv.sources]` that climbs more than one level
+  above your project (`../../RAG_Wright`) cannot fail the build.
 - **Settings**: `container_env()` holds what differs in the container (the stores on loopback, the model cache on
   the Volume) and is applied in process before anything reads a setting.
 
@@ -50,8 +60,8 @@ separate from production's.
   tested on;
 - its databases directory under the Volume; its log BESIDE that directory, never inside it (one subdirectory per
   database: a loose file there is a file the server may try to read);
-- **a bounded heap** (`ARCADEDB_OPTS_MEMORY`). Modal's `cpu` and `memory` are requests, not limits: TexWright's
-  unbounded JVM read `MAXRAM=29.97GB` on a 4 GB request, and one query took 100 s, the next 60 s, the next 20 s as
+- **a bounded heap** (`ARCADEDB_OPTS_MEMORY`; the template's reads `MAXRAM=2.00GB` in ArcadeDB's start line). Modal's
+  `cpu` and `memory` are requests, not limits: TexWright's unbounded JVM read `MAXRAM=29.97GB` on a 4 GB request, and one query took 100 s, the next 60 s, the next 20 s as
   the host filled;
 - the stop registered the moment the process exists, before the wait (a wait that can take two minutes is two
   minutes in which nothing would stop it); `SIGTERM` runs ArcadeDB's shutdown hook, so `terminate()` then a bounded
@@ -83,7 +93,9 @@ search went from 0.94 s to 0.01 s), never on every start.
 `modal app logs <APP_NAME> --timestamps`, where a request's `duration` minus its `execution` is the cold start, and
 print your own start-up phases (the template prints when the store answered and when it is serving).
 
-- TexWright measured **31.1 s cold against 109-152 ms warm**; ~11 s of it was a schema migration with nothing to do.
+- The template with a minimal app (MD-3, one cold start): ArcadeDB answered 6.7 s after the container started, the app served
+  after 11.3 s, and the first request took 15.6 s against ~140 ms warm. TexWright measured **31.1 s cold against
+  109-152 ms warm**; ~11 s of it was a schema migration with nothing to do.
   Run migrations from the deploy script, not on every container start.
 - Work cached per process is redone per container: TexWright's first similarity query paid 21 s loading the
   embedder and 100 s embedding its case profiles. Do it at start-up so the first click does not, and read the

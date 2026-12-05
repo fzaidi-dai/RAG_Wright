@@ -87,12 +87,15 @@ its stores, says it is serving, and dies on `cannot import name 'sentinel' from 
     .run_commands(
         "cd /app && uv export --frozen --no-dev --no-emit-project --no-hashes -o /tmp/requirements.txt",
         "uv pip install --system -r /tmp/requirements.txt",
-        "uv pip install --system --no-deps -e /app",
+        "uv pip install --system --no-deps --no-sources -e /app",
         'python -c "import yourproduct, rag_wright; from typing_extensions import sentinel"',  # fail the BUILD
     )
 ```
 
 `uv export --frozen` keeps the lock as the authority; `uv pip install` adds without pruning, so `uv` survives.
+`--no-sources` on the editable install: uv reads the project's `[tool.uv.sources]` even with `--no-deps`, and
+refuses a relative source path that climbs above `/` in the image (`cannot normalize a relative path beyond the base
+directory`; measured, MD-3). Each package is installed on its own, so the sources are not needed.
 
 **(any host) A path dependency in the lock travels too.** A product that installs the engine editable from a
 checkout (`source = { editable = "../RAG_Wright" }`) fails the build with `Distribution not found`. Either:
