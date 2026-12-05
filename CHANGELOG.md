@@ -4,6 +4,21 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.21.0...0.22.0) (2026-12-05)
+
+
+### Features
+
+* **MD-2:** the web-app recipe, its Modal template and AST guards ([03ea81e](https://github.com/fzaidi-dai/RAG_Wright/commit/03ea81e0e77c4fb0b777361fff58947fa4bcdb50))
+* **MD-4:** the job recipe, its Modal template and job AST guards ([8832b5d](https://github.com/fzaidi-dai/RAG_Wright/commit/8832b5d3338387034d5bfb61aa27cb9b6bc79fc2))
+* **MD-6:** the model server is model-neutral; template moved, vLLM image pinned ([1625a4c](https://github.com/fzaidi-dai/RAG_Wright/commit/1625a4c151ce689057346be382b25b6d6f54ef9d))
+
+
+### Bug Fixes
+
+* **MD-3:** the web-app template deployed live; --no-sources and a per-dependency install layer ([85e121b](https://github.com/fzaidi-dai/RAG_Wright/commit/85e121b062ecd7e59730bc8850b1c6e28a8d01d9))
+* **MD-7:** a small model live on an L4; sync tag path and status polling fixed ([f069705](https://github.com/fzaidi-dai/RAG_Wright/commit/f0697055105adb13649badad6be4f1a50ae837b4))
+
 ## [0.21.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.20.1...0.21.0) (2026-12-04)
 
 
