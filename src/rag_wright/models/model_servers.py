@@ -1,10 +1,11 @@
-"""PS-19: deploy the self-hosted Qwen server and use it like any other model.
+"""PS-19, MD-6: deploy a self-hosted vLLM model server on Modal and use it like any other model.
 
-The setup is the `qwen-vllm-modal` skill's locked one (ADR-0110, Config B): `ModelServerSpec`'s defaults are that
-setup, and deploying runs the script shipped with that skill (`modal deploy`, the command the skill documents) with
-those settings, then waits for the server's `/health`. Each server registers a model profile with its own endpoint
-(copied from the `qwen3.8-27b-modal` profile, so the Qwen thinking settings carry over), so `server.model_id` goes in
-`EngineConfig.models` or any `model=` argument; no `VLLM_BASE_URL` is needed. The API key comes from the environment
+`ModelServerSpec`'s defaults are the `qwen-vllm-modal` skill's locked Qwen setup (ADR-0110, Config B); any other
+model is a spec with its own weights, GPU and `profile`. Deploying runs the model-server template shipped with the
+`deploying-on-modal-for-engine-products` skill (`modal deploy`) with the spec's settings, then waits for the
+server's `/health`. Each server registers a model profile with its own endpoint, copied from the spec's `profile` (so
+the server is called with that model's settings: Qwen's thinking switches for the default), so `server.model_id` goes
+in `EngineConfig.models` or any `model=` argument; no `VLLM_BASE_URL` is needed. The API key comes from the environment
 variable the spec names; there is no default key. Needs `modal` (`rag-wright[modal]`) and a Modal login.
 """
 from __future__ import annotations
@@ -20,10 +21,11 @@ from typing import Callable, Optional
 
 from rag_wright.models.profiles import PROFILES, register_model_profile
 
-QWEN_MODAL_SCRIPT = (Path(__file__).resolve().parents[1] / ".agents" / "skills" / "qwen-vllm-modal" / "scripts"
-                     / "modal_qwen3_vllm_server.py")
-_TEMPLATE_PROFILE = "qwen3.8-27b-modal"
-_SERVER_CLASS = "QwenServer"  # the script's server class (a class so Modal can snapshot it, PS-20)
+MODEL_SERVER_SCRIPT = (Path(__file__).resolve().parents[1] / ".agents" / "skills"
+                       / "deploying-on-modal-for-engine-products" / "templates" / "model_server.py")
+_TEMPLATE_PROFILE = "qwen3.8-27b-modal"  # the default spec's profile (a consumer mirrors this name)
+_SERVER_CLASS = "VllmServer"  # the script's server class (a class so Modal can snapshot it, PS-20)
+_LEGACY_SERVER_CLASS = "QwenServer"  # its name before MD-6: a server deployed then is still found
 _SERVE_METHOD = "serve"  # its web method; that URL is the server's root
 WEIGHTS_VOLUME = "rw-hf-cache"  # the Modal Volume the script keeps the Hugging Face weights in (HF cache layout)
 
@@ -39,12 +41,15 @@ class ModelServerNotDeployed(RuntimeError):
 
 @dataclass(frozen=True)
 class ModelServerSpec:
-    """One self-hosted Qwen server on Modal. The defaults are the locked setup of the `qwen-vllm-modal` skill
+    """One self-hosted vLLM server on Modal. The defaults are the locked Qwen setup of the `qwen-vllm-modal` skill
     (ADR-0110, Config B): FP8 weights + FP8 KV cache, one A100-80GB, tensor parallel 1, 16K context, 0.95 GPU memory,
     served as `Qwen/Qwen3.8-27B` with the hermes tool parser and the qwen3 reasoning parser, image builder 2025.06.
     `max_num_seqs` has no default: ADR-0110 sets it to the real concurrency target (keep client concurrency below it).
     `name` is the Modal app name, and so the server's URL. `api_key_env` names the environment variable that holds
-    the server's API key."""
+    the server's API key. `profile` is the registered model profile the server is called with (its structured-output
+    method and per-call settings, copied into the server's own profile): another model needs its own, registered
+    with `register_model_profile`, and its parsers set (`""` turns one off). `host_memory_mb` is the container's host
+    RAM: the sleeping weights live there and in the snapshot (~29 GiB for the 27B), so size it to the model."""
 
     max_num_seqs: int
     name: str = "rw-qwen3-modal"
@@ -59,6 +64,8 @@ class ModelServerSpec:
     reasoning_parser: str = "qwen3"
     image_builder_version: str = "2025.06"
     api_key_env: str = "VLLM_API_KEY"
+    profile: str = _TEMPLATE_PROFILE
+    host_memory_mb: int = 65536
 
     def deploy_env(self) -> dict[str, str]:
         """The deploy command's settings, as the skill's documented command passes them."""
@@ -67,7 +74,7 @@ class ModelServerSpec:
             "SERVED_NAME": self.served_name, "TOOL_PARSER": self.tool_parser,
             "REASONING_PARSER": self.reasoning_parser, "GPU": self.gpu, "TP": str(self.tensor_parallel),
             "MAX_LEN": str(self.max_len), "GPU_UTIL": str(self.gpu_util), "MAX_NUM_SEQS": str(self.max_num_seqs),
-            "MODAL_IMAGE_BUILDER_VERSION": self.image_builder_version,
+            "MODAL_IMAGE_BUILDER_VERSION": self.image_builder_version, "HOST_MEMORY_MB": str(self.host_memory_mb),
         }
 
 
@@ -103,15 +110,22 @@ def _modal_cli(args: list[str], env: dict[str, str]) -> None:
     subprocess.run([sys.executable, "-m", "modal", *args], env=env, check=True)
 
 
-async def _web_url(name: str) -> str:
+async def _ask_server(name: str, ask):
+    """`await ask(serve_method)` on the deployed server's class: today's name, else the one a server deployed before
+    MD-6 has. Raises `ModelServerNotDeployed` when the app has neither."""
     import modal
     from modal.exception import NotFoundError
 
-    try:
-        server = modal.Cls.from_name(name, _SERVER_CLASS)()
-        url = await getattr(server, _SERVE_METHOD).get_web_url.aio()  # async form: called in a loop
-    except NotFoundError as exc:
-        raise ModelServerNotDeployed(name) from exc
+    for cls in (_SERVER_CLASS, _LEGACY_SERVER_CLASS):
+        try:
+            return await ask(getattr(modal.Cls.from_name(name, cls)(), _SERVE_METHOD))
+        except NotFoundError:
+            continue
+    raise ModelServerNotDeployed(name)
+
+
+async def _web_url(name: str) -> str:
+    url = await _ask_server(name, lambda serve: serve.get_web_url.aio())  # async form: called in a loop
     if not url:
         raise ModelServerNotDeployed(name)
     return url.rstrip("/")
@@ -119,11 +133,8 @@ async def _web_url(name: str) -> str:
 
 async def _runners(name: str) -> int:
     """How many containers the server has up, from Modal's stats (no request reaches the server, so nothing wakes)."""
-    import modal
-
-    server = modal.Cls.from_name(name, _SERVER_CLASS)()
     # a method's handle is bound to the class's backing function, so these are the class's containers
-    stats = await getattr(server, _SERVE_METHOD).get_current_stats.aio()
+    stats = await _ask_server(name, lambda serve: serve.get_current_stats.aio())
     return stats.num_total_runners
 
 
@@ -157,9 +168,16 @@ def _require_modal() -> None:
                           "(`modal token new`)") from exc
 
 
+def _profile(spec: ModelServerSpec):
+    if spec.profile not in PROFILES:
+        raise ValueError(f"no model profile {spec.profile!r} to call the server {spec.name!r} with: register one "
+                         f"with register_model_profile (its structured-output method and per-call settings)")
+    return PROFILES[spec.profile]
+
+
 def _register(spec: ModelServerSpec, root: str) -> ModelServer:
-    model_id = f"{_TEMPLATE_PROFILE}@{spec.name}"
-    register_model_profile(PROFILES[_TEMPLATE_PROFILE].model_copy(update={
+    model_id = f"{spec.profile}@{spec.name}"
+    register_model_profile(_profile(spec).model_copy(update={
         "model_id": model_id, "backend": "vllm", "served_model_id": spec.served_name,
         "base_url": f"{root}/v1", "base_url_env": None, "api_key_env": spec.api_key_env,
         "max_concurrency": spec.max_num_seqs}))
@@ -191,16 +209,17 @@ async def adeploy_model_server(spec: ModelServerSpec, *, wait: bool = True, time
                                poll_s: float = 15, progress: Callable[[str], object] = print) -> ModelServer:
     """Deploy (or redeploy) the server described by `spec` on Modal, register its model profile, and (with `wait`)
     wait for it to be ready. Returns the `ModelServer`; use `server.model_id` as the model. Raises `RuntimeError` when
-    the API-key variable is unset (nothing is deployed). The server runs (and bills) until `stop_model_server`, or
+    the API-key variable is unset, and `ValueError` when `spec.profile` is not registered (nothing is deployed). The server runs (and bills) until `stop_model_server`, or
     until Modal scales it down after 10 idle minutes. Stopping discards the server's snapshots, so the next deploy
     pays snapshot-building boots again (ADR-0132)."""
+    _profile(spec)  # before anything deploys: a server nobody can call would bill for nothing
     key = os.environ.get(spec.api_key_env)
     if not key:
         raise RuntimeError(f"set {spec.api_key_env} to the server's API key before deploying")
     _require_modal()
     progress(f"[model-server] deploying {spec.name} ({spec.model}, {spec.gpu}, max_num_seqs={spec.max_num_seqs})")
     env = {**os.environ, **spec.deploy_env(), "VLLM_API_KEY": key}
-    await asyncio.to_thread(_modal_cli, ["deploy", str(QWEN_MODAL_SCRIPT)], env)
+    await asyncio.to_thread(_modal_cli, ["deploy", str(MODEL_SERVER_SCRIPT)], env)
     server = _register(spec, await _web_url(spec.name))
     progress(f"[model-server] deployed {spec.name} at {server.base_url}; model id {server.model_id}")
     if wait:

@@ -40,7 +40,9 @@ FRONTEND_SCAFFOLD = tuple(f"building-a-product-frontend/scaffold/{f}"
 _DEPLOY = "deploying-on-modal-for-engine-products"
 RESOURCES = ("decision-model/resources/reanchor-calibration.md",
              f"{_DEPLOY}/resources/web-app.md", f"{_DEPLOY}/templates/web_app.py",
-             f"{_DEPLOY}/templates/modal_guards.py", f"{_DEPLOY}/resources/job.md", f"{_DEPLOY}/templates/job.py")
+             f"{_DEPLOY}/templates/modal_guards.py", f"{_DEPLOY}/resources/job.md", f"{_DEPLOY}/templates/job.py",
+             f"{_DEPLOY}/resources/model-server.md", f"{_DEPLOY}/templates/model_server.py",
+             f"{_DEPLOY}/templates/rw_gate.py")
 
 # The sentence a shipped skill carries when it names a path in the engine repository.
 ENGINE_REPO_NOTE = "are in the engine repository"

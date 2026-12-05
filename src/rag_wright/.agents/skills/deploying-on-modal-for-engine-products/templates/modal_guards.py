@@ -59,8 +59,13 @@ def violations(source: str, *, stores_in_container: bool = False) -> list[str]:
     tree = ast.parse(source)
     found: list[str] = []
 
+    constants = {t.id: n.value.value for n in tree.body if isinstance(n, (ast.Assign, ast.AnnAssign))
+                 and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)
+                 for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}
     for call in _calls(tree, "from_registry"):
-        tag = call.args[0].value if call.args and isinstance(call.args[0], ast.Constant) else ""
+        arg = call.args[0] if call.args else None
+        tag = (arg.value if isinstance(arg, ast.Constant) else
+               constants.get(arg.id, "") if isinstance(arg, ast.Name) else "")   # a module constant names it
         if "alpine" in tag.lower():
             found.append(f"base image {tag!r} is Alpine (musl): no torch wheels")
         if ":" not in tag or tag.endswith(":latest"):

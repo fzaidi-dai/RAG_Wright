@@ -9,9 +9,12 @@ description: Authoritative recipe for standing up the self-hosted Qwen3.8-27B vL
 half-remembered fragments and iterating live cost a full painful session even though it had all been done, decided,
 and tested before. The two sources of truth:
 1. **ADR-0110** (`docs/adr/0110-fp8-kv-cache-16k-single-a100.md`) — the LOCKED config + why.
-2. **`scripts/modal_qwen3_vllm_server.py`** — the deploy script. It ships with this skill, in this skill's own
-   `scripts/` directory, so a product deploys it from there (it needs only `modal` in your environment); in the
-   engine repo `scripts/modal_qwen3_vllm_server.py` links to the same file.
+2. **`scripts/modal_qwen3_vllm_server.py`** — the deploy script. Since MD-6 it is the model-neutral template
+   [model_server.py](../deploying-on-modal-for-engine-products/templates/model_server.py) of the
+   `deploying-on-modal-for-engine-products` skill (whose
+   [model-server.md](../deploying-on-modal-for-engine-products/resources/model-server.md) covers serving any model); this skill's `scripts/modal_qwen3_vllm_server.py`, and in
+   the engine repo `scripts/modal_qwen3_vllm_server.py`, link to that file, so the commands below are unchanged.
+   This skill keeps what is Qwen's: the locked config and the failures that shaped the script.
 ADR-0110 and the other `docs/` paths are in the engine repository: read them there or on GitHub, at the tag
 matching your installed engine.
 This skill is the operational checklist that ties them together.
@@ -86,7 +89,8 @@ the OFFICIAL prebuilt vLLM image** rather than pip-building vLLM:
 1. `pip_install("vllm")` (unpinned) on `cuda:12.8.1` → **`xformers` source-builds** → `ModuleNotFound: torch`
    (pip build-isolation). Don't pip-build vLLM.
 2. `uv_pip_install("vllm", extra_index_url=pytorch-cu)` → resolver "no versions of vllm … unsatisfiable" — also fragile.
-3. **WORKING:** `modal.Image.from_registry("vllm/vllm-openai:latest")` — vllm+torch+xformers+flashinfer prebuilt,
+3. **WORKING:** `modal.Image.from_registry("vllm/vllm-openai:<tag>")` (pinned since MD-6: `v0.34.0`, the digest
+   `:latest` had on 2026-12-05; a moving `:latest` could change the server on a redeploy) — vllm+torch+xformers+flashinfer prebuilt,
    nothing compiles. It needs two adjustments:
    - `setup_dockerfile_commands=["RUN ln -sf $(command -v python3) /usr/local/bin/python"]` — the image ships
      `python3` but not `python`; Modal's **own pip bootstrap runs right after FROM** as `python -m pip` → **exit 127**

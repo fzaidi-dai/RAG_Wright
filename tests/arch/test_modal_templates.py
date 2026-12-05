@@ -217,3 +217,29 @@ def test_a_key_that_is_not_a_safe_unique_file_name_is_refused(tmp_path, keys):
     t = _run_from_the_job_template(tmp_path)
     with pytest.raises(ValueError):
         t["_run"]("r1", keys, lambda todo: [], lambda: None)
+
+
+
+# --- MD-6: the model server template -------------------------------------------------------------------------------
+MODEL_SERVER = (_TEMPLATES / "model_server.py").read_text(encoding="utf-8")
+
+MODEL_SERVER_PLANTED = [
+    ("an unpinned vLLM image", '"vllm/vllm-openai:v0.34.0"', '"vllm/vllm-openai:latest"', "not pinned"),
+    ("one request at a time", "@modal.concurrent(max_inputs=int(MAX_NUM_SEQS))\n", "", "@modal.concurrent"),
+    ("an exit that stops nothing", "                proc.terminate()\n", "                pass\n", "stops nothing"),
+    ("the entrypoint kept", "    .entrypoint([])", "    ", "entrypoint"),
+    ("an unpinned annotated constant", 'VLLM_IMAGE = "vllm/vllm-openai:v0.34.0"', 'VLLM_IMAGE: str = "vllm/vllm-openai"',
+     "not pinned"),
+]
+
+
+def test_the_model_server_template_keeps_every_rule():
+    assert guards.violations(MODEL_SERVER) == []
+
+
+@pytest.mark.parametrize(("what", "old", "new", "expected"), MODEL_SERVER_PLANTED,
+                         ids=[p[0] for p in MODEL_SERVER_PLANTED])
+def test_each_model_server_rule_bites_when_planted_broken(what, old, new, expected):
+    assert MODEL_SERVER.count(old) == 1, f"the model server template no longer holds the text the {what!r} plant replaces"
+    found = guards.violations(MODEL_SERVER.replace(old, new))
+    assert any(expected in v for v in found), f"{what}: no violation mentioning {expected!r} in {found}"

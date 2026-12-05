@@ -216,6 +216,23 @@ for the roles it should serve, or pass it as a `model=` argument. Its profile ca
 the Qwen thinking settings, so no `VLLM_BASE_URL` is needed, and two servers (one per tenant, say) are just two
 model ids in two workspaces' configs.
 
+**Another model.** The server is model-neutral: a spec names the weights, the GPU and the model profile the server
+is called with, registered first. The registered id is then `<profile>@<name>`:
+
+```python
+from rag_wright.api import ModelProfile, ModelServerSpec, adeploy_model_server, register_model_profile
+
+register_model_profile(ModelProfile(model_id="acme-small-vllm", backend="vllm",
+                                    structured_method="json_schema"))   # served name and endpoint come from the spec
+spec = ModelServerSpec(name="acme-small", max_num_seqs=8, profile="acme-small-vllm", model="acme/small-fp8",
+                       served_name="acme/small", gpu="L4:1", kv_cache_dtype="auto", max_len=8192, gpu_util=0.90,
+                       tool_parser="", reasoning_parser="", host_memory_mb=32768)
+server = await adeploy_model_server(spec)   # server.model_id == "acme-small-vllm@acme-small"
+```
+
+Sizing a model to a GPU, the profile and the parsers are in the `deploying-on-modal-for-engine-products` skill's
+[model-server recipe](../src/rag_wright/.agents/skills/deploying-on-modal-for-engine-products/resources/model-server.md).
+
 **In a service.** Deploy from one place (a startup job or an operator script). Every other process reconnects
 without redeploying, which only looks up the server and registers its model id:
 
