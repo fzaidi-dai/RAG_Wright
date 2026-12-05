@@ -1,0 +1,116 @@
+# Plan: the reference pack leaves the engine, then every record is grounded
+
+Status: **approved 2026-12-06**, with the open questions answered (below). Next: RX-0.
+
+## Why
+
+The engine repo still carries the contract and compliance reference pack (`rag_wright.packs.contracts`,
+`rag_wright.packs.compliance`), along with the tests, scripts, evaluations, documents and data built around it.
+RuleWright no longer needs it: it ported the pack into `rulewright.packs` (RuleWright ADR-0025), and its own test
+(T-7.16) refuses any `rag_wright.packs` import. TexWright never imported it. The engine is now bloated by a domain
+that lives elsewhere, and its quickstart, its docs and a third of its tests lean on that domain.
+
+Once the pack is out, the second part grounds every record (Architecture Decision Records (ADRs) first, then
+`SPEC.md`, `tasks.md`, the docs, the user guides and the skills). Each claim is checked against the code as it is,
+and stale, superseded and contradictory wording is fixed.
+
+## What we measured (2026-12-06, abstract syntax tree (AST) import scan)
+
+| Where | Tied to the reference pack | Total |
+|---|---|---|
+| `src/rag_wright/packs` | the pack itself, 2.4 MB | |
+| `tests/` | 133 files (spans 29, capabilities 29, subgraphs 18, contracts 9, ontology 8, store 8, corpus 7, others) | 374 |
+| `scripts/` | 59 files | 118 |
+| `eval/` | 16 files import it; most of the rest are contract-corpus evaluations (CUAD, ACORD, ContractNLI) | 34 |
+| `examples/quickstart.py` | built on `load_reference_pack()` and the contract pipeline | 3 |
+| docs | about 23 user docs name the pack, including the README, quickstart, concepts, architecture and the domain-adaptation guide | |
+| `data/` (gitignored, local) | CUAD 339 MB, ACORD 68 MB, EDGAR, compliance, the ArcadeDB databases 1.1 GB (+1.1 GB backup), models 16 GB | 20 GB |
+
+RuleWright's three mentions of `rag_wright.packs` are its own guards against importing it. Nothing in TexWright
+mentions it. Removing it breaks no consumer, but it is a breaking change to the engine's public surface
+(`load_reference_pack` and any reference-only names on `rag_wright.api`).
+
+## Decisions this plan rests on
+
+1. **This reverses a recorded decision.** ADR-0052, ADR-0124 and the CLAUDE.md boundary section say the reference
+   pack *stays* in the engine as its runnable worked example. RX-0 writes a new ADR that supersedes those parts.
+   The rest of those ADRs (the engine/product split, the import boundary) stands.
+2. **Move, never delete.** Everything that leaves the engine goes to the new folder. Nothing is lost while the
+   folder waits to become a repo.
+3. **Replace before removing.** The neutral example and the re-homed generic tests land before anything leaves.
+   That way the engine is never without a quickstart, and none of its generic mechanisms loses its tests.
+4. **ADRs are history.** Grounding fixes an ADR's status, links and index entry ("Superseded by", "Amended by",
+   "Moved with the reference pack"). It never rewrites the decision an ADR recorded at its date.
+5. Every task follows the working loop: one task, tests and a live check, review then simplify, approval, one
+   commit.
+
+## Part A: the reference pack moves out (RX)
+
+| Id | Task | Done when | Verify |
+|---|---|---|---|
+| **RX-0** | **Decide and inventory.** Write the ADR (decision 1). Classify every file in the table above as *move*, *keep*, or *rewrite* (a generic test that uses the pack only as a fixture). Find doc mentions with graphify, and imports with the AST scan. | `docs/specs/engine-slimming/inventory.md` lists every file with its class and its destination. The ADR is accepted. | Every file the scan finds appears in the inventory exactly once (a check script). |
+| **RX-1** | **A neutral example the engine owns.** Add a small example pack in a non-contract domain (a short `.ttl`, one extractor, two or three sample documents) under `examples/`. Rewrite `examples/quickstart.py` and `docs/quickstart.md` on it. | The quickstart never names the reference pack. | The quickstart's test passes. **Live:** the quickstart ingests and answers with a citation, against ArcadeDB and a real model. |
+| **RX-2** | **Re-home the generic tests.** Move every *rewrite* test from RX-0 onto the neutral example or a fixture under `tests/fixtures`. Tests that check only the pack go into the move list, untouched. | No test outside the move list imports `rag_wright.packs`. | A per-mechanism map from old test to new test, so no generic mechanism loses coverage. Full suite green. |
+| **RX-3** | **Create the new folder.** Create `/Users/farhan/work/RuleWright-reference` (name to confirm), a uv project that depends on the engine as an editable path. Copy in the pack (renamed to its own package, because it can no longer live in the `rag_wright` namespace), its tests, scripts, evaluations, domain docs and domain skills, with a README that names the engine commit it was cut from. `git init` and one first commit, local only. | The copied pack imports only `rag_wright.api`, `pack_sdk` and `harness`. | Its hermetic tests pass there. **Live:** one contract ingest and one compliance check through the moved pack. |
+| **RX-4** | **Remove it from the engine.** Delete `src/rag_wright/packs` and the reference-only API names. Update the import-linter contracts, `__all__` and its guard, the package data, and the moved tests, scripts and evaluations. Rebuild graphify. | No `rag_wright.packs` left anywhere. The wheel ships no pack. | Full suite green. Build the wheel and list its contents (size before and after). Import contracts pass. Doc-reference guard passes. |
+| **RX-5** | **Move the domain data to Google Cloud Storage (GCS).** Upload the contract and compliance corpora, their ArcadeDB databases and the trained classifier weights (about 20 GB) to a folder in the engine's GCS bucket, with a manifest (path, size, checksum) and a restore command in the new folder's README. Delete the local copies only after every object is verified. Keep the engine's own fixtures and caches. | The engine's `data/` holds only what engine tests and examples use. The domain data exists only in GCS, and can be restored with one command. | Compare checksums before deleting anything. List sizes before and after. Restore one sample file and check it. The engine's suite and the quickstart still pass. |
+| **RX-6** | **The breaking-change guide.** Write `docs/specs/engine-slimming/migration.md`: what left, where it went, and what a product calls instead. Add a CHANGELOG note. Release only when you ask. | | The doc-reference guard passes. |
+
+**Checkpoint A.** The engine builds, tests and runs its quickstart with no reference pack. The new folder runs the
+pack against the engine. Every moved file sits in the inventory.
+
+## Part B: ground every record (GR), ADRs first
+
+**Method, for every document.** Read it in full. Ground each claim (a symbol, a path, a default, a number, a
+behaviour) against the code through graphify, never grep. Then log each finding in
+`docs/specs/engine-slimming/grounding-ledger.md`, as one row with these fields:
+
+- the document and line;
+- the kind: stale, superseded, contradicts the code, contradicts another record, wrong figure, dead reference, or
+  moved domain;
+- the evidence;
+- the owner (engine, RuleWright, or TexWright);
+- the action.
+
+Fixes land in the same task. The ledger is what you review. `tests/arch/test_doc_references.py` gains a check that
+no engine doc names the moved pack.
+
+| Id | Task | Scope |
+|---|---|---|
+| **GR-0** | The method and the ledger, plus an ADR status model: Accepted, Amended by, Superseded by, or Moved. | `grounding-ledger.md`, `docs/adr/README.md` (its columns) |
+| **GR-1** | ADRs 0001-0025 | each ADR: its status, links and index entry; ADRs only about the contract domain marked Moved and copied to the new folder |
+| **GR-2** | ADRs 0026-0050 | as GR-1 |
+| **GR-3** | ADRs 0051-0075 | as GR-1 |
+| **GR-4** | ADRs 0076-0100 | as GR-1 |
+| **GR-5** | ADRs 0101-0125 | as GR-1 |
+| **GR-6** | ADRs 0126-0150, and a cross-check of the whole index: no two Accepted ADRs contradict each other | as GR-1 |
+| **GR-7** | `SPEC.md`: rewrite it to the engine as it stands. The FR-* numbering is kept. Domain requirements move out, and requirements already built or superseded are marked as such. | `SPEC.md` |
+| **GR-8** | `tasks.md` (5,157 lines) and the root `plan.md`: archive the completed history under `docs/archive/`, and keep a short live ledger with the open items (EV-7, PS-30, PS-33). | `tasks.md`, `plan.md`, `docs/archive/` |
+| **GR-9** | The doc set, inventory and consolidation: decide keep, merge or archive for each of the 16 top-level docs (for example `ARCHITECTURE_OVERVIEW.md` against `architecture.md`, `playbook.md`, `OBSERVABILITY.md`, `ArcadeDB_Local.md`, `contract_pipeline_explainer.md`, `corpus_ingest_recipe.md`). | `docs/*.md`, `docs/architecture/`, `docs/product/`, `docs/proposals/` |
+| **GR-10** | User guides: README, installation, quickstart, concepts, configuration, workspaces, evals, harness, the domain-adaptation guide and the product-starter templates, grounded and rewritten short. Examples come from RuleWright and TexWright, described in prose, without importing them. | the consolidated doc set |
+| **GR-11** | Skills: each of the 14, grounded against the code. Contract-only content moves out, and stale paths are fixed (for example, scripts retired in MD-8). | `src/rag_wright/.agents/skills/`, `.claude/skills/` |
+| **GR-12** | `CLAUDE.md` (the release banner becomes a short current state, and the reference-pack wording follows the new ADR), the project parameters, and the memory notes that turn stale. | `CLAUDE.md`, memory |
+
+`docs/specs/*` (finished workstream plans and the RuleWright migration guides) are historical records. GR-9 checks
+that each is marked complete and leaves it as it is.
+
+**Checkpoint B.** The ledger has no open row. Every ADR has a grounded status. The doc-reference guard and the
+full suite pass, and the docs read as one consistent, shorter set.
+
+## Risks
+
+| Risk | Mitigation |
+|---|---|
+| A generic mechanism was only ever tested through the pack, and loses coverage | RX-2's old-to-new test map, reviewed before RX-4 |
+| A RuleWright or TexWright import breaks | Both repos are scanned again (read-only) before RX-4 |
+| Engine logic that is really domain logic hides in a generic module | RX-0 looks for it. Anything found becomes a finding with an action, not a silent move |
+| The ADR pass grows unbounded | Batches of 25. Each batch is a task with its own review |
+
+## Decisions on the open questions (2026-12-06, the user)
+
+1. The folder is `/Users/farhan/work/RuleWright-reference`.
+2. The domain data does not stay on the laptop: it moves to a GCS folder, and is brought back when work on
+   RuleWright resumes (RX-5).
+3. ADRs only about the contract domain move to the new folder, and the engine's index keeps a one-line stub, so ADR
+   numbers stay stable.
+4. The new folder starts as a fresh git repo, and its README names the engine commit it was cut from.
