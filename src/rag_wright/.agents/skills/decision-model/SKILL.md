@@ -156,6 +156,9 @@ it needs".
   yes is the costly error.
 - **Choose it from a table**: settled, right and confidently wrong at several thresholds on a held-out set, never by
   fitting a handful of cases. A threshold is a precision knob; it does not fix a confidently wrong question.
+- **Do not refit a calibrated model's reading.** Fitting Jev's thresholds and choice-option weights (ReAnchor) gained
+  nothing on held-out cases, and labels looser than the production rubric broke it while passing its fold check:
+  [resources/reanchor-calibration.md](resources/reanchor-calibration.md).
 
 ## 7. Repeatability and caching
 
