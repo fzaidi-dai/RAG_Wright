@@ -47,7 +47,9 @@ and fine-tuning runs (the `setfit` and `laya` skills' operational notes) and its
   processes many items: cache the model in your `PROCESS` module (`functools.cache` on its loader). Its weights go
   under `HF_HOME` on the Volume (`container_env()` points it there), fetched by `PREPARE` in `run` and committed
   before the first worker starts. Without it, every container of the first wave downloads the same weights and
-  commits the same files at once (gigabytes uploaded once per container, last write wins).
+  commits the same files at once (gigabytes uploaded once per container, last write wins). `snapshot_download(repo)`
+  fetches every file in the repository (30 for BGE-M3, other formats included): pass `allow_patterns` for the files
+  your loader reads.
 - **Prove the GPU in your code.** A GPU container with a CPU build of `torch` runs, slowly, without complaint; on
   Linux, PyPI's `torch` wheel brings its own CUDA libraries and Modal provides the driver. Fail the item when
   `torch.cuda.is_available()` is false and a GPU was asked for.
@@ -64,7 +66,9 @@ and fine-tuning runs (the `setfit` and `laya` skills' operational notes) and its
 
 - **Read the result from `result.json`, never from stdout.** Scraped output truncates and drops rows (the `setfit`
   runs found it); the artifact is whole. `modal volume get <volume> runs/<id>/result.json result.json` (`--force` over an earlier copy).
-- **Watch progress from the Volume**: `modal volume get <volume> runs/<id>/progress.log -`. The log is the
+- **Watch progress from the Volume**: `modal volume get <volume> runs/<id>/progress.log -`, for reading; the CLI
+  adds its own `✓ Finished downloading files to local!` line to stdout, so a program reads a downloaded file
+  instead (`... progress.log progress.log --force`), as it does `result.json`. The log is the
   committed state, up to 15 s behind. Outputs arrive as items finish (`order_outputs=False`), so a slow item does
   not hold back the lines of the others.
 - **A writer's files are not seen by others until it commits** (`SKILL.md`, section 6): the worker commits after
@@ -84,10 +88,29 @@ and fine-tuning runs (the `setfit` and `laya` skills' operational notes) and its
 
 ## Stop and clean up
 
-- The app stops when `run` returns. To kill a run: `modal app list`, then `modal app stop <app id>`; resume it with
-  the same run id.
+- The app stops when `run` returns. To kill a run: `modal app list`, then `modal app stop <app id> --yes`
+  (scripted: `modal app list --json`, whose rows carry `app_id`, `description` and `state`); resume it with the
+  same run id. Measured (MD-5): stopped after 4 of 12 items, the 4 item files were on the Volume; the items in
+  flight came back to `run` as keyless `RemoteError('')`, and `run` still wrote `result.json` with them failed
+  before it went. The rerun logged `12 items: 4 already done, 8 to run`, did those 8, and its results matched an
+  uninterrupted run's.
 - `modal volume rm <volume> runs/<id> -r` removes one run. Deleting the Volume also deletes the cached model
   weights: make it a separate, typed-out command (`SKILL.md`, section 6).
+
+## Measured (MD-5, the template with BGE-M3 embedding 256 sentences per item, 12 items)
+
+One run each; directions, not targets.
+
+| | CPU (Modal's default share) | L4 |
+|---|---|---|
+| first image build (torch with its CUDA libraries from the lock) | ~1 min; the dependency layer 36 s | the `GPU` env layer only |
+| `PREPARE` (weights to the Volume) | 132.7 s the first time | 0.2 s (already on the Volume) |
+| model load per worker container, from the Volume | 4-7 s | 4-7 s |
+| encode one item | 18-42 s | 0.4-1.2 s |
+| the run, 9 containers | 94 s | 28.7 s |
+
+Every L4 result reported `cuda:0` on an `NVIDIA L4`, and its embeddings matched the CPU run's (checksums within
+1e-4). The `RUN_TIMEOUT` of 24 h was accepted.
 
 ## Checklist (on top of `SKILL.md`'s)
 
