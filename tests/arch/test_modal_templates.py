@@ -3,6 +3,7 @@ their AST by the skill's own guard module, and each rule is proved to bite by pl
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -101,3 +102,118 @@ def test_the_front_end_answers_deep_links_with_its_index_and_serves_only_its_own
     assert "the app" in client.get("/cases/123").text                # a deep link gets the index
     assert "not served" not in client.get("/..%2Fsecret.txt").text   # nothing outside the directory
     assert "not served" not in client.get("/%2E%2E/secret.txt").text
+
+
+# --- MD-4: the job template ----------------------------------------------------------------------------------------
+JOB = (_TEMPLATES / "job.py").read_text(encoding="utf-8")
+
+
+def test_the_job_template_keeps_every_rule():
+    assert guards.violations(JOB) == []
+
+
+JOB_PLANTED = [
+    ("a fan-out not sized to the cap", ",\n              max_containers=MAX_CONTAINERS)", ")", "max_containers"),
+    ("a worker on the default timeout", "gpu=GPU, timeout=ITEM_TIMEOUT,", "gpu=GPU,", "300 s"),
+    ("a run on the default timeout", "secrets=SECRETS, timeout=RUN_TIMEOUT)", "secrets=SECRETS)", "300 s"),
+    ("one call per item in a comprehension", "    summary = run.remote(run_id)\n",
+     '    summary = [run.remote(f"{run_id}-{p}") for p in "ab"][-1]\n', "only the last"),
+    ("a commit of something else", "    volume.commit()\n    return {", "    session.commit()\n    return {", "commit"),
+    ("a run holding a GPU while it waits", "secrets=SECRETS, timeout=RUN_TIMEOUT)",
+     "secrets=SECRETS, gpu=GPU, timeout=RUN_TIMEOUT)", "holds a GPU"),
+    ("spawn and return", "    summary = run.remote(run_id)\n",
+     '    run.spawn(run_id)\n    summary = {"failed": {}}\n', "spawn"),
+    ("two functions from the entrypoint", "    summary = run.remote(run_id)\n",
+     '    work.remote("warm-up", run_id)\n    summary = run.remote(run_id)\n', "only the last"),
+    ("one call in a loop on your machine", "    summary = run.remote(run_id)\n",
+     '    for part in ("a", "b"):\n        summary = run.remote(f"{run_id}-{part}")\n', "only the last"),
+    ("a worker that never commits", "    volume.commit()\n    return {", "    return {", "commit"),
+    ("the first failing item ends the run", "return_exceptions=True),", "),", "return_exceptions"),
+    ("an install outside the interpreter", '"uv pip install --system --no-deps --no-sources -e /app"',
+     '"uv pip install --no-deps --no-sources -e /app"', "--system"),
+    ("a Volume mounted twice", "@app.function(volumes={MOUNT: volume}, secrets=SECRETS, gpu=GPU",
+     '@app.function(volumes={MOUNT: volume, "/cache": volume}, secrets=SECRETS, gpu=GPU', "more than one path"),
+    ("a secret literal", 'SECRET_NAME = os.environ.get("SECRET_NAME", "")',
+     'SECRET_NAME = os.environ.get("SECRET_NAME", "")\nAPI_TOKEN = "sk-live-123"', "secret literal"),
+]
+
+
+@pytest.mark.parametrize(("what", "old", "new", "expected"), JOB_PLANTED, ids=[p[0] for p in JOB_PLANTED])
+def test_each_job_rule_bites_when_planted_broken(what, old, new, expected):
+    assert JOB.count(old) == 1, f"the job template no longer holds the text the {what!r} plant replaces"
+    found = guards.violations(JOB.replace(old, new))
+    assert any(expected in v for v in found), f"{what}: no violation mentioning {expected!r} in {found}"
+
+
+def _definitions(source: str, names: set[str]) -> list:
+    import ast
+
+    return [n for n in ast.parse(source).body
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in names
+            or isinstance(n, ast.Assign) and any(getattr(t, "id", None) in names for t in n.targets)]
+
+
+def test_the_two_templates_build_their_images_with_the_same_helpers():
+    """Each template is copied alone into a product, so the image helpers are written twice: kept identical here."""
+    import ast
+
+    shared = {"_METADATA", "_lock_path_dependencies", "_with_metadata"}
+    assert [ast.dump(n) for n in _definitions(JOB, shared)] == [ast.dump(n) for n in _definitions(WEB_APP, shared)]
+    assert len(_definitions(JOB, shared)) == len(shared)
+
+
+def _run_from_the_job_template(runs: Path):
+    """The template's own `_run` and its helpers (read from its AST: importing it would build the image)."""
+    import ast
+    import json
+    import os
+    import re
+    import time
+    import uuid
+
+    body = _definitions(JOB, {"_check_name", "_item_path", "_write_json", "_Progress", "_run"})
+    namespace = {"os": os, "json": json, "re": re, "time": time, "uuid": uuid, "RUNS": str(runs), "GPU": None,
+                 "MAX_CONTAINERS": 10, "COMMIT_EVERY": 0}
+    exec(compile(ast.Module(body=body, type_ignores=[]), "job.py", "exec"), namespace)
+    return namespace
+
+
+def test_a_run_keeps_each_finished_item_and_a_rerun_does_only_what_is_left(tmp_path):
+    t = _run_from_the_job_template(tmp_path)
+    commits, given = [], []
+
+    def worker(failing):
+        def map_items(todo):   # stands in for work.map: each item's file written by its worker
+            given.append(list(todo))
+            for key in reversed(todo):                               # outputs arrive as they finish
+                if key == failing.get("error"):
+                    yield {"key": key, "error": "RuntimeError('broke')"}
+                elif key == failing.get("died"):
+                    yield TimeoutError("container timed out")         # Modal's exception carries no key
+                else:
+                    t["_write_json"](t["_item_path"]("r1", key), {"key": key, "result": key.upper()})
+                    yield {"key": key, "result": key.upper()}
+        return map_items
+
+    first = t["_run"]("r1", ["a", "b", "c", "d"], worker({"error": "b", "died": "d"}), lambda: commits.append(1))
+    assert first["done"] == 2 and first["failed"] == {"b": "RuntimeError('broke')",
+                                                     "d": "no output: its container died or timed out"}
+    result = json.loads((tmp_path / "r1" / "result.json").read_text())
+    assert result["results"] == {"a": "A", "c": "C"}
+
+    second = t["_run"]("r1", ["a", "b", "c", "d"], worker({}), lambda: commits.append(1))
+    assert given[-1] == ["b", "d"]                             # only what was left
+    assert second["done"] == 4 and second["failed"] == {}
+    assert json.loads((tmp_path / "r1" / "result.json").read_text())["results"] == {
+        "a": "A", "b": "B", "c": "C", "d": "D"}
+    log = (tmp_path / "r1" / "progress.log").read_text()
+    assert "b FAILED RuntimeError" in log and "? FAILED TimeoutError" in log
+    assert "[job] 2/2 b ok" in log and "2 already done, 2 to run" in log
+    assert commits                                              # the log reached the Volume
+
+
+@pytest.mark.parametrize("keys", [["../escape"], ["a/b"], ["a", "a"], [".hidden"], ["caf\u00e9"]])
+def test_a_key_that_is_not_a_safe_unique_file_name_is_refused(tmp_path, keys):
+    t = _run_from_the_job_template(tmp_path)
+    with pytest.raises(ValueError):
+        t["_run"]("r1", keys, lambda todo: [], lambda: None)

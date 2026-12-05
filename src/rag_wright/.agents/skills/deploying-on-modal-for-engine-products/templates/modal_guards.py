@@ -4,6 +4,11 @@
     from modal_guards import violations
     assert violations(Path("deploy/modal_app.py").read_text()) == []
 
+The job rules apply to each Modal function the script triggers itself (`.remote`, `.spawn`, `.map`): an explicit
+timeout, a fan-out sized to the container cap, a worker that commits its Volume, failures returned rather than raised,
+no GPU on the function that only waits, and a local entrypoint that triggers one function, once, and never
+spawns: the orchestration runs in the cloud, not on your machine.
+
 Copy it beside your own tests. Each rule was planted broken in the engine's tests and seen to fail; do the same for
 any rule you add. Pass `stores_in_container=True` for a script that runs its stores in the container: then one
 container is the only writer and no memory snapshot is taken.
@@ -19,6 +24,8 @@ _ADDS = {"add_local_dir", "add_local_file", "add_local_python_source"}
 _SECRET_NAME = re.compile(r"(?i)(password|secret|token|api_key|_pw)$")
 _SECRET_IN_TEXT = re.compile(r"(?i)(password|secret|token)\s*=\s*[^\s{'\"]")
 _WORKSPACE_URL = re.compile(r"[\w-]+--[\w-]+\.modal\.run")
+_FAN_OUT = {"map", "starmap", "spawn_map", "for_each"}
+_TRIGGERS = _FAN_OUT | {"remote", "spawn"}
 
 
 def _calls(tree: ast.AST, attr: str) -> list[ast.Call]:
@@ -108,6 +115,61 @@ def violations(source: str, *, stores_in_container: bool = False) -> list[str]:
                 found.append("a memory snapshot of a container running its stores")
     functions = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
 
+    # Jobs: the rules for each Modal function this script triggers itself (`.remote`, `.spawn`, `.map`, ...).
+    specs = {n.name: d for n in decorated if isinstance(n, ast.FunctionDef) for d in _decorator_calls(n)
+             if isinstance(d.func, ast.Attribute) and d.func.attr == "function"}
+
+    def triggered(node) -> list[ast.Call]:
+        return [c for c in ast.walk(node) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+                and c.func.attr in _TRIGGERS and isinstance(c.func.value, ast.Name) and c.func.value.id in specs]
+
+    volumes = {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and _calls(n.value, "from_name")
+               and "Volume" in ast.unparse(n.value) for t in n.targets if isinstance(t, ast.Name)}
+
+    def commits(node, seen: frozenset = frozenset()) -> bool:
+        """`node` commits one of this script's Volumes, itself or through a function of this script."""
+        if any(isinstance(c.func.value, ast.Name) and c.func.value.id in volumes for c in _calls(node, "commit")):
+            return True
+        local = {c.func.id for c in ast.walk(node) if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
+        return any(commits(functions[n], seen | {n}) for n in local & functions.keys() - seen)
+
+    def most_calls(body: list) -> int:
+        """The most triggering calls one pass through `body` makes: branches that exclude each other count apart."""
+        total = 0
+        for stmt in body:
+            if isinstance(stmt, ast.If):
+                total += len(triggered(stmt.test)) + max(most_calls(stmt.body), most_calls(stmt.orelse))
+            else:
+                total += len(triggered(stmt))
+        return total
+
+    for call in triggered(tree):
+        name, how = call.func.value.id, call.func.attr
+        spec = specs[name]
+        if _kw(spec, "timeout") is None:
+            found.append(f"{name} runs as a job on Modal's default 300 s timeout")
+        if how in _FAN_OUT and _kw(spec, "max_containers") is None:
+            found.append(f"{name} is fanned out with no max_containers: size it to the account's container cap")
+        if how in _FAN_OUT and _kw(spec, "volumes") is not None and not commits(functions[name]):
+            found.append(f"{name} never commits its Volume: a killed run loses the items it finished")
+        if how in {"map", "starmap"} and not (isinstance(_kw(call, "return_exceptions"), ast.Constant)
+                                              and _kw(call, "return_exceptions").value is True):
+            found.append(f"{name}.{how} without return_exceptions=True: the first failing item ends the run")
+    for fn in functions.values():
+        gpu = _kw(specs[fn.name], "gpu") if fn.name in specs else None
+        if triggered(fn) and gpu is not None and not (isinstance(gpu, ast.Constant) and gpu.value is None):
+            found.append(f"{fn.name} holds a GPU while it waits for the functions it triggers")
+        if "local_entrypoint" in _decorator_names(fn):
+            calls = triggered(fn)
+            if any(c.func.attr in {"spawn", "spawn_map"} for c in calls):
+                found.append(f"{fn.name} spawns from a local entrypoint: the calls are cancelled when it returns")
+            looped = any(triggered(loop) for loop in ast.walk(fn)
+                         if isinstance(loop, (ast.For, ast.While, ast.ListComp, ast.SetComp, ast.DictComp,
+                                              ast.GeneratorExp)))
+            if most_calls(fn.body) > 1 or looped:
+                found.append(f"{fn.name} orchestrates from your machine (several calls, or one in a loop): what is "
+                             "left stops when it disconnects, and detached Modal keeps only the last call alive")
+
     def stops(handler) -> bool:
         """A signal, or a command that stops (`pg_ctl ... stop`); a message that only SAYS stop does not count."""
         if handler is None:
@@ -153,4 +215,4 @@ def violations(source: str, *, stores_in_container: bool = False) -> list[str]:
                 found.append("a secret written into a string")
             if any("<" not in m for m in _WORKSPACE_URL.findall(node.value)):
                 found.append("a workspace URL written into the script")
-    return found
+    return list(dict.fromkeys(found))   # one line per broken rule
