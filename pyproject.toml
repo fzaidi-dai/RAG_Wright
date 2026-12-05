@@ -82,6 +82,7 @@ modal = [
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.141.1",
     "import-linter>=2.15",
     "modal>=1.5.3",
     "pytest>=8.0",

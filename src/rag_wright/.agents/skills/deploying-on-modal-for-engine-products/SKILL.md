@@ -18,7 +18,7 @@ hold wherever you deploy.
 | Shape | On Modal | Scales | Typical GPU | Where its recipe is |
 |---|---|---|---|---|
 | **model server** | an `@app.cls` with a `@modal.web_server` method and `@modal.concurrent`; vLLM in the container; one container, batching inside it | to zero when idle; GPU snapshot for a fast cold start | A100 for a 27B, L4 for a 4-8B | `ModelServerSpec` / `adeploy_model_server` on `rag_wright.api`; the locked Qwen setup is the `qwen-vllm-modal` skill |
-| **web app** | `@modal.asgi_app()` returning your FastAPI app, the built front end served by it | to zero, or kept warm with `min_containers` | usually none | this skill; the product's own deploy scripts |
+| **web app** | `@modal.asgi_app()` returning your FastAPI app, the built front end served by it | to zero, or kept warm with `min_containers` | usually none | [resources/web-app.md](resources/web-app.md), template [templates/web_app.py](templates/web_app.py) |
 | **job** | `@app.function` started with `modal run --detach` (or `.spawn` / `.map`), returns or writes its result and exits | inputs spread over containers, up to the account's cap | your choice per function, or none | this skill; the job's own script |
 
 A web app and a job register nothing in the engine: they are your product's infrastructure. A model server registers
@@ -197,7 +197,8 @@ lane held zero `modal` nodes, and three were wrong.
 
 A deploy script is read by nobody until it breaks. Guard each decision whose wrong answer only a deployment shows: a
 glibc base, a Volume mounted once, `max_containers=1` while stores share a Volume, dependencies installed with
-`--system`, `copy=False` adds last, no secret literal. **Parse the AST; never search the text**: two of TexWright's
+`--system`, `copy=False` adds last, no secret literal. [templates/modal_guards.py](templates/modal_guards.py)
+checks each of these; copy it beside your tests. **Parse the AST; never search the text**: two of TexWright's
 first three guards passed with the setting deleted (one matched a docstring, one read the wrong line). **Break each
 guard and watch it fail** before trusting it.
 

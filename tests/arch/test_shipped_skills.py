@@ -37,7 +37,10 @@ QWEN_SCRIPT = "qwen-vllm-modal/scripts/modal_qwen3_vllm_server.py"
 FRONTEND_SCAFFOLD = tuple(f"building-a-product-frontend/scaffold/{f}"
                           for f in ("surfaces.tsx", "ShellLayout.tsx", "ShellLayout.test.tsx"))
 # A skill keeps how-to guidance; what was measured lives in its resources/, linked from the skill.
-RESOURCES = ("decision-model/resources/reanchor-calibration.md",)
+_DEPLOY = "deploying-on-modal-for-engine-products"
+RESOURCES = ("decision-model/resources/reanchor-calibration.md",
+             f"{_DEPLOY}/resources/web-app.md", f"{_DEPLOY}/templates/web_app.py",
+             f"{_DEPLOY}/templates/modal_guards.py")
 
 # The sentence a shipped skill carries when it names a path in the engine repository.
 ENGINE_REPO_NOTE = "are in the engine repository"

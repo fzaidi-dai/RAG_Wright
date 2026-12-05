@@ -3583,6 +3583,7 @@ ocr-bench = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "fastapi" },
     { name = "import-linter" },
     { name = "modal" },
     { name = "pytest" },
@@ -3631,6 +3632,7 @@ provides-extras = ["ner", "ocr-bench", "modal"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "fastapi", specifier = ">=0.141.1" },
     { name = "import-linter", specifier = ">=2.15" },
     { name = "modal", specifier = ">=1.5.3" },
     { name = "pytest", specifier = ">=8.0" },
