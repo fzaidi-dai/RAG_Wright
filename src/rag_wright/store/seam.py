@@ -64,7 +64,7 @@ class Range:
 
 @dataclass(frozen=True)
 class Contains:
-    """A `where` value meaning "this string field contains `text`", evaluated in the store (PS-54). The match is
+    """A `where` value meaning "this string field contains `text`", evaluated in the store. The match is
     literal (`%`, `_` and `?` are ordinary characters), case-insensitive unless `case_sensitive=True`, and a field
     with no value never matches. It composes with equality, membership, `NOT_NULL` and `Range` on every KG call that
     takes `where`: `where={"composition": Contains("UHMWPE"), "gsm": Range(ge=250, le=320)}`."""
@@ -105,7 +105,7 @@ class GraphEdge:
 
 @dataclass(frozen=True)
 class KgNode:
-    """A typed KG node to upsert (DD-1b, ADR-0117): `type` is the vertex type, `key_field` the identity field to
+    """A typed KG node to upsert (ADR-0117): `type` is the vertex type, `key_field` the identity field to
     upsert on, `props` the fields (including `key_field`) as DOMAIN-NATIVE values. The store encodes each prop by its
     pack-declared storage type -- the caller never serializes to the store's wire format."""
 
@@ -149,10 +149,10 @@ class Store(Protocol):
         """True if the store is reachable."""
 
     def warm_vector_indexes(self) -> dict[str, float]:
-        """Load each dense vector index's search structure now, before serving (PS-67); {index: seconds}."""
+        """Load each dense vector index's search structure now, before serving; {index: seconds}."""
 
     def rebuild_vector_indexes(self) -> dict[str, float]:
-        """Rebuild each dense vector index from its records, once, after a store upgrade (PS-67); {index: seconds}."""
+        """Rebuild each dense vector index from its records, once, after a store upgrade; {index: seconds}."""
 
     def close(self) -> None:
         """Release any resources held by the implementation."""
@@ -238,7 +238,7 @@ class Store(Protocol):
         """Read typed nodes of `node_type`. `where` maps a field to a scalar (equality) or a list (membership);
         a list value that is EMPTY means scope-to-nothing and returns `[]` without a query. `distinct` returns the
         distinct values of one field; `fields=None` returns all fields. `NOT_NULL` is presence, a `Range` its
-        comparisons (ER-1) and a `Contains` a literal substring test (PS-54); all clauses are AND-ed; `key_range=(field, lo, hi)` adds `field >= lo AND field < hi`
+        comparisons (ER-1) and a `Contains` a literal substring test; all clauses are AND-ed; `key_range=(field, lo, hi)` adds `field >= lo AND field < hi`
         (e.g. every id with one prefix)."""
 
     # --- generic count / delete / update (PS-6, G21): with kg_read / kg_edges / kg_write, everything a pack's store
@@ -259,7 +259,7 @@ class Store(Protocol):
         """Set the `set` fields on the vertices or edges of `type_name` matching `where` / `key_range`. Only rows
         where some set field differs (or is unset) change, so a repeated update changes nothing; returns the number
         of rows changed. Values are encoded as `kg_write` encodes them: a float as a 64-bit double unless the field
-        is declared FLOAT (PS-64), so an unchanged measurement compares equal."""
+        is declared FLOAT, so an unchanged measurement compares equal."""
 
     def kg_edges(
         self,
@@ -292,11 +292,11 @@ class Store(Protocol):
         """Upsert typed `nodes` (by each node's `key_field`) then create typed `edges` (FROM/TO by node key), ALL in
         ONE transaction, nodes first so endpoints exist. The caller passes DOMAIN-NATIVE values; the store owns all
         wire encoding, driven by each node type's pack-declared property storage type. Empty input is a no-op.
-        `ensure_edges` (PS-63): at most one edge per (type, from node, to node), within the call, across calls and
+        `ensure_edges`: at most one edge per (type, from node, to node), within the call, across calls and
         across concurrent writers; an edge written again has the last props set on it. Without it every
         edge is created, so parallel edges that each carry their own provenance are kept."""
 
     def kg_ensure_edges(self, edges: "Iterable[KgEdge]") -> int:
-        """ING-4b: write typed edges IDEMPOTENTLY -- create an edge only when none of its type already joins the
+        """Write typed edges IDEMPOTENTLY -- create an edge only when none of its type already joins the
         same two endpoints, otherwise update that edge's props in place. Returns the number created."""
         ...

@@ -55,7 +55,7 @@ class DocumentReport:
     sheets left out (`IngestSource.include_hidden_sheets=False`). `children`: the ids of embedded files and PDF
     attachments ingested as child documents (`parent_doc_id` is set on theirs); `embedded_skipped`: embedded files
     that could not be ingested. `links`: `AttachedTo` record links written, by confidence; `unmapped_links`: links
-    whose record row could not be found. `unreached_table_rows` (PS-62): one entry per record table -- a table at
+    whose record row could not be found. `unreached_table_rows`: one entry per record table -- a table at
     least one of whose rows reached a unit carrying its `TableRow` -- whose data rows did not ALL reach one,
     `{table_ref, sheet, reached, total, missing}` (`missing`: the 1-based data-row indices, at most the first
     1,000); the document still lands, so read this, or the `[ingest] warning:` line, to know rows were lost.
@@ -130,7 +130,7 @@ class ExtractStage:
 
 
 class IngestionStages:
-    """ING-4c: the engine's per-document ingestion STAGES -- one implementation, driven by `IngestionPipeline.aingest`
+    """The engine's per-document ingestion STAGES -- one implementation, driven by `IngestionPipeline.aingest`
     and by any other driver (the reference contract pipeline runs them as its LangGraph nodes). Each stage enforces
     its hook contract; a stage failure raises (the driver decides: dead-letter, retry)."""
 
@@ -277,7 +277,7 @@ class IngestionStages:
 
     def write_document_node(self, doc_id: str, *, parent_id: Optional[str], filename: str, media_type: str,
                             sha256: str, metadata: Optional[dict] = None) -> None:
-        """The `Document` node: the engine's fields plus the product's `metadata` (PS-13), in one write."""
+        """The `Document` node: the engine's fields plus the product's `metadata`, in one write."""
         self.store.kg_write([KgNode("Document", "doc_id", {
             **(metadata or {}), "doc_id": doc_id, "parent_doc_id": parent_id or "", "filename": filename,
             "media_type": media_type, "sha256": sha256})])
@@ -344,10 +344,9 @@ class IngestionPipeline:
         `sources` are file paths or `IngestSource`s (a path, or in-memory bytes with a file name); `cache_dir` holds the content-hash-gated parse and chunk caches
         (a re-ingest of an unchanged file re-uses them). Documents run concurrently up to
         `tuning.document_concurrency`; a document that fails is dead-lettered in its `DocumentReport`, never raised.
-        Returns the `IngestionReport`. Every model role resolves through the workspace's `EngineConfig.models`
-        (PS-14).
+        Returns the `IngestionReport`. Every model role resolves through the workspace's `EngineConfig.models`.
 
-        LGI-3, resuming: pass a LangGraph `checkpointer` (yours, e.g. a Postgres saver) and a `run_id` naming the run.
+        Resuming: pass a LangGraph `checkpointer` (yours, e.g. a Postgres saver) and a `run_id` naming the run.
         If the process stops mid-run, call `aingest` again with the same sources, `cache_dir`, checkpointer and
         `run_id`: it carries on from the last finished stage of each document, re-running none that finished. A
         `run_id` whose run finished raises `ValueError` (start a new run with a new id), as do different sources."""
@@ -380,7 +379,7 @@ class IngestionPipeline:
         return IngestionReport.from_dict((await graph.ainvoke(None, config))["report"])
 
     def graph(self, ws: Any, *, cache_dir: Union[str, Path], checkpointer: Any = None) -> Any:
-        """LGI-2: the whole run as one compiled LangGraph `StateGraph`, bound to the workspace `ws`:
+        """The whole run as one compiled LangGraph `StateGraph`, bound to the workspace `ws`:
 
             start --(one Send per source)--> document --> finish
 
@@ -463,7 +462,7 @@ class IngestionPipeline:
         return _load(list[DocumentReport], state["reports"])
 
     def document_graph(self, ws: Any, stages: IngestionStages) -> Any:
-        """LGI-1: the per-document ingestion graph, a compiled LangGraph `StateGraph` over `stages` (bound to `ws`):
+        """The per-document ingestion graph, a compiled LangGraph `StateGraph` over `stages` (bound to `ws`):
 
             parse -> chunk -> segment -> index -> extract -> write -> document_hook -> document_node -> children
 

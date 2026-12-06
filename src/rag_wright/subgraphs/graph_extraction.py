@@ -71,7 +71,7 @@ def build_graph_extraction(
     retry_policy: Any = DEFAULT_RETRY,
 ):
     """Compile the `graph_extraction` subgraph (per chunk) over the given `extractors` (a domain supplies its stack;
-    ING-8b: the engine has no default). `retry_policy` is each extractor node's policy (overridable for fast tests)."""
+    the engine has no default). `retry_policy` is each extractor node's policy (overridable for fast tests)."""
     max_attempts = int(getattr(retry_policy, "max_attempts", 3))
 
     def merge(state: GraphExtractionState) -> GraphExtractionState:

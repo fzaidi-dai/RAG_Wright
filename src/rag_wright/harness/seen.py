@@ -256,7 +256,7 @@ class WhatTheRunHasSeen:
 
 @dataclass
 class WhatTheRunCalled:
-    """Every tier's and every worker's call record, held by the product so a resumed run keeps them (PS-91).
+    """Every tier's and every worker's call record, held by the product so a resumed run keeps them.
 
     **Passed as `build_chat_agent(seen=)`, beside `ledger=` and `spent=`.** Built inside the agent, the record lived as
     long as the agent object, so a product that builds a fresh agent to resume (as one must, to find the paused

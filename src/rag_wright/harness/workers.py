@@ -294,10 +294,10 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
     decision recording, and nothing fails to say so. With one, the product's `worker_filesystem_note` is
     appended to `prompt` unless the prompt already carries it.
 
-    **`model_id`, an engine model id, is this worker's model alone** (PS-78): without it the worker runs the product's
+    **`model_id`, an engine model id, is this worker's model alone**: without it the worker runs the product's
     (`definition.model_id_for`), as every tier does. The builders make it with `agent_chat_model`, the profile seam.
 
-    **`model_calls` and `tool_calls` cap one dispatch of this worker alone** (PS-80): without them it has the harness's
+    **`model_calls` and `tool_calls` cap one dispatch of this worker alone**: without them it has the harness's
     (`errors.MODEL_CALLS_PER_INVOCATION`, `TOOL_CALLS_PER_INVOCATION`). The run's own bound is `AgentDefinition.budget`.
     """
     if definition is not None:

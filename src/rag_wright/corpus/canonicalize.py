@@ -66,7 +66,7 @@ class EntityRules(BaseModel):
     `disambiguate` / `resolve_entities` / `entities_by_name`. `role_terms`: names that are a role, not an entity,
     once normalized (a role such as "the applicant" or "the supplier"); `role_phrases`: phrases that mark a mention as
     a role description rather than a name (e.g. "together with", "collectively"). `company_suffixes` /
-    `company_prefixes` (GR-1b): the company forms of the product's markets, after or before the name ("A/S", "ПАО"),
+    `company_prefixes`: the company forms of the product's markets, after or before the name ("A/S", "ПАО"),
     stripped from the key like the built-in English and European ones; matched ignoring case and accents."""
 
     model_config = {"frozen": True}

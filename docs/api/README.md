@@ -14,15 +14,15 @@ How to reach the KG/retrieval store. `backend` selects the implementation (only 
 
 ### `EngineOptions(ingest: 'IngestOptions' = <factory>, packs: 'Mapping[str, Any]' = <factory>) -> None`
 
-The engine's options catalog: the generic ingest knobs, plus `packs` -- each domain pack's own options object keyed by the pack's name (ING-8d), e.g. `packs={"incidents": IncidentOptions(...)}` for a pack named `incidents`. The engine passes `packs` through untouched; a pack reads its entry and falls back to its defaults when absent.
+The engine's options catalog: the generic ingest knobs, plus `packs` -- each domain pack's own options object keyed by the pack's name, e.g. `packs={"incidents": IncidentOptions(...)}` for a pack named `incidents`. The engine passes `packs` through untouched; a pack reads its entry and falls back to its defaults when absent.
 
 ### `IngestOptions(tuning: 'Optional[IngestionTuning]' = None) -> None`
 
-The engine's generic ingest knobs, settable through config instead of environment variables (EP-API-4a). ING-8d: only engine mechanism lives here; a domain pack's own knobs travel in `EngineOptions.packs`.
+The engine's generic ingest knobs, settable through config instead of environment variables (EP-API-4a). Only engine mechanism lives here; a domain pack's own knobs travel in `EngineOptions.packs`.
 
 ### `WorkspaceHandle(store: 'Any', config: 'EngineConfig', corpus: 'str') -> 'None'`
 
-An opaque handle to a resolved engine workspace. Public surface: `model_id(role)` and the read-only `config` (a pack reads its options from `config.options.packs`) and `embedder` (PS-39). The resolved store is engine-internal (`_store`); pack code reaches it with `pack_store(ws, cls)`.
+An opaque handle to a resolved engine workspace. Public surface: `model_id(role)` and the read-only `config` (a pack reads its options from `config.options.packs`) and `embedder`. The resolved store is engine-internal (`_store`); pack code reaches it with `pack_store(ws, cls)`.
 
 #### `WorkspaceHandle.model_id(self, role: 'ModelRole') -> 'str'`
 
@@ -74,7 +74,7 @@ One cited span from `span_search`, best first. `found_by` says which legs found 
 
 ### `KgNode(type: 'str', key_field: 'str', props: 'dict[str, object]') -> None`
 
-A typed KG node to upsert (DD-1b, ADR-0117): `type` is the vertex type, `key_field` the identity field to upsert on, `props` the fields (including `key_field`) as DOMAIN-NATIVE values. The store encodes each prop by its pack-declared storage type -- the caller never serializes to the store's wire format.
+A typed KG node to upsert (ADR-0117): `type` is the vertex type, `key_field` the identity field to upsert on, `props` the fields (including `key_field`) as DOMAIN-NATIVE values. The store encodes each prop by its pack-declared storage type -- the caller never serializes to the store's wire format.
 
 ### `KgEdge(type: 'str', from_type: 'str', from_key_field: 'str', from_key: 'object', to_type: 'str', to_key_field: 'str', to_key: 'object', props: 'dict[str, object]') -> None`
 
@@ -90,7 +90,7 @@ A `where` value meaning a comparison, evaluated in the store (ER-1): `gt` (>), `
 
 ### `Contains(text: 'str', case_sensitive: 'bool' = False) -> None`
 
-A `where` value meaning "this string field contains `text`", evaluated in the store (PS-54). The match is literal (`%`, `_` and `?` are ordinary characters), case-insensitive unless `case_sensitive=True`, and a field with no value never matches. It composes with equality, membership, `NOT_NULL` and `Range` on every KG call that takes `where`: `where={"composition": Contains("UHMWPE"), "gsm": Range(ge=250, le=320)}`.
+A `where` value meaning "this string field contains `text`", evaluated in the store. The match is literal (`%`, `_` and `?` are ordinary characters), case-insensitive unless `case_sensitive=True`, and a field with no value never matches. It composes with equality, membership, `NOT_NULL` and `Range` on every KG call that takes `where`: `where={"composition": Contains("UHMWPE"), "gsm": Range(ge=250, le=320)}`.
 
 ### `BlankPageText(*, source: str, pages: dict[int, str], cache_files: list[str]) -> None`
 
@@ -176,7 +176,7 @@ What counts as a record IDENTIFIER when linking an embedded file to a row: a tok
 
 ### `IngestSource(*, path: Optional[str] = None, data: Optional[bytes] = None, name: Optional[str] = None, doc_id: Optional[str] = None, table_mode: Literal['auto', 'record', 'block'] = 'auto', include_hidden_sheets: bool = True, metadata: Optional[dict[str, Any]] = None) -> None`
 
-One document to ingest: either a file `path`, or in-memory `data` (bytes, e.g. an upload) with its file `name` (the extension picks the format); its `doc_id` (default: derived from the file name), how its tables are grouped (`auto` decides per table; `record` / `block` force one mode), whether hidden spreadsheet sheets are ingested, and the product's own `metadata` (PS-13): written onto the document's `Document` node in the same write as the engine's fields, and onto each embedded file's. Keys are identifiers that do not shadow an engine field (`doc_id`, `parent_doc_id`, `filename`, `media_type`, `sha256`); values are strings, numbers, booleans, None or lists of those. Read or filter it with `kg_read(ws, "Document", where={...})`; change it later with `kg_update`.
+One document to ingest: either a file `path`, or in-memory `data` (bytes, e.g. an upload) with its file `name` (the extension picks the format); its `doc_id` (default: derived from the file name), how its tables are grouped (`auto` decides per table; `record` / `block` force one mode), whether hidden spreadsheet sheets are ingested, and the product's own `metadata`: written onto the document's `Document` node in the same write as the engine's fields, and onto each embedded file's. Keys are identifiers that do not shadow an engine field (`doc_id`, `parent_doc_id`, `filename`, `media_type`, `sha256`); values are strings, numbers, booleans, None or lists of those. Read or filter it with `kg_read(ws, "Document", where={...})`; change it later with `kg_update`.
 
 #### `IngestSource.read_bytes(self) -> 'bytes'`
 
@@ -192,13 +192,13 @@ Advanced: the individual stage functions bound to a workspace (its store, ingest
 
 #### `IngestionPipeline.aingest(self, ws: 'Any', sources: 'Sequence[Union[str, Path, IngestSource]]', *, cache_dir: 'Union[str, Path]', checkpointer: 'Any' = None, run_id: 'Optional[str]' = None) -> 'IngestionReport'`
 
-Ingest every source (and its embedded children) into the workspace `ws` (from `open_workspace`). `sources` are file paths or `IngestSource`s (a path, or in-memory bytes with a file name); `cache_dir` holds the content-hash-gated parse and chunk caches (a re-ingest of an unchanged file re-uses them). Documents run concurrently up to `tuning.document_concurrency`; a document that fails is dead-lettered in its `DocumentReport`, never raised. Returns the `IngestionReport`. Every model role resolves through the workspace's `EngineConfig.models` (PS-14).
+Ingest every source (and its embedded children) into the workspace `ws` (from `open_workspace`). `sources` are file paths or `IngestSource`s (a path, or in-memory bytes with a file name); `cache_dir` holds the content-hash-gated parse and chunk caches (a re-ingest of an unchanged file re-uses them). Documents run concurrently up to `tuning.document_concurrency`; a document that fails is dead-lettered in its `DocumentReport`, never raised. Returns the `IngestionReport`. Every model role resolves through the workspace's `EngineConfig.models`.
 
-LGI-3, resuming: pass a LangGraph `checkpointer` (yours, e.g. a Postgres saver) and a `run_id` naming the run. If the process stops mid-run, call `aingest` again with the same sources, `cache_dir`, checkpointer and `run_id`: it carries on from the last finished stage of each document, re-running none that finished. A `run_id` whose run finished raises `ValueError` (start a new run with a new id), as do different sources.
+Resuming: pass a LangGraph `checkpointer` (yours, e.g. a Postgres saver) and a `run_id` naming the run. If the process stops mid-run, call `aingest` again with the same sources, `cache_dir`, checkpointer and `run_id`: it carries on from the last finished stage of each document, re-running none that finished. A `run_id` whose run finished raises `ValueError` (start a new run with a new id), as do different sources.
 
 #### `IngestionPipeline.graph(self, ws: 'Any', *, cache_dir: 'Union[str, Path]', checkpointer: 'Any' = None) -> 'Any'`
 
-LGI-2: the whole run as one compiled LangGraph `StateGraph`, bound to the workspace `ws`:
+The whole run as one compiled LangGraph `StateGraph`, bound to the workspace `ws`:
 
 start --(one Send per source)--> document --> finish
 
@@ -206,7 +206,7 @@ start --(one Send per source)--> document --> finish
 
 #### `IngestionPipeline.document_graph(self, ws: 'Any', stages: 'IngestionStages') -> 'Any'`
 
-LGI-1: the per-document ingestion graph, a compiled LangGraph `StateGraph` over `stages` (bound to `ws`):
+The per-document ingestion graph, a compiled LangGraph `StateGraph` over `stages` (bound to `ws`):
 
 parse -> chunk -> segment -> index -> extract -> write -> document_hook -> document_node -> children
 
@@ -218,7 +218,7 @@ The result of `IngestionPipeline.aingest`: one `DocumentReport` per document (em
 
 ### `DocumentReport(doc_id: 'str', parent_doc_id: 'Optional[str]' = None, chunks: 'int' = 0, spans: 'int' = 0, units: 'int' = 0, records: 'int' = 0, extraction_failures: 'list[dict]' = <factory>, span_failures: 'list[dict]' = <factory>, skipped_hidden_sheets: 'list[str]' = <factory>, embedded_skipped: 'list[str]' = <factory>, children: 'list[str]' = <factory>, links: 'dict[str, int]' = <factory>, unmapped_links: 'int' = 0, unreached_table_rows: 'list[dict]' = <factory>, ocr_unreadable_pages: 'list[int]' = <factory>, dead_letter: 'Optional[str]' = None) -> None`
 
-What ingesting one document did. Counts: `chunks`, `spans` (indexed), `units` (extracted), `records` (nodes written). `extraction_failures` (`{unit, anchor, reason}`) / `span_failures` (`{span_id, reason}`): the units / spans whose extraction or indexing failed; the rest of the document still lands. `skipped_hidden_sheets`: hidden spreadsheet sheets left out (`IngestSource.include_hidden_sheets=False`). `children`: the ids of embedded files and PDF attachments ingested as child documents (`parent_doc_id` is set on theirs); `embedded_skipped`: embedded files that could not be ingested. `links`: `AttachedTo` record links written, by confidence; `unmapped_links`: links whose record row could not be found. `unreached_table_rows` (PS-62): one entry per record table -- a table at least one of whose rows reached a unit carrying its `TableRow` -- whose data rows did not ALL reach one, `{table_ref, sheet, reached, total, missing}` (`missing`: the 1-based data-row indices, at most the first 1,000); the document still lands, so read this, or the `[ingest] warning:` line, to know rows were lost. `ocr_unreadable_pages`: the pages the tiered OCR could not read even after the vision model (a degraded scan); the rest of the document lands and those pages need a rescan. `dead_letter`: why the whole document failed (None when it landed).
+What ingesting one document did. Counts: `chunks`, `spans` (indexed), `units` (extracted), `records` (nodes written). `extraction_failures` (`{unit, anchor, reason}`) / `span_failures` (`{span_id, reason}`): the units / spans whose extraction or indexing failed; the rest of the document still lands. `skipped_hidden_sheets`: hidden spreadsheet sheets left out (`IngestSource.include_hidden_sheets=False`). `children`: the ids of embedded files and PDF attachments ingested as child documents (`parent_doc_id` is set on theirs); `embedded_skipped`: embedded files that could not be ingested. `links`: `AttachedTo` record links written, by confidence; `unmapped_links`: links whose record row could not be found. `unreached_table_rows`: one entry per record table -- a table at least one of whose rows reached a unit carrying its `TableRow` -- whose data rows did not ALL reach one, `{table_ref, sheet, reached, total, missing}` (`missing`: the 1-based data-row indices, at most the first 1,000); the document still lands, so read this, or the `[ingest] warning:` line, to know rows were lost. `ocr_unreadable_pages`: the pages the tiered OCR could not read even after the vision model (a degraded scan); the rest of the document lands and those pages need a rescan. `dead_letter`: why the whole document failed (None when it landed).
 
 ### `IngestionEvaluation(documents: 'list[DocumentEvaluation]' = <factory>, failures: 'list[str]' = <factory>, unlabelled_tables: 'list[str]' = <factory>, labels: 'Optional[LabelEvaluation]' = None, warnings: 'list[str]' = <factory>) -> None`
 
@@ -226,11 +226,11 @@ The result of `evaluate_ingestion`: per-document measures, the `failures` (each 
 
 #### `IngestionEvaluation.to_dict(self) -> 'dict[str, Any]'`
 
-The result as JSON-ready data, `passed` included (EV-1: a backend returns it as is).
+The result as JSON-ready data, `passed` included; a backend can return it as is.
 
 ### `DocumentEvaluation(doc: 'str', tiles: 'bool' = True, spans: 'int' = 0, units: 'int' = 0, table_rows: 'int' = 0, table_row_integrity: 'Optional[float]' = None, layout_respect: 'Optional[float]' = None, bare_heading_spans: 'int' = 0, headings_start_units: 'Optional[float]' = None, tables: 'int' = 0, tables_whole: 'Optional[float]' = None, furniture_in_units: 'int' = 0, coverage: 'Optional[float]' = None, cap_ok: 'bool' = True, table_modes: 'list[dict]' = <factory>, embedded_children: 'int' = 0, label_results: 'list[dict]' = <factory>, unsure_continuations: 'list[str]' = <factory>, error: 'Optional[str]' = None) -> None`
 
-One sample document's structural measures. Segmentation: `tiles` (spans tile every chunk), `table_row_integrity` (share of table rows that are their own span), `layout_respect` (share of spans inside one layout item), `bare_heading_spans`. Grouping: `headings_start_units` (share of headings that start a unit), `tables_whole` (share of tables kept whole or split by the record/header rule), `furniture_in_units` (page furniture that leaked into units), `coverage` (share of content spans in some unit), `cap_ok` (every unit within `max_unit_chars`). `table_modes`: the mode chosen per table. `unsure_continuations`: sheet tables that may continue past a blank row (PS-26). `error`: why the document could not be evaluated.
+One sample document's structural measures. Segmentation: `tiles` (spans tile every chunk), `table_row_integrity` (share of table rows that are their own span), `layout_respect` (share of spans inside one layout item), `bare_heading_spans`. Grouping: `headings_start_units` (share of headings that start a unit), `tables_whole` (share of tables kept whole or split by the record/header rule), `furniture_in_units` (page furniture that leaked into units), `coverage` (share of content spans in some unit), `cap_ok` (every unit within `max_unit_chars`). `table_modes`: the mode chosen per table. `unsure_continuations`: sheet tables that may continue past a blank row. `error`: why the document could not be evaluated.
 
 ### `LabelEvaluation(gold: 'int' = 0, correct: 'int' = 0, accuracy: 'Optional[float]' = None, per_label: 'dict[str, dict]' = <factory>, confusions: 'list[dict]' = <factory>, unmatched: 'list[str]' = <factory>, ambiguous: 'list[str]' = <factory>, conflicting: 'list[str]' = <factory>) -> None`
 
@@ -274,7 +274,7 @@ One scorer's verdict: `gate` holds the gated measures, `thresholds` what they mu
 
 ### `TableRow(*, table_ref: str, sheet: Optional[str] = None, page: Optional[int] = None, row_index: int, columns: list[str], values: list[str]) -> None`
 
-ING-7: one data row of a parsed table, read from the parse's cell GRID (exact cell text, whitespace collapsed) -- whole even when the chunker split the table. `columns` is the table's first row as parsed; `row_index` is the 0-based grid row (data rows start at 1). Domain-neutral: what a column MEANS is the domain's decision.
+One data row of a parsed table, read from the parse's cell GRID (exact cell text, whitespace collapsed) -- whole even when the chunker split the table. `columns` is the table's first row as parsed; `row_index` is the 0-based grid row (data rows start at 1). Domain-neutral: what a column MEANS is the domain's decision.
 
 #### `TableRow.cell(self, column: 'str') -> 'Optional[str]'`
 
@@ -334,29 +334,29 @@ The semantic boundary-discovery seam: decide chunk boundaries as a partition of 
 
 ### `open_workspace(config: 'EngineConfig', *, corpus: 'str', reset: 'bool' = False, create: 'bool' = True) -> 'WorkspaceHandle'`
 
-Resolve (and cache) the workspace for `corpus` (the backend database name) from `config`. Ensures the schema: the neutral engine types, plus `config.pack`'s declared types when set. Raises `RuntimeError` on a database whose `Span` type still has the pre-ING-8d field names (migrate it with `migrate_span_fields`). Returns an opaque `WorkspaceHandle`. `reset=True` drops + recreates the database (test/clean-slate) and bypasses the cache. A missing database is created (logged): that is how a new corpus is provisioned. `create=False` raises `LookupError` instead (PS-27) -- use it wherever the corpus must already exist, so a wrong name fails loudly rather than opening an empty graph.
+Resolve (and cache) the workspace for `corpus` (the backend database name) from `config`. Ensures the schema: the neutral engine types, plus `config.pack`'s declared types when set. Raises `RuntimeError` on a database whose `Span` type still has the old span field names (migrate it with `migrate_span_fields`). Returns an opaque `WorkspaceHandle`. `reset=True` drops + recreates the database (test/clean-slate) and bypasses the cache. A missing database is created (logged): that is how a new corpus is provisioned. `create=False` raises `LookupError` instead -- use it wherever the corpus must already exist, so a wrong name fails loudly rather than opening an empty graph.
 
-One handle per store and corpus is cached for the process. An equal `config` returns it; a different one (new models, options, credentials or pack) returns a new handle that replaces it from then on, so a configuration change takes effect without a restart (PS-16). The new handle reuses the store when the store settings and the pack are unchanged, and the query embedder when the embedding profile is unchanged; a call still holding the old handle finishes on the old config.
+One handle per store and corpus is cached for the process. An equal `config` returns it; a different one (new models, options, credentials or pack) returns a new handle that replaces it from then on, so a configuration change takes effect without a restart. The new handle reuses the store when the store settings and the pack are unchanged, and the query embedder when the embedding profile is unchanged; a call still holding the old handle finishes on the old config.
 
 ### `drop_workspace(config: 'EngineConfig', *, corpus: 'str') -> 'bool'`
 
-Drop the database `corpus` (PS-37): everything in it, the retrieval index and the knowledge graph, is deleted and cannot be recovered. Returns True if it existed, False if there was nothing to drop. A cached handle for it is closed and forgotten, so a later `open_workspace` starts fresh. A missing or blank `corpus` raises `ValueError`: the name is always explicit, never a default database.
+Drop the database `corpus`: everything in it, the retrieval index and the knowledge graph, is deleted and cannot be recovered. Returns True if it existed, False if there was nothing to drop. A cached handle for it is closed and forgotten, so a later `open_workspace` starts fresh. A missing or blank `corpus` raises `ValueError`: the name is always explicit, never a default database.
 
 ### `migrate_span_fields(config: 'EngineConfig', *, corpus: 'str', batch: 'int' = 5000, progress: 'Optional[Callable[[int, int], None]]' = None) -> 'int'`
 
-Migrate the database `corpus` from the pre-0.2.0 `Span` field names (`contract_id`, `function`, `functions`) to the generic ones (`document_id`, `primary_tag`, `tags`), the database `open_workspace` refuses until this has run (PS-35). Values are copied in batches of `batch` and the old properties dropped; `progress(done, total)` is called after each batch. Idempotent: returns the number of records moved, 0 when already migrated. The database must exist (`LookupError` otherwise; it is never created), and a missing or blank `corpus` raises `ValueError`. Afterwards the schema is checked, so a database this returns for opens with `open_workspace`.
+Migrate the database `corpus` from the pre-0.2.0 `Span` field names (`contract_id`, `function`, `functions`) to the generic ones (`document_id`, `primary_tag`, `tags`), the database `open_workspace` refuses until this has run. Values are copied in batches of `batch` and the old properties dropped; `progress(done, total)` is called after each batch. Idempotent: returns the number of records moved, 0 when already migrated. The database must exist (`LookupError` otherwise; it is never created), and a missing or blank `corpus` raises `ValueError`. Afterwards the schema is checked, so a database this returns for opens with `open_workspace`.
 
 ### `warm_vector_indexes(ws: 'WorkspaceHandle') -> 'dict[str, float]'`
 
-Load the workspace's dense vector indexes now, so the first search a user makes does not pay for it (PS-67). A store process loads an index's vector graph on the first nearest-neighbour query, and builds it from scratch when it cannot load it (on ArcadeDB 26.11, the first open after an upgrade and after a large share of the index has changed); a deployment calls this at start-up, before it serves. Returns {index name: seconds taken}, each also logged; an index holding no vector is skipped.
+Load the workspace's dense vector indexes now, so the first search a user makes does not pay for it. A store process loads an index's vector graph on the first nearest-neighbour query, and builds it from scratch when it cannot load it (on ArcadeDB 26.11, the first open after an upgrade and after a large share of the index has changed); a deployment calls this at start-up, before it serves. Returns {index name: seconds taken}, each also logged; an index holding no vector is skipped.
 
 ### `rebuild_vector_indexes(ws: 'WorkspaceHandle') -> 'dict[str, float]'`
 
-Rebuild the workspace's dense vector indexes from their records (PS-67). Run it once on each database after moving it from ArcadeDB 26.7 to 26.11: the first 26.11 open rebuilds the index by itself, and that rebuild can leave nearly every vector searchable only by a full scan (correct results, but every search reads every vector). Writes wait and searches scan while it runs (about 18 s for 140,000 vectors), so a deployment runs it at start-up, before it serves. Returns {index name: seconds taken}, each also logged.
+Rebuild the workspace's dense vector indexes from their records. Run it once on each database after moving it from ArcadeDB 26.7 to 26.11: the first 26.11 open rebuilds the index by itself, and that rebuild can leave nearly every vector searchable only by a full scan (correct results, but every search reads every vector). Writes wait and searches scan while it runs (about 18 s for 140,000 vectors), so a deployment runs it at start-up, before it serves. Returns {index name: seconds taken}, each also logged.
 
 ### `temporary_workspace(config: 'EngineConfig', *, prefix: 'str' = 'tmp') -> 'Iterator[WorkspaceHandle]'`
 
-A workspace on a fresh database, `<prefix>_<12 hex>`, dropped when the block exits, whether it succeeds or raises (PS-37). For a probe or a measurement whose database must not outlive it: `with temporary_workspace(config, prefix="probe") as ws: ...`.
+A workspace on a fresh database, `<prefix>_<12 hex>`, dropped when the block exits, whether it succeeds or raises. For a probe or a measurement whose database must not outlive it: `with temporary_workspace(config, prefix="probe") as ws: ...`.
 
 ### `pack_store(ws: 'WorkspaceHandle', cls: 'Callable[..., _T]', *args: 'Any', **kwargs: 'Any') -> '_T'`
 
@@ -364,7 +364,7 @@ Build a pack's store extension (or any object that wraps the workspace store) ov
 
 ### `use_workspace_models(ws: 'Any') -> 'Iterator[None]'`
 
-Resolve every model role through `ws`'s `EngineConfig.models` inside the block (PS-14), ahead of the `RAG_MODEL_*` environment. The engine's own entry points that take a workspace (`aingest`, the invokers) do this for you; use it around engine calls that take no workspace, such as `parse_document_bytes` (OCR) or a `default_chunk_discoverer` run, when the workspace overrides those roles. Per call, never shared: concurrent blocks for different workspaces each see their own models.
+Resolve every model role through `ws`'s `EngineConfig.models` inside the block, ahead of the `RAG_MODEL_*` environment. The engine's own entry points that take a workspace (`aingest`, the invokers) do this for you; use it around engine calls that take no workspace, such as `parse_document_bytes` (OCR) or a `default_chunk_discoverer` run, when the workspace overrides those roles. Per call, never shared: concurrent blocks for different workspaces each see their own models.
 
 ### `adeploy_model_server(spec: 'ModelServerSpec', *, wait: 'bool' = True, timeout_s: 'float' = 1500, poll_s: 'float' = 15, progress: 'Callable[[str], object]' = print) -> 'ModelServer'`
 
@@ -384,7 +384,7 @@ Stop the Modal app `name` (stops billing); its URL stops answering.
 
 ### `amodel_server_status(spec: 'ModelServerSpec', *, check_health: 'bool' = False) -> 'ModelServerStatus'`
 
-Look, without deploying, waking or keeping anything awake: is the server deployed, is a container running (billing), and are its model weights cached, all from Modal's records. `check_health=True` also asks a running container's `/health` (never a scaled-down one, which a request would cold-start); that is a request, and every request restarts the server's idle window, so a loop polling with it keeps the GPU up and billing (MD-7: an idle L4 polled each minute stayed up past 1,100 s against its 600 s window). To wait for a server to be ready, use `await_model_server`.
+Look, without deploying, waking or keeping anything awake: is the server deployed, is a container running (billing), and are its model weights cached, all from Modal's records. `check_health=True` also asks a running container's `/health` (never a scaled-down one, which a request would cold-start); that is a request, and every request restarts the server's idle window, so a loop polling with it keeps the GPU up and billing (an idle L4 polled each minute stayed up past 1,100 s against its 600 s window). To wait for a server to be ready, use `await_model_server`.
 
 ### `astop_model_server(name: 'str') -> 'None'`
 
@@ -400,11 +400,11 @@ Author and write every specified manifest into the root. Returns the written pat
 
 ### `register_decision_profile(profile: 'DecisionModelProfile') -> 'DecisionModelProfile'`
 
-PS-38 (G12): add (or replace) the decision-model profile for `profile.model_id`, process-wide, so that id (named by `RAG_DECISION_MODEL` or the `jev_decision` input `model`) reaches its own endpoint and key from now on: an on-premises Laya server, or any server speaking the Decisions API, is configuration.
+Add (or replace) the decision-model profile for `profile.model_id`, process-wide, so that id (named by `RAG_DECISION_MODEL` or the `jev_decision` input `model`) reaches its own endpoint and key from now on: an on-premises Laya server, or any server speaking the Decisions API, is configuration.
 
 ### `register_model_profile(profile: 'ModelProfile') -> 'ModelProfile'`
 
-Add (or replace) the profile for `profile.model_id`, process-wide, so that model id resolves to it from now on (PS-19: a deployed server registers its own profile).
+Add (or replace) the profile for `profile.model_id`, process-wide, so that model id resolves to it from now on (a deployed server registers its own profile).
 
 ### `profile_for(model_id: 'str') -> 'ModelProfile'`
 
@@ -444,7 +444,7 @@ Read typed nodes of `node_type` from the workspace (see `Store.kg_read`). Each `
 
 ### `kg_write(ws: 'WorkspaceHandle', nodes: 'list', edges: 'Any' = (), *, ensure_edges: 'bool' = False) -> 'None'`
 
-Upsert typed `nodes` + create typed `edges` in one transaction (see `Store.kg_write`). `nodes`/`edges` are `KgNode`/`KgEdge` (from `rag_wright.api`); the store encodes each field per its pack-declared type. A node type the workspace's schema does not declare fails the write. `ensure_edges=True` (PS-63) writes at most one edge per (type, from node, to node), the last props winning: what a domain `writer=` passes to match the default writer.
+Upsert typed `nodes` + create typed `edges` in one transaction (see `Store.kg_write`). `nodes`/`edges` are `KgNode`/`KgEdge` (from `rag_wright.api`); the store encodes each field per its pack-declared type. A node type the workspace's schema does not declare fails the write. `ensure_edges=True` writes at most one edge per (type, from node, to node), the last props winning: what a domain `writer=` passes to match the default writer.
 
 ### `kg_edges(ws: 'WorkspaceHandle', from_type: 'Optional[str]' = None, *, where: 'Optional[dict]' = None, key_range: 'Optional[tuple]' = None, direction: 'str' = 'out', edge_type: 'Optional[str]' = None, edge_where: 'Optional[dict]' = None, target_where: 'Optional[dict]' = None, select: 'dict') -> 'list[dict]'`
 
@@ -464,7 +464,7 @@ Set fields on the matching vertices or edges of `type_name`, changing only rows 
 
 ### `entities_by_name(ws: 'WorkspaceHandle', name: 'str', *, rules: "Optional['EntityRules']" = None) -> 'list[dict]'`
 
-Resolve an entity NAME to every entity node it matches: `[{entity_id, name, entity_type}]` (the engine owns the surface-form normalization, so variants collapse to one id). One name can match several nodes (a resolved node + an unlinked ref sharing a clustering key) -- all are returned. `entity_id` is exactly the `start_entity_id` a graph traversal takes. The engine's generic entity-lookup primitive on the API. Pass the `EntityRules` your ingest clustered with (`rules=`), so the name is keyed the same way (its company forms, GR-1b).
+Resolve an entity NAME to every entity node it matches: `[{entity_id, name, entity_type}]` (the engine owns the surface-form normalization, so variants collapse to one id). One name can match several nodes (a resolved node + an unlinked ref sharing a clustering key) -- all are returned. `entity_id` is exactly the `start_entity_id` a graph traversal takes. The engine's generic entity-lookup primitive on the API. Pass the `EntityRules` your ingest clustered with (`rules=`), so the name is keyed the same way (its company forms).
 
 ### `span_positions(ws: 'WorkspaceHandle', document: 'str') -> 'list[dict]'`
 
@@ -472,7 +472,7 @@ Every span of `document` with its position provenance, ordered by document posit
 
 ### `span_search(ws: 'WorkspaceHandle', query: 'str', *, k: 'int' = 10, documents: 'Optional[list]' = None, tag: 'Optional[str]' = None, dense_floor: 'int' = 3) -> 'list'`
 
-Hybrid search over the workspace's span index (every ingested span, embedded dense and sparse): the two legs fused by Reciprocal Rank Fusion in the store, with the top `dense_floor` pure-dense spans guaranteed a place, so a strong semantic match a common-token query would push out of the fused pool is kept (0 turns it off). Returns up to `k` `SpanHit`s, best first, each citation-ready: `span_id`, `text`, `document_id`, `doc_start` / `doc_end`, `pages`, `bbox`, `primary_tag`, `rank`, and `found_by` (`"hybrid"` and/or `"dense"`). `documents` scopes it to those source documents in the store (`None` = all, `[]` = nothing); `tag` keeps one primary tag. No reranking: compose `BGEReranker` over the hits if you want one. Raises `RuntimeError` when the workspace has no embedder. Safe to call from several threads or requests at once: it shares the workspace's one embedder, which is thread-safe (PS-52).
+Hybrid search over the workspace's span index (every ingested span, embedded dense and sparse): the two legs fused by Reciprocal Rank Fusion in the store, with the top `dense_floor` pure-dense spans guaranteed a place, so a strong semantic match a common-token query would push out of the fused pool is kept (0 turns it off). Returns up to `k` `SpanHit`s, best first, each citation-ready: `span_id`, `text`, `document_id`, `doc_start` / `doc_end`, `pages`, `bbox`, `primary_tag`, `rank`, and `found_by` (`"hybrid"` and/or `"dense"`). `documents` scopes it to those source documents in the store (`None` = all, `[]` = nothing); `tag` keeps one primary tag. No reranking: compose `BGEReranker` over the hits if you want one. Raises `RuntimeError` when the workspace has no embedder. Safe to call from several threads or requests at once: it shares the workspace's one embedder, which is thread-safe.
 
 ### `aspan_search(ws: 'WorkspaceHandle', query: 'str', *, k: 'int' = 10, documents: 'Optional[list]' = None, tag: 'Optional[str]' = None, dense_floor: 'int' = 3) -> 'list'`
 
@@ -504,7 +504,7 @@ The async, deadline-bounded twin of `parse_document` (ADR-0057): runs the doclin
 
 ### `pdf_page_count(source: 'Any') -> 'int'`
 
-The number of pages in a PDF (a path or the PDF's bytes), read under the engine's PDF lock and closed before it is released (PS-31, ADR-0138): pdfium is not thread-safe, so a product must not call pypdfium2 itself beside the engine's parses. Raises `ValueError` when the PDF cannot be read.
+The number of pages in a PDF (a path or the PDF's bytes), read under the engine's PDF lock and closed before it is released (ADR-0138): pdfium is not thread-safe, so a product must not call pypdfium2 itself beside the engine's parses. Raises `ValueError` when the PDF cannot be read.
 
 ### `aparse_document_bytes(document_id: 'str', name: 'str', data: 'bytes', *, cache_dir: 'Any', metadata: 'dict | None' = None, include_hidden_sheets: 'bool' = True, tuning: 'Any' = None) -> 'Any'`
 
@@ -556,7 +556,7 @@ Attach a completed call's results to a generation opened by `start_generation` a
 
 ### `flush_tracing() -> 'None'`
 
-PS-32: hand the engine client's buffered spans to the exporter now (a caller emitting its own generations wants a stalled run visible while it stalls). A no-op when tracing is off; never raises.
+Hand the engine client's buffered spans to the exporter now (a caller emitting its own generations wants a stalled run visible while it stalls). A no-op when tracing is off; never raises.
 
 ### `register_capability(manifest: 'CapabilityManifest') -> 'None'`
 
@@ -564,11 +564,11 @@ Register (or replace) one capability in the runtime ARD catalog. A product calls
 
 ### `load_pack(module_name: 'str') -> 'None'`
 
-ING-8b: load a capability PACK by module name -- the module's `register()` adds its canonical slugs and registers its manifests (+ any engine capabilities it builds on). A product's own pack plugs in the same way.
+Load a capability PACK by module name -- the module's `register()` adds its canonical slugs and registers its manifests (+ any engine capabilities it builds on). A product's own pack plugs in the same way.
 
 ### `engine_capabilities() -> 'tuple[CapabilityManifest, ...]'`
 
-ING-8b: the manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the decision model, span relevance judgment). Opt-in, like every capability: the engine ships an empty catalog.
+The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the decision model, span relevance judgment). Opt-in, like every capability: the engine ships an empty catalog.
 
 ### `register_canonical_slugs(slugs) -> 'None'`
 
@@ -588,7 +588,7 @@ A grouper's units must use known spans, each at most once, in document order, in
 
 ### `check_extraction(unit: 'Unit', extraction: 'UnitExtraction') -> 'None'`
 
-Provenance (FR-S.4), wherever the facts live -- on nodes or on edges (ADR-0124, ING-4c): every node or edge that carries a `span_id` must cite a span of its unit, every `confidence` must be a `ConfidenceTag`, and a non-empty extraction must cite at least once. Nodes without a `span_id` are shared vocabulary (value or taxonomy nodes) and are allowed beside a cited fact.
+Provenance (FR-S.4), wherever the facts live -- on nodes or on edges (ADR-0124): every node or edge that carries a `span_id` must cite a span of its unit, every `confidence` must be a `ConfidenceTag`, and a non-empty extraction must cite at least once. Nodes without a `span_id` are shared vocabulary (value or taxonomy nodes) and are allowed beside a cited fact.
 
 ### `build_ingestion(extractor: 'Extractor', *, segmenter: 'Optional[Segmenter]' = None, span_tagger: 'Optional[SpanTagger]' = None, unit_grouper: 'Optional[UnitGrouper]' = None, boundary_decider: 'Optional[BoundaryDecider]' = None, writer: 'Optional[RecordWriter]' = None, tuning: 'Optional[IngestionTuning]' = None, embedder: 'Any' = None, chunk_model: 'Optional[str]' = None, progress: 'Callable[[str], Any]' = functools.partial(print, flush=True), document_hook: 'Optional[DocumentHook]' = None, unit_representative: 'Optional[UnitRepresentative]' = None, chunk_discoverer: 'Any' = None) -> 'IngestionPipeline'`
 
@@ -669,3 +669,11 @@ Score a saved report's outputs again (new scorers, thresholds or a corrected gol
 ### `table_rows(source_document: 'Any') -> 'list[TableRow]'`
 
 Every data row of every table in a parsed document (`parse_document` output), in document order.
+
+### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle', name: 'str | None' = None) -> 'FastMCP'`
+
+Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.
+
+The tool is named for the capability (its canonical slug -- stable + discoverable), titled with the manifest display name, and described by the manifest description. It takes one `inputs` dict (the capability's input contract) and dispatches through the engine invoker over `resources` (the bound workspace), returning the result as JSON. Only `subgraph`/`model` kinds are supported.
+
+Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind.

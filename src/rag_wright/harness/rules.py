@@ -170,11 +170,11 @@ def guessed_identifiers(arguments: dict[str, str]) -> Callable[[dict[str, Any]],
     """A detector for ids a tier used that nobody supplied, over the tool arguments the PRODUCT names.
 
     `arguments` maps a tool to its argument that must carry an id the run was given -- in a dispatch brief or the
-    system prompt. **Named, not inferred** (PS-48d): this detector once named one product's tool and argument, so
+    system prompt. **Named, not inferred**: this detector once named one product's tool and argument, so
     for every other product it could never fire. Inferring every `*_id` argument instead would misfire, because a
     recording clips long tool results and an id a tool returned would look unsupplied.
 
-    **An id passed by reference was supplied, by code** (PS-96): a reference names a result the run holds, and the
+    **An id passed by reference was supplied, by code**: a reference names a result the run holds, and the
     recording carries what it resolved to, so an argument that resolved is not reported, however the reference was
     narrowed from the one in the brief.
     """

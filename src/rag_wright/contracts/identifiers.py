@@ -116,7 +116,7 @@ class ChunkId(BaseModel):
 class EntityId(BaseModel):
     """The canonical entity identifier (FR-S.3): an opaque canonical-registry id string.
 
-    The engine is domain-agnostic (DD-4, ADR-0067/0117), so the FORMAT of a canonical id is owned by
+    The engine is domain-agnostic (ADR-0067/0117), so the FORMAT of a canonical id is owned by
     the resolver / domain pack, NOT by this contract. A pack over SEC filings might resolve to a 10-digit
     zero-padded EDGAR Central Index Key (CIK), e.g. ``"0000320193"``, shaped by its own resolver; a
     generic pack uses an exact-normalized surface-form key; another domain uses its own scheme. This

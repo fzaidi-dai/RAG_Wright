@@ -145,7 +145,7 @@ class RunResult:
 
 @dataclass(frozen=True, slots=True)
 class Pending:
-    """What a paused run is waiting on (PS-83): one `question` to show, and the `needs` behind it one by one.
+    """What a paused run is waiting on: one `question` to show, and the `needs` behind it one by one.
 
     `kind` says which pause: `ask_the_user` (the chat-manager asked), `confirm_view` (the view moved) or
     `batched_needs` (the workers' needs, batched by the orchestrator, or several questions pending at once).

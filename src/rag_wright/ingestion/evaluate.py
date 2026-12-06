@@ -58,7 +58,7 @@ class DocumentEvaluation:
     `tables_whole` (share of tables kept whole or split by the record/header rule), `furniture_in_units` (page
     furniture that leaked into units), `coverage` (share of content spans in some unit), `cap_ok` (every unit within
     `max_unit_chars`). `table_modes`: the mode chosen per table. `unsure_continuations`: sheet tables that may
-    continue past a blank row (PS-26). `error`: why the document could not be evaluated."""
+    continue past a blank row. `error`: why the document could not be evaluated."""
 
     doc: str
     tiles: bool = True
@@ -119,7 +119,7 @@ class IngestionEvaluation:
         return not self.failures
 
     def to_dict(self) -> dict[str, Any]:
-        """The result as JSON-ready data, `passed` included (EV-1: a backend returns it as is)."""
+        """The result as JSON-ready data, `passed` included; a backend can return it as is."""
         return {**asdict(self), "passed": self.passed}
 
 

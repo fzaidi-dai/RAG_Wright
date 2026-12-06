@@ -314,7 +314,7 @@ def build_structured(
     to sample GENUINELY diverse structured completions (the base client's temperature, not a provider flag).
     `max_tokens` caps the completion length -- a safety net against a model that runs away to the context
     limit under a schema constraint (observed on self-hosted Gemma-4 with a mis-set chat template). Left None,
-    the profile's `structured_max_tokens` applies (PS-22: a thinking model's reasoning-loop guard), and a prompt
+    the profile's `structured_max_tokens` applies (a thinking model's reasoning-loop guard), and a prompt
     too long to leave room for that cap is sent again without it.
     """
     from rag_wright.models import tracing
@@ -451,10 +451,10 @@ def _provider_gen_id(raw: Any) -> Optional[str]:
 
 
 def model_deadline_s() -> float:
-    """PS-8b: the total wall-clock deadline (seconds) for one logical model call, across its bounded retries -- the
+    """The total wall-clock deadline (seconds) for one logical model call, across its bounded retries -- the
     value every seam call runs under (read at call time, so a test or configuration override is honoured).
 
-    PS-22: `RAG_MODEL_DEADLINE_S` when set; otherwise long enough for every try at the per-try timeout plus the
+    `RAG_MODEL_DEADLINE_S` when set; otherwise long enough for every try at the per-try timeout plus the
     largest backoffs between them, and never under 180 s."""
     if _MODEL_DEADLINE_S is not None:
         return _MODEL_DEADLINE_S

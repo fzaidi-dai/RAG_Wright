@@ -246,7 +246,7 @@ async def amodel_server_status(spec: ModelServerSpec, *, check_health: bool = Fa
     """Look, without deploying, waking or keeping anything awake: is the server deployed, is a container running
     (billing), and are its model weights cached, all from Modal's records. `check_health=True` also asks a running
     container's `/health` (never a scaled-down one, which a request would cold-start); that is a request, and every
-    request restarts the server's idle window, so a loop polling with it keeps the GPU up and billing (MD-7: an idle
+    request restarts the server's idle window, so a loop polling with it keeps the GPU up and billing (an idle
     L4 polled each minute stayed up past 1,100 s against its 600 s window). To wait for a server to be ready, use
     `await_model_server`."""
     _require_modal()

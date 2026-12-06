@@ -28,7 +28,7 @@ _WORKSPACES: dict[tuple, "WorkspaceHandle"] = {}
 
 class WorkspaceHandle:
     """An opaque handle to a resolved engine workspace. Public surface: `model_id(role)` and the read-only `config`
-    (a pack reads its options from `config.options.packs`) and `embedder` (PS-39). The resolved store is
+    (a pack reads its options from `config.options.packs`) and `embedder`. The resolved store is
     engine-internal (`_store`); pack code reaches it with `pack_store(ws, cls)`."""
 
     def __init__(self, store: Any, config: EngineConfig, corpus: str) -> None:
@@ -65,10 +65,10 @@ class WorkspaceHandle:
 
     @property
     def embedder(self) -> Any:
-        """PS-39: the workspace's query embedder, from its `EngineConfig.embeddings` profile (the model the corpus was
+        """The workspace's query embedder, from its `EngineConfig.embeddings` profile (the model the corpus was
         indexed with), built on first use and cached on the handle. None when no embedder backend is available.
 
-        Thread-safe (PS-52): concurrent first use builds one embedder, and the returned embedder may be called from
+        Thread-safe: concurrent first use builds one embedder, and the returned embedder may be called from
         several threads at once (`encode_dense` / `encode_sparse` / `encode_batch`; the in-process model serializes
         its own calls, the remote one makes one request per call)."""
         return self._embedder
@@ -81,7 +81,7 @@ class WorkspaceHandle:
 
 @contextmanager
 def use_workspace_models(ws: Any) -> Iterator[None]:
-    """Resolve every model role through `ws`'s `EngineConfig.models` inside the block (PS-14), ahead of the
+    """Resolve every model role through `ws`'s `EngineConfig.models` inside the block, ahead of the
     `RAG_MODEL_*` environment. The engine's own entry points that take a workspace (`aingest`, the invokers) do this
     for you; use it around engine calls that take no workspace, such as `parse_document_bytes` (OCR) or a
     `default_chunk_discoverer` run, when the workspace overrides those roles. Per call, never shared: concurrent
@@ -94,15 +94,15 @@ def use_workspace_models(ws: Any) -> Iterator[None]:
 def open_workspace(config: EngineConfig, *, corpus: str, reset: bool = False, create: bool = True) -> WorkspaceHandle:
     """Resolve (and cache) the workspace for `corpus` (the backend database name) from `config`. Ensures the schema:
     the neutral engine types, plus `config.pack`'s declared types when set. Raises `RuntimeError` on a database whose
-    `Span` type still has the pre-ING-8d field names (migrate it with `migrate_span_fields`). Returns an
+    `Span` type still has the old span field names (migrate it with `migrate_span_fields`). Returns an
     opaque `WorkspaceHandle`. `reset=True` drops + recreates the database (test/clean-slate) and bypasses the cache.
     A missing database is created (logged): that is how a new corpus is provisioned. `create=False` raises
-    `LookupError` instead (PS-27) -- use it wherever the corpus must already exist, so a wrong name fails loudly
+    `LookupError` instead -- use it wherever the corpus must already exist, so a wrong name fails loudly
     rather than opening an empty graph.
 
     One handle per store and corpus is cached for the process. An equal `config` returns it; a different one (new
     models, options, credentials or pack) returns a new handle that replaces it from then on, so a configuration
-    change takes effect without a restart (PS-16). The new handle reuses the store when the store settings and the
+    change takes effect without a restart. The new handle reuses the store when the store settings and the
     pack are unchanged, and the query embedder when the embedding profile is unchanged; a call still holding the old
     handle finishes on the old config."""
     sc = config.store
@@ -137,7 +137,7 @@ def _build_store(config: EngineConfig, corpus: str, *, reset: bool, create: bool
 
 
 def drop_workspace(config: EngineConfig, *, corpus: str) -> bool:
-    """Drop the database `corpus` (PS-37): everything in it, the retrieval index and the knowledge graph, is deleted
+    """Drop the database `corpus`: everything in it, the retrieval index and the knowledge graph, is deleted
     and cannot be recovered. Returns True if it existed, False if there was nothing to drop. A cached handle for it
     is closed and forgotten, so a later `open_workspace` starts fresh. A missing or blank `corpus` raises
     `ValueError`: the name is always explicit, never a default database."""
@@ -157,7 +157,7 @@ def migrate_span_fields(config: EngineConfig, *, corpus: str, batch: int = 5000,
                         progress: Optional[Callable[[int, int], None]] = None) -> int:
     """Migrate the database `corpus` from the pre-0.2.0 `Span` field names (`contract_id`, `function`, `functions`)
     to the generic ones (`document_id`, `primary_tag`, `tags`), the database `open_workspace` refuses until this
-    has run (PS-35). Values are copied in batches of `batch` and the old properties dropped; `progress(done, total)`
+    has run. Values are copied in batches of `batch` and the old properties dropped; `progress(done, total)`
     is called after each batch. Idempotent: returns the number of records moved, 0 when already migrated. The
     database must exist (`LookupError` otherwise; it is never created), and a missing or blank `corpus` raises
     `ValueError`. Afterwards the schema is checked, so a database this returns for opens with `open_workspace`."""
@@ -175,7 +175,7 @@ def migrate_span_fields(config: EngineConfig, *, corpus: str, batch: int = 5000,
 
 
 def warm_vector_indexes(ws: WorkspaceHandle) -> dict[str, float]:
-    """Load the workspace's dense vector indexes now, so the first search a user makes does not pay for it (PS-67).
+    """Load the workspace's dense vector indexes now, so the first search a user makes does not pay for it.
     A store process loads an index's vector graph on the first nearest-neighbour query, and builds it from scratch
     when it cannot load it (on ArcadeDB 26.11, the first open after an upgrade and after a large share of the index
     has changed); a deployment calls this at start-up, before it serves. Returns {index name: seconds taken}, each
@@ -187,7 +187,7 @@ def warm_vector_indexes(ws: WorkspaceHandle) -> dict[str, float]:
 
 
 def rebuild_vector_indexes(ws: WorkspaceHandle) -> dict[str, float]:
-    """Rebuild the workspace's dense vector indexes from their records (PS-67). Run it once on each database after
+    """Rebuild the workspace's dense vector indexes from their records. Run it once on each database after
     moving it from ArcadeDB 26.7 to 26.11: the first 26.11 open rebuilds the index by itself, and that rebuild can
     leave nearly every vector searchable only by a full scan (correct results, but every search reads every
     vector). Writes wait and searches scan while it runs (about 18 s for 140,000 vectors), so a deployment runs it
@@ -201,7 +201,7 @@ def rebuild_vector_indexes(ws: WorkspaceHandle) -> dict[str, float]:
 @contextmanager
 def temporary_workspace(config: EngineConfig, *, prefix: str = "tmp") -> Iterator[WorkspaceHandle]:
     """A workspace on a fresh database, `<prefix>_<12 hex>`, dropped when the block exits, whether it succeeds or
-    raises (PS-37). For a probe or a measurement whose database must not outlive it:
+    raises. For a probe or a measurement whose database must not outlive it:
     `with temporary_workspace(config, prefix="probe") as ws: ...`."""
     if not prefix or not prefix.strip():
         raise ValueError("temporary_workspace needs a non-blank prefix")
@@ -238,9 +238,9 @@ def _build_embedder(config: EngineConfig) -> Optional[Any]:
 
 
 def workspace_embedder(ws: WorkspaceHandle) -> Any:
-    """PS-38 (G22): the workspace's query embedder, built from its `EngineConfig.embeddings` profile on first use, so a
+    """The workspace's query embedder, built from its `EngineConfig.embeddings` profile on first use, so a
     pack capability embeds its queries with the model the corpus was indexed with. None when no embedder backend is
-    available (the caller reports it). Thread-safe, as `WorkspaceHandle.embedder` (PS-52)."""
+    available (the caller reports it). Thread-safe, as `WorkspaceHandle.embedder`."""
     return ws._embedder
 
 

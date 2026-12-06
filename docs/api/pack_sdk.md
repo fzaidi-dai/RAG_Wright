@@ -14,7 +14,7 @@ Scheme: source-document identifier, chunk index, and a content hash of the chunk
 
 The canonical entity identifier (FR-S.3): an opaque canonical-registry id string.
 
-The engine is domain-agnostic (DD-4, ADR-0067/0117), so the FORMAT of a canonical id is owned by the resolver / domain pack, NOT by this contract. A pack over SEC filings might resolve to a 10-digit zero-padded EDGAR Central Index Key (CIK), e.g. ``"0000320193"``, shaped by its own resolver; a generic pack uses an exact-normalized surface-form key; another domain uses its own scheme. This contract's only invariant is therefore the domain-neutral one: a non-empty string. That is still a real invariant -- every downstream holder of an `EntityId` can trust it is a present, non-blank id -- while the format check lives at the one boundary that knows the domain (the resolver/loader), where the world's mess actually arrives, per the "normalize at the boundary" rule.
+The engine is domain-agnostic (ADR-0067/0117), so the FORMAT of a canonical id is owned by the resolver / domain pack, NOT by this contract. A pack over SEC filings might resolve to a 10-digit zero-padded EDGAR Central Index Key (CIK), e.g. ``"0000320193"``, shaped by its own resolver; a generic pack uses an exact-normalized surface-form key; another domain uses its own scheme. This contract's only invariant is therefore the domain-neutral one: a non-empty string. That is still a real invariant -- every downstream holder of an `EntityId` can trust it is a present, non-blank id -- while the format check lives at the one boundary that knows the domain (the resolver/loader), where the world's mess actually arrives, per the "normalize at the boundary" rule.
 
 ### `ConfidenceTag(*values)`
 
@@ -56,7 +56,7 @@ Every fact is anchored to `chunk_id`: its provenance must point at this chunk, s
 
 A canonical entity node in the graph skeleton (SPEC.md section 8): identifier, name, type.
 
-No facts and no confidence: entity nodes are canonical (resolved against the registry, FR-C.7), not extracted facts. DD-5 (ADR-0066/0117): `entity_type` is an OPAQUE string the domain names -- the engine does not constrain the taxonomy (e.g. "Organization"/"Person"); each domain names its own.
+No facts and no confidence: entity nodes are canonical (resolved against the registry, FR-C.7), not extracted facts. `entity_type` is an OPAQUE string the domain names (ADR-0066/0117) -- the engine does not constrain the taxonomy (e.g. "Organization"/"Person"); each domain names its own.
 
 ### `RelationshipFact(*, provenance: rag_wright.contracts.provenance.Provenance, confidence: rag_wright.contracts.provenance.ConfidenceTag, source_ref: str, relationship_type: str, target_ref: str) -> None`
 
@@ -64,7 +64,7 @@ A directed entity-to-entity relationship extracted from a chunk (extends `GraphF
 
 The endpoints are pre-resolution entity mentions (surface forms), directed `source_ref -> target_ref`: source and target are distinct roles, not a symmetric pair, so T8 can add directed corporate-hierarchy relationship types without reopening this model. Entity resolution (FR-C.7 / T24) later maps each ref to a canonical `entity_id`.
 
-`relationship_type` is an OPAQUE domain string (DD-5, ADR-0066/0117): the engine does not constrain the edge taxonomy; the caller (a domain graph) names it (e.g. "Contracts With"/"Affiliate Of"). The agreement a co-party fact derives from is its provenance's source document (`provenance.source_doc_id`); because every `GraphFact` requires provenance, that reference is always present, which makes shared-party multi-hop questions answerable from the graph.
+`relationship_type` is an OPAQUE domain string (ADR-0066/0117): the engine does not constrain the edge taxonomy; the caller (a domain graph) names it (e.g. "Contracts With"/"Affiliate Of"). The agreement a co-party fact derives from is its provenance's source document (`provenance.source_doc_id`); because every `GraphFact` requires provenance, that reference is always present, which makes shared-party multi-hop questions answerable from the graph.
 
 Self-loop is rejected here only at the ref level (the same mention as both source and target). The post-resolution check (two *distinct* mentions that resolve to the same `entity_id`) belongs with entity resolution (T24), because two mentions can legitimately resolve to one entity.
 
@@ -74,7 +74,7 @@ A logical model call exceeded the total wall-clock deadline (`model_deadline_s()
 
 ### `TransientExtraction`
 
-A retryable extraction blip. Custom (not in LangGraph's default no-retry list) -> DEFAULT_RETRY retries. (Generic: any extraction node raises it; moved here from the reference pack, ING-8b.)
+A retryable extraction blip. Custom (not in LangGraph's default no-retry list) -> DEFAULT_RETRY retries. (Generic: any extraction node raises it.)
 
 ### `ResolutionResult(*, entities: list[rag_wright.capabilities.entity_resolution.ResolvedEntity], relationships: list[rag_wright.capabilities.entity_resolution.ResolvedRelationship]) -> None`
 
@@ -82,7 +82,7 @@ The capability's output: resolved entities and relationships (self-loops removed
 
 ### `EntityRules(*, role_terms: frozenset[str] = frozenset(), role_phrases: tuple[str, ...] = (), company_suffixes: tuple[str, ...] = (), company_prefixes: tuple[str, ...] = ()) -> None`
 
-PS-R5b: a domain's own entity vocabulary, declared in its pack (ADR-0066) and passed to `is_entity` / `disambiguate` / `resolve_entities` / `entities_by_name`. `role_terms`: names that are a role, not an entity, once normalized (a role such as "the applicant" or "the supplier"); `role_phrases`: phrases that mark a mention as a role description rather than a name (e.g. "together with", "collectively"). `company_suffixes` / `company_prefixes` (GR-1b): the company forms of the product's markets, after or before the name ("A/S", "ПАО"), stripped from the key like the built-in English and European ones; matched ignoring case and accents.
+PS-R5b: a domain's own entity vocabulary, declared in its pack (ADR-0066) and passed to `is_entity` / `disambiguate` / `resolve_entities` / `entities_by_name`. `role_terms`: names that are a role, not an entity, once normalized (a role such as "the applicant" or "the supplier"); `role_phrases`: phrases that mark a mention as a role description rather than a name (e.g. "together with", "collectively"). `company_suffixes` / `company_prefixes`: the company forms of the product's markets, after or before the name ("A/S", "ПАО"), stripped from the key like the built-in English and European ones; matched ignoring case and accents.
 
 ### `EntityRegistry(*, normalize: 'Optional[Callable[[str], str]]' = None) -> 'None'`
 
@@ -118,9 +118,9 @@ The graph query capability's output: candidate answers as evidence for fusion (F
 
 ### `BGEReranker(model_name: 'str' = 'BAAI/bge-reranker-v2-m3', *, use_fp16: 'bool' = False, device: 'str | None' = None, model: 'object | None' = None) -> 'None'`
 
-The real reranker: a `sentence_transformers.CrossEncoder` over `bge-reranker-v2-m3` (PS-56), scoring raw logits (no activation), 512 tokens per pair as before.
+The real reranker: a `sentence_transformers.CrossEncoder` over `bge-reranker-v2-m3`, scoring raw logits (no activation), 512 tokens per pair as before.
 
-THREAD-SAFE (engine issue 0016): a shared reranker is guarded by an instance lock -- defense-in-depth for any concurrent `score` caller (its FlagEmbedding predecessor mutated the model in place on every call). It is in the BGE family: its device follows the embedder's (`EMBED_DEVICE`), and on Metal its lock is the process-wide one the embedders hold (PS-55), so a rerank never runs on Metal beside an embed. Like the embedder, the loaded model is shared by every reranker of the same (model, precision, device) in the process, with its one lock (PS-65).
+THREAD-SAFE (engine issue 0016): a shared reranker is guarded by an instance lock -- defense-in-depth for any concurrent `score` caller (its FlagEmbedding predecessor mutated the model in place on every call). It is in the BGE family: its device follows the embedder's (`EMBED_DEVICE`), and on Metal its lock is the process-wide one the embedders hold, so a rerank never runs on Metal beside an embed. Like the embedder, the loaded model is shared by every reranker of the same (model, precision, device) in the process, with its one lock.
 
 #### `BGEReranker.score(self, query: 'str', passages: 'list[str]') -> 'list[float]'`
 
@@ -154,7 +154,7 @@ _(no docstring)_
 
 ### `IngestionStages(store: 'Any', *, extractor: 'Extractor', segmenter: 'Optional[Segmenter]' = None, span_tagger: 'Optional[SpanTagger]' = None, unit_grouper: 'Optional[UnitGrouper]' = None, boundary_decider: 'Optional[BoundaryDecider]' = None, writer: 'Optional[RecordWriter]' = None, tuning: 'Optional[IngestionTuning]' = None, embedder: 'Any' = None, chunk_model: 'Optional[str]' = None, cache_dir: 'Union[str, Path]', discoverer: 'Any' = None, unit_representative: 'Optional[UnitRepresentative]' = None) -> 'None'`
 
-ING-4c: the engine's per-document ingestion STAGES -- one implementation, driven by `IngestionPipeline.aingest` and by any other driver (the reference contract pipeline runs them as its LangGraph nodes). Each stage enforces its hook contract; a stage failure raises (the driver decides: dead-letter, retry).
+The engine's per-document ingestion STAGES -- one implementation, driven by `IngestionPipeline.aingest` and by any other driver (the reference contract pipeline runs them as its LangGraph nodes). Each stage enforces its hook contract; a stage failure raises (the driver decides: dead-letter, retry).
 
 #### `IngestionStages.parsed(self, sd: 'Any') -> 'Any'`
 
@@ -186,7 +186,7 @@ Persist the records (the domain's writer, else `kg_write` with idempotent edges)
 
 #### `IngestionStages.write_document_node(self, doc_id: 'str', *, parent_id: 'Optional[str]', filename: 'str', media_type: 'str', sha256: 'str', metadata: 'Optional[dict]' = None) -> 'None'`
 
-The `Document` node: the engine's fields plus the product's `metadata` (PS-13), in one write.
+The `Document` node: the engine's fields plus the product's `metadata`, in one write.
 
 #### `IngestionStages.write_child_links(self, parent_id: 'str', child: 'Any', row_spans: 'dict', rep: 'DocumentReport') -> 'None'`
 
@@ -300,7 +300,7 @@ Composes `doc_start = chunk_doc_start + op.start`, `doc_end = chunk_doc_start + 
 
 ### `model_for(role: 'ModelRole') -> 'str'`
 
-Resolve a role to a model id. Precedence: the active workspace's `EngineConfig.models` (PS-14, see `scoped_models`) > the ROLE-SPECIFIC override (`RAG_MODEL_<ROLE>`) > the ALL-ROLES override (`RAG_MODEL_ALL`, to point every role at one model for a quick cross-model test) > the documented default.
+Resolve a role to a model id. Precedence: the active workspace's `EngineConfig.models` (see `scoped_models`) > the ROLE-SPECIFIC override (`RAG_MODEL_<ROLE>`) > the ALL-ROLES override (`RAG_MODEL_ALL`, to point every role at one model for a quick cross-model test) > the documented default.
 
 ### `decision_profile(model_id: 'Optional[str]' = None) -> 'DecisionModelProfile'`
 
@@ -318,7 +318,7 @@ A structured-output runnable for `model_id`, driven by its profile.
 
 The profile supplies the method and the optional structured-only `extra_body`; the `extra_body` is bound to this forced structured call only. This is the sole path to `with_structured_output`. The runnable is wrapped in a SINGLE bounded retry layer (`_with_bounded_retry`); the SDK's own retry loop is disabled here (max_retries=0) so the two do not stack into a ~36 min worst case (engine issue 0003 / ADR-0056).
 
-`temperature` defaults to 0 (deterministic-intent); a caller doing best-of-N self-consistency raises it to sample GENUINELY diverse structured completions (the base client's temperature, not a provider flag). `max_tokens` caps the completion length -- a safety net against a model that runs away to the context limit under a schema constraint (observed on self-hosted Gemma-4 with a mis-set chat template). Left None, the profile's `structured_max_tokens` applies (PS-22: a thinking model's reasoning-loop guard), and a prompt too long to leave room for that cap is sent again without it.
+`temperature` defaults to 0 (deterministic-intent); a caller doing best-of-N self-consistency raises it to sample GENUINELY diverse structured completions (the base client's temperature, not a provider flag). `max_tokens` caps the completion length -- a safety net against a model that runs away to the context limit under a schema constraint (observed on self-hosted Gemma-4 with a mis-set chat template). Left None, the profile's `structured_max_tokens` applies (a thinking model's reasoning-loop guard), and a prompt too long to leave room for that cap is sent again without it.
 
 ### `build_tag_structured(model_id: 'str', schema: 'type[BaseModel]', *, include_raw: 'bool' = False, temperature: 'float' = 0.0, max_tokens: 'int | None' = 2048, retries: 'int' = 1, label: 'str | None' = None, fields: 'set[str] | None' = None) -> '_TagStructuredRunnable'`
 
@@ -338,9 +338,9 @@ ADR-0100: resolve a model STRING to its access (backend + base_url + key + the i
 
 ### `model_deadline_s() -> 'float'`
 
-PS-8b: the total wall-clock deadline (seconds) for one logical model call, across its bounded retries -- the value every seam call runs under (read at call time, so a test or configuration override is honoured).
+The total wall-clock deadline (seconds) for one logical model call, across its bounded retries -- the value every seam call runs under (read at call time, so a test or configuration override is honoured).
 
-PS-22: `RAG_MODEL_DEADLINE_S` when set; otherwise long enough for every try at the per-try timeout plus the largest backoffs between them, and never under 180 s.
+`RAG_MODEL_DEADLINE_S` when set; otherwise long enough for every try at the per-try timeout plus the largest backoffs between them, and never under 180 s.
 
 ### `call_description(model_id: 'str', label: 'str | None') -> 'str'`
 
@@ -404,7 +404,7 @@ Mentions are collected across the extraction results (their `chunk_id` is proven
 
 Link clusters to canonical ids and resolve relationship endpoints as one stream (self-loops dropped).
 
-Each cluster resolves to a canonical id (or None) via the injected `EntityResolver` seam (DD-3) — the resolution STRATEGY is the domain's concern, not this capability's. A relationship ref resolves by matching a cluster key first — so a ref that is the same entity as a standalone mention takes that cluster's id (the two-channel dedup, ADR-0004) — falling back to a direct resolver lookup only for a ref with no cluster. A relationship whose two refs resolve to the same non-None id is dropped (self-loop). These invariants are domain-neutral and stay here; only the surface-form lookup is delegated to the resolver. `entity_rules` (the domain's non-entity role words / phrases, PS-R5b) apply to relationship endpoints as in `disambiguate`.
+Each cluster resolves to a canonical id (or None) via the injected `EntityResolver` seam — the resolution STRATEGY is the domain's concern, not this capability's. A relationship ref resolves by matching a cluster key first — so a ref that is the same entity as a standalone mention takes that cluster's id (the two-channel dedup, ADR-0004) — falling back to a direct resolver lookup only for a ref with no cluster. A relationship whose two refs resolve to the same non-None id is dropped (self-loop). These invariants are domain-neutral and stay here; only the surface-form lookup is delegated to the resolver. `entity_rules` (the domain's non-entity role words / phrases, PS-R5b) apply to relationship endpoints as in `disambiguate`.
 
 ### `to_graph(resolution: 'ResolutionResult') -> 'tuple[list[GraphNode], list[GraphEdge]]'`
 
@@ -412,7 +412,7 @@ Map a `ResolutionResult` to store nodes + edges. A relationship endpoint that ha
 
 ### `build_graph_extraction(extractors: 'list[Extractor]', *, retry_policy: 'Any' = RetryPolicy(initial_interval=1.0, backoff_factor=2.0, max_interval=128.0, max_attempts=3, jitter=True, retry_on=default_retry_on))`
 
-Compile the `graph_extraction` subgraph (per chunk) over the given `extractors` (a domain supplies its stack; ING-8b: the engine has no default). `retry_policy` is each extractor node's policy (overridable for fast tests).
+Compile the `graph_extraction` subgraph (per chunk) over the given `extractors` (a domain supplies its stack; the engine has no default). `retry_policy` is each extractor node's policy (overridable for fast tests).
 
 ### `graph_query(start_entity_id: 'str', *, store: 'Store', relationship_type: 'str', max_hops: 'int' = 1, documents: 'Optional[list[str]]' = None) -> 'GraphAnswer'`
 
@@ -446,9 +446,9 @@ The co-located A100 stack base URL from `STACK_URL` (the query-encoder serving s
 
 Build a STRUCTURE-BEARING `SourceDocument` from raw document BYTES (PDF/DOCX/HTML/MD): docling-parse ONCE (content-hash gated + cached), carry the `DoclingDocument` on `.parsed` (so the chunker's structural pass fires on real headings), and set `.text` to the flattened text (for the text-consuming stages). This is how a byte-source corpus adapter -- or the product (RuleWright), which hand-builds its ingest -- feeds a real document to the engine; a plain-text `SourceDocument` (no `.parsed`) still uses the text fallback.
 
-ING-4a: a spreadsheet's HIDDEN sheets are ingested by default; `include_hidden_sheets=False` skips them and lists them in `skipped_hidden_sheets`. The choice is part of the parse cache key.
+A spreadsheet's HIDDEN sheets are ingested by default; `include_hidden_sheets=False` skips them and lists them in `skipped_hidden_sheets`. The choice is part of the parse cache key.
 
-PS-26 (ADR-0136): a spreadsheet table the parse cut at its blank rows is glued back together where the piece below continues it, on a fresh parse and once on a parse cached before the fix.
+A spreadsheet table the parse cut at its blank rows is glued back together where the piece below continues it, on a fresh parse and once on a parse cached before the fix.
 
 ### `aparsed_source_document(source_doc_id: 'str', name: 'str', data: 'bytes', *, cache_dir: 'Any', metadata: 'Optional[dict]' = None, deadline_s: 'float' = 600.0, include_hidden_sheets: 'bool' = True, tuning: 'Optional[Any]' = None) -> 'SourceDocument'`
 
@@ -456,11 +456,11 @@ The ASYNC, deadline-bounded twin of `parsed_source_document` (ADR-0057) -- STABL
 
 ### `parsed_text_document(source_doc_id: 'str', text: 'str', parse_dir: 'Any')`
 
-text -> a `ParsedDocument` (one TextItem per non-blank line), cached -- so the standard `chunk()` path (which loads a real DoclingDocument) works from a text-only source. ING-4c: moved here from the contract pipeline (generic mechanism; the contract pipeline re-exports it as `_parsed_from_text`).
+text -> a `ParsedDocument` (one TextItem per non-blank line), cached -- so the standard `chunk()` path (which loads a real DoclingDocument) works from a text-only source. moved here from the contract pipeline (generic mechanism; the contract pipeline re-exports it as `_parsed_from_text`).
 
 ### `parse_docling_bytes(name: 'str', data: 'bytes', *, parser: 'Any' = None) -> 'Any'`
 
-Parse raw document BYTES into a `DoclingDocument`. `.txt`/`.md` bytes are wrapped directly; binary docs (PDF/DOCX/HTML) go through docling. `parser` defaults to the tiered OCR parser (0009-WIRE2), injectable for tests. `name` supplies the file extension docling needs to pick a backend. A PDF is parsed alone in the process (PS-29, `util.pdfium.pdf_work`): concurrent PDF parses crash libpdfium.
+Parse raw document BYTES into a `DoclingDocument`. `.txt`/`.md` bytes are wrapped directly; binary docs (PDF/DOCX/HTML) go through docling. `parser` defaults to the tiered OCR parser (0009-WIRE2), injectable for tests. `name` supplies the file extension docling needs to pick a backend. A PDF is parsed alone in the process (`util.pdfium.pdf_work`): concurrent PDF parses crash libpdfium.
 
 ### `aparse_docling_bytes(name: 'str', data: 'bytes', *, parser: 'Any' = None, deadline_s: 'float' = 600.0) -> 'Any'`
 
@@ -498,11 +498,11 @@ Resolve a capability name to its invoke factory via the manifest `impl_ref`. Rai
 
 ### `workspace_embedder(ws: 'WorkspaceHandle') -> 'Any'`
 
-PS-38 (G22): the workspace's query embedder, built from its `EngineConfig.embeddings` profile on first use, so a pack capability embeds its queries with the model the corpus was indexed with. None when no embedder backend is available (the caller reports it). Thread-safe, as `WorkspaceHandle.embedder` (PS-52).
+The workspace's query embedder, built from its `EngineConfig.embeddings` profile on first use, so a pack capability embeds its queries with the model the corpus was indexed with. None when no embedder backend is available (the caller reports it). Thread-safe, as `WorkspaceHandle.embedder`.
 
 ### `load_kg_schema(path: 'str') -> 'tuple[tuple[KgVertexType, ...], frozenset[str]]'`
 
-ADR-0067 P5b: the DOMAIN KG node/edge storage schema from the ttl -- `(vertex types, structural edge names)`. The engine infra (Chunk/Span/Entity) stays generic in store code; these domain types are pack-declared. Cached. `path` is the pack's own `.ttl` (AC-journey); there is no default pack (ING-8a/8b).
+ADR-0067 P5b: the DOMAIN KG node/edge storage schema from the ttl -- `(vertex types, structural edge names)`. The engine infra (Chunk/Span/Entity) stays generic in store code; these domain types are pack-declared. Cached. `path` is the pack's own `.ttl`; there is no default pack.
 
 ### `map_concurrent(items: 'Iterable[T]', fn: 'Callable[[T], R]', *, max_concurrency: 'int' = 8, progress_path: 'Optional[Path]' = None, label: 'str' = '', every: 'int' = 1, echo: 'bool' = False, timeout_s: 'Optional[float]' = None, timeout_retries: 'int' = 1) -> 'list[R]'`
 

@@ -114,10 +114,10 @@ def parsed_source_document(
     byte-source corpus adapter -- or the product (RuleWright), which hand-builds its ingest -- feeds a real
     document to the engine; a plain-text `SourceDocument` (no `.parsed`) still uses the text fallback.
 
-    ING-4a: a spreadsheet's HIDDEN sheets are ingested by default; `include_hidden_sheets=False` skips them and lists
+    A spreadsheet's HIDDEN sheets are ingested by default; `include_hidden_sheets=False` skips them and lists
     them in `skipped_hidden_sheets`. The choice is part of the parse cache key.
 
-    PS-26 (ADR-0136): a spreadsheet table the parse cut at its blank rows is glued back together where the piece
+    A spreadsheet table the parse cut at its blank rows is glued back together where the piece
     below continues it, on a fresh parse and once on a parse cached before the fix."""
     import hashlib
     import json
@@ -287,7 +287,7 @@ async def aparsed_source_document(
 
 def parsed_text_document(source_doc_id: str, text: str, parse_dir: Any):
     """text -> a `ParsedDocument` (one TextItem per non-blank line), cached -- so the standard `chunk()` path
-    (which loads a real DoclingDocument) works from a text-only source. ING-4c: moved here from the contract
+    (which loads a real DoclingDocument) works from a text-only source. moved here from the contract
     pipeline (generic mechanism; the contract pipeline re-exports it as `_parsed_from_text`)."""
     import hashlib
 

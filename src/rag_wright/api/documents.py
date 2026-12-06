@@ -69,7 +69,7 @@ async def aparse_document_bytes(document_id: str, name: str, data: bytes, *, cac
 
 def pdf_page_count(source: Any) -> int:
     """The number of pages in a PDF (a path or the PDF's bytes), read under the engine's PDF lock and closed before it
-    is released (PS-31, ADR-0138): pdfium is not thread-safe, so a product must not call pypdfium2 itself beside the
+    is released (ADR-0138): pdfium is not thread-safe, so a product must not call pypdfium2 itself beside the
     engine's parses. Raises `ValueError` when the PDF cannot be read."""
     from rag_wright.util.pdfium import open_pdf
 

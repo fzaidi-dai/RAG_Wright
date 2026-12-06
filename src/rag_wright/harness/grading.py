@@ -569,7 +569,7 @@ class GradeThisTier(AgentMiddleware):
         return {**await self._graded_by_the_llm(messages), "graded_by": "llm"}
 
     async def _decided(self, messages: list[Any], run: str) -> dict[str, Any] | None:
-        """The verdict with no LLM grader (PS-79), or None when the decision model cannot settle a judgement rule.
+        """The verdict with no LLM grader, or None when the decision model cannot settle a judgement rule.
 
         **A rule with a detector is settled in code**: the LLM grader only ever copied the detector's answer. **A
         judgement rule is a yes/no per part of its criterion** (split on `;`), and each sentence of the
@@ -713,16 +713,16 @@ def _judged_gap(parts: list, sentences: list, held: dict[str, float], threshold:
 
 @dataclass(frozen=True)
 class Grading:
-    """A product's request that a run be graded against its definition's rules (PS-72). Opt-in, per run.
+    """A product's request that a run be graded against its definition's rules. Opt-in, per run.
 
     Passed to `build_chat_agent` (or `build_orchestrator`), it records and grades every tier the definition has a rule
     for -- the chat-manager, the orchestrator and each worker -- and hands each verdict to `on_evaluation`, tagged with
     `tier` (`chat-manager`, `orchestrator`, or the worker's name) and `model`, the model id that tier ran on (a worker's
-    own `model_id`, else the product's; PS-78). A tier with no rule of its own is not graded, so no grader call judges
+    own `model_id`, else the product's). A tier with no rule of its own is not graded, so no grader call judges
     nothing. `model`, when given, is the grader's model; otherwise the grader uses the product's configured one
     (`definition.model_id_for`), whichever model the graded tier ran on.
 
-    **Graded by the decision model first** (PS-79): a rule with a detector is settled in code, and a judgement rule is
+    **Graded by the decision model first**: a rule with a detector is settled in code, and a judgement rule is
     asked of the decision model, one yes/no per part of its criterion (parts separated by `;`). The LLM grader judges a
     tier only when a part's answer is below `threshold`, or the decision model is unavailable. The verdict says which
     did, `graded_by`: `code`, `decision_model` or `llm`.

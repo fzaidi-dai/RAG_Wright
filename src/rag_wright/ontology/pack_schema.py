@@ -31,7 +31,7 @@ class KgVertexType:
 def load_kg_schema(path: str) -> tuple[tuple[KgVertexType, ...], frozenset[str]]:
     """ADR-0067 P5b: the DOMAIN KG node/edge storage schema from the ttl -- `(vertex types, structural edge names)`.
     The engine infra (Chunk/Span/Entity) stays generic in store code; these domain types are pack-declared. Cached.
-    `path` is the pack's own `.ttl` (AC-journey); there is no default pack (ING-8a/8b)."""
+    `path` is the pack's own `.ttl`; there is no default pack."""
     g = Graph()
     g.parse(str(path), format="turtle")
     vertices = []

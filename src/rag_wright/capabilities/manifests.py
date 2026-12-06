@@ -277,13 +277,13 @@ def register_capability(manifest: CapabilityManifest) -> None:
 
 
 def engine_capabilities() -> tuple[CapabilityManifest, ...]:
-    """ING-8b: the manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the
+    """The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the
     decision model, span relevance judgment). Opt-in, like every capability: the engine ships an empty catalog."""
     return _ENGINE_SPECS
 
 
 def load_pack(module_name: str) -> None:
-    """ING-8b: load a capability PACK by module name -- the module's `register()` adds its canonical slugs and
+    """Load a capability PACK by module name -- the module's `register()` adds its canonical slugs and
     registers its manifests (+ any engine capabilities it builds on). A product's own pack plugs in the same way."""
     import importlib
 

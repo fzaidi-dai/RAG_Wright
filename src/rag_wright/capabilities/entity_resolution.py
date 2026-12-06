@@ -84,7 +84,7 @@ def resolve_entities(
 ) -> ResolutionResult:
     """Link clusters to canonical ids and resolve relationship endpoints as one stream (self-loops dropped).
 
-    Each cluster resolves to a canonical id (or None) via the injected `EntityResolver` seam (DD-3) — the
+    Each cluster resolves to a canonical id (or None) via the injected `EntityResolver` seam — the
     resolution STRATEGY is the domain's concern, not this capability's. A relationship ref resolves by matching
     a cluster key first — so a ref that is the same entity as a standalone mention takes that cluster's id (the
     two-channel dedup, ADR-0004) — falling back to a direct resolver lookup only for a ref with no cluster. A

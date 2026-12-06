@@ -134,9 +134,9 @@ class RoutingThresholds:
 
 @dataclass(frozen=True, slots=True)
 class RunBudget:
-    """What one question may spend across every tier, and what each tier keeps back for the tiers above it (PS-80).
+    """What one question may spend across every tier, and what each tier keeps back for the tiers above it.
 
-    **Per question, counted from the person's latest message** (PS-88): a run kept for a conversation has the budget
+    **Per question, counted from the person's latest message**: a run kept for a conversation has the budget
     again for each message, and an answer to a clarification continues the question it answers. `WhatTheRunSpent`
     still counts every call of the run.
 
@@ -155,7 +155,7 @@ class RunBudget:
     tool_calls: int = 100
     #: Calls each tier keeps back for the tiers above it, to compose with.
     reserve: int = 2
-    #: Workers the orchestrator may dispatch for each thing the person asks (PS-86). A dispatch past it never runs, and
+    #: Workers the orchestrator may dispatch for each thing the person asks. A dispatch past it never runs, and
     #: the orchestrator is told to report from what came back. The chat-manager's own bound stays `DISPATCHES_PER_RUN`.
     dispatches: int = 6
 
@@ -172,7 +172,7 @@ class RunBudget:
 
 @dataclass(frozen=True, slots=True)
 class SameQuestion:
-    """When two calls to one tool, written differently, ask the same question (PS-97).
+    """When two calls to one tool, written differently, ask the same question.
 
     **A repeat was recognised only when written byte for byte the same.** Measured on TexWright: the same cases named
     in a different order, and the same filter with a page size of 50, then 20, then 8 when every page held all 8
@@ -221,14 +221,14 @@ class AgentDefinition:
     #: Every word this product says to its model (`AgentPrompts`).
     prompts: AgentPrompts
     #: Tools whose answer is the same twice in one run, so a repeat is served from the record, on every tier: the
-    #: chat-manager, the orchestrator and each worker (PS-73). A tool not listed runs every time it is called. A
+    #: chat-manager, the orchestrator and each worker. A tool not listed runs every time it is called. A
     #: served reply carries `artifact={"served_from_record": n}`, and once one call is served a second time to the
-    #: same context the model's next call has no tools, so it answers from what it has (PS-74); a re-dispatched
-    #: worker is a fresh context, so it counts from its own first repeat (PS-92). When the earlier result is in the
+    #: same context the model's next call has no tools, so it answers from what it has; a re-dispatched
+    #: worker is a fresh context, so it counts from its own first repeat. When the earlier result is in the
     #: asking context, a served reply quotes it (its `result`/`detail`/`answer`/`note` headline when it is a dict
     #: carrying one) and says which it quotes; a quote over 400 characters says it is cut, with both lengths. When it
-    #: is not (a re-dispatched worker), the reply carries the whole result; the tool still does not run (PS-90). A run
-    #: resumed on a rebuilt agent keeps its record when both are built with the same `seen=` (PS-91).
+    #: is not (a re-dispatched worker), the reply carries the whole result; the tool still does not run. A run
+    #: resumed on a rebuilt agent keeps its record when both are built with the same `seen=`.
     repeatable: frozenset[str]
     #: `{tool: argument}` -- which argument carries a QUESTION, so two phrasings of one ask are one ask.
     question_argument: dict[str, str]
@@ -238,7 +238,7 @@ class AgentDefinition:
     #: of what this run already found. `None` amends nothing.
     carry_forward: Any
     #: The rules this product holds its own runs to (`Rule`). The grading machinery is the substrate's; the rubric is
-    #: not. Read by the builders when a run is given `grading=` (PS-72): each tier with a rule is recorded and graded.
+    #: not. Read by the builders when a run is given `grading=`: each tier with a rule is recorded and graded.
     rules: tuple[Any, ...]
     #: The decisions a run of this product takes; the ledger reads each point's option space from here.
     decision_points: tuple[Any, ...]
@@ -246,11 +246,11 @@ class AgentDefinition:
     #: tool's reply.
     read_framing: Any
     #: When the decision model's routing answers are taken (ADR-0146). Optional: the measured defaults. `None` turns
-    #: routing off: no tier asks the decision model, and nothing is sent to its provider (HD-10).
+    #: routing off: no tier asks the decision model, and nothing is sent to its provider.
     routing: RoutingThresholds | None = RoutingThresholds()
-    #: What one question may spend across every tier, each tier keeping a reserve for the tiers above it (PS-80, PS-88).
+    #: What one question may spend across every tier, each tier keeping a reserve for the tiers above it.
     budget: RunBudget = RunBudget()
-    #: Results longer than this, as JSON characters, are held by reference (PS-96): a product tool's result where the
+    #: Results longer than this, as JSON characters, are held by reference: a product tool's result where the
     #: tool runs, and a worker report's field on the orchestrator. The model is shown a reference and the result's own
     #: summary (`result`/`detail`/`answer`/`note`) or its shape; the data stays in the LangGraph store, so a durable run
     #: needs `store=`. `None` turns holding off: every result is shown in full.
@@ -258,7 +258,7 @@ class AgentDefinition:
     #: Tools whose results are always shown in full, for a worker that must reason over the whole of one.
     shown_in_full: frozenset[str] = frozenset()
     #: `{tool: SameQuestion}`: when two calls to a `repeatable` tool written differently ask the same question, so the
-    #: second is served from the record (PS-97): an argument whose order does not matter, and a page size with the
+    #: second is served from the record: an argument whose order does not matter, and a page size with the
     #: product's test of whether a page held every match. A tool not listed is the same question only byte for byte.
     same_question: dict[str, SameQuestion] = field(default_factory=dict)
 

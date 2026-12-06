@@ -29,6 +29,8 @@ WHAT_A_PRODUCTS_CODE_USES = {
     "what_will_run", "only_the_chat_manager", "stub_orchestrator",
     # a product's guards on its own tier split
     "direct_names", "worker_operations",
+    # an eval runner prints what will run before it spends anything (GR-10a)
+    "report",
 }
 
 _SUBMODULE_IMPORT = re.compile(r"^\s*(?:from\s+rag_wright\.harness\.\w+\s+import|import\s+rag_wright\.harness\.\w+)",

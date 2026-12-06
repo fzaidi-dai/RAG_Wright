@@ -64,14 +64,14 @@ class RerankResult(BaseModel):
 
 
 class BGEReranker:
-    """The real reranker: a `sentence_transformers.CrossEncoder` over `bge-reranker-v2-m3` (PS-56), scoring raw
+    """The real reranker: a `sentence_transformers.CrossEncoder` over `bge-reranker-v2-m3`, scoring raw
     logits (no activation), 512 tokens per pair as before.
 
     THREAD-SAFE (engine issue 0016): a shared reranker is guarded by an instance lock -- defense-in-depth for any
     concurrent `score` caller (its FlagEmbedding predecessor mutated the model in place on every call). It is in the
     BGE family: its device follows the embedder's (`EMBED_DEVICE`), and on Metal its lock is the process-wide one
-    the embedders hold (PS-55), so a rerank never runs on Metal beside an embed. Like the embedder, the loaded model is
-    shared by every reranker of the same (model, precision, device) in the process, with its one lock (PS-65)."""
+    the embedders hold, so a rerank never runs on Metal beside an embed. Like the embedder, the loaded model is
+    shared by every reranker of the same (model, precision, device) in the process, with its one lock."""
 
     def __init__(self, model_name: str = DEFAULT_RERANKER_MODEL, *, use_fp16: bool = False,
                  device: str | None = None, model: object | None = None) -> None:

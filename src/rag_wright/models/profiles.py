@@ -307,7 +307,7 @@ def scoped_models(models: Optional[dict[str, str]]) -> Iterator[None]:
 
 
 def model_for(role: ModelRole) -> str:
-    """Resolve a role to a model id. Precedence: the active workspace's `EngineConfig.models` (PS-14, see
+    """Resolve a role to a model id. Precedence: the active workspace's `EngineConfig.models` (see
     `scoped_models`) > the ROLE-SPECIFIC override (`RAG_MODEL_<ROLE>`) > the ALL-ROLES override (`RAG_MODEL_ALL`,
     to point every role at one model for a quick cross-model test) > the documented default."""
     scoped = _SCOPED_MODELS.get()
@@ -319,7 +319,7 @@ def model_for(role: ModelRole) -> str:
 
 def register_model_profile(profile: ModelProfile) -> ModelProfile:
     """Add (or replace) the profile for `profile.model_id`, process-wide, so that model id resolves to it from now on
-    (PS-19: a deployed server registers its own profile)."""
+    (a deployed server registers its own profile)."""
     PROFILES[profile.model_id] = profile
     return profile
 
@@ -375,7 +375,7 @@ _DEFAULT_DECISION_MODEL = "jev-1.14"
 
 
 def register_decision_profile(profile: DecisionModelProfile) -> DecisionModelProfile:
-    """PS-38 (G12): add (or replace) the decision-model profile for `profile.model_id`, process-wide, so that id
+    """Add (or replace) the decision-model profile for `profile.model_id`, process-wide, so that id
     (named by `RAG_DECISION_MODEL` or the `jev_decision` input `model`) reaches its own endpoint and key from now on:
     an on-premises Laya server, or any server speaking the Decisions API, is configuration."""
     DECISION_PROFILES[profile.model_id] = profile

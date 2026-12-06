@@ -122,7 +122,7 @@ def record_generation(*, model: str, input: Any = None, output: Any = None,
 
 
 def flush_tracing() -> None:
-    """PS-32: hand the engine client's buffered spans to the exporter now (a caller emitting its own generations
+    """Hand the engine client's buffered spans to the exporter now (a caller emitting its own generations
     wants a stalled run visible while it stalls). A no-op when tracing is off; never raises."""
     lf = _get_client()
     if lf is None:

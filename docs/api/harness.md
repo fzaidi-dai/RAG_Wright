@@ -22,9 +22,9 @@ The probability at or above which the decision model's routing answer is taken (
 
 ### `RunBudget(model_calls: 'int' = 60, tool_calls: 'int' = 100, reserve: 'int' = 2, dispatches: 'int' = 6) -> None`
 
-What one question may spend across every tier, and what each tier keeps back for the tiers above it (PS-80).
+What one question may spend across every tier, and what each tier keeps back for the tiers above it.
 
-**Per question, counted from the person's latest message** (PS-88): a run kept for a conversation has the budget again for each message, and an answer to a clarification continues the question it answers. `WhatTheRunSpent` still counts every call of the run.
+**Per question, counted from the person's latest message**: a run kept for a conversation has the budget again for each message, and an answer to a clarification continues the question it answers. `WhatTheRunSpent` still counts every call of the run.
 
 **A tier stops at the budget less the reserve of every tier above it**: a worker (two tiers above it) at `model_calls - 2 * reserve`, the orchestrator at `model_calls - reserve`, the chat-manager at the whole budget. So a worker that spends all it may still leaves the orchestrator and the chat-manager the calls to compose an answer: a cost control that cannot become a failure. The same holds for tool calls.
 
@@ -32,7 +32,7 @@ What one question may spend across every tier, and what each tier keeps back for
 
 ### `SameQuestion(unordered: 'frozenset[str]' = frozenset(), page_size: 'str | None' = None, complete: 'Any' = None) -> None`
 
-When two calls to one tool, written differently, ask the same question (PS-97).
+When two calls to one tool, written differently, ask the same question.
 
 **A repeat was recognised only when written byte for byte the same.** Measured on TexWright: the same cases named in a different order, and the same filter with a page size of 50, then 20, then 8 when every page held all 8 matches, each ran as a new question. Whether a difference changes the answer is the product's to say, per tool.
 
@@ -54,7 +54,7 @@ Members: `COMPLETE` (`'complete'`), `PARTIAL` (`'partial'`), `NOTHING_CAME_BACK`
 
 ### `Pending(kind: 'str', question: 'str', needs: 'tuple[str, ...]') -> None`
 
-What a paused run is waiting on (PS-83): one `question` to show, and the `needs` behind it one by one.
+What a paused run is waiting on: one `question` to show, and the `needs` behind it one by one.
 
 `kind` says which pause: `ask_the_user` (the chat-manager asked), `confirm_view` (the view moved) or `batched_needs` (the workers' needs, batched by the orchestrator, or several questions pending at once). `needs` is never empty: a single question is its own one need, so a product renders fields from it alone.
 
@@ -282,7 +282,7 @@ What one tier spent in one run, every invocation of it together.
 
 ### `WhatTheRunCalled(tiers: 'dict[str, dict[str, RunRecord]]' = <factory>) -> None`
 
-Every tier's and every worker's call record, held by the product so a resumed run keeps them (PS-91).
+Every tier's and every worker's call record, held by the product so a resumed run keeps them.
 
 **Passed as `build_chat_agent(seen=)`, beside `ledger=` and `spent=`.** Built inside the agent, the record lived as long as the agent object, so a product that builds a fresh agent to resume (as one must, to find the paused thread through a durable checkpointer) resumed with none, and a call the paused half made ran again. Held in this process only, as the ledger and the tally are.
 
@@ -362,11 +362,11 @@ Examples: !!! example "Retry on error"
 
 ### `Grading(on_evaluation: 'Callable[[dict[str, Any]], Any]', model: 'Any' = None, threshold: 'float' = 0.8) -> None`
 
-A product's request that a run be graded against its definition's rules (PS-72). Opt-in, per run.
+A product's request that a run be graded against its definition's rules. Opt-in, per run.
 
-Passed to `build_chat_agent` (or `build_orchestrator`), it records and grades every tier the definition has a rule for -- the chat-manager, the orchestrator and each worker -- and hands each verdict to `on_evaluation`, tagged with `tier` (`chat-manager`, `orchestrator`, or the worker's name) and `model`, the model id that tier ran on (a worker's own `model_id`, else the product's; PS-78). A tier with no rule of its own is not graded, so no grader call judges nothing. `model`, when given, is the grader's model; otherwise the grader uses the product's configured one (`definition.model_id_for`), whichever model the graded tier ran on.
+Passed to `build_chat_agent` (or `build_orchestrator`), it records and grades every tier the definition has a rule for -- the chat-manager, the orchestrator and each worker -- and hands each verdict to `on_evaluation`, tagged with `tier` (`chat-manager`, `orchestrator`, or the worker's name) and `model`, the model id that tier ran on (a worker's own `model_id`, else the product's). A tier with no rule of its own is not graded, so no grader call judges nothing. `model`, when given, is the grader's model; otherwise the grader uses the product's configured one (`definition.model_id_for`), whichever model the graded tier ran on.
 
-**Graded by the decision model first** (PS-79): a rule with a detector is settled in code, and a judgement rule is asked of the decision model, one yes/no per part of its criterion (parts separated by `;`). The LLM grader judges a tier only when a part's answer is below `threshold`, or the decision model is unavailable. The verdict says which did, `graded_by`: `code`, `decision_model` or `llm`.
+**Graded by the decision model first**: a rule with a detector is settled in code, and a judgement rule is asked of the decision model, one yes/no per part of its criterion (parts separated by `;`). The LLM grader judges a tier only when a part's answer is below `threshold`, or the decision model is unavailable. The verdict says which did, `graded_by`: `code`, `decision_model` or `llm`.
 
 ### `GradeThisTier(tier: 'Tier', recording: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, on_evaluation: 'Any' = None, consulted: 'list[dict[str, Any]] | None' = None, deadline: 'float' = 120.0, attempt: 'float' = 25.0, retry_on: 'tuple[type[BaseException], ...]' = (), model_id: 'str | None' = None, rules: 'tuple[Any, ...]' = (), decider: 'Any' = None, threshold: 'float' = 0.8) -> 'None'`
 
@@ -782,9 +782,9 @@ A worker has no middleware and no subagents of its own, so letting the parent bu
 
 **Pass `definition=`, the product's `AgentDefinition`.** Every policy parameter after `ledger` defaults to something inert, and all of them but `signposts` are fields of that definition (`signposts` is its `prompts`). With a definition, each parameter left at its inert default is taken from it; a value passed explicitly still wins. Without one, a worker runs with no retries, no repeat suppression and no decision recording, and nothing fails to say so. With one, the product's `worker_filesystem_note` is appended to `prompt` unless the prompt already carries it.
 
-**`model_id`, an engine model id, is this worker's model alone** (PS-78): without it the worker runs the product's (`definition.model_id_for`), as every tier does. The builders make it with `agent_chat_model`, the profile seam.
+**`model_id`, an engine model id, is this worker's model alone**: without it the worker runs the product's (`definition.model_id_for`), as every tier does. The builders make it with `agent_chat_model`, the profile seam.
 
-**`model_calls` and `tool_calls` cap one dispatch of this worker alone** (PS-80): without them it has the harness's (`errors.MODEL_CALLS_PER_INVOCATION`, `TOOL_CALLS_PER_INVOCATION`). The run's own bound is `AgentDefinition.budget`.
+**`model_calls` and `tool_calls` cap one dispatch of this worker alone**: without them it has the harness's (`errors.MODEL_CALLS_PER_INVOCATION`, `TOOL_CALLS_PER_INVOCATION`). The run's own bound is `AgentDefinition.budget`.
 
 ### `build_worker(spec: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, model_id: 'str | None' = None) -> 'Any'`
 
@@ -826,7 +826,7 @@ What to tell the client about a run that did not finish.
 
 ### `error_middleware(*, retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_calls: 'int' = 25, tool_calls: 'int' = 40) -> 'list[Any]'`
 
-The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own, PS-80).
+The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own).
 
 `ToolRetryMiddleware` carries `on_failure="error"` so a failure that exhausts its retries becomes an exception the error middleware can see — rather than a message the model receives without anybody having retried.
 
@@ -850,9 +850,9 @@ An `eval` whose program did the work of one tool call.
 
 A detector for ids a tier used that nobody supplied, over the tool arguments the PRODUCT names.
 
-`arguments` maps a tool to its argument that must carry an id the run was given -- in a dispatch brief or the system prompt. **Named, not inferred** (PS-48d): this detector once named one product's tool and argument, so for every other product it could never fire. Inferring every `*_id` argument instead would misfire, because a recording clips long tool results and an id a tool returned would look unsupplied.
+`arguments` maps a tool to its argument that must carry an id the run was given -- in a dispatch brief or the system prompt. **Named, not inferred**: this detector once named one product's tool and argument, so for every other product it could never fire. Inferring every `*_id` argument instead would misfire, because a recording clips long tool results and an id a tool returned would look unsupplied.
 
-**An id passed by reference was supplied, by code** (PS-96): a reference names a result the run holds, and the recording carries what it resolved to, so an argument that resolved is not reported, however the reference was narrowed from the one in the brief.
+**An id passed by reference was supplied, by code**: a reference names a result the run holds, and the recording carries what it resolved to, so an argument that resolved is not reported, however the reference was narrowed from the one in the brief.
 
 ### `blocked_without_saying_what_it_needs(recording: 'dict[str, Any]') -> 'str | None'`
 
@@ -925,6 +925,10 @@ The grader's evidence: every deterministic detector for this tier, over this run
 Report what a run of `definition`, in `context`, would build, as the harness stands.
 
 **The worker names are the ones the orchestrator offers**, read off the specs the roster builds -- not the factories' function names, which a product is free to choose differently. Building them needs the run's scope, which is the product's own type, so the caller passes it; the resources are a stand-in, as in `tiers.worker_operations`, because the tools built here are thrown away.
+
+### `report(label: 'str', definition: 'Any', context: 'Any') -> 'WhatWillRun'`
+
+Print what will run, and return it. Called by an eval runner before it spends anything.
 
 ### `only_the_chat_manager(definition: 'Any', *, reply: 'str' = 'Complete. I worked through the request: {brief}\n\nFindings: the material that bears on this was read and the answer is above. Coverage: everything in scope was read. Nothing further is needed -- this request is done.') -> 'Iterator[None]'`
 

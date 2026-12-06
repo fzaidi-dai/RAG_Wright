@@ -1,6 +1,6 @@
 # Plan: the reference pack leaves the engine, then every record is grounded
 
-Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. Part A (RX-0 to RX-6) done; checkpoint A met. GR-0 to GR-3 done ([`grounding-ledger.md`](grounding-ledger.md)). GR-3a, GR-1a, GR-1b and GR-4 to GR-6 done (every ADR grounded), GR-7 (SPEC.md) and GR-8 (tasks.md, plan.md) and GR-9 (doc set) and GR-10 (user guides) done. Next: GR-10a (code), then GR-11.
+Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. Part A (RX-0 to RX-6) done; checkpoint A met. GR-0 to GR-3 done ([`grounding-ledger.md`](grounding-ledger.md)). GR-3a, GR-1a, GR-1b and GR-4 to GR-6 done (every ADR grounded), GR-7 (SPEC.md) and GR-8 (tasks.md, plan.md) and GR-9 (doc set) and GR-10 (user guides) and GR-10a done. Next: GR-11.
 
 ## Why
 
@@ -94,6 +94,7 @@ no engine doc names the moved pack.
 | **GR-8** | `tasks.md` (5,157 lines) and the root `plan.md`: archive the completed history under `docs/archive/`, and keep a short live ledger with the open items (EV-7, PS-30, PS-33). | `tasks.md`, `plan.md`, `docs/archive/` |
 | **GR-9** | The doc set, inventory and consolidation: decide keep, merge or archive for each of the 16 top-level docs (for example `ARCHITECTURE_OVERVIEW.md` against `architecture.md`, `playbook.md`, `OBSERVABILITY.md`, `ArcadeDB_Local.md`, `contract_pipeline_explainer.md`, `corpus_ingest_recipe.md`). | `docs/*.md`, `docs/architecture/`, `docs/product/`, `docs/proposals/` |
 | **GR-10** | User guides: README, installation, quickstart, concepts, configuration, workspaces, evals, harness, the domain-adaptation guide and the product-starter templates, grounded and rewritten short. Examples come from RuleWright and TexWright, described in prose, without importing them. | the consolidated doc set |
+| **GR-10a** | **Public names a product already uses, and docstrings without task ids.** Found in GR-10: `ModelCallTimeout` (raised to products), `build_capability_mcp` (documented) and the harness `report` (used in evals) are not on their public tier; task ids sit in docstrings that feed the generated docs. | Done when the three are exported with a guard and the generated docs carry no task ids. Verify: a failing test first; the surface guards; docs regenerated. |
 | **GR-11** | Skills: each of the 14, grounded against the code. Contract-only content moves out, and stale paths are fixed (for example, scripts retired in MD-8). | `src/rag_wright/.agents/skills/`, `.claude/skills/` |
 | **GR-12** | `CLAUDE.md` (the release banner becomes a short current state, and the reference-pack wording follows the new ADR), the project parameters, and the memory notes that turn stale. | `CLAUDE.md`, memory |
 

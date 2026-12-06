@@ -97,7 +97,7 @@ class TaggedSpan(BaseModel):
 
 
 class TableRow(BaseModel):
-    """ING-7: one data row of a parsed table, read from the parse's cell GRID (exact cell text, whitespace collapsed)
+    """One data row of a parsed table, read from the parse's cell GRID (exact cell text, whitespace collapsed)
     -- whole even when the chunker split the table. `columns` is the table's first row as parsed; `row_index` is the
     0-based grid row (data rows start at 1). Domain-neutral: what a column MEANS is the domain's decision."""
 
@@ -246,7 +246,7 @@ _CONFIDENCE = {c.value for c in ConfidenceTag}
 
 
 def check_extraction(unit: Unit, extraction: UnitExtraction) -> None:
-    """Provenance (FR-S.4), wherever the facts live -- on nodes or on edges (ADR-0124, ING-4c): every node or edge
+    """Provenance (FR-S.4), wherever the facts live -- on nodes or on edges (ADR-0124): every node or edge
     that carries a `span_id` must cite a span of its unit, every `confidence` must be a `ConfidenceTag`, and a
     non-empty extraction must cite at least once. Nodes without a `span_id` are shared vocabulary (value or taxonomy
     nodes) and are allowed beside a cited fact."""
@@ -332,7 +332,7 @@ class IngestSource(BaseModel):
     """One document to ingest: either a file `path`, or in-memory `data` (bytes, e.g. an upload) with its file `name`
     (the extension picks the format); its `doc_id` (default: derived from the file name), how its tables are grouped
     (`auto` decides per table; `record` / `block` force one mode), whether hidden spreadsheet sheets are ingested,
-    and the product's own `metadata` (PS-13): written onto the document's `Document` node in the same write as the
+    and the product's own `metadata`: written onto the document's `Document` node in the same write as the
     engine's fields, and onto each embedded file's. Keys are identifiers that do not shadow an engine field
     (`doc_id`, `parent_doc_id`, `filename`, `media_type`, `sha256`); values are strings, numbers, booleans, None or lists of those. Read or filter it with
     `kg_read(ws, "Document", where={...})`; change it later with `kg_update`."""

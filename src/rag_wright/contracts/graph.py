@@ -15,7 +15,7 @@ class EntityNode(BaseModel):
     """A canonical entity node in the graph skeleton (SPEC.md section 8): identifier, name, type.
 
     No facts and no confidence: entity nodes are canonical (resolved against the registry, FR-C.7), not
-    extracted facts. DD-5 (ADR-0066/0117): `entity_type` is an OPAQUE string the domain names -- the engine
+    extracted facts. `entity_type` is an OPAQUE string the domain names (ADR-0066/0117) -- the engine
     does not constrain the taxonomy (e.g. "Organization"/"Person"); each domain names its own.
     """
 
@@ -33,7 +33,7 @@ class RelationshipFact(GraphFact):
     corporate-hierarchy relationship types without reopening this model. Entity resolution
     (FR-C.7 / T24) later maps each ref to a canonical `entity_id`.
 
-    `relationship_type` is an OPAQUE domain string (DD-5, ADR-0066/0117): the engine does not constrain the
+    `relationship_type` is an OPAQUE domain string (ADR-0066/0117): the engine does not constrain the
     edge taxonomy; the caller (a domain graph) names it (e.g. "Contracts With"/"Affiliate Of"). The agreement a co-party fact
     derives from is its provenance's source document (`provenance.source_doc_id`); because every `GraphFact`
     requires provenance, that reference is always present, which makes shared-party multi-hop questions

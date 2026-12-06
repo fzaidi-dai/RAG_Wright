@@ -68,7 +68,7 @@ def kg_update(ws: WorkspaceHandle, type_name: str, *, set: dict, where: Optional
 def kg_write(ws: WorkspaceHandle, nodes: list, edges: Any = (), *, ensure_edges: bool = False) -> None:
     """Upsert typed `nodes` + create typed `edges` in one transaction (see `Store.kg_write`). `nodes`/`edges` are
     `KgNode`/`KgEdge` (from `rag_wright.api`); the store encodes each field per its pack-declared type. A node type
-    the workspace's schema does not declare fails the write. `ensure_edges=True` (PS-63) writes at most one edge per
+    the workspace's schema does not declare fails the write. `ensure_edges=True` writes at most one edge per
     (type, from node, to node), the last props winning: what a domain `writer=` passes to match the default writer."""
     ws._store.kg_write(nodes, edges, ensure_edges=ensure_edges)
 
@@ -90,7 +90,7 @@ def entities_by_name(ws: WorkspaceHandle, name: str, *, rules: Optional["EntityR
     the surface-form normalization, so variants collapse to one id). One name can match several nodes (a resolved
     node + an unlinked ref sharing a clustering key) -- all are returned. `entity_id` is exactly the
     `start_entity_id` a graph traversal takes. The engine's generic entity-lookup primitive on the API. Pass the
-    `EntityRules` your ingest clustered with (`rules=`), so the name is keyed the same way (its company forms, GR-1b)."""
+    `EntityRules` your ingest clustered with (`rules=`), so the name is keyed the same way (its company forms)."""
     return ws._store.entities_by_name(name, rules=rules)
 
 
@@ -118,7 +118,7 @@ def span_search(ws: WorkspaceHandle, query: str, *, k: int = 10, documents: Opti
     scopes it to those source documents in the store (`None` = all, `[]` = nothing); `tag` keeps one primary tag.
     No reranking: compose `BGEReranker` over the hits if you want one. Raises `RuntimeError` when the workspace
     has no embedder. Safe to call from several threads or requests at once: it shares the workspace's one embedder,
-    which is thread-safe (PS-52)."""
+    which is thread-safe."""
     from rag_wright.capabilities.span_search import span_search as _search
 
     if ws.embedder is None:

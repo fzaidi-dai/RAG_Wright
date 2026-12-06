@@ -47,7 +47,7 @@ class StoreConfig:
 @dataclass(frozen=True)
 class IngestOptions:
     """The engine's generic ingest knobs, settable through config instead of environment variables (EP-API-4a).
-    ING-8d: only engine mechanism lives here; a domain pack's own knobs travel in `EngineOptions.packs`."""
+    Only engine mechanism lives here; a domain pack's own knobs travel in `EngineOptions.packs`."""
 
     tuning: Optional[IngestionTuning] = None     # ING-4b: the generic ingestion thresholds (build_ingestion default)
 
@@ -55,7 +55,7 @@ class IngestOptions:
 @dataclass(frozen=True)
 class EngineOptions:
     """The engine's options catalog: the generic ingest knobs, plus `packs` -- each domain pack's own options
-    object keyed by the pack's name (ING-8d), e.g. `packs={"incidents": IncidentOptions(...)}` for a pack named
+    object keyed by the pack's name, e.g. `packs={"incidents": IncidentOptions(...)}` for a pack named
     `incidents`. The engine
     passes `packs` through untouched; a pack reads its entry and falls back to its defaults when absent."""
 

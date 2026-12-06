@@ -67,7 +67,7 @@ every reference to it still resolve.
 | GR-8 | tasks.md and plan.md archived; a short live ledger | done |
 | GR-9 | the doc set consolidated | done |
 | GR-10 | the user guides grounded and rewritten short | done |
-| GR-10a | public exports for `ModelCallTimeout`, `build_capability_mcp`, the harness `report`; task ids out of docstrings | in progress |
+| GR-10a | public exports for `build_capability_mcp` and the harness `report`; task ids out of docstrings | done |
 | GR-11 to GR-12 | the skills, CLAUDE.md (see `plan.md`) | todo |
 
 ## Ledger
@@ -409,5 +409,5 @@ every reference to it still resolve.
 | 333 | docs/concepts.md, workspaces.md, evals.md, harness.md | stale | concepts claimed the engine enforces product-to-engine imports (it cannot; only the harness boundary); harness named `report` from a submodule and said two fields have defaults (five do); a dead configuration anchor; task ids | engine | GR-10: rewritten; harness.md's eight generated blocks unchanged |
 | 334 | docs/domain-adaptation/ (9 pages) | stale | entity keys described without accent folding; `ticker` still a leftover (ADR-0154); a function invoker implied (ADR-0156); functions on the wrong tier; `jev-1.13` as the default; OCR verdicts missing | engine | GR-10: rewritten (1,320 to about 700 lines); the executed swap example kept whole; `_engine-gaps.md` keeps six open gaps (G1, G6, G7, G9, G10, part of G13), the rest closed with their fixes |
 | 335 | docs/templates/product-starter/ | stale | two public tiers; two shipped skills missing; harness version fallbacks; jobs not shown as the product's (ADR-0152) | engine | GR-10: rewritten (667 to 352 lines); all 19 placeholders match the README table |
-| 336 | `ModelCallTimeout`, `build_capability_mcp`, `rag_wright.harness.preflight.report` | contradicts-code | raised to or used by products but not exported from a public tier's `__all__`, so a product reaches them through a private module | engine | GR-10: decision for the user |
-| 337 | generated `AgentDefinition` docstrings; `open_workspace` docstring | stale | task ids (PS-73, PS-96, PS-97, HD-10, ING-8d, PS-27) in docstrings that feed docs/harness.md and docs/api | engine | GR-10: decision for the user |
+| 336 | `ModelCallTimeout`, `build_capability_mcp`, `rag_wright.harness.preflight.report` | contradicts-code | raised to or used by products but not exported from a public tier's `__all__`, so a product reaches them through a private module | engine | GR-10a (user's choice): `build_capability_mcp` on `rag_wright.api` (imported on first use, so the API import does not load MCP) and `report` on `rag_wright.harness`; `ModelCallTimeout` was already on `pack_sdk` (a name lives on one tier), so it stays there; guard tests/arch/test_public_names_and_docstrings.py |
+| 337 | generated `AgentDefinition` docstrings; `open_workspace` docstring | stale | task ids (PS-73, PS-96, PS-97, HD-10, ING-8d, PS-27) in docstrings that feed docs/harness.md and docs/api | engine | GR-10a: 64 public docstrings and the `AgentDefinition` field comments cleaned (78 ids); the guard keeps the generated reference free of task ids |

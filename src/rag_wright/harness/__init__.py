@@ -39,6 +39,7 @@ from rag_wright.harness.preflight import (
     STUB_ORCHESTRATOR_REPLY,
     WhatWillRun,
     only_the_chat_manager,
+    report,
     stub_orchestrator,
     what_will_run,
 )
@@ -113,6 +114,6 @@ __all__ = [
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",
     "Grading", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",
     # an eval's instruments: faults on demand, and what a run will build
-    "Fault", "InjectFaults", "WhatWillRun", "what_will_run", "only_the_chat_manager", "stub_orchestrator",
+    "Fault", "InjectFaults", "WhatWillRun", "what_will_run", "report", "only_the_chat_manager", "stub_orchestrator",
     "STUB_ORCHESTRATOR_REPLY",
 ]

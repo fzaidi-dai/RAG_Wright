@@ -140,4 +140,15 @@ __all__ = [
     "score_retrieval", "score_relational", "score_extraction", "score_judgment",
     "score_generation", "score_ingestion", "arun_eval", "run_eval", "rescore_eval",
     "table_rows", "TableRow",
+    # serving a capability over MCP (imported on first use)
+    "build_capability_mcp",
 ]
+
+
+def __getattr__(name: str):
+    """`build_capability_mcp` is imported on first use, so importing the API does not load the MCP stack."""
+    if name == "build_capability_mcp":
+        from rag_wright.api.mcp import build_capability_mcp
+
+        return build_capability_mcp
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

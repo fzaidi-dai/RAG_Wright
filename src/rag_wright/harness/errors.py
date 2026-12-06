@@ -154,7 +154,7 @@ class ADeadlineForOneModelTurn(AgentMiddleware):
 def error_middleware(*, retry_on: tuple[type[BaseException], ...], message_for: Any,
                      model_calls: int = MODEL_CALLS_PER_INVOCATION,
                      tool_calls: int = TOOL_CALLS_PER_INVOCATION) -> list[Any]:
-    """The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own, PS-80).
+    """The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own).
 
     `ToolRetryMiddleware` carries `on_failure="error"` so a failure that exhausts its retries becomes an
     exception the error middleware can see — rather than a message the model receives without anybody
