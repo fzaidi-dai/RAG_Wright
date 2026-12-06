@@ -55,7 +55,7 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 
 ## Start of every session
 
-> **CURRENT STATE (2026-12-06).** `rag-wright` 0.21.0 is the last release (2026-12-04, PR #30); release only when we
+> **CURRENT STATE (2026-12-06).** `rag-wright` 0.22.0 is the last release (2026-12-07, PR #31); release only when we
 > ask (`docs/releasing.md`). The last workstream, **engine slimming**, is COMPLETE
 > (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
 > (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
