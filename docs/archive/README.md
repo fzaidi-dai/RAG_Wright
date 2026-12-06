@@ -10,13 +10,10 @@ below.
 
 ## Where the current truth lives
 
-- **Architecture / concepts:** `docs/architecture.md`, `docs/concepts.md`, `docs/contract_pipeline_explainer.md`,
-  `docs/ARCHITECTURE_OVERVIEW.md`
-- **Engine-platform boundary (post-0052):** `docs/specs/engine-platform/SPEC.md` + `TASKS.md`
-- **This engagement (readying the engine for a new product):** `docs/specs/engine-prep/plan.md`
-- **Building a new domain on the engine:** `docs/domain-adaptation/` (and `docs/product/new-domain-build-sequence.md`
-  until it is folded in)
-- **Decisions:** `docs/adr/` — see `docs/adr/README.md` for the grouped index (Current spine / Parked / Superseded)
+- **What the engine is and guarantees:** `SPEC.md`; where the work is: `tasks.md` and `plan.md`
+- **Architecture / concepts:** `docs/architecture.md`, `docs/concepts.md`
+- **Building a new domain on the engine:** `docs/domain-adaptation/`
+- **Decisions:** `docs/adr/` — every ADR with its status in `docs/adr/README.md`
 - **Install / configure / quickstart / API reference:** `docs/installation.md`, `docs/configuration.md`,
   `docs/quickstart.md`, `docs/api/`
 
@@ -27,6 +24,13 @@ below.
 - `results/` — historical benchmark/run reports
 - `design/` — delivered engine-issue design notes
 - `engine-issues/` — resolved numbered issue write-ups (each maps to an ADR)
+- `architecture/` — the engine overview and the foundations-and-adding-a-domain guide, merged into
+  `docs/architecture.md` and `docs/concepts.md` in engine-slimming GR-9
+- `process/` — the engine's own build playbook (its live rules are in `CLAUDE.md`; a product's is the starter
+  template's)
+- `product/` — the migration-era seam guide (now `docs/domain-adaptation/product-seam.md`) and a pointer stub
+- `proposals/` — delivered design proposals (they became ADR-0117 and the public API)
+- `eval/` — dated model and provider studies on the contract corpus
 - `misc/` — other superseded root/top-level docs, among them the task ledger of July to December 2026
   (`tasks-ledger-2026-07-to-2026-12.md`) and the original phased plan (`plan-v0.1.md`), archived in
   engine-slimming GR-8

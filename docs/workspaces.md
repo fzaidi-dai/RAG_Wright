@@ -60,10 +60,6 @@ torch model takes its device from `pack_sdk.torch_device`, which never picks Met
    - **A re-ingest only adds or updates the metadata keys it is given.** Keys you leave out keep their stored
      values. To remove a value, set it to `None`: `kg_update(ws, "Document", set={"owner": None},
      where={"doc_id": doc_id})`.
-   - **Version:** `IngestSource.metadata`, per-workspace models (`EngineConfig.models` for every role-based call,
-     `use_workspace_models`) and the labelling check in `evaluate_ingestion` arrive in the release after 0.3.1.
-     Require that version or later before relying on them: on 0.3.1, `IngestSource(metadata=...)` raises no error
-     but the metadata is silently dropped (an unknown field is ignored), so documents are ingested without it.
 6. **One process, many workspaces, one set of process settings.** Where tenants need a different serving backend,
    decision model, timeouts or classifier weights, run a process per such set.
 7. **One loaded model per process, not per tenant.** The in-process BGE-M3 embedder and BGE reranker are loaded once

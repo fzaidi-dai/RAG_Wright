@@ -4,6 +4,13 @@ Status: PROPOSAL (2026-10-08), DEFERRED. Nothing here is built or run yet. Two p
 evaluation of OntoCast as a baseline, and (2) building our own ontology-induction capability. Scope: an engine
 capability (domain-neutral); the review UI belongs to a product.
 
+> **Design input for `ontology_registry_derivation` (engine-slimming GR-9).** This proposal is the seed for the
+> reserved capability of that slug (SPEC.md FR-C.8): deriving an ontology for a domain that cannot provide a
+> ready-made one. It covers the corpus half. Two gaps for the workstream to close: deriving from other sources too
+> (database schemas and more), with a path that does not need a model; and an evaluation corpus reachable from the
+> engine, since its CUAD set and `contract_bridge.ttl` moved to the RuleWright reference implementation (ADR-0150).
+> It moves to `docs/specs/ontology-registry-derivation/` when that workstream starts.
+
 > One-line: for domains with no good public ontology, or to enrich one we have, induce an ontology from the domain's
 > corpus with an agentic propose / ground / consolidate / judge / critique loop, and emit a full pack `.ttl` in which
 > every term carries evidence and a confidence, low-confidence terms going to a human review queue.

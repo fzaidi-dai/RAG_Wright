@@ -6,8 +6,8 @@ and the RLM skill) as ordinary tested software, AND the ingestion and query pipe
 ordinary hardened LangGraph subgraphs, not a compiler output (GraphWright is PARKED, ADR-0052). Each capability
 is registered under its FR-C name for Agentic Resource Discovery (ARD, `urn:air`).
 
-The engine is ASYNC end to end (ADR-0057): every model call runs under a true wall-clock deadline. The public
-ingest / query / compliance entrypoints are `async` (or return LangGraph graphs called via `.ainvoke`); see
-`docs/product/engine_async_api.md` for the interface contract the product (RuleWright) depends on. Dependency
-direction is strict and one-way: Product -> Engine, never Engine -> Product.
+The engine is ASYNC end to end (ADR-0057): every model call runs under a true wall-clock deadline, and the public
+ingestion and query entrypoints are `async` (synchronous conveniences stay, ADR-0153). A product reaches the engine
+through `rag_wright.api`, `rag_wright.pack_sdk` and `rag_wright.harness` (docs/api/). Dependency direction is strict
+and one-way: Product -> Engine, never Engine -> Product.
 """

@@ -47,6 +47,28 @@ A **capability** is a named, discoverable unit of work (ARD = Agentic Resource D
 | `agent_skill` | authored SKILL.md knowledge loaded into an agent | loaded, not called |
 | `mcp_tool` | a capability exposed over MCP | served by an MCP server |
 
+(The ARD format also defines a `dagster_asset` kind, from the GraphWright era; the engine uses none.)
+
+The engine's catalog holds eleven canonical slugs (`canonical_capability_slugs()`); seven carry a manifest and are
+offered by `engine_capabilities()`:
+
+| slug | kind | what it does | manifest |
+|---|---|---|---|
+| `generation` | agent_skill | the cited, abstaining answer generator (ADR-0137) | yes |
+| `vision_to_text` | agent_skill | transcribes page images at ingestion | yes |
+| `rlm_method` | agent_skill | the RLM method (interpreter plus sub-agents), required by the two below | yes |
+| `rlm_chunking` | agent_skill | RLM chunking of a long section | yes |
+| `rlm_synthesis` | agent_skill | recursive synthesis over candidate chunks | yes |
+| `span_relevance_judgment` | agent_skill | a per-span relevance verdict (`ajudge_spans`) | yes |
+| `jev_decision` | model | a typed decision from the decision model (ADR-0119) | yes |
+| `graph_extraction` | subgraph | the fan-out over a pack's extractors (`build_graph_extraction`) | no: composed by import |
+| `entity_disambiguation` | function | normalize, reject and cluster entity mentions (ADR-0151) | no: composed by import |
+| `entity_resolution` | function | link clusters to the registry, closed-world | no: composed by import |
+| `ontology_registry_derivation` | reserved | planned: derive an ontology for a domain that has none ready-made (SPEC FR-C.8) | no: not built yet |
+
+Parsing, embedding, search, reranking and graph reads are not capabilities: they are public functions every product
+calls directly (ADR-0118).
+
 Three things matter for a new domain:
 
 - **Invocable-by-name vs composed-by-import.** A capability with an `impl_ref` ("module:attr" pointing at a
@@ -67,6 +89,17 @@ Three things matter for a new domain:
 Discovery is `capability_index()` (the flat `slug → kind + description` listing) or `discover(task, resources=ws)`
 (embedding-ranked selection over the live catalog, for an agent planning over the engine). Authoring one is the
 [`authoring-a-capability`](domain-adaptation/authoring-capabilities.md) workflow.
+
+### Two rules every capability follows
+
+- **Neuro-symbolic.** The knowledge graph grounds, constrains and asserts facts, and supplies structured context; the
+  model reasons over that structure, in a bounded call over a symbolic gate plus retrieved evidence, never the whole
+  document in a prompt. Every claim carries a citation. Deterministic work stays deterministic and testable; a model
+  is used only where it earns its place.
+- **An MCP tool never takes a tenant from the model.** A tool never accepts a tenant, database or scope as an
+  argument, because the model fills arguments and a tenant argument is a cross-tenant read one token away. The
+  workspace is bound when the server is built (`build_capability_mcp(slug, resources=ws)`), and a guard test fails
+  the build if any tool takes such an argument (ADR-0099). Tenancy itself is the product's policy.
 
 ## The two seams
 

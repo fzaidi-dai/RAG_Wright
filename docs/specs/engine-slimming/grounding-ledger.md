@@ -65,7 +65,8 @@ every reference to it still resolve.
 | GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | done |
 | GR-7 | `SPEC.md` rewritten to the engine as it stands | done |
 | GR-8 | tasks.md and plan.md archived; a short live ledger | done |
-| GR-9 to GR-12 | the doc set, the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
+| GR-9 | the doc set consolidated | done |
+| GR-10 to GR-12 | the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
 
 ## Ledger
 
@@ -393,3 +394,12 @@ every reference to it still resolve.
 | 320 | plan.md (root, 323 lines) | superseded | the July 2026 phased plan (Phase 0 to 5), complete or retired; work runs as workstreams under docs/specs/ | engine | GR-8: archived to docs/archive/misc/plan-v0.1.md; plan.md now explains workstreams and lists them |
 | 321 | docs/specs/engine-platform/TASKS.md | stale | EP-RT-4 (built by LGI), EP-SEAM-1 to 3 (product side) and CIC-1b to 1e (compliance, moved) still marked todo | engine | GR-8: closed in tasks.md's 'Closed' table; the old ledger is history |
 | 322 | docs/specs/harness-decisions/plan.md, docs/specs/engine-prep/plan.md | stale | status lines said the build was still ahead and 'awaiting review'; both workstreams are complete | engine | GR-8: status lines corrected |
+| 323 | docs/ARCHITECTURE_OVERVIEW.md | superseded | about half duplicated architecture.md; its capability table listed the engine's 11 slugs but showed only some, and no reserved `ontology_registry_derivation` | engine | GR-9: diagrams, store and index, tag parsing, model defaults and registries merged into architecture.md; a corrected slug table in concepts.md; archived to docs/archive/architecture/ |
+| 324 | docs/architecture.md | stale | called `rag_wright.api` the only public surface (three tiers, ADR-0128/0139) and LanceDB an eval-gated fallback (never built) | engine | GR-9: corrected |
+| 325 | docs/architecture/foundations-and-adding-a-domain.md | moved-domain | said the engine ships the contract and compliance pack and pointed at its query legs and resolver (ADR-0150) | engine | GR-9: the neuro-symbolic rule and the MCP no-tenant rule merged into concepts.md; archived |
+| 326 | docs/playbook.md | stale | about 70% duplicated CLAUDE.md; named a spec file that does not exist (`RAG_Capability_Spec.md`); its 'current workstream' was October's | engine | GR-9: archived to docs/archive/process/; CLAUDE.md and the product-starter template carry the live rules |
+| 327 | docs/product/seam-adaptation-guide.md, new-domain-build-sequence.md | stale | migration-era lines for `export_env`, which no longer exists; a pointer stub | engine | GR-9: the lift/stay table is docs/domain-adaptation/product-seam.md; both archived |
+| 328 | docs/proposals/de-domaining-and-capability-runtime.md, new-domain-developer-journey.md | superseded | became ADR-0117/0118 and the public API; the journey shows an API that was never built | engine | GR-9: archived to docs/archive/proposals/ |
+| 329 | docs/proposals/ontology-induction.md | holds | the design seed for the reserved `ontology_registry_derivation`; covers the corpus half only, and evaluates on CUAD, which moved | engine | GR-9: kept with a header naming the slug and the two gaps |
+| 330 | docs/eval/ (four studies) | moved-domain | dated model and provider studies on contract queries, referencing a script that no longer exists | engine | GR-9: archived to docs/archive/eval/; ocr_benchmark.md stays (cited by the OCR code) |
+| 331 | docs/OBSERVABILITY.md, concepts.md, workspaces.md, src/rag_wright/__init__.py | stale | an upper-case name linked only from configuration.md; 'five kinds' without the ARD-only sixth; a note for the release after 0.3.1; a dead `docs/product/engine_async_api.md` link | engine | GR-9: renamed observability.md and linked from the README; corrected |

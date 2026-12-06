@@ -11,7 +11,7 @@ this file lists where the work is now and what is still open. The full task hist
 - **Last release:** `rag-wright` 0.21.0 (2026-12-04, PR #30). Release only when asked (`docs/releasing.md`).
 - **Active workstream:** engine slimming, `docs/specs/engine-slimming/plan.md`. Part A (the reference pack leaves the
   engine, ADR-0150) is done. Part B grounds every record against the code: every ADR (GR-1 to GR-6, with the code
-  fixes GR-1a, GR-1b, GR-3a) `SPEC.md` (GR-7) and this file (GR-8) are done; next are GR-9 to GR-12. Findings are in
+  fixes GR-1a, GR-1b, GR-3a) `SPEC.md` (GR-7) and this file (GR-8) and the doc set (GR-9) are done; next are GR-10 to GR-12. Findings are in
   `docs/specs/engine-slimming/grounding-ledger.md`.
 
 ## Open items

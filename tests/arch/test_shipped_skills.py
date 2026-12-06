@@ -106,7 +106,7 @@ def test_the_release_build_ships_the_skills(tmp_path):
 # ADR-0134: skills for product developers are linked into a repo's `.claude/skills/`, never into the global one.
 _GLOBAL_LINK = re.compile(r"\bln\b[^\n]*(~|\$HOME|\$\{HOME\})/\.claude/skills")
 _LINK_GUIDES = (
-    "README.md", "CLAUDE.md", "docs/installation.md", "docs/playbook.md",
+    "README.md", "CLAUDE.md", "docs/installation.md",
     "docs/templates/product-starter/README.md", "docs/templates/product-starter/CLAUDE.md.template",
     "docs/templates/product-starter/playbook.md.template",
 )

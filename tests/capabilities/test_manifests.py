@@ -80,7 +80,7 @@ def test_function_manifests_have_no_skill_runtime():
 
 
 # --- CAP-REG-1: reclassify mis-kinded manifests to the settled taxonomy ---------------------------
-# (docs/product/capability_profiles.md). rlm_chunking is intentionally NOT here: it carries a
+# (the capability-kind rubric, ADR-0041). rlm_chunking is intentionally NOT here: it carries a
 # dynamic-dispatch skill_runtime (agent-decides RLM recursion), so a deterministic `subgraph` kind
 # would be wrong -- that reclassification is a separate design decision.
 

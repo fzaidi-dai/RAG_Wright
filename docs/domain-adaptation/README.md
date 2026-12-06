@@ -96,7 +96,8 @@ ADR-0117/0118 engine API + capability runtime). Read [Concepts](../concepts.md) 
 
 - [Ontology authoring](ontology-authoring.md) · [KG construction](kg-construction.md) ·
   [Entity resolution](entity-resolution.md) · [Authoring capabilities](authoring-capabilities.md) ·
-  [Classification & decision models](classification-and-decision-models.md)
+  [Classification & decision models](classification-and-decision-models.md) ·
+  [A product's seam over the engine](product-seam.md)
 - Skills (coding-agent playbooks): `specifying-a-product-on-the-engine` (before step 1: the product's spec mapped
   to these steps), `building-an-ingestion-capability`, `creating-evals`, `classifier-opportunity-analysis`,
   `decision-model`, `setfit`, `laya`, `authoring-a-capability`, `building-an-agent-harness`, `building-a-product-backend`,

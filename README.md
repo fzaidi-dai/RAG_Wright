@@ -59,6 +59,8 @@ The whole doc set is under [`docs/`](docs/). Pick your path:
   product seam); a coding agent should drive it with the `using-the-rag-wright-engine` skill.
 - **Measuring a capability?** [Evals](docs/evals.md): gold sets from your experts' files, a scorer per capability
   kind, a runner with repeats, a report your backend can return, optional Langfuse runs.
+- **Tracing model calls?** [Observability](docs/observability.md): what the engine sends to Langfuse, when, and how a
+  product correlates it with its own runs.
 - **Building your product's agent?** [The agent harness](docs/harness.md): the third tier's design, every field a
   product declares, and where it goes quiet rather than failing.
 - **Going deep?** [Architecture](docs/architecture.md), the generated [API reference](docs/api/), and the

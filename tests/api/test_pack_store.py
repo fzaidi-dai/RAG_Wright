@@ -28,7 +28,7 @@ def test_nothing_a_product_copies_from_reaches_ws_store():
     root = Path(__file__).resolve().parents[2]
     files = [*(root / "docs/domain-adaptation").glob("*.md"),
              *(root / "docs/templates").rglob("*"), *(root / ".claude/skills").rglob("*.md"),
-             root / "docs/product/seam-adaptation-guide.md"]
+             root / "docs/domain-adaptation/product-seam.md"]
     offenders = [str(f.relative_to(root)) for f in files
                  if f.is_file() and f.name != "_engine-gaps.md" and "ws._store" in f.read_text(errors="ignore")]
     assert offenders == []
