@@ -215,3 +215,19 @@ the reference repo's committed tree. Changes:
 | Engine suite | 3,151 passed (with the pack) | 2,169 passed, 76 skipped |
 | Engine live (`store`, `embed`, `parse`) | | 61 passed, 1 skipped; quickstart live passes |
 | Reference repo against the slimmed engine | | 970 passed; contract and compliance live checks pass |
+
+## RX-5 results (2026-12-06)
+
+The domain data left the laptop for `gs://dreamai-pocs-ragwright-ingest`, through
+[`move_data_to_gcs.py`](move_data_to_gcs.py). The engine's local `data/` went from 20 GB to 181 MB.
+- **Uploaded:** 2.5 GB to `rulewright-reference-data/` (51,549 files, each checked present at its size).
+- **Not uploaded:** the 16.6 GB of `laya`, `setfit` and `setfit_clause` models. The bucket already held them, one tar
+  per model, under `models/reference-pack/v1/` (23 models, checked against the tars' sizes).
+- **Databases:** `ragwright_cuad_full`, `ragwright_prod1` and `ragwright_prod1_async` were backed up through ArcadeDB
+  to `rulewright-reference-data/arcadedb/` (688 MB, 19.5 MB, 0.3 MB), then dropped.
+- **Restore:** the reference repo's `DATA.md` gives the commands and `DATA_MANIFEST.tsv` every file.
+- **Stays (the engine's own):** `data/eval/{embedded,harness-decisions,ingestion_live,segmenter,unit_grouper}`, and
+  the databases `quickstart_demo`, `model_server_example` and `ragwright_journey_incidents`.
+- **Also dropped:** two leftover scratch databases, `ragwright_test_ps63_ensure_edges` and `ragwright_discover_live`;
+  the tests that create them recreate them on their next run.
+- **After the move:** the engine suite passes (2,169), and so do its live store and parse tests (55, 4 skipped).
