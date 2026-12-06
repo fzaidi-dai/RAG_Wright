@@ -1,53 +1,50 @@
 # Concepts
 
-The mental model behind RAG_Wright, in the order it helps to learn it. Everything here is live in the current
-engine; see [`architecture.md`](architecture.md) for how the pieces fit and [`docs/adr/README.md`](adr/README.md)
-for the decisions.
+The mental model behind RAG_Wright, in the order it helps to learn it. [`architecture.md`](architecture.md) shows how
+the pieces fit; [`docs/adr/README.md`](adr/README.md) indexes the decisions.
 
 ## The engine in one paragraph
 
-RAG_Wright turns an unstructured corpus into cited, abstention-willing answers. It parses documents, chunks and
-embeds them into a hybrid (dense + sparse) index, extracts a knowledge graph with resolved entities, and answers
-questions by retrieving, reranking, and reasoning over that index and graph — always with provenance and
-confidence. It is **domain-neutral**: what a document *means* (the vocabulary, the schema, the constraints) lives
-in an ontology pack, so the same engine serves contracts, textiles, or policies without a code change.
+RAG_Wright turns an unstructured corpus into cited answers that abstain when the evidence is missing. It parses
+documents, chunks and embeds them into a hybrid (dense plus sparse) index, extracts a knowledge graph (KG) with
+resolved entities, and answers questions by retrieving, reranking and reasoning over that index and graph, always
+with provenance and confidence. It is **domain-neutral**: what a document means (vocabulary, schema, constraints)
+lives in an ontology pack, so one engine serves contracts, textiles or policies without a code change.
 
-## Engine vs product (ADR-0052)
+## Engine and product (ADR-0052, ADR-0150)
 
-This repository is the **engine**. A **product** (a user-facing app) is a separate repository that depends on it,
-one way only: **Product → Engine, never the reverse**, enforced in CI by an import-linter rule. The engine stays
-domain-retargetable; the product owns UI, orchestration, and domain packs. The engine ships no domain pack
-(ADR-0150); its runnable worked example is the neutral [quickstart](quickstart.md) (`examples/quickstart.py`).
+This repository is the **engine**. A **product** (a user-facing app, such as RuleWright for contracts and compliance
+or TexWright for textiles) is a separate repository that depends on it, one way only: product to engine, never the
+reverse. The product owns its UI, its orchestration and its domain packs; the engine ships no domain pack. Its
+runnable worked example is the neutral [quickstart](quickstart.md): a small pack of quality reports
+(`examples/quickstart_data/pack.ttl`) ingested by `examples/quickstart.py`.
 
-## Workspace — how you talk to the engine
+A product imports only the three public tiers: `rag_wright.api` (its seam), `rag_wright.pack_sdk` (its pack's code)
+and `rag_wright.harness` (its agent). The [API reference](api/README.md) is authoritative for all three.
 
-A product configures the engine once and opens a workspace:
+## Workspace: how you talk to the engine
 
-- **`EngineConfig`** — the whole view of the engine: a `StoreConfig` (how to reach ArcadeDB), model aliases by role,
-  the embedding profile, the options catalog (`EngineOptions`: the generic ingest knobs in `IngestOptions`, plus
-  each domain pack's own options under `EngineOptions.packs`, keyed by pack name), and `pack` (the path to a domain
-  `.ttl`; `None` means no domain pack: only the neutral engine schema -- the vertex types `Chunk`, `Entity`, `Span`,
-  `Document` and the edge types `Relationship`, `Mentions`, `EmbeddedIn`, `AttachedTo`).
-- **`open_workspace(config, *, corpus, reset=False) -> WorkspaceHandle`** — resolves and caches a workspace and
-  ensures the schema. `corpus` is the backend database name (tenancy is the product's concern). The returned
-  `WorkspaceHandle` is opaque: the store and embedder are private; you pass the handle to the invokers and the KG
-  accessors. The whole public surface is imported from **`rag_wright.api`**.
+A product builds one **`EngineConfig`** (a `StoreConfig` for ArcadeDB, model aliases by role, the embedding profile,
+the options catalog `EngineOptions`, and `pack`, the path to a domain `.ttl` or `None` for the neutral schema only)
+and opens a workspace with **`open_workspace(config, corpus=...)`**. `corpus` is the backend database name. The
+returned `WorkspaceHandle` is opaque: pass it to the invokers and the KG accessors. Settings are in
+[configuration](configuration.md); running many tenants is [workspaces](workspaces.md).
 
-## Capabilities and ARD — the unit of work
+## Capabilities and ARD: the unit of work
 
-A **capability** is a named, discoverable unit of work (ARD = Agentic Resource Discovery). Each is declared by a
-**`CapabilityManifest`** (`slug`, `kind`, `display_name`, `description`, `representative_queries`, optional
-`impl_ref`, …) and registered under a canonical slug. There are five kinds a developer uses:
+A **capability** is a named, discoverable unit of work, published through ARD (Agentic Resource Discovery). Each is
+declared by a **`CapabilityManifest`** (`slug`, `kind`, `display_name`, `description`, `representative_queries`,
+optional `impl_ref`, and more) and registered under a canonical slug. A developer uses five kinds:
 
 | kind | what it is | how it runs |
 |---|---|---|
-| `subgraph` | a composite pipeline (e.g. an ingestion, retrieval, or QA graph) | `ainvoke_subgraph(name, inputs, resources=ws)` |
+| `subgraph` | a composite pipeline (an ingestion, retrieval or question-answering graph) | `ainvoke_subgraph(name, inputs, resources=ws)` |
 | `model` | a model-backed decision (a classifier, a typed-decision model, an LLM step) | `invoke_model` / `ainvoke_model(name, inputs, resources=ws)` |
 | `function` | a deterministic function other capabilities compose | imported directly |
 | `agent_skill` | authored SKILL.md knowledge loaded into an agent | loaded, not called |
-| `mcp_tool` | a capability exposed over MCP | served by an MCP server |
+| `mcp_tool` | a capability exposed over MCP (Model Context Protocol) | served by an MCP server |
 
-(The ARD format also defines a `dagster_asset` kind, from the GraphWright era; the engine uses none.)
+(The ARD format also defines a `dagster_asset` kind; the engine uses none.)
 
 The engine's catalog holds eleven canonical slugs (`canonical_capability_slugs()`); seven carry a manifest and are
 offered by `engine_capabilities()`:
@@ -66,29 +63,22 @@ offered by `engine_capabilities()`:
 | `entity_resolution` | function | link clusters to the registry, closed-world | no: composed by import |
 | `ontology_registry_derivation` | reserved | planned: derive an ontology for a domain that has none ready-made (SPEC FR-C.8) | no: not built yet |
 
-Parsing, embedding, search, reranking and graph reads are not capabilities: they are public functions every product
+Parsing, embedding, search, reranking and graph reads are not capabilities: they are public functions a product
 calls directly (ADR-0118).
 
 Three things matter for a new domain:
 
-- **Invocable-by-name vs composed-by-import.** A capability with an `impl_ref` ("module:attr" pointing at a
-  `(resources, inputs) -> result` factory) is invoked **by name** through the engine — zero engine edits. Capabilities
-  without one (most `function`s) are composed by direct import.
-- **The catalog ships empty, and the product owns it.** The runtime ARD catalog (`MANIFEST_SPECS`) is empty on
-  install and import; nothing in the engine registers capabilities on a product's behalf. A product registers what it
-  invokes, once, at startup in its seam: its own pack (`load_pack`), the engine's domain-neutral capabilities it uses
-  (`engine_capabilities()` offers their definitions). The invoker
-  resolves `impl_ref` lazily — there is no central adapter table.
-- **Packs and canonical slugs.** A registration is accepted only for a canonical slug. The engine's own generic
-  capabilities (generation, the RLM skills, vision-to-text, the `jev_decision` decision model, span relevance
-  judgment) are listed by `engine_capabilities()`; a pack adds its own slugs with `register_canonical_slugs(...)`
-  (the current set is `canonical_capability_slugs()`). A capability pack is a module that exposes `register()`, and
-  `load_pack("<module>")` imports it and calls `register()` (a pack built on another registers that one first). All
-  of these are imported from `rag_wright.api`.
+- **Invocable by name, or composed by import.** A capability with an `impl_ref` ("module:attr", a
+  `(resources, inputs) -> result` factory) is invoked by name with no engine edit; the invoker resolves it lazily.
+  One without (most `function`s) is imported directly.
+- **The catalog ships empty, and the product owns it.** Nothing registers capabilities on a product's behalf. At
+  startup the product registers its pack (`load_pack("<module>")` imports the module and calls its `register()`) and
+  the engine capabilities it uses (`engine_capabilities()` offers their definitions).
+- **Only canonical slugs register.** A pack adds its own with `register_canonical_slugs(...)`.
 
-Discovery is `capability_index()` (the flat `slug → kind + description` listing) or `discover(task, resources=ws)`
-(embedding-ranked selection over the live catalog, for an agent planning over the engine). Authoring one is the
-[`authoring-a-capability`](domain-adaptation/authoring-capabilities.md) workflow.
+Discovery is `capability_index()` (a flat `slug -> kind + description` listing) or `discover(task, resources=ws)`
+(embedding-ranked selection, for an agent planning over the engine). Authoring one is
+[authoring capabilities](domain-adaptation/authoring-capabilities.md).
 
 ### Two rules every capability follows
 
@@ -103,26 +93,23 @@ Discovery is `capability_index()` (the flat `slug → kind + description` listin
 
 ## The two seams
 
-The engine isolates its two external dependencies behind seams, so neither leaks into capability code:
+Two external dependencies sit behind seams (detail in [architecture](architecture.md#the-two-seams)):
 
-- **The store seam.** One store, **ArcadeDB**, holds *both* the hybrid retrieval index and the knowledge graph — no
-  cross-store join to keep consistent. Capabilities read and write it through `kg_read` / `kg_write` / `kg_edges` /
-  `entities_by_name` over the workspace handle (nodes/edges are `KgNode` / `KgEdge`), never by touching the store
-  class.
-- **The model-profile seam.** Models are selected by **role** (`ModelRole`: e.g. `STRUCTURED_REASONING` for
-  extraction/grading, `GENERAL` for reasoning/generation/vision, `SUMMARIZATION` for chunking) and resolved to a
-  concrete model by a **profile**, keyed by model id. OpenRouter is the default; a self-hosted open-model endpoint
-  (vLLM) is a supported mode. Structured output and any provider flags live in the profile, never hardcoded in a
-  node. A decision model (e.g. Jev) is reached through a `DecisionModelProfile`.
+- **Store.** One ArcadeDB database holds both the hybrid index and the KG, so there is no cross-store join. Code
+  reads and writes it through `kg_read` / `kg_write` / `kg_edges` / `entities_by_name` on the workspace handle
+  (records are `KgNode` / `KgEdge`).
+- **Model profile.** Models are chosen by role (`ModelRole`) and resolved to a concrete model by a profile keyed by
+  model id. OpenRouter is the default; a self-hosted vLLM endpoint is supported. Structured-output settings and
+  provider flags live in the profile, never in a node. A decision model (such as Jev) is reached through a
+  `DecisionModelProfile`.
 
 ## Knowledge lives in the ontology (ADR-0066)
 
-Domain **knowledge** is declarative and lives in a `.ttl` pack: closed value sets, the schema (classes, properties,
-KG edge types), constraints (e.g. applicability, cardinality — authored as SHACL), and
-mappings/synonyms. **Code holds mechanism only** (the pipeline, the router, the judge). A new customer domain is a
-new pack, not an engine edit — load it with `EngineConfig(pack=…)`. When a generated artifact must carry concerns
-the ontology can't express (e.g. prompt engineering), the source of truth stays the ontology and the overlay is
-*generated* from it with CI-enforced zero drift — never hand-edited into code.
+Domain knowledge is declarative and lives in a `.ttl` pack: closed value sets, the schema (classes, properties, KG
+edge types), constraints (applicability, cardinality, authored as SHACL) and synonyms. Code holds mechanism only. A
+new domain is a new pack, loaded with `EngineConfig(pack=...)`. Where a generated artifact needs something the
+ontology cannot express (prompt wording), the overlay is generated from the ontology with CI enforcing zero drift,
+never hand-edited into code. See [ontology authoring](domain-adaptation/ontology-authoring.md).
 
 ## Ingestion: the engine's pipeline, the domain's extractor (ADR-0124)
 
@@ -135,58 +122,36 @@ pipeline = build_ingestion(extractor, segmenter=None, span_tagger=None, unit_gro
 report = await pipeline.aingest(ws, sources, cache_dir="cache/")
 ```
 
-- **It is a LangGraph graph.** `pipeline.graph(ws, cache_dir=...)` is the compiled run: each source goes through the
-  per-document graph (parse, chunk, segment, index, extract, write, the document hook, the `Document` node, then its
-  embedded files through the same graph), at most `document_concurrency` documents at a time; a stage that fails
-  dead-letters its document, never the run. `aingest` runs it, and with `checkpointer=` and `run_id=` an interrupted
-  run resumes from each document's last finished stage.
+- **The engine owns the mechanism:** parse (PDF, Office, spreadsheets including hidden sheets), chunk, segment each
+  chunk into spans that tile it, index the spans, group spans into extraction **units**, run the extractor on each
+  unit concurrently, write, and record one `Document` node per document. Embedded files and PDF attachments go
+  through the same pipeline as child documents (`EmbeddedIn`, `AttachedTo`). Every hook's output is checked against
+  its contract.
+- **The domain supplies the `extractor`**: a `Unit` in, a `UnitExtraction` of `KgNode` / `KgEdge` records out, each
+  fact carrying a `span_id` from that unit and a `confidence`. Every other hook is optional and has a neutral
+  default.
+- **It is a LangGraph graph** (`pipeline.graph(ws, cache_dir=...)`). A failing stage dead-letters its document, never
+  the run; with `checkpointer=` and `run_id=`, `aingest` resumes an interrupted run.
+- **Tuning.** Structural thresholds are in `IngestionTuning`; set them from `evaluate_ingestion(sources, cache_dir=...)`,
+  which scores tiling, layout, table rows and coverage on your samples without a model call.
 
-- **The engine owns the mechanism:** parse (PDF, Office, spreadsheets incl. hidden sheets), chunk, segment each chunk
-  into spans that tile it, index the spans (dense + sparse), group spans into extraction **units**, run the
-  extractor on each unit concurrently, write, and record one `Document` node per document. Embedded files and PDF
-  attachments are ingested through the same pipeline as child documents, linked with `EmbeddedIn` (child to parent)
-  and `AttachedTo` (child to the table-row span it belongs to). Every hook's output is checked against its contract.
-- **The domain supplies the `extractor`** (a `Unit` in, a `UnitExtraction` of typed `KgNode`/`KgEdge` records out;
-  each fact node or edge carries a `span_id` from that unit and a `confidence`, while a node without a `span_id` is
-  shared vocabulary such as a value or taxonomy node). Every other hook is optional: the default segmenter follows the
-  docling layout, the default unit grouper is structural (headings start units, record tables become one unit per
-  row), and the default writer uses `kg_write`. `document_hook(ws, source_document, chunks)` runs once per document
-  after its records are written (for example, a domain's entity graph).
-- **Inputs and tuning.** `sources` are paths or `IngestSource` objects (a per-document `doc_id`, `table_mode` of
-  `auto`/`record`/`block`, `include_hidden_sheets`, and your own `metadata`, stored on the document's `Document`
-  node). Every structural threshold is in `IngestionTuning`; set it from
-  `evaluate_ingestion(sources, cache_dir=...)`, which scores tiling, layout respect, table-row integrity and coverage
-  on your own samples without any model call, and (given your span tagger and a small gold set of unit labels) how
-  well units are labelled. `table_rows(source_document)` reads a parsed table's rows from the
-  cell grid, whole even when the chunker split the table.
-
-The contract reference implementation, now a separate repository, drives these same stages with legal hooks. Hook signatures are in the
-[API reference](api/README.md) ("Hook protocols"); the decision record is
-[ADR-0124](adr/0124-generic-ingestion-builder-and-hooks.md); the new-domain walkthrough is
+Hook signatures are in the [API reference](api/README.md); the walkthrough is
 [KG construction](domain-adaptation/kg-construction.md).
 
 ## The knowledge graph
 
-Ingestion produces two graphs in the one store: an **entity KG** (who/what and how they connect) and a **property
-graph** (the typed facts read from each unit). Two identifiers are load-bearing and fixed:
+Ingestion produces an **entity KG** (who and what, and how they connect) and a **property graph** (the typed facts
+read from each unit) in the one store. Two identifiers are load-bearing and fixed:
 
 - **`chunk_id`** = source-document id + chunk index + content hash.
 - **`entity_id`** = the canonical registry id.
 
-They link chunks to graph nodes, so changing either scheme is an ask-first change. Every fact carries
-**provenance** (source document + chunk/span) and a **confidence** tag (`EXTRACTED`, `INFERRED`, or `AMBIGUOUS`);
-expensive ingestion stages are content-hash gated so re-ingest is cheap. The rule downstream is absolute: **no
-claim without a citation.**
-
-## The worked example
-
-The engine ships no domain pack (ADR-0150). Its own neutral worked example is the quickstart: a small `.ttl` pack of
-quality reports (`examples/quickstart_data/pack.ttl`, one `ReportSection` record type) ingested with
-`build_ingestion` by `examples/quickstart.py`. The contract/compliance pack that used to ship here is now the contract
-reference implementation, a separate repository.
+They link chunks to graph nodes, so changing either scheme is an ask-first change. Every fact carries provenance
+(source document and span) and a confidence tag (`EXTRACTED`, `INFERRED` or `AMBIGUOUS`); expensive stages are
+content-hash gated, so a re-ingest is cheap. No claim without a citation.
 
 ## Next
 
-- [Architecture](architecture.md) — the layers and data flow, and the domain-free import boundary.
-- [Building a new domain](domain-adaptation/) — ontology, KG construction, entity resolution, capabilities, evals.
-- [Quickstart](quickstart.md) — open a workspace, ingest, and ask a question.
+- [Architecture](architecture.md): the layers, data flow and import boundary.
+- [Building a new domain](domain-adaptation/): ontology, KG construction, entity resolution, capabilities, evals.
+- [Quickstart](quickstart.md): open a workspace, ingest, ask a question.

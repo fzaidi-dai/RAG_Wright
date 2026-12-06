@@ -1,6 +1,6 @@
 # Plan: the reference pack leaves the engine, then every record is grounded
 
-Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. Part A (RX-0 to RX-6) done; checkpoint A met. GR-0 to GR-3 done ([`grounding-ledger.md`](grounding-ledger.md)). GR-3a, GR-1a, GR-1b and GR-4 to GR-6 done (every ADR grounded), GR-7 (SPEC.md) and GR-8 (tasks.md, plan.md) and GR-9 (doc set) done. Next: GR-10.
+Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. Part A (RX-0 to RX-6) done; checkpoint A met. GR-0 to GR-3 done ([`grounding-ledger.md`](grounding-ledger.md)). GR-3a, GR-1a, GR-1b and GR-4 to GR-6 done (every ADR grounded), GR-7 (SPEC.md) and GR-8 (tasks.md, plan.md) and GR-9 (doc set) and GR-10 (user guides) done. Next: GR-10a (code), then GR-11.
 
 ## Why
 

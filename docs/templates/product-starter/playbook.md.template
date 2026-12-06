@@ -1,272 +1,103 @@
-# DreamAI Claude Code Build Playbook: {{PRODUCT_NAME}} (the product)
+# Build playbook: {{PRODUCT_NAME}} (the product)
 
-The DreamAI recipe for building a spec-driven product with Claude Code — spec-driven development, test-driven
-development, contracts-first, library-grounded coding — on top of the **RAG_Wright engine** (open-core). The
-product depends on the engine one-way (Product → Engine) and hand-builds its own orchestration (GraphWright, the
-orchestration compiler, is PARKED per engine ADR-0052).
+How to build {{PRODUCT_NAME}} ({{PRODUCT_DOMAIN}}) with Claude Code on the RAG_Wright engine: spec-driven,
+contracts first, test-driven, every library call grounded. Companion to this repo's `CLAUDE.md`, which holds the
+standing rules; this file holds the one-time setup and the dependency modes.
 
-> **FILL THESE FIRST** (then delete this block): `{{PRODUCT_NAME}}`, `{{PRODUCT_DOMAIN}}`, `{{ENGINE_PATH}}`,
-> `{{ENGINE_DEP}}`, `{{ENGINE_FLOOR}}`, `{{STACK}}`, the `{{SPEC}}`/`{{PLAN}}`/`{{TASKS}}` + `{{REQ_SCHEME}}`/`{{AC_SCHEME}}` scheme,
-> the grounding-lane paths, `{{PROJECT_FRONTEND_SKILL}}`, and the ArcadeDB slots `{{ARCADEDB_CONTAINER}}`,
-> `{{ARCADEDB_HTTP_PORT}}`/`{{ARCADEDB_BINARY_PORT}}`. The boundary, skills, phases, per-task loop,
-> grounding discipline, and memory/commit rules stay as written. Companion to this repo's `CLAUDE.md`.
+> **FILL THESE FIRST** (then delete this block): every `{{...}}` placeholder, as listed in the product starter's
+> README.
 
 > Conventions: acronyms expanded on first use, no em dashes, plain phrasing.
 
 ---
 
-## 0. Project parameters
+## 1. Skills
 
-| Parameter | Value | What it controls |
-|---|---|---|
-| Project name | {{PRODUCT_NAME}} | Title + commit scope |
-| What it is | The user-facing product for {{PRODUCT_DOMAIN}}, over the RAG_Wright engine | Scope |
-| Spec | `{{SPEC}}` (requirements `{{REQ_SCHEME}}`, acceptance `{{AC_SCHEME}}`) | The single source of truth |
-| Engine dependency | **RAG_Wright** via `{{ENGINE_DEP}}`; repo at `{{ENGINE_PATH}}` (read/reference). One-way: Product → Engine; consumed via `rag_wright.api` | The boundary |
-| Stack | {{STACK}} · Python 3.12 + uv (pinned `>=3.12,<3.13` to match the engine) | Environment, test runner, tooling |
-| Grounding index | **Graphify lanes**: `engine` (the installed `rag_wright` package) · `engine-docs` (the engine repo's docs at the installed version's tag + the linked engine skills) · `project` (own code/libs) | The index the agent consults |
-| Data artifacts | caches, model caches, eval outputs, `graphify-out/` (all gitignored) | The `.gitignore` |
-
-### The engine / product boundary (mirrors engine ADR-0052)
-
-This repo is the **PRODUCT**: UI/UX, the product tool surface, its agents (roster, tools, prompts, skills),
-orchestration, data-source integrations, guardrails, decision models, tenancy, and the user loops. The **RAG_Wright
-ENGINE** (open-core) owns the capabilities, ingestion/query pipelines, MCP servers, ARD, the ontology machinery and
-(engine ADR-0139) the generic agent harness substrate. Dependency is strict and one-way: **Product → Engine.** Never
-modify the engine from this repo; a needed engine change is an engine request (`docs/engine-requests/`, CLAUDE.md),
-made in the engine's own repo and session. The product owns its ArcadeDB instance and all its data; the engine
-mediates access to it. The product consumes the
-engine **only through `rag_wright.api`** (the seam) and **`rag_wright.pack_sdk`** (the pack's own capability code), and
-never touches the store (ArcadeDB) directly (`pack_store(ws, cls)` builds a pack store over the workspace). A need
-neither tier covers is an engine gap: check the engine's `docs/domain-adaptation/_engine-gaps.md`, and if it is not
-there, write an engine request. Your domain is a `.ttl`
-pack + capabilities authored here against the engine; the engine ships no domain pack, and its worked examples
-(the quickstart, the incidents journey test) are templates, never your domain.
-
----
-
-## 1. The skill set
-
-**Engine-authored** (shipped inside the installed engine at `rag_wright/.agents/skills/`; link them in — step 6):
-
-| Skill | Role |
-|---|---|
-| **using-the-rag-wright-engine** | The engine-usage playbook: install, grounding lanes, follow the build sequence |
-| **authoring-a-capability** | Register a domain capability (the four surfaces + definition of done) |
-| **building-an-ingestion-capability** | Build the domain's ingestion with `build_ingestion` (the extractor + optional hooks) |
-| **creating-evals** | Write a capability's eval FIRST (TDD) |
-| **classifier-opportunity-analysis** → **setfit** / **laya** | Find + build a classifier / System-1 decision model |
-| **qwen-vllm-modal** | The flat-GPU substrate for bulk teacher-labeling |
-| **specifying-a-product-on-the-engine** | Turn the product's high-level spec into its low-level spec, every item mapped to the engine's APIs, skills and docs |
-| **building-an-agent-harness** | Build an agent on the engine's harness substrate (`rag_wright.harness`, engine 0.10.0 and later) |
-| **building-a-product-backend** | The backend's architecture: the operation layer one route and one agent tool share, tenancy, jobs, the API ratchets |
-| **building-a-product-frontend** | The front end's architecture and build order: the core/product seam, the generated client, the three test tiers |
-
-**Generic** (the shared Addy-Osmani set): interview-me, idea-refine, spec-driven-development,
-planning-and-task-breakdown, incremental-implementation, test-driven-development, context-engineering,
-documentation-and-adrs, debugging-and-error-recovery, library-grounding, source-driven-development,
-code-review-and-quality, using-agent-skills · plus **Graphify** (builds/queries the graphs) · plus your UI skill
-`{{PROJECT_FRONTEND_SKILL}}` + `frontend-ui-engineering` if you have a front end.
-
----
+The engine-authored skills ship in the installed engine at `rag_wright/.agents/skills/`; step 6 links them. They
+cover using the engine, specifying the product, capabilities, ingestion, evals, classifiers and decision models,
+Modal deploys, the agent harness, the backend and the front end; `CLAUDE.md` says when to load each. The generic
+set (`interview-me`, `spec-driven-development`, `planning-and-task-breakdown`, `test-driven-development`,
+`library-grounding`, `code-review-and-quality` and the rest) is your own way-of-working, plus Graphify for the
+graphs and `{{PROJECT_FRONTEND_SKILL}}` if you have a front end.
 
 ## 2. One-time setup (Phase 0)
 
-1. Scaffold the repo from the templates: `CLAUDE.md` (from `CLAUDE.md.template`), `{{SPEC}}`, `{{PLAN}}`,
-   `{{TASKS}}`; fill the placeholders.
-2. Choose the engine dependency mode (section 5: local co-development or released product) and depend on the engine
-   (`{{ENGINE_DEP}}`); wire the engine repo as a read/reference additional directory (`.claude/settings.local.json`)
-   so its docs + source are reachable.
-3. `.gitignore` covers `.env`, environments, caches, `graphify-out/`, `.claude/skills/`, and `data/` (the store's
-   data directory among it).
-4. Create the uv project, pin Python `>=3.12,<3.13` (match the engine), declare deps with `uv add`, commit
-   `uv.lock`.
-5. **Build the grounding lanes:** index the installed `rag_wright` package as the `engine` lane, the engine repo's
-   `docs/` (checked out at the tag matching the installed engine) plus the engine skills linked in step 6 as the
-   `engine-docs` lane,
-   and your own repo as the `project` lane (the engine's `refresh_framework_graph.sh` is the pattern). Ground every
-   `rag_wright.api` / `rag_wright.pack_sdk` call against the `engine` lane before writing it. **Rebuild both engine lanes whenever the engine changes**, before grounding the next call: after a Dependabot merge, after `uv sync` picks up a new engine version, and (editable path dependency) after engine edits you pull in. A stale lane grounds calls against the old API.
-6. **Link the skills into `.claude/skills/`** (symlink so each tracks its version; never copy). The engine-authored
-   skills ship inside the installed engine, so link them from the package (this works for a PyPI install and an
-   editable path dependency alike), and re-run it after every engine upgrade:
+1. Scaffold: `CLAUDE.md`, `{{SPEC}}`, `{{PLAN}}`, `{{TASKS}}`, this file in `docs/`; fill the placeholders.
+2. Create the uv project, pin Python `>=3.12,<3.13`, and depend on the engine: `{{ENGINE_DEP}}` (section 4 picks
+   the mode). Add `{{ENGINE_PATH}}` as a read-only additional directory so its docs are reachable. Commit `uv.lock`.
+3. `.gitignore`: `.env`, the environment, caches, `graphify-out/`, `.claude/skills/`, `data/`.
+4. **Grounding lanes:** index the installed `rag_wright` package (`engine`), the engine repo's `docs/` at the
+   installed version's tag plus the linked engine skills (`engine-docs`), and this repo (`project`). Rebuild the
+   engine lanes whenever the installed engine changes. Ground against both the graph and the installed
+   `inspect.signature`.
+5. **Run this product's ArcadeDB** (the engine's `docs/installation.md`, "Run your product's ArcadeDB"): container
+   `{{ARCADEDB_CONTAINER}}`, ports `{{ARCADEDB_HTTP_PORT}}`/`{{ARCADEDB_BINARY_PORT}}` (a pair no other instance on
+   the machine uses), data in `data/arcadedb/`. Keep the run command in a script here and make settings default to
+   this port.
+6. **Link the skills** into this repo's `.claude/skills/` (symlinks, so they track the installed version), and
+   re-run after every engine upgrade:
 
    ```bash
    SKILLS=$(uv run python -c "import pathlib, rag_wright; print(pathlib.Path(rag_wright.__file__).parent / '.agents' / 'skills')")
    mkdir -p .claude/skills && for d in "$SKILLS"/*/; do ln -sfn "${d%/}" ".claude/skills/$(basename "$d")"; done
    ```
 
-   The engine ships the product-building skills too (specifying, backend, front end, agent), so this one link step
-   brings them all. Link any further product-building skills from other repos (`{{PRODUCT_DEV_SKILL_SOURCES}}`) the
-   same way, into this repo's `.claude/skills/`. Never link any of them into your global Claude Code skills: they would then apply in every repo
-   on the machine (ADR-0134). Only your own way-of-working skills (TDD, planning, debugging) belong there. Load
-   **`using-the-rag-wright-engine`** first on any engine work.
-7. **Engine-release automation** (released-product mode): copy the starter's `dependabot.yml` to
-   `.github/dependabot.yml`, so each new `rag-wright` release arrives as a PR gated by your CI (section 5, "Keeping
-   the engine current").
-8. **Own the capabilities: register them in the engine seam at startup**, before any ingest or query. The engine
-   starts with an EMPTY catalog and never registers anything for you. Register your own pack
-   (`load_pack("<your pack module>")`) and the engine capabilities you use
-   (only the slugs you use: `for m in engine_capabilities(): if m.slug in USED: register_capability(m)`, and fail loudly when a slug you use is no longer offered), all from `rag_wright.api`. The engine's
-   `tests/journey/incidents_domain.py` (`IncidentSeam`) shows a thin seam that invokes its capabilities by name;
-   register in your seam's constructor. Without it `ainvoke_subgraph` raises
-   `KeyError` and the decision-model paths fall back silently to the LLM.
-9. **Run this product's own ArcadeDB** (the engine's `docs/installation.md`, "Run your product's ArcadeDB"): a
-   container named `{{ARCADEDB_CONTAINER}}`, published on `{{ARCADEDB_HTTP_PORT}}`/`{{ARCADEDB_BINARY_PORT}}` (a pair
-   no other instance on the machine uses; the engine's test instance uses 2480/2424), data under `data/arcadedb/`.
-   Keep its run command in a script in this repo, and make the product's settings default to this port, so an unset
-   variable can never reach another instance. Give Docker enough memory for every instance's heap together.
-10. **Phase 0 guard tests**, each a few lines, each one failing loudly on a mistake that otherwise stays silent:
-    - **the boundary**: an AST walk of `src/` and `scripts/` that fails on any `rag_wright` import outside
-      `rag_wright.api` and `rag_wright.pack_sdk`;
-    - **the store is ours**: the configured ArcadeDB port and container are this product's, never another
-      instance's;
-    - **the environment**: the running interpreter is this repo's `.venv`;
-    - **the engine skills are linked**: every skill in the installed engine's `.agents/skills/` has its link in
-      `.claude/skills/` (resolve the engine by import, which also finds an editable path dependency);
-    - **the surface**: a committed snapshot of the installed `rag_wright.api.__all__` (and `pack_sdk`), so a change to
-      the public surface you build on is named the day it arrives;
-    - **hermetic**: a `tests/conftest.py` that fails any non-live test reaching a non-local host.
-11. `docs/engine-requests/` exists (with a README saying what a request holds: what, the evidence, what you want,
-    what you do meanwhile).
-12. Remaining Phase 0: the rest of the engine seam, config/secrets, any front-end scaffold, observability, and
-    repaying the `{{SPEC}}` placeholders.
+   Link skills from `{{PRODUCT_DEV_SKILL_SOURCES}}` the same way. Never link any of them into your global Claude
+   Code skills (ADR-0134).
+7. **The engine seam:** register capabilities once per process, before any ingest or query: `load_pack("<your pack
+   module>")`, then the engine capabilities you use from `engine_capabilities()` with `register_capability`, failing
+   loudly when one you use is no longer offered.
+8. **Guard tests**, each a few lines:
+   - the boundary: an AST walk of `src/` and `scripts/` fails on any `rag_wright` import outside `rag_wright.api`,
+     `rag_wright.pack_sdk` and `rag_wright.harness`;
+   - the store is ours: the configured ArcadeDB port and container are this product's;
+   - the environment: the running interpreter is this repo's `.venv`;
+   - the skills are linked: every skill in the installed engine's `.agents/skills/` has its link in `.claude/skills/`;
+   - the surface: a committed snapshot of the installed `__all__` of the three tiers, so a change to the surface you
+     build on is named the day it arrives;
+   - hermetic: a `tests/conftest.py` that fails any non-live test reaching a non-local host.
+9. `docs/engine-requests/` with a README saying what a request holds.
+10. Released-product mode: copy the starter's `dependabot.yml` to `.github/dependabot.yml`.
+11. The rest: configuration and secrets in `.env`, any front-end scaffold, observability, and repaying the
+    `{{SPEC}}` placeholders.
 
----
+## 3. The build workflow
 
-## 3. CLAUDE.md standing rules (load-bearing summary)
+Each phase ends with our review.
 
-```
-- {{SPEC}} is the single source of truth. Do not invent requirements; if unspecified, ask.
-- Product -> Engine, one way. Never modify the engine from this repo; a needed change is an engine
-  request (docs/engine-requests/). Never work around an engine defect in product code.
-- Consume the engine only through rag_wright.api (+ rag_wright.pack_sdk in pack code); never access
-  the store (ArcadeDB) directly. The instance and its data are ours: own container, own ports.
-- Databases: open existing ones with create=False; probes and measurements use temporary_workspace;
-  remove with drop_workspace (ask first: it cannot be undone).
-- Agents: model from agent_chat_model(<engine model id>); no model, vendor or vendor flag in code.
-  The harness substrate is the engine's (ADR-0139); never write one here.
-- Classify each operation D / A / N before building it; never a model in the path of an
-  unambiguous button click.
-- Hermetic tests stub the door the code opens; live tests are sized and asked for before they spend.
-- INDEX BEFORE CODE. No code calling a library is written before it is in a graph. Declaring/
-  installing is not calling: declare+install -> refresh graph -> write the grounded call.
-- Ground engine API calls against the `engine` lane (the installed rag_wright package); ground
-  your own libs against `project`.
-- The engine's worked examples (quickstart, incidents journey) are EXAMPLES, not your domain: author
-  your own .ttl pack + capabilities.
-- Self-hosted model: deploy it with adeploy_model_server (the locked qwen-vllm-modal setup) and put
-  server.model_id in EngineConfig.models; never hand-edit VLLM_BASE_URL for it.
-- Workspaces: one corpus + one EngineConfig + one cache_dir per tenant; register capabilities once
-  per process; the engine's docs/workspaces.md says what is per workspace, per call, per process.
-- Per task: ground, define the contract, failing test (TDD), implement to green, verify, short ADR
-  if an architectural decision was made, update docs. A LIVE engine-seam test on every integration.
-- One task at a time; stop for approval; commit each approved task atomically from a clean tree.
-- Python: uv only (uv run / uv add), never bare python/pip.
-```
+- **Plan:** `interview-me` → `{{SPEC}}` with `specifying-a-product-on-the-engine` (every requirement mapped to the
+  engine) → `{{PLAN}}` in read-only plan mode.
+- **Tasks:** `{{TASKS}}`, each task mapped to its requirement (`{{REQ_SCHEME}}`) and acceptance (`{{AC_SCHEME}}`),
+  with a verify step and files.
+- **Contracts:** the product's API, tool and workflow schemas, before implementation.
+- **Build:** the per-task loop in `CLAUDE.md`; each capability's eval first (`creating-evals`).
+- **Integrate:** wire the surfaces and the engine, run the end-to-end scenarios.
 
----
+## 4. Depending on the engine
 
-## 4. The build workflow
+The engine releases in batches through release-please, and each release is on PyPI (the engine's
+`docs/releasing.md`). Both modes keep a floor `rag-wright>={{ENGINE_FLOOR}}` in `pyproject.toml`, never `==`; the
+floor moves only for a released symbol.
 
-Each phase has a human review gate; do not advance until approved.
-
-- **Phase 1, Plan.** `interview-me`/`idea-refine` → the discovery set → author `{{SPEC}}` with
-  `specifying-a-product-on-the-engine` (every requirement mapped to the engine) → `{{PLAN}}` (read-only
-  Plan Mode).
-- **Phase 2, Tasks.** `{{TASKS}}`, each task mapped to its requirement + acceptance, with a verify step and files
-  (early phases in full; later phases as headlines, expanded when reached).
-- **Phase 3, Contracts.** Define the product contracts (API/tool schemas, workflow I/O) before implementation.
-- **Phase 4, Contract-first TDD build, per task.** Ground the calls (engine against the `engine` lane) → failing
-  test against the contract → implement to green → verify → short ADR + docs → commit after approval. Write each
-  capability's eval first (`creating-evals`).
-- **Phase 5, Integrate + end to end.** Wire the surfaces + the engine, run the end-to-end scenarios, confirm
-  acceptance.
-
----
-
-## 5. Indexing and the grounding discipline
-
-**Two jobs, never confused.** The **code graph** is the authority for what exists and its exact signature; the
-**docs lane** explains how a thing is meant to be used. Order on any unfamiliar surface: **docs to understand, code
-to confirm, then write.** A method name seen in prose is never confirmation.
-
-| Lane | Authority for |
-|---|---|
-| `engine` | the installed `rag_wright` package — every `rag_wright.api` / `rag_wright.pack_sdk` call grounds here first |
-| `engine-docs` | the engine repo's `docs/` at the installed version's tag + the linked engine skills — how a feature is meant to be wired |
-| `project` | this product's own code + libraries |
-
-(Ground against **both** the graph **and** the installed `inspect.signature` — a clone at latest can drift from the
-pinned install.) `graphify-out/` is gitignored and local-only; it will not work in CI without a build step.
-
-The engine's `docs/` are NOT shipped in the wheel — index them as the `engine-docs` lane (from the engine repo,
-`{{ENGINE_PATH}}/docs/`, at the installed version's tag) and read them there or on GitHub: concepts, architecture, installation, configuration, quickstart, the domain-adaptation guide, and the
-generated API reference.
-
-**Onboarding a new library:** `uv add` it, then index it by the route that fits (pip-stable → add to the refresh
-script's `PKGS`; fast-moving/monorepo → clone-stage at the installed tag; no source + no docs MCP → LLM-extract its
-vendor docs), then refresh and query before writing the call. **Gate activation on real configuration, never on
-mere importability** (a transitive dep can flip importability-gated behaviour).
-
-### Keeping the engine current
-
-Engine fixes land as engine PRs, but the engine **releases in batches** (release-please; the engine's
-`docs/releasing.md`). How this product depends on the engine follows its stage; both modes keep
-`rag-wright>={{ENGINE_FLOOR}}` in `pyproject` (a floor, never `==`):
-
-| | **Local co-development** | **Released product** |
+| | Local co-development | Released product |
 |---|---|---|
 | when | engine and product developed together on one machine | the product has CI, deploys or other developers |
-| dependency | the floor + an editable `[tool.uv.sources]` path to `{{ENGINE_PATH}}` (committed) | the floor from PyPI; `uv.lock` pins the exact version |
-| engine changes | picked up immediately: no build, publish or reinstall | adopted per release via Dependabot PRs gated by CI (incl. the LIVE engine-seam tests) |
-| release check | `uv sync --no-sources` (CI or before a deploy) installs the published engine; never with `--locked`, and never commit the `uv.lock` it rewrites | CI runs `uv sync --locked` as usual |
-| an unreleased engine fix | already visible through the path | a temporary `[tool.uv.sources]` git pin: `rag-wright = { git = "https://github.com/fzaidi-dai/RAG_Wright", rev = "<sha>" }`, then `uv lock`; removed in the Dependabot PR that adopts the release |
+| dependency | the floor plus an editable `[tool.uv.sources]` path to `{{ENGINE_PATH}}` | the floor from PyPI; `uv.lock` pins the version |
+| engine changes | visible at once | one Dependabot PR per release, gated by CI and the live engine-seam tests |
+| release check | `uv sync --no-sources` installs the published engine (never with `--locked`; do not commit the lock it rewrites) | `uv sync --locked` |
+| an unreleased fix | visible through the path | a temporary `[tool.uv.sources]` git `rev` pin, removed in the PR that adopts the release |
 
-Why the release check runs without `--locked`: with the path source, `uv.lock` records the local path, and
-`uv sync --no-sources` re-resolves from PyPI (rewriting the lock in that checkout). Switch to the released-product mode
-when the product gets CI, deploys or other developers: drop the path source, `uv lock`, commit, and add Dependabot. In
-the co-development mode a breaking engine change breaks the product at once; that is useful feedback when deliberate,
-so the engine runs the product's suite against its working tree before changing a public symbol or store method.
-- Engine bugs found here go to the engine as an engine request and are fixed **in the engine repo** (a
-  conventional `fix:` commit, so the next release carries the fix), never patched around in this repo.
-- **The surface guard** (Phase 0) compares the installed `rag_wright.api.__all__` with the committed snapshot. When it
-  fails, adopt deliberately: use the new names, drop any interim fallback, and regenerate the snapshot in the same
-  commit. A move of the engine that does not touch the public surface needs nothing from you.
+A symbol on the engine's main branch but not yet released is reached only through the path, never through an
+internal import. When the surface guard fails, adopt the change deliberately and regenerate the snapshot in the
+same commit.
 
----
+## 5. What not to do
 
-## 6. Example prompts
-
-```
-Phase 4 (per task):
-  "Take the next task in {{TASKS}}. First ground the calls it needs — engine APIs against the `engine`
-   lane — and show me what you found. Then write the failing test against the contract, implement to
-   green, run the verify step. Record an ADR if you made an architectural decision."
-
-Adding a dependency:
-  "uv add it, refresh the framework graph, then show me the grounded signature before writing any call."
-```
-
----
-
-## 7. What not to do
-
-- Do not do engine work here; write the engine request, and let the engine make the change in its repo.
-- Do not patch around an engine defect in product code; it hides the defect from every other product.
-- Do not stand up an ArcadeDB client, point at another instance, or delete a database's files by hand.
-- Do not build an agent harness substrate (loop, retries, deadlines, human-in-the-loop, memory, metering) here.
-- Do not call a `rag_wright.api` symbol without grounding it against the `engine` lane first.
-- Do not reach past `rag_wright.api` into engine internals, or access the store directly.
-- Do not treat an engine example as your domain, or copy its vocabulary: author your own `.ttl`.
-- Do not write a library call before the library is in a graph. Split the task instead.
-- Do not skip the contracts phase, or write a capability without its eval first.
-- Do not fork or copy engine code wholesale; depend on it.
-- Never use pip or a bare `python`. A missing-module error is a forgotten `uv run`, not a broken environment.
-- Do not over-install process; the active loop is plan → tasks → contracts → contract-first TDD, terse docs/ADRs.
-
----
-
-## How to reuse
-
-Filled for {{PRODUCT_NAME}}. The boundary, skills, phases, per-task loop, grounding discipline, and memory/commit
-rules stay as written; swap the stack slots and the requirement scheme for a new engagement.
+- Engine work here: write the engine request instead.
+- Patch around an engine defect, fork engine code, or import past the three public tiers.
+- An ArcadeDB client, another instance's port, or deleting a database's files by hand.
+- An agent substrate of your own (loop, retries, deadlines, human-in-the-loop, memory, metering).
+- An ungrounded call, or a library call before the library is in a graph.
+- An engine example's vocabulary as your domain.
+- A capability without its eval, or skipping the contracts phase.
+- `pip` or a bare `python`.

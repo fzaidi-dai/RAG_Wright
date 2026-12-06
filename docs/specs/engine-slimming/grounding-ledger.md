@@ -66,7 +66,9 @@ every reference to it still resolve.
 | GR-7 | `SPEC.md` rewritten to the engine as it stands | done |
 | GR-8 | tasks.md and plan.md archived; a short live ledger | done |
 | GR-9 | the doc set consolidated | done |
-| GR-10 to GR-12 | the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
+| GR-10 | the user guides grounded and rewritten short | done |
+| GR-10a | public exports for `ModelCallTimeout`, `build_capability_mcp`, the harness `report`; task ids out of docstrings | in progress |
+| GR-11 to GR-12 | the skills, CLAUDE.md (see `plan.md`) | todo |
 
 ## Ledger
 
@@ -403,3 +405,9 @@ every reference to it still resolve.
 | 329 | docs/proposals/ontology-induction.md | holds | the design seed for the reserved `ontology_registry_derivation`; covers the corpus half only, and evaluates on CUAD, which moved | engine | GR-9: kept with a header naming the slug and the two gaps |
 | 330 | docs/eval/ (four studies) | moved-domain | dated model and provider studies on contract queries, referencing a script that no longer exists | engine | GR-9: archived to docs/archive/eval/; ocr_benchmark.md stays (cited by the OCR code) |
 | 331 | docs/OBSERVABILITY.md, concepts.md, workspaces.md, src/rag_wright/__init__.py | stale | an upper-case name linked only from configuration.md; 'five kinds' without the ARD-only sixth; a note for the release after 0.3.1; a dead `docs/product/engine_async_api.md` link | engine | GR-9: renamed observability.md and linked from the README; corrected |
+| 332 | README.md, docs/installation.md, quickstart.md, configuration.md | stale | one public tier instead of three; `ARCADEDB_DATABASE` in the minimum `.env` (the public config never reads it); a skills list missing one skill; a README snippet drifted from the quickstart; `STACK_URL` mislabelled; task ids and dated notes | engine | GR-10: grounded and rewritten short (771 to 470 lines) |
+| 333 | docs/concepts.md, workspaces.md, evals.md, harness.md | stale | concepts claimed the engine enforces product-to-engine imports (it cannot; only the harness boundary); harness named `report` from a submodule and said two fields have defaults (five do); a dead configuration anchor; task ids | engine | GR-10: rewritten; harness.md's eight generated blocks unchanged |
+| 334 | docs/domain-adaptation/ (9 pages) | stale | entity keys described without accent folding; `ticker` still a leftover (ADR-0154); a function invoker implied (ADR-0156); functions on the wrong tier; `jev-1.13` as the default; OCR verdicts missing | engine | GR-10: rewritten (1,320 to about 700 lines); the executed swap example kept whole; `_engine-gaps.md` keeps six open gaps (G1, G6, G7, G9, G10, part of G13), the rest closed with their fixes |
+| 335 | docs/templates/product-starter/ | stale | two public tiers; two shipped skills missing; harness version fallbacks; jobs not shown as the product's (ADR-0152) | engine | GR-10: rewritten (667 to 352 lines); all 19 placeholders match the README table |
+| 336 | `ModelCallTimeout`, `build_capability_mcp`, `rag_wright.harness.preflight.report` | contradicts-code | raised to or used by products but not exported from a public tier's `__all__`, so a product reaches them through a private module | engine | GR-10: decision for the user |
+| 337 | generated `AgentDefinition` docstrings; `open_workspace` docstring | stale | task ids (PS-73, PS-96, PS-97, HD-10, ING-8d, PS-27) in docstrings that feed docs/harness.md and docs/api | engine | GR-10: decision for the user |

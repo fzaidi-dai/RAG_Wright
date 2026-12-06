@@ -1,8 +1,7 @@
 # Evals
 
-The engine's eval toolkit, on `rag_wright.api` (the evals workstream, `docs/specs/evals/plan.md`). The method -- what
-a good gold set is, which metric gates which kind of capability, gate versus diagnostic -- is the `creating-evals`
-skill; this page is the reference for the pieces. A product's guide to building its evals from its experts' files is
+The engine's eval toolkit, on `rag_wright.api`. The method (what a good gold set is, which metric gates which kind
+of capability, gate versus diagnostic) is the `creating-evals` skill; this page is the reference for the pieces. A product's guide to building its evals from its experts' files is
 [Evals from your experts' files](domain-adaptation/evals-from-expert-files.md).
 
 ## The pieces
@@ -15,10 +14,6 @@ skill; this page is the reference for the pieces. A product's guide to building 
 | `arun_eval`, `run_eval` | run your capability over the gold set: concurrently, `[eval] i/N` progress, repeats (a scorer passes only if it passes on every repeat), a failed call kept as an error |
 | `EvalReport`, `ItemResult`, `ScorerResult` | the JSON-ready result: `passed`, each scorer's gate and diagnostics, `errors`, `flips`, every item's outputs, what was measured |
 | `rescore_eval` | score a saved report again (new thresholds, a corrected gold) without calling anything |
-
-Each scorer was checked to reproduce the numbers of the contract-domain evals it was drawn from, on their saved
-outputs; that parity check moved with those evals to the contract reference implementation, now a separate
-repository.
 
 ## Run an eval
 

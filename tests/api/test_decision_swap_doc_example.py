@@ -17,13 +17,14 @@ from rag_wright.api import Span
 from rag_wright.capabilities import manifests as m
 
 _GUIDE = Path(__file__).resolve().parents[2] / "docs" / "domain-adaptation" / "classification-and-decision-models.md"
-_HEADING = "## 5. Swapping the decision behind a hook"
+_HEADING = "## 4. Swapping the decision behind a hook"
 
 
 def _blocks() -> list[str]:
     text = _GUIDE.read_text(encoding="utf-8")
     section = text[text.index(_HEADING):]
-    section = section[: section.index("\n## ", len(_HEADING))]
+    end = section.find("\n## ", len(_HEADING))
+    section = section if end == -1 else section[:end]  # the last section runs to the end of the page
     return re.findall(r"```python\n(.*?)```", section, re.S)
 
 

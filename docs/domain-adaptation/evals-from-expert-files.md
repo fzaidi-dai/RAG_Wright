@@ -1,22 +1,15 @@
 # Evals from your experts' files
 
-For a new product (TexWright is the first): your domain experts already label documents in spreadsheets. This is how
-those files become the gold sets your capabilities are measured against, without retyping them. The reference for the
-pieces is [Evals](../evals.md); the method is the `creating-evals` skill.
+Domain experts often already label documents in spreadsheets. This is how those files become gold sets without
+retyping. The pieces are in [Evals](../evals.md); the method is the `creating-evals` skill.
 
-## 1. Agree the file with the experts
+## 1. Agree the file
 
-One row per case, one column per field, a header row naming the columns. A title or notes above the header and blank
-rows between blocks are fine; merged cells and labels written as colours are not (they cannot be read back as data).
-Ask for:
-
-- an **id** column with a stable id per row (it keys every run; without one the row's place is the id, which moves
-  when rows are added),
-- the **input** columns (the text or fields the capability sees) and the **expected** column(s),
-- a **group** column naming the source document, so a split never puts one document on both sides,
-- optionally a **provenance** column (`hand`, `silver`, `generated`) when some rows came from a model.
-
-Several expected columns become one record (for an extraction: `{column: value}`).
+One row per case, one column per field, a header row. Notes above the header and blank rows are fine; merged cells
+and labels written as colours are not. Ask for an **id** column (stable ids; otherwise the row position is the id),
+the **input** and **expected** columns (several expected columns become one `{column: value}` record), a **group**
+column naming the source document so a split never puts one document on both sides, and optionally a
+**provenance** column (`hand`, `silver`, `generated`).
 
 ## 2. Import it
 
@@ -27,20 +20,18 @@ mapping = GoldMapping(id="Test ID", input="Report text", expected=["Fabric", "GS
 gold = load_gold_set("gold/lab_reports_labels.xlsx", mapping, name="lab-report-extraction", version="2026-10-12")
 ```
 
-Header spelling is matched with spaces collapsed and case ignored. Every visible sheet whose rows hold the mapped
-columns is read; name one with `sheet=` (hidden sheets are read only when named). A file that would make the gold
-wrong -- a missing column (the error names the closest header it found), a row without its id, a duplicate id, an
-unknown provenance -- raises `GoldImportError` with the sheet and row. In a backend, import an upload with
-`aload_gold_set(IngestSource(data=..., name=...), mapping, ...)`.
+Headers match ignoring case and repeated spaces. Every visible sheet holding the mapped columns is read; `sheet=`
+names one (a hidden sheet is read only when named). A missing column, a row without its id, a duplicate id or an
+unknown provenance raises `GoldImportError` with the sheet and row. In a backend, `aload_gold_set(IngestSource(data=...,
+name=...), mapping, ...)` imports an upload.
 
 ## 3. Keep it local
 
-A gold set is `local_only` by default and the Langfuse backend refuses one before sending anything. Client documents
-and their labels stay on the machine: keep the files and the saved reports out of git, and version them with the gold
-set's `version` instead.
+A gold set is `local_only` by default, and the Langfuse backend refuses it before sending anything. Keep the files
+and saved reports out of git; version them with the gold set's `version`.
 
 ## 4. Run, keep, compare
 
-Pick the scorer for the capability's kind (the table in the `creating-evals` skill), run it with `arun_eval`, save the
-`EvalReport` with the gold version, and compare runs. When the experts correct a label, bump the version and
-`rescore_eval` the saved reports against the corrected gold before deciding anything was a model regression.
+Pick the scorer for the capability's kind, run `arun_eval`, save the `EvalReport` with the gold version, and compare
+runs. When experts correct a label, bump the version and `rescore_eval` the saved reports before calling anything a
+model regression.
