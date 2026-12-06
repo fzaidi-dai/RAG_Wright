@@ -118,3 +118,45 @@ async def test_A_CLIENT_THAT_CAN_BE_ASKED_IS_ASKED_INLINE_ON_A_REAL_MODEL():
                 "Do not call any other tool and do not answer yet.")})).data
     assert asked and done["outcome"] == "complete" and done["answer"], (asked, done)
     print(f"\nlive inline ask: asked {asked}; answered {done['answer']!r}; {usage.calls} calls, ${usage.cost_usd:.5f}")
+
+
+@pytest.mark.valkey
+async def test_LONG_RUNS_OVER_MCP_ON_A_REAL_MODEL_WITH_VALKEY(monkeypatch):
+    """MCP-3 live: on a real model, with the task queue and the run registry on Valkey, a waiting call is sent
+    progress, a task-protocol call finishes as a task, and a call that does not wait is followed to its answer."""
+    import asyncio
+    import os
+
+    import fastmcp
+    from fastmcp import Client
+
+    from rag_wright.harness import AgentDoor, ValkeyRuns, build_agent_mcp
+
+    url = os.environ.get("RAG_TEST_VALKEY_URL", "redis://127.0.0.1:6380/0")
+    monkeypatch.setattr(fastmcp.settings.docket, "url", url)
+    monkeypatch.setattr(fastmcp.settings.docket, "name", f"rag-wright-live-{uuid.uuid4().hex}")
+    door = AgentDoor(definition=dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL),
+                     resources_for=lambda context: _resources(), settings=SimpleNamespace(), entry="orchestrator",
+                     runs=ValkeyRuns(url, prefix=f"live-{uuid.uuid4().hex}"))
+    question = "Say in one short sentence what you can help with. Do not call any tool."
+    progress = []
+
+    async def on_progress(value, total, message):
+        progress.append(message)
+
+    with measure_usage() as usage:
+        async with Client(build_agent_mcp(door, scope_for=lambda token: _a_context())) as client:
+            waited = (await client.call_tool("ask", {"message": question}, progress_handler=on_progress)).data
+            task = await client.call_tool("ask", {"message": question}, task=True)
+            tasked = (await task.result()).data
+            started = (await client.call_tool("ask", {"message": question, "wait": False})).data
+            for _ in range(240):
+                followed = (await client.call_tool("status", {"run_id": started["run_id"]})).data
+                if followed["outcome"] != "running":
+                    break
+                await asyncio.sleep(0.5)
+    assert waited["outcome"] == "complete" and progress, (waited, progress)
+    assert tasked["outcome"] == "complete", tasked
+    assert started["outcome"] == "running" and followed["outcome"] == "complete", (started, followed)
+    print(f"\nlive long runs: {len(progress)} progress notes; task: {tasked['answer']!r}; background: "
+          f"{followed['answer']!r}; {usage.calls} calls, ${usage.cost_usd:.5f}")

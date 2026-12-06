@@ -108,7 +108,8 @@ async def test_NO_TOOL_OF_THE_AGENT_SERVER_TAKES_A_SCOPE() -> None:
     async with Client(_server(_door("chat_manager"), [])) as client:
         arguments = {t.name: set(t.inputSchema.get("properties", {})) for t in await client.list_tools()}
 
-    assert arguments == {"ask": {"message", "run_id"}, "answer": {"run_id", "answer"}, "status": {"run_id"}}
+    assert arguments == {"ask": {"message", "run_id", "wait"}, "answer": {"run_id", "answer", "wait"},
+                         "status": {"run_id"}}
 
 
 async def test_A_BLOCKED_WORKERS_NEED_REACHES_THE_CALLER_THROUGH_THE_ORCHESTRATOR_ENTRY() -> None:

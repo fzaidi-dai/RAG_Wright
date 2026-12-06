@@ -306,7 +306,9 @@ def scripted(*messages: Any) -> Any:
         def bind_tools(self, tools: Any, **_kwargs: Any) -> Any:
             return self
 
-    return Scripted(messages=iter(messages))
+    # Answers whole when streamed: the fake cannot stream a tool-call-only message, and a surface that streams a run
+    # (the MCP server's progress) would otherwise fail on the fake, not on the code under test.
+    return Scripted(messages=iter(messages), disable_streaming=True)
 
 
 # --- models that misbehave, for the clocks and the retries ---------------------------------------------

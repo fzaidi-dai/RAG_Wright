@@ -326,13 +326,10 @@ async def resume_run(
     # **The resumed half is accounted too.** A run that paused for a human and then did most of its work
     # would otherwise report only what it spent before the question.
     config = _config(settings, run_id, context)
-    # **Several questions pending take the one answer each** (PS-83): LangGraph refuses a bare resume value then, and
-    # the person was shown them as one question (`Pending`), so their one reply answers all of them.
-    pending = (await agent.aget_state(config)).interrupts
-    resume = {question.id: answer for question in pending} if len(pending) > 1 else answer
+    resume = await _resume_command(agent, config, answer)
     async with _accounted(settings, accounting=accounting, run_id=run_id):
         try:
-            state = await agent.ainvoke(Command(resume=resume), config=config, context=context)
+            state = await agent.ainvoke(resume, config=config, context=context)
         finally:
             _close_abandoned_attempts(config)
     return RunResult(run_id=run_id, context=context, state=state, waiting_on=pending_in(state.get("__interrupt__")))
@@ -378,6 +375,41 @@ async def stream_run(
             stream_mode=["updates", "messages"],
         ):
             yield identity, namespace, mode, chunk
+
+
+async def stream_resume(
+    agent: Any,
+    context: RunScope,
+    *,
+    answer: Any,
+    run_id: str,
+    settings: Any = None,
+    accounting: Any = None,
+) -> AsyncIterator[tuple[str, Any, str, Any]]:
+    """Answer a paused run and yield `(run_id, namespace, mode, chunk)` as it goes on.
+
+    **The streaming sibling of `resume_run`, with its guarantees**: the context re-supplied, several pending
+    questions given the one answer each, and the trace and both ledgers attached here. A surface that showed a
+    run's progress while it started and went dark once it was answered would hide the longer half.
+    """
+    _require_context_schema(agent)
+    config = _config(settings, run_id, context)
+    resume = await _resume_command(agent, config, answer)
+    async with _accounted(settings, accounting=accounting, run_id=run_id):
+        try:
+            async for namespace, mode, chunk in agent.astream(resume, config=config, context=context,
+                                                              subgraphs=True, stream_mode=["updates", "messages"]):
+                yield run_id, namespace, mode, chunk
+        finally:
+            _close_abandoned_attempts(config)
+
+
+async def _resume_command(agent: Any, config: dict[str, Any], answer: Any) -> Command:
+    """The resume for a paused run. **Several questions pending take the one answer each** (PS-83): LangGraph refuses a
+    bare resume value then, and the person was shown them as one question (`Pending`), so their one reply answers all
+    of them."""
+    pending = (await agent.aget_state(config)).interrupts
+    return Command(resume={question.id: answer for question in pending} if len(pending) > 1 else answer)
 
 
 async def read_run(

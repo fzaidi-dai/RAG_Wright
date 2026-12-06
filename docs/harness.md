@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-94 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+101 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -196,7 +196,17 @@ and `status`, and each returns `{run_id, outcome, answer, waiting_on, finished}`
 `waiting_on_a_person` with `waiting_on.question` (the chat-manager's question, or the workers' needs batched by the
 orchestrator), and the caller sends `answer` with the same `run_id`. A client that declares MCP elicitation is asked
 inside the same call instead, and the call returns when the run stops waiting; if it declines, the pause is returned
-(`ask_inline=False` always returns it). `scope_for` turns the request's access token
+(`ask_inline=False` always returns it).
+
+**A long run outlasts the call, for every kind of client.** A call that waits is sent MCP progress, one note per run
+event. The tools are optional MCP tasks, so a client that speaks the tasks protocol calls `ask` as a task and the run
+goes on in the server's task worker. Any other client passes `wait: false`, gets `outcome: "running"` at once and
+follows the run with `status`; the envelope's `error` says how a failed attempt ended. On the door these are
+`start`, `resume` and `live`, and `ask`/`answer` take `on_event=` to be told each event.
+
+Serving from several processes needs the runs shared: a durable `checkpointer`, the task queue on Valkey
+(`FASTMCP_DOCKET_URL=redis://<valkey>:6379/0`) and `AgentDoor(runs=ValkeyRuns(url))`, whose running mark expires when
+the process that held it dies. Valkey is the BSD-licensed fork of Redis; the URL scheme stays `redis://`. `scope_for` turns the request's access token
 (`None` without `auth`) into the run's scope on every call; no tool takes a scope (ADR-0159).
 
 ---

@@ -178,5 +178,6 @@ operational detail.
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` / `RAG_TRACE_LEVEL` | tracing ([Observability](observability.md)) |
 | `RAG_EVAL_BACKEND` | `local` (default) or `langfuse`, for `arun_eval` ([Evals](evals.md)) |
 | `RAG_QUESTION_ENCODER` | `off` disables the harness's repeat detection |
+| `FASTMCP_DOCKET_URL` | the MCP task queue for an agent served with `build_agent_mcp`: `memory://` (default, one process) or a Valkey `redis://` URL shared by several processes |
 
 Secrets belong only in a gitignored `.env`.

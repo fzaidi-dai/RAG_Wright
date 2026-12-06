@@ -20,12 +20,24 @@ checkpointer, but starts with fresh records.
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import uuid
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from rag_wright.harness.runs import RunResult, read_run, resume_run, start_run, thread_for
+from rag_wright.harness.events import RunEvent, translate
+from rag_wright.harness.liveness import InMemoryRuns, Live, RunRegistry
+from rag_wright.harness.runs import (RunResult, read_run, resume_run, start_run, stream_resume, stream_run,
+                                     thread_for)
 from rag_wright.harness.scope import RunScope, validate_scope
+
+logger = logging.getLogger(__name__)
+
+#: `(event) -> None`: told each event of a run as it happens.
+OnEvent = Callable[[RunEvent], Any]
 
 
 def _chat_manager(*args: Any, **kwargs: Any) -> Any:
@@ -52,6 +64,10 @@ class NotWaiting(RuntimeError):
     """The run is not waiting on an answer, so there is nothing to resume."""
 
 
+class RunBusy(RuntimeError):
+    """A call is working on the run now; ask or answer it once that call has finished."""
+
+
 @dataclass
 class AgentDoor:
     """One product's agent, opened at the tier `entry` names, for any surface to drive."""
@@ -71,7 +87,11 @@ class AgentDoor:
     #: `{published path: text}`: the product's authored skills, seeded into every run.
     skills: dict[str, str] | None = None
     accounting: Any = None
+    #: Whether a run is still going. **Pass a `ValkeyRuns` when several server processes share the runs**; the
+    #: default knows only this process's.
+    runs: RunRegistry = field(default_factory=InMemoryRuns)
     _carried: dict[str, dict[str, Any]] = field(default_factory=dict, init=False, repr=False)
+    _background: set[Any] = field(default_factory=set, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.entry not in ENTRIES:
@@ -94,29 +114,47 @@ class AgentDoor:
         return ENTRIES[self.entry](context, self.resources_for(context), self.settings, definition=self.definition,
                                    model=self.model, checkpointer=self.checkpointer, store=self.store, **carried)
 
-    async def ask(self, context: RunScope, message: str, *, run_id: str | None = None) -> RunResult:
-        """Start a run, or a further turn of `run_id`'s; what became of it, read back."""
-        import uuid
-
+    async def ask(self, context: RunScope, message: str, *, run_id: str | None = None,
+                  on_event: OnEvent | None = None) -> RunResult:
+        """Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is
+        told each event as it happens. Raises `RunBusy` when a call is working on `run_id` now."""
         identity = run_id or uuid.uuid4().hex
-        await start_run(self._agent(context, identity), context, message=message, run_id=identity,
-                        settings=self.settings, accounting=self.accounting, skills=self.skills)
+        async with self._working(context, identity):
+            await self._start(context, identity, message, on_event)
         return await self._settled(context, identity)
 
-    async def answer(self, context: RunScope, run_id: str, answer: Any) -> RunResult:
-        """Give a paused run its answer. Raises `NoSuchRun`, or `NotWaiting` when it asked nothing."""
-        if (await self.read(context, run_id)).waiting_on is None:
-            raise NotWaiting(f"run {run_id!r} is not waiting on an answer")
-        await resume_run(self._agent(context, run_id), context, answer=answer, run_id=run_id,
-                         settings=self.settings, accounting=self.accounting)
+    async def answer(self, context: RunScope, run_id: str, answer: Any, *,
+                     on_event: OnEvent | None = None) -> RunResult:
+        """Give a paused run its answer and wait for it. Raises `NoSuchRun`, `NotWaiting` when it asked nothing, or
+        `RunBusy`."""
+        async with self._working(context, run_id):
+            await self._waiting(context, run_id)
+            await self._resume(context, run_id, answer, on_event)
         return await self._settled(context, run_id)
 
-    async def _settled(self, context: RunScope, run_id: str) -> RunResult:
-        """The run read back; its carried records dropped unless it waits to be resumed."""
-        result = await self.read(context, run_id)
-        if result.waiting_on is None:
-            self._carried.pop(thread_for(context, run_id), None)
-        return result
+    async def start(self, context: RunScope, message: str, *, run_id: str | None = None) -> str:
+        """`ask` without waiting: the run goes on in this process and its id comes back at once. Read it with
+        `live` and `read`; a failure is kept as `live(...).error`."""
+        identity = run_id or uuid.uuid4().hex
+        await self._claim(context, identity)
+        self._in_background(context, identity, self._start(context, identity, message, None))
+        return identity
+
+    async def resume(self, context: RunScope, run_id: str, answer: Any) -> str:
+        """`answer` without waiting. Raises as `answer` does, before anything runs."""
+        await self._claim(context, run_id)
+        try:
+            await self._waiting(context, run_id)
+        except BaseException:
+            await self.runs.end(thread_for(context, run_id))
+            raise
+        self._in_background(context, run_id, self._resume(context, run_id, answer, None))
+        return run_id
+
+    async def live(self, context: RunScope, run_id: str) -> Live:
+        """Whether a call is working on the run now, and the error its last attempt ended with."""
+        validate_scope(context)
+        return await self.runs.live(thread_for(context, run_id))
 
     async def read(self, context: RunScope, run_id: str) -> RunResult:
         """Where a run got to. Raises `NoSuchRun` for no run by that id in this scope."""
@@ -125,3 +163,92 @@ class AgentDoor:
             self._carried.pop(thread_for(context, run_id), None)
             raise NoSuchRun(f"no run {run_id!r} in this scope")
         return found
+
+    # --- the work, with and without a caller waiting on it ---------------------------------------------
+
+    async def _start(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None) -> None:
+        agent = self._agent(context, run_id)
+        if on_event is None:
+            await start_run(agent, context, message=message, run_id=run_id, settings=self.settings,
+                            accounting=self.accounting, skills=self.skills)
+            return
+        await _told(stream_run(agent, context, message=message, run_id=run_id, settings=self.settings,
+                               accounting=self.accounting, skills=self.skills), on_event)
+
+    async def _resume(self, context: RunScope, run_id: str, answer: Any, on_event: OnEvent | None) -> None:
+        agent = self._agent(context, run_id)
+        if on_event is None:
+            await resume_run(agent, context, answer=answer, run_id=run_id, settings=self.settings,
+                             accounting=self.accounting)
+            return
+        await _told(stream_resume(agent, context, answer=answer, run_id=run_id, settings=self.settings,
+                                  accounting=self.accounting), on_event)
+
+    async def _waiting(self, context: RunScope, run_id: str) -> None:
+        if (await self.read(context, run_id)).waiting_on is None:
+            raise NotWaiting(f"run {run_id!r} is not waiting on an answer")
+
+    async def _claim(self, context: RunScope, run_id: str) -> None:
+        validate_scope(context)
+        if not await self.runs.begin(thread_for(context, run_id)):
+            raise RunBusy(f"run {run_id!r} is being worked on now")
+
+    @asynccontextmanager
+    async def _working(self, context: RunScope, run_id: str):
+        await self._claim(context, run_id)
+        async with self._kept_alive(context, run_id):
+            yield
+
+    @asynccontextmanager
+    async def _kept_alive(self, context: RunScope, run_id: str):
+        """Beat while the work runs; end the mark when it stops, with the error when it failed."""
+        key = thread_for(context, run_id)
+
+        async def beat() -> None:
+            while True:
+                await asyncio.sleep(self.runs.beat_every_s)
+                await self.runs.beat(key)
+
+        beating = asyncio.create_task(beat())
+        error: str | None = None
+        try:
+            yield
+        except BaseException as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            raise
+        finally:
+            beating.cancel()
+            await self.runs.end(key, error)
+
+    def _in_background(self, context: RunScope, run_id: str, work: Any) -> None:
+        async def run() -> None:
+            async with self._kept_alive(context, run_id):
+                await work
+            await self._settled(context, run_id)
+
+        task = asyncio.create_task(run())
+        self._background.add(task)  # held, or the loop may drop it mid-run
+        task.add_done_callback(_finished(self._background))
+
+    async def _settled(self, context: RunScope, run_id: str) -> RunResult:
+        """The run read back; its carried records dropped unless it waits to be resumed."""
+        result = await self.read(context, run_id)
+        if result.waiting_on is None:
+            self._carried.pop(thread_for(context, run_id), None)
+        return result
+
+
+async def _told(stream: Any, on_event: OnEvent) -> None:
+    async for _, namespace, mode, chunk in stream:
+        for event in translate(namespace, mode, chunk):
+            outcome = on_event(event)
+            if asyncio.iscoroutine(outcome):
+                await outcome
+
+
+def _finished(background: set[Any]) -> Callable[[Any], None]:
+    def done(task: Any) -> None:
+        background.discard(task)
+        if not task.cancelled() and task.exception() is not None:
+            logger.warning("harness_background_run_failed", exc_info=task.exception())
+    return done

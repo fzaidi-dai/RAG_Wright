@@ -31,7 +31,7 @@ dependencies = [
     "deepagents>=0.7.15", # floor, not a hard pin: an == bound every downstream consumer (issue 0047, ADR-0015)
     "docling>=2.109.0",
     "docling-core>=2.86.0",
-    "fastmcp>=3.4.6",
+    "fastmcp[tasks]>=3.4.6",
     "flagembedding>=1.4.0",
     "langchain>=1.4.2",
     "langchain-core>=1.6.3",
@@ -76,6 +76,9 @@ ocr-bench = [
 modal = [
     "modal>=1.5.3",
 ]
+mcp-tasks = [
+    "fastmcp[tasks]>=3.4.6",
+]
 
 [dependency-groups]
 dev = [
@@ -112,6 +115,7 @@ markers = [
     "embed: opt-in live BGE-M3 encode (downloads the model); run with -m embed",
     "rerank: opt-in live BGE-reranker cross-encoder (downloads the model); run with -m rerank",
     "ner: opt-in live spaCy NER model (en_core_web_sm); run with -m ner",
+    "valkey: opt-in test needing a local Valkey (RAG_TEST_VALKEY_URL, default redis://127.0.0.1:6380/0); run with -m valkey",
 ]
 
 [tool.ruff]

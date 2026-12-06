@@ -58,17 +58,29 @@ What a paused run is waiting on: one `question` to show, and the `needs` behind 
 
 `kind` says which pause: `ask_the_user` (the chat-manager asked), `confirm_view` (the view moved) or `batched_needs` (the workers' needs, batched by the orchestrator, or several questions pending at once). `needs` is never empty: a single question is its own one need, so a product renders fields from it alone.
 
-### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None) -> None`
+### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None, runs: 'RunRegistry' = <factory>) -> None`
 
 One product's agent, opened at the tier `entry` names, for any surface to drive.
 
-#### `AgentDoor.ask(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None) -> 'RunResult'`
+#### `AgentDoor.ask(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None, on_event: 'OnEvent | None' = None) -> 'RunResult'`
 
-Start a run, or a further turn of `run_id`'s; what became of it, read back.
+Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is told each event as it happens. Raises `RunBusy` when a call is working on `run_id` now.
 
-#### `AgentDoor.answer(self, context: 'RunScope', run_id: 'str', answer: 'Any') -> 'RunResult'`
+#### `AgentDoor.answer(self, context: 'RunScope', run_id: 'str', answer: 'Any', *, on_event: 'OnEvent | None' = None) -> 'RunResult'`
 
-Give a paused run its answer. Raises `NoSuchRun`, or `NotWaiting` when it asked nothing.
+Give a paused run its answer and wait for it. Raises `NoSuchRun`, `NotWaiting` when it asked nothing, or `RunBusy`.
+
+#### `AgentDoor.start(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None) -> 'str'`
+
+`ask` without waiting: the run goes on in this process and its id comes back at once. Read it with `live` and `read`; a failure is kept as `live(...).error`.
+
+#### `AgentDoor.resume(self, context: 'RunScope', run_id: 'str', answer: 'Any') -> 'str'`
+
+`answer` without waiting. Raises as `answer` does, before anything runs.
+
+#### `AgentDoor.live(self, context: 'RunScope', run_id: 'str') -> 'Live'`
+
+Whether a call is working on the run now, and the error its last attempt ended with.
 
 #### `AgentDoor.read(self, context: 'RunScope', run_id: 'str') -> 'RunResult'`
 
@@ -81,6 +93,56 @@ No run by that id in this scope (never started, or another scope's).
 ### `NotWaiting`
 
 The run is not waiting on an answer, so there is nothing to resume.
+
+### `RunBusy`
+
+A call is working on the run now; ask or answer it once that call has finished.
+
+### `Live(running: 'bool', error: 'str | None' = None) -> None`
+
+A run's liveness: whether a call is working on it now, and the error its last attempt ended with.
+
+### `InMemoryRuns() -> 'None'`
+
+One process's registry. A process that dies takes it along, which is the honest answer for one process.
+
+#### `InMemoryRuns.begin(self, key: 'str') -> 'bool'`
+
+_(no docstring)_
+
+#### `InMemoryRuns.beat(self, key: 'str') -> 'None'`
+
+_(no docstring)_
+
+#### `InMemoryRuns.end(self, key: 'str', error: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
+#### `InMemoryRuns.live(self, key: 'str') -> 'Live'`
+
+_(no docstring)_
+
+### `ValkeyRuns(url: 'str', *, prefix: 'str' = 'rag_wright:runs', ttl_s: 'int' = 60) -> 'None'`
+
+A registry shared through Valkey (or Redis; the protocol is the same), for servers in several processes.
+
+`url` is a `redis://host:port/db` URL. `ttl_s` is how long a running mark outlives its last heartbeat; the heartbeat comes every third of it.
+
+#### `ValkeyRuns.begin(self, key: 'str') -> 'bool'`
+
+_(no docstring)_
+
+#### `ValkeyRuns.beat(self, key: 'str') -> 'None'`
+
+_(no docstring)_
+
+#### `ValkeyRuns.end(self, key: 'str', error: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
+#### `ValkeyRuns.live(self, key: 'str') -> 'Live'`
+
+_(no docstring)_
 
 ### `MemoryWithoutTenancy`
 
@@ -576,6 +638,10 @@ The only thing the substrate needs to know about a run's tenancy.
 
 A product's own context type satisfies this by having the two members; it keeps whatever else it wants (typed ids, a user id, its own construction rule).
 
+### `RunRegistry: (**kwargs)`
+
+Where liveness is kept. Keys are opaque strings (a run's thread).
+
 ## Type aliases
 
 ## Constants
@@ -583,6 +649,12 @@ A product's own context type satisfies this by having the two members; it keeps 
 ### `ENTRIES`
 
 dict() -> new empty dictionary dict(mapping) -> new dictionary initialized from a mapping object's (key, value) pairs dict(iterable) -> new dictionary initialized as if via: d = {} for k, v in iterable: d[k] = v dict(**kwargs) -> new dictionary initialized with the name=value pairs in the keyword argument list. For example: dict(one=1, two=2)
+
+### `RUNNING`
+
+str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
+
+Create a new string object from the given object. If encoding or errors is specified, then the object must expose a data buffer that will be decoded using the given encoding and error handler. Otherwise, returns the result of object.__str__() (if defined) or repr(object). encoding defaults to sys.getdefaultencoding(). errors defaults to 'strict'.
 
 ### `DISPATCHES_PER_RUN`
 
@@ -668,6 +740,12 @@ Begin a run and yield `(run_id, namespace, mode, chunk)` as it happens.
 
 **`continuation` is built the same way `start_run` builds it**, through `_opening_turn`. Two doors would mean two chances to forget the view, and the streaming one is the door the product actually uses — so a continuation that only worked on `start_run` would be a feature with no users.
 
+### `stream_resume(agent: 'Any', context: 'RunScope', *, answer: 'Any', run_id: 'str', settings: 'Any' = None, accounting: 'Any' = None) -> 'AsyncIterator[tuple[str, Any, str, Any]]'`
+
+Answer a paused run and yield `(run_id, namespace, mode, chunk)` as it goes on.
+
+**The streaming sibling of `resume_run`, with its guarantees**: the context re-supplied, several pending questions given the one answer each, and the trace and both ledgers attached here. A surface that showed a run's progress while it started and went dark once it was answered would hide the longer half.
+
 ### `read_run(agent: 'Any', context: 'RunScope', *, run_id: 'str') -> 'RunResult | None'`
 
 Where a run got to, by its id alone — or `None` if it is not this scope's.
@@ -698,13 +776,13 @@ So the scope is part of the key rather than a comparison somebody must remember 
 
 The run id stays the PUBLIC identity: it is what `usage_run.correlation_id` joins on and what a client keeps to reconnect. The thread id is ours and never leaves the process.
 
-### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None, ask_inline: 'bool' = True) -> 'Any'`
+### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None, ask_inline: 'bool' = True, tasks: 'bool' = True) -> 'Any'`
 
-An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False` returns every pause instead of asking a client that can be asked.
+An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False` returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task.
 
-### `envelope(result: 'RunResult') -> 'dict[str, Any]'`
+### `envelope(result: 'RunResult | None', *, run_id: 'str | None' = None, live: 'Live | None' = None) -> 'dict[str, Any]'`
 
-What a caller is told about a run: its outcome, the answer when there is one, what it waits on, and the tool results a run cut off after real work had finished.
+What a caller is told about a run: its outcome (`"running"` while a call works on it), the answer when there is one, what it waits on, the tool results a run cut off after real work had finished, and the error its last attempt ended with. `result` is `None` for a run with nothing stored yet.
 
 ### `build_chat_agent(context: 'RunScope', resources: 'Any', settings: 'Any', *, model: 'Any' = None, definition: 'Any', checkpointer: 'Any' = None, store: 'Any' = None, ledger: 'Any' = None, grading: 'Grading | None' = None, spent: 'WhatTheRunSpent | None' = None, seen: 'WhatTheRunCalled | None' = None) -> 'Any'`
 

@@ -3,7 +3,10 @@
 Three tools over an `AgentDoor`: `ask` starts a run (or a further turn of one), `answer` gives a paused run what
 it asked for, `status` reads where a run got to. Each returns one envelope:
 
-    {"run_id", "outcome", "answer", "waiting_on": {"kind", "question", "needs"} | None, "finished": [...]}
+    {"run_id", "outcome", "answer", "waiting_on": {"kind", "question", "needs"} | None, "finished": [...],
+     "error"}
+
+`outcome` is a `RunOutcome` value, or `"running"` while a call is working on the run.
 
 **A pause is asked inline when the client can be asked, and returned otherwise.** When a run stops on a question --
 the chat-manager's own, or the workers' needs the orchestrator batched -- and the client declared it can be asked
@@ -12,9 +15,18 @@ waiting. A client that cannot be asked, or that declines or cancels, gets `outco
 question, and sends `answer` when it has one: the run waits in the door's checkpointer, past the connection.
 `ask_inline=False` always returns the pause.
 
+**A long run outlasts the call three ways, for every kind of client.** A call that waits is sent MCP progress, one
+notification per run event, so a client that resets its timeout on progress keeps waiting. A client that speaks the
+MCP tasks protocol calls a tool as a task and gets a task handle at once; the run goes on in the server's task
+worker (Docket: in memory for one process, Valkey when several processes share the queue, `FASTMCP_DOCKET_URL`),
+and a question it asks inline puts the task in `input_required`. Any other client passes `wait: false`: the run goes
+on in the background, the call returns `outcome: "running"`, and `status` follows it, from the door's run registry
+(`ValkeyRuns` when several processes serve).
+
 **The scope is never an argument.** `scope_for` turns the request's authenticated access token (`None` when the
-server has no `auth=`) into the run's `RunScope`, on every call, `answer` included: a resume must see a withdrawn
-membership, not a remembered one. A model cannot name a tenant because no tool has a parameter to name it with.
+server has no `auth=`) into the run's `RunScope`, on every call, `answer` included and in the task worker too: a
+resume must see a withdrawn membership, not a remembered one. With `auth=` set, a call that carries no token is
+refused rather than given any scope. A model cannot name a tenant because no tool has a parameter to name it with.
 """
 
 from __future__ import annotations
@@ -24,25 +36,34 @@ from typing import Any
 
 from fastmcp import Context
 
-from rag_wright.harness.door import AgentDoor
-from rag_wright.harness.events import _results_in
+from rag_wright.harness.door import AgentDoor, NoSuchRun
+from rag_wright.harness.events import RunEvent, _results_in
+from rag_wright.harness.liveness import Live
 from rag_wright.harness.runs import RunOutcome, RunResult
 from rag_wright.harness.scope import RunScope
 
+#: The envelope's outcome while a call is working on the run (not a `RunOutcome`: the stored state cannot say it).
+RUNNING = "running"
 
-def envelope(result: RunResult) -> dict[str, Any]:
-    """What a caller is told about a run: its outcome, the answer when there is one, what it waits on, and the tool
-    results a run cut off after real work had finished."""
-    outcome = result.outcome or RunOutcome.NOTHING_CAME_BACK
-    messages = result.state.get("messages") or []
-    pending = result.waiting_on
+
+def envelope(result: RunResult | None, *, run_id: str | None = None, live: Live | None = None) -> dict[str, Any]:
+    """What a caller is told about a run: its outcome (`"running"` while a call works on it), the answer when there is
+    one, what it waits on, the tool results a run cut off after real work had finished, and the error its last
+    attempt ended with. `result` is `None` for a run with nothing stored yet."""
+    live = live or Live(running=False)
+    stored = str(result.outcome or RunOutcome.NOTHING_CAME_BACK) if result is not None else RunOutcome.NOTHING_CAME_BACK
+    outcome = RUNNING if live.running else str(stored)
+    state = result.state if result is not None else {}
+    messages = state.get("messages") or []
+    pending = result.waiting_on if result is not None and not live.running else None
     return {
-        "run_id": result.run_id,
-        "outcome": str(outcome),
+        "run_id": result.run_id if result is not None else run_id,
+        "outcome": outcome,
         "answer": str(messages[-1].content).strip() if outcome == RunOutcome.COMPLETE else None,
         "waiting_on": (None if pending is None else
                        {"kind": pending.kind, "question": pending.question, "needs": list(pending.needs)}),
-        "finished": _results_in(result.state) if outcome == RunOutcome.PARTIAL else [],
+        "finished": _results_in(state) if outcome == RunOutcome.PARTIAL else [],
+        "error": live.error,
     }
 
 
@@ -52,7 +73,19 @@ def _can_be_asked(ctx: Any) -> bool:
     return ctx.session.check_client_capability(ClientCapabilities(elicitation=ElicitationCapability()))
 
 
-async def _asked_inline(door: AgentDoor, scope: Callable[[], RunScope], result: RunResult, ctx: Any) -> RunResult:
+def _progress(ctx: Context) -> Callable[[RunEvent], Any]:
+    """Tell the caller of each run event as MCP progress: a running count, and what happened."""
+    seen = 0
+
+    async def told(event: RunEvent) -> None:
+        nonlocal seen
+        seen += 1
+        await ctx.report_progress(seen, None, f"{event.name} {event.namespace}".strip())
+
+    return told
+
+
+async def _asked_inline(door: AgentDoor, scope: Callable[[], RunScope], result: RunResult, ctx: Context) -> RunResult:
     """Ask the client each question the run waits on, and resume with its answer, until the run stops waiting or the
     client does not answer (declined or cancelled: the run stays waiting for `answer`)."""
     from fastmcp.server.elicitation import AcceptedElicitation
@@ -61,43 +94,70 @@ async def _asked_inline(door: AgentDoor, scope: Callable[[], RunScope], result: 
         reply = await ctx.elicit(result.waiting_on.question, response_type=str)
         if not isinstance(reply, AcceptedElicitation):
             break
-        result = await door.answer(scope(), result.run_id, reply.data)
+        result = await door.answer(scope(), result.run_id, reply.data, on_event=_progress(ctx))
     return result
 
 
 def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], name: str = "agent",
-                    instructions: str | None = None, auth: Any = None, ask_inline: bool = True) -> Any:
+                    instructions: str | None = None, auth: Any = None, ask_inline: bool = True,
+                    tasks: bool = True) -> Any:
     """An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth
     provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False`
-    returns every pause instead of asking a client that can be asked."""
+    returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task."""
     from fastmcp import FastMCP
     from fastmcp.server.dependencies import get_access_token
+    from fastmcp.server.tasks import TaskConfig
 
     mcp = FastMCP(name=name, auth=auth, instructions=instructions or (
         "Ask the agent with `ask`. When the result's `outcome` is `waiting_on_a_person`, it needs the answer to "
-        "`waiting_on.question`: send it with `answer` and the same `run_id`. `status` reads a run again."))
+        "`waiting_on.question`: send it with `answer` and the same `run_id`. A long run can be started with "
+        "`wait: false` (the outcome is then `running`) and followed with `status`."))
+    as_task = TaskConfig(mode="optional") if tasks else None
 
     def scope() -> RunScope:
-        return scope_for(get_access_token())
+        token = get_access_token()
+        if auth is not None and token is None:
+            # **No token is no run.** A transport without auth, or a task whose snapshot did not restore (FastMCP
+            # treats that as non-fatal), reaches here with `None`; resolving it would hand the run some default scope.
+            raise PermissionError("this server requires an authenticated caller, and the call carried no token")
+        return scope_for(token)
+
+    async def status_of(context: RunScope, run_id: str) -> dict:
+        live = await door.live(context, run_id)
+        try:
+            result = await door.read(context, run_id)
+        except NoSuchRun:
+            if not live.running and live.error is None:
+                raise
+            result = None
+        return envelope(result, run_id=run_id, live=live)
 
     async def settled(result: RunResult, ctx: Context) -> dict:
         if ask_inline and result.waiting_on is not None and _can_be_asked(ctx):
             result = await _asked_inline(door, scope, result, ctx)
         return envelope(result)
 
-    @mcp.tool
-    async def ask(message: str, ctx: Context, run_id: str | None = None) -> dict:
-        """Ask the agent something. Pass a previous `run_id` to continue that conversation."""
-        return await settled(await door.ask(scope(), message, run_id=run_id), ctx)
+    @mcp.tool(task=as_task)
+    async def ask(message: str, ctx: Context, run_id: str | None = None, wait: bool = True) -> dict:
+        """Ask the agent something. Pass a previous `run_id` to continue that conversation, and `wait: false` to have
+        the run go on in the background (follow it with `status`)."""
+        context = scope()
+        if not wait:
+            return await status_of(context, await door.start(context, message, run_id=run_id))
+        return await settled(await door.ask(context, message, run_id=run_id, on_event=_progress(ctx)), ctx)
 
-    @mcp.tool
-    async def answer(run_id: str, answer: str, ctx: Context) -> dict:
-        """Answer the question a run is waiting on (`waiting_on.question`), and let it go on."""
-        return await settled(await door.answer(scope(), run_id, answer), ctx)
+    @mcp.tool(task=as_task)
+    async def answer(run_id: str, answer: str, ctx: Context, wait: bool = True) -> dict:
+        """Answer the question a run is waiting on (`waiting_on.question`), and let it go on; `wait: false` lets it go
+        on in the background."""
+        context = scope()
+        if not wait:
+            return await status_of(context, await door.resume(context, run_id, answer))
+        return await settled(await door.answer(context, run_id, answer, on_event=_progress(ctx)), ctx)
 
     @mcp.tool
     async def status(run_id: str) -> dict:
-        """Where a run got to: its outcome, its answer, or the question it is waiting on."""
-        return envelope(await door.read(scope(), run_id))
+        """Where a run got to: `running`, its outcome and answer, the question it is waiting on, or its error."""
+        return await status_of(scope(), run_id)
 
     return mcp

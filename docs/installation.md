@@ -74,6 +74,18 @@ curl -s -u root:<DEV_PASSWORD> http://localhost:<http-port>/api/v1/databases   #
   `rebuild_vector_indexes(ws)` once per database before serving. Without it, searches stay correct but can scan
   every vector.
 
+## Run Valkey (an agent served over MCP from several processes)
+
+An agent served with `build_agent_mcp` from more than one process shares its task queue and its run registry
+through Valkey, the BSD-licensed fork of Redis ([the agent harness](harness.md), section 5). One process needs none.
+
+```bash
+docker run -d --name <your-product>-valkey -p 127.0.0.1:6380:6379 valkey/valkey:8
+```
+
+Then `FASTMCP_DOCKET_URL=redis://127.0.0.1:6380/0` and `AgentDoor(runs=ValkeyRuns("redis://127.0.0.1:6380/0"))`.
+The engine's own Valkey tests run with `-m valkey` against `RAG_TEST_VALKEY_URL` (default that URL).
+
 ## Configure access
 
 Put connection details and secrets in a gitignored `.env`:

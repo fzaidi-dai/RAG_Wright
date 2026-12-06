@@ -30,11 +30,28 @@ not an agent.
    `answer`, and `ask_inline=False` always returns the pause. `scope_for` turns the request's access token into the run's scope on every call, the resume included;
    no tool has a scope parameter.
 
+4. **A run outlasts the call, for every kind of client (MCP-3).** A call that waits is sent MCP progress, one note
+   per run event (`stream_run` and the new `stream_resume`). The tools are optional MCP tasks (SEP-1686): a client
+   that speaks the tasks protocol gets a task handle and the run goes on in the server's Docket worker. Any other
+   client passes `wait: false`: `AgentDoor.start`/`resume` run it in the background and `status` reports `running`.
+   `fastmcp[tasks]` (pydocket) is a core dependency. Tasks (SEP-1686) have since left the MCP specification and
+   are expected back as an extension (mcp 1.28 deprecates its experimental tasks API), so a client may or may not
+   speak them: the waiting call and `wait: false` are the paths that need nothing from the client, and a plain MCP
+   SDK client declaring no task support is tested on both.
+5. **Whether a run is alive is its own record.** The stored state cannot say it (`RunOutcome`), so the door keeps a
+   `RunRegistry`: `InMemoryRuns` for one process, `ValkeyRuns` for several. Its running mark is a key with a time to
+   live renewed by a heartbeat, so a process that died mid-run leaves a mark that expires; a second call on a running
+   run is refused (`RunBusy`); a failed attempt's error is kept for a day.
+6. **The shared backend is Valkey**, the BSD-licensed Linux Foundation fork, not Redis (source-available from 7.4,
+   AGPL from 8). Docket and `ValkeyRuns` speak the protocol through the MIT `redis` client, so either server works;
+   the engine's docs and local setup use Valkey.
+
 ## Consequences
 
 - PS-33 stays separate: it registers a harness as a capability for the engine's own invokers. It can reuse this
   envelope as its suspended result.
 - A run's records live in the door's process; after a restart a resume finds the run in a durable checkpointer but
   starts with fresh records. A served product passes a durable checkpointer.
-- Still open in this workstream: progress and background tasks for long runs (MCP-3),
-  and the product's operations served as typed MCP tools (MCP-4).
+- Several server processes need three shared things: a durable checkpointer, `FASTMCP_DOCKET_URL` and a
+  `ValkeyRuns`, on the same Valkey for the last two.
+- Still open in this workstream: the product's operations served as typed MCP tools (MCP-4).
