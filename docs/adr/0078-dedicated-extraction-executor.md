@@ -1,7 +1,6 @@
 # ADR-0078: A dedicated, env-sized executor for network-bound extraction (not the CPU-derived default)
 
-Date: 2026-09-04
-Status: Accepted (implemented; EXEC-1)
+**Status:** retired · **Date:** 2026-09-04 · implemented; EXEC-1. Retired: the docling-graph extraction path it sized (`aextract_parties`, the extraction executor, `RAG_EXTRACT_WORKERS`) is no longer in the engine; extraction is a pack's hook under `build_ingestion` (ADR-0124).
 
 Completes the ingestion concurrency-design cleanup (with ADR-0077): make every concurrency limit a **deliberate
 knob**, not an accidental byproduct of a Python default or the host's core count.

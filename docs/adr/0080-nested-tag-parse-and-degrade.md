@@ -1,7 +1,6 @@
 # ADR-0080: Nested-schema client-side tag parsing + re-ask-then-omit-to-default degrade
 
-Date: 2026-09-05
-Status: Accepted (implemented; TAGPARSE-INGEST-1a)
+**Status:** accepted · **Date:** 2026-09-05 · implemented; TAGPARSE-INGEST-1a; extends ADR-0045
 
 Extends ADR-0045 (client-side XML-tag structured output). Foundation for moving ingestion extraction off
 docling-graph's server-side JSON onto the tag-parse seam (TAGPARSE-INGEST-1).

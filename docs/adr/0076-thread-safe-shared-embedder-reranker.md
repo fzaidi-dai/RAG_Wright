@@ -1,7 +1,6 @@
 # ADR-0076: The shared BGE model (embedder + reranker) is serialized across threads
 
-Date: 2026-09-04
-Status: Accepted (implemented; engine issue 0016, filed by RuleWright)
+**Status:** accepted · **Date:** 2026-09-04 · **Amended by:** ADR-0140, ADR-0144 · implemented; engine issue 0016, filed by RuleWright
 
 ## Context
 

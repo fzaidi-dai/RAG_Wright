@@ -1,6 +1,6 @@
 # ADR-0099: an MCP tool never takes a model-supplied tenant; the store is caller-bound per session
 
-**Status:** accepted · **Date:** 2026-09-11 · **Issue:** engine 0035 (RuleWright) · **Extends:** the seam discipline (never a hardcoded provider/flag) to the MCP surface · **Related:** RuleWright ADR-0008 (routing names the database), ADR-0019 §4 (tenancy is product policy)
+**Status:** accepted · **Date:** 2026-09-11 · **Amended by:** ADR-0117 · **Issue:** engine 0035 (RuleWright) · **Extends:** the seam discipline (never a hardcoded provider/flag) to the MCP surface · **Related:** RuleWright ADR-0008 (routing names the database), ADR-0019 §4 (tenancy is product policy)
 
 ## Context
 

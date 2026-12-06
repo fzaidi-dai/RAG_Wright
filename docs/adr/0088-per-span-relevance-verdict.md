@@ -1,6 +1,6 @@
 # ADR-0088: a per-span relevance VERDICT on the corpus retrieval path (not a score)
 
-**Status:** accepted · **Date:** 2026-09-09 · **Issue:** engine 0023 (RuleWright) · **Supersedes:** ADR-0087 · **Builds on:** ADR-0033 (property-boosted retrieval), ADR-0045 (client-side structured output), the compliance-judge / answer-abstention verdict pattern
+**Status:** accepted · **Date:** 2026-09-09 · **Amended by:** ADR-0150 · **Issue:** engine 0023 (RuleWright) · **Supersedes:** ADR-0087 · **Builds on:** ADR-0033 (property-boosted retrieval), ADR-0045 (client-side structured output), the compliance-judge / answer-abstention verdict pattern
 
 ## Context
 

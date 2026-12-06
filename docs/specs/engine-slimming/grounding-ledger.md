@@ -60,7 +60,7 @@ every reference to it still resolve.
 | GR-1a | Entity keys keep non-ASCII names (ledger row on `normalize_entity_name`) | done |
 | GR-1b | A product declares its own company forms (`EntityRules`) | done |
 | GR-3a | Unreadable OCR pages reach the ingest report (ADR-0062; ADR-0155) | done |
-| GR-4 | ADRs 0076-0100 | todo |
+| GR-4 | ADRs 0076-0100 | done |
 | GR-5 | ADRs 0101-0125 | todo |
 | GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | todo |
 | GR-7 to GR-12 | SPEC.md, tasks.md and plan.md, the doc set, the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
@@ -316,3 +316,30 @@ every reference to it still resolve.
 | 245 | ADR-0057 decision 4 | contradicts-code | says the engine has no sync paths and embed_chunks_sync is removed; embed_chunks_sync, build_structured's sync .invoke, generate_answer and the discoverers' discover() are sync; remote_encoders still uses urllib | engine | GR-3: ADR-0153 records the sync conveniences as staying (the user's choice); ADR-0057 Amended by ADR-0153 |
 | 246 | ADR-0062 | contradicts-code | says unreadable OCR pages surface as an ocr failure in the ingest report; build_ingestion never reads SourceDocument.ocr_unreadable_pages and DocumentReport has no OCR field (only a log warning); document_parse.py:75-76 repeats the claim | engine | GR-3a: the engine fixes it (the user's choice): DocumentReport carries the unreadable pages; the live run also found a DOCX judged by the OCR gate, a clean data sheet called unreadable and invented VLM text ingested, all fixed, and the product sets its own rule with `IngestionTuning.page_judge` (ADR-0155) |
 | 247 | ADR-0067 | contradicts-code | says the engine schema carries no SEC assumption; RegistryRecord.ticker is still an indexed lookup key (ontology/registry.py:45-50,71-72); RuleWright's EDGAR resolver uses tickers | engine | GR-3: ADR-0154 keeps ticker as a generic optional identifier (the user's choice); ADR-0067 Amended by ADR-0154; RegistryRecord docstring updated |
+| 248 | ADR-0076 (lines 30, 38) | stale | the embedder lock is now one per loaded model per process (`shared_model`/`model_lock`, util/devices.py) and process-wide on Metal, not per instance | engine | GR-4: Amended by ADR-0140, ADR-0144 |
+| 249 | ADR-0076 (line 33) | stale | BGEReranker wraps sentence-transformers `CrossEncoder.predict` (PS-56), not FlagEmbedding `compute_score` | engine | GR-4: logged; the decision (a lock around shared models) holds |
+| 250 | ADR-0076 (lines 16-17) | dead-reference | `contract_ingestion_pipeline` and `async_ingestion.run_job` are not in the engine (jobs are a product's, ADR-0152) | engine | GR-4: history, logged |
+| 251 | ADR-0077 | moved-domain | clause-function classification across chunks (`aclassify_spans`, `CLASSIFY_CONCURRENCY`): no engine code | RuleWright | GR-4: moved to the reference repo; moved.tsv row |
+| 252 | ADR-0078 | dead-reference | `extraction_executor`, `aextract_parties`, `RAG_EXTRACT_WORKERS` left with docling-graph extraction | engine | GR-4: retired |
+| 253 | ADR-0079 | superseded | the product default is `_PRODUCT_LLM = "qwen3.8-27b-modal-or"` (models/profiles.py:113, ADR-0100); granite-4.2 stays registered, not default | engine | GR-4: Superseded by ADR-0100 |
+| 254 | ADR-0080 (lines 23, 45) | stale | `_classify` is now public `field_kind` (models/tag_structured.py); the rest holds | engine | GR-4: logged; accepted |
+| 255 | ADR-0081 | moved-domain | clause thematic groups, `DGClausePropertyExtractor`, CUAD A/B: contract domain; amended by ADR-0101, ADR-0115 | RuleWright | GR-4: moved; moved.tsv row |
+| 256 | ADR-0082 | moved-domain | the clause SHACL gate (`symbolic_validate`, `flagged_dimensions`): contract domain | RuleWright | GR-4: moved; moved.tsv row |
+| 257 | ADR-0083 | dead-reference | the executor hop it fixed (`aextract_parties`) left the engine; `traced_run` remains | engine | GR-4: retired; the rule stays as guidance |
+| 258 | ADR-0084 | moved-domain | `dg_extraction.py` and `typed_property_retrieval.py` are gone; its query-leg part was superseded by ADR-0085 | RuleWright | GR-4: moved, status superseded |
+| 259 | ADR-0085 (line 101) | moved-domain | `aquery_constraints` / `production_typed_property_retrieval` left with the pack; `parse_tagged`'s flat recovery without a wrapper tag holds (models/tag_structured.py) | engine | GR-4: Amended by ADR-0150 |
+| 260 | ADR-0087 | stale | status line was free text; `retrieval_score` is gone, so the revert holds | engine | GR-4: status line in the model, superseded by ADR-0088 |
+| 261 | ADR-0088 (lines 185-192) | stale | `JudgedSpan` / `judge_relevance` gone; the generic judge is `capabilities/span_relevance_judgment.py` and `api.answers.ajudge_spans`; `Condition.clause_type` is now `category`; the verdict uses `build_tag_structured` (PS-4) | engine | GR-4: Amended by ADR-0150; GR-6 checks the deferred FR-C slug note |
+| 262 | ADR-0089 (lines 216-219) | superseded | `build_structured` now always asks for the raw message (issue 0042), so the untraced 'no wrapping' path is gone | engine | GR-4: Amended by ADR-0105 |
+| 263 | ADR-0090 | moved-domain | per-contract AFFILIATE_OF extraction (`_AFFILIATION_CUE_RE`, `aper_contract_graph_extraction`): no engine code | RuleWright | GR-4: moved; moved.tsv row |
+| 264 | ADR-0091 (line 271) | dead-reference | `scripts/backfill_clause_span_id.py` and `all_contracts` are gone; `party_clause_linking` and `party_links` too | RuleWright | GR-4: moved; closes ledger row 136 |
+| 265 | ADR-0092 | stale | `add_affiliation_edges` renamed `add_graph_edges_if_absent` (store/arcadedb.py); the create-if-absent write holds | engine | GR-4: rename noted in the status line |
+| 266 | ADR-0093 (line 47) | superseded | `entities_by_name(name, *, rules=None)` on the seam and `api.kg` (GR-1b) | engine | GR-4: Amended by ADR-0151 |
+| 267 | ADR-0094 (lines 74-78) | stale | Span field is `document_id` (PS-35); `known_document_ids` reads `Document` nodes; scope moved to invoke time (ADR-0098); `property_boosted_retrieval` left with the pack | engine | GR-4: Amended by ADR-0098 |
+| 268 | ADR-0095 (lines 103-104) | superseded | pages are attached in `build_ingestion` (`_with_pages`, ADR-0124); `HighlightSpan`/`spans_by_contract` gone, serving is `api.span_positions` | engine | GR-4: Amended by ADR-0124 |
+| 269 | ADR-0096 | moved-domain | `ontology/clause_template.py::_normalize_enum` and carve_out are contract domain | RuleWright | GR-4: moved; moved.tsv row |
+| 270 | ADR-0097 | moved-domain | `aproduction_document_ingest` and its model parameters were replaced by `build_ingestion` hooks (ADR-0124) | RuleWright | GR-4: moved, status superseded |
+| 271 | ADR-0098 | moved-domain | per-invoke scope on `production_typed_property_retrieval`: contract Leg B | RuleWright | GR-4: moved; moved.tsv row |
+| 272 | ADR-0099 (lines 206-211) | superseded | the bespoke MCP servers, session store and `assert_no_tenant_arguments` are gone (ADR-0117); the generic adapter binds the store from the workspace (api/mcp.py) | engine | GR-4: Amended by ADR-0117 |
+| 273 | ADR-0099 (line 206) | contradicts-code | says a build-failing guard keeps every MCP server free of model-supplied tenant arguments; no such test exists in the engine | engine | GR-4 (user's choice a): the guard is restored, `test_NO_MCP_TOOL_TAKES_A_TENANT_FROM_THE_MODEL` in tests/api/test_mcp.py over every invokable capability's tools (checked to fail on a planted `database` argument) |
+| 274 | ADR-0100 (lines 236, 249, 251) | stale | `_PRODUCT_EXTRACT_DEFAULT` / `DEFAULT_GRAPH_EXTRACT_MODEL` gone; cold start solved (ADR-0132); provider routing unpinned (ADR-0125); profiles.py:245 named the removed defaults | engine | GR-4: Amended by ADR-0125; the profiles.py comment fixed |

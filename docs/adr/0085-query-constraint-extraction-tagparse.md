@@ -1,6 +1,6 @@
 # ADR-0085: query constraint extraction moves to client-side tag-parse
 
-**Status:** accepted · **Date:** 2026-09-08 · **Issue:** engine 0020 (RuleWright) · **Builds on:** ADR-0045 (client-side tag-parse), ADR-0084 (gleaning), ADR-0066 (ontology = single source)
+**Status:** accepted · **Date:** 2026-09-08 · **Amended by:** ADR-0150 · **Issue:** engine 0020 (RuleWright) · **Builds on:** ADR-0045 (client-side tag-parse), ADR-0084 (gleaning), ADR-0066 (ontology = single source)
 
 ## Context
 

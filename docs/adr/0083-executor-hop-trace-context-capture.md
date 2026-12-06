@@ -1,6 +1,6 @@
 # ADR-0083: extraction offload carries the trace context across the executor hop
 
-**Status:** accepted · **Date:** 2026-09-08 · **Issue:** engine 0018 (RuleWright) · **Extends:** ADR-0078 (dedicated extraction executor), ADR-0017-era tracing (`models/tracing.py`)
+**Status:** retired · **Date:** 2026-09-08 · **Issue:** engine 0018 (RuleWright) · **Extends:** ADR-0078, `models/tracing.py`. Retired: the executor hop it fixed (`aextract_parties` on the extraction executor) left the engine with docling-graph extraction; the rule (copy the trace context across any thread hop that emits a generation) stays as guidance.
 
 ## Context
 

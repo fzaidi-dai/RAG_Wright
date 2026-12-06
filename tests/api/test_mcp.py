@@ -103,3 +103,23 @@ def test_rejects_a_non_invokable_kind():
 def test_rejects_an_unknown_capability():
     with pytest.raises(KeyError):
         build_capability_mcp("not_a_capability", resources=_handle())
+
+
+_TENANT_ARGUMENTS = {"tenant", "tenant_id", "database", "db", "corpus", "workspace", "store", "namespace", "org", "org_id"}
+
+
+def test_NO_MCP_TOOL_TAKES_A_TENANT_FROM_THE_MODEL():
+    """ADR-0099 (restored in GR-4): the store is bound when the server is built, from the product's workspace; a tool
+    never takes a tenant, database or workspace from the calling model. Checked over every invokable capability in
+    the catalog, so a future tool that adds such an argument fails the build."""
+
+    async def arguments(slug):
+        async with Client(build_capability_mcp(slug, resources=_handle())) as client:
+            return {t.name: set(t.inputSchema.get("properties", {})) for t in await client.list_tools()}
+
+    slugs = [slug for slug, spec in m.MANIFEST_SPECS.items() if spec.kind in ("subgraph", "model")]
+    assert slugs
+    offending = {slug: {tool: args & _TENANT_ARGUMENTS for tool, args in asyncio.run(arguments(slug)).items()
+                        if args & _TENANT_ARGUMENTS}
+                 for slug in slugs}
+    assert {s: o for s, o in offending.items() if o} == {}

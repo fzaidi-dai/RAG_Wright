@@ -1,6 +1,6 @@
 # ADR-0093: `entities_by_name` — a name→entity lookup on the Store seam (restores what `all_entities` removal broke)
 
-**Status:** accepted · **Date:** 2026-09-09 · **Issue:** engine 0030 (RuleWright) · **Fixes a regression from:** ADR-0091 (PartyTo retirement) · **Related:** FR-S.2/FR-S.3 (identifiers), the entity-resolution clustering key (`normalize_entity_name`)
+**Status:** accepted · **Date:** 2026-09-09 · **Amended by:** ADR-0151 · **Issue:** engine 0030 (RuleWright) · **Fixes a regression from:** ADR-0091 (PartyTo retirement) · **Related:** FR-S.2/FR-S.3 (identifiers), the entity-resolution clustering key (`normalize_entity_name`)
 
 ## Context
 

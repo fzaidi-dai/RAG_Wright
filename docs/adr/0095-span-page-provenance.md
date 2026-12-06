@@ -1,6 +1,6 @@
 # ADR-0095: carry parse-time page provenance through to the span (CU-B5)
 
-**Status:** accepted · **Date:** 2026-09-10 · **Issue:** engine 0032 (RuleWright) · **Realizes:** CU-B5 (the deferred page/bbox overlay named in the `Chunk` docstring) · **Related:** issue 0014/ADR-0069 (the reading-order content view), CU-A1/CU-B1/CU-B2 (doc-absolute offsets), `scan_quality` (already reads `prov[0].page_no`)
+**Status:** accepted · **Date:** 2026-09-10 · **Amended by:** ADR-0124 · **Issue:** engine 0032 (RuleWright) · **Realizes:** CU-B5 (the deferred page/bbox overlay named in the `Chunk` docstring) · **Related:** issue 0014/ADR-0069 (the reading-order content view), CU-A1/CU-B1/CU-B2 (doc-absolute offsets), `scan_quality` (already reads `prov[0].page_no`)
 
 ## Context
 

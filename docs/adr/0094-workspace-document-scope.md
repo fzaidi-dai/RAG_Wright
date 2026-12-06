@@ -1,6 +1,6 @@
 # ADR-0094: a workspace `documents` scope on corpus retrieval and graph traversal (store-side)
 
-**Status:** accepted · **Date:** 2026-09-10 · **Issue:** engine 0031 (RuleWright) · **Mirrors:** ADR/issue 0007 (compliance `sources`) · **Related:** ADR-0047 (whole-index Leg B pool), FR-S.2 (id scheme), ADR-0008 (unwrapped ArcadeDB vector functions)
+**Status:** accepted · **Date:** 2026-09-10 · **Amended by:** ADR-0098 · **Issue:** engine 0031 (RuleWright) · **Mirrors:** ADR/issue 0007 (compliance `sources`) · **Related:** ADR-0047 (whole-index Leg B pool), FR-S.2 (id scheme), ADR-0008 (unwrapped ArcadeDB vector functions)
 
 ## Context
 

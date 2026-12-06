@@ -1,7 +1,6 @@
 # ADR-0079: Product default moves granite-4.1-8b → granite-4.2-8b, with reasoning-off + OpenRouter provider routing
 
-Date: 2026-09-04
-Status: Accepted (implemented; MODEL-DEFAULT-1)
+**Status:** superseded · **Date:** 2026-09-04 · **Superseded by:** ADR-0100 · implemented; MODEL-DEFAULT-1
 
 ## Context
 

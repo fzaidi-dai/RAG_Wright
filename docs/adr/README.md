@@ -291,31 +291,31 @@ Generated from each ADR's status line; do not edit by hand.
 | [0073](0073-born-digital-threshold-sparse-pages-no-vlm-escalation.md) | Lower the born-digital text-layer threshold so a sparse real page is not VLM-escalated | accepted | 2026-09-04 |
 | 0074 | Retry a docling ExtractionFailed — it captures transient errors, not only deterministic ones | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-04 |
 | [0075](0075-per-page-vlm-escalation.md) | Per-page VLM escalation — VLM only the degraded pages, not the whole document | accepted, amended by ADR-0155 | 2026-09-04 |
-| [0076](0076-thread-safe-shared-embedder-reranker.md) | The shared BGE model (embedder + reranker) is serialized across threads | not yet grounded |  |
-| [0077](0077-concurrent-function-classification-across-chunks.md) | Function classification runs concurrently across chunks, bounded by one shared semaphore | not yet grounded |  |
-| [0078](0078-dedicated-extraction-executor.md) | A dedicated, env-sized executor for network-bound extraction (not the CPU-derived default) | not yet grounded |  |
-| [0079](0079-product-default-granite-4.2-openrouter-routing.md) | Product default moves granite-4.1-8b → granite-4.2-8b, with reasoning-off + OpenRouter provider routing | not yet grounded |  |
-| [0080](0080-nested-tag-parse-and-degrade.md) | Nested-schema client-side tag parsing + re-ask-then-omit-to-default degrade | not yet grounded |  |
-| [0081](0081-function-independent-tagparse-clause-extraction.md) | Function-independent thematic-group clause extraction (tag-parse), behind a seam flag | not yet grounded |  |
-| [0082](0082-symbolic-gate-function-independent.md) | The symbolic clause-validation gate becomes function-INDEPENDENT (revises ADR-0040) | not yet grounded |  |
-| [0083](0083-executor-hop-trace-context-capture.md) | extraction offload carries the trace context across the executor hop | accepted | 2026-09-08 |
-| [0084](0084-gleaning-off-on-the-query-leg.md) | gleaning is configurable; off on the query leg | accepted | 2026-09-08 |
-| [0085](0085-query-constraint-extraction-tagparse.md) | query constraint extraction moves to client-side tag-parse | accepted | 2026-09-08 |
+| [0076](0076-thread-safe-shared-embedder-reranker.md) | The shared BGE model (embedder + reranker) is serialized across threads | accepted, amended by ADR-0140, amended by ADR-0144 | 2026-09-04 |
+| 0077 | Function classification runs concurrently across chunks, bounded by one shared semaphore | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-04 |
+| [0078](0078-dedicated-extraction-executor.md) | A dedicated, env-sized executor for network-bound extraction (not the CPU-derived default) | retired | 2026-09-04 |
+| [0079](0079-product-default-granite-4.2-openrouter-routing.md) | Product default moves granite-4.1-8b → granite-4.2-8b, with reasoning-off + OpenRouter provider routing | superseded, superseded by ADR-0100 | 2026-09-04 |
+| [0080](0080-nested-tag-parse-and-degrade.md) | Nested-schema client-side tag parsing + re-ask-then-omit-to-default degrade | accepted | 2026-09-05 |
+| 0081 | Function-independent thematic-group clause extraction (tag-parse), behind a seam flag | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-05 |
+| 0082 | The symbolic clause-validation gate becomes function-INDEPENDENT (revises ADR-0040) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-05 |
+| [0083](0083-executor-hop-trace-context-capture.md) | extraction offload carries the trace context across the executor hop | retired | 2026-09-08 |
+| 0084 | gleaning is configurable; off on the query leg | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-08 |
+| [0085](0085-query-constraint-extraction-tagparse.md) | query constraint extraction moves to client-side tag-parse | accepted, amended by ADR-0150 | 2026-09-08 |
 | [0086](0086-streaming-cost-capture.md) | recover OpenRouter's real cost from the streaming path | accepted | 2026-09-08 |
-| [0087](0087-retrieval-relevance-score-on-rankedspan.md) | carry the fused retrieval score on RankedSpan (a relevance floor signal) | SUPERSEDED | 2026-09-09 |
-| [0088](0088-per-span-relevance-verdict.md) | a per-span relevance VERDICT on the corpus retrieval path (not a score) | accepted | 2026-09-09 |
-| [0089](0089-structured-output-generation-tracing.md) | the forced-structured path emits a Langfuse generation (with real cost) | accepted | 2026-09-09 |
-| [0090](0090-affiliate-of-extraction.md) | extract AFFILIATE_OF (corporate affiliation) during ingestion | accepted | 2026-09-09 |
-| [0091](0091-retire-partyto-edge.md) | retire the `PartyTo` (Entity → Contract) edge and its `party_clause_linking` capability | accepted | 2026-09-09 |
+| [0087](0087-retrieval-relevance-score-on-rankedspan.md) | carry the fused retrieval score on RankedSpan (a relevance floor signal) | superseded, superseded by ADR-0088 | 2026-09-09 |
+| [0088](0088-per-span-relevance-verdict.md) | a per-span relevance VERDICT on the corpus retrieval path (not a score) | accepted, amended by ADR-0150 | 2026-09-09 |
+| [0089](0089-structured-output-generation-tracing.md) | the forced-structured path emits a Langfuse generation (with real cost) | accepted, amended by ADR-0105 | 2026-09-09 |
+| 0090 | extract AFFILIATE_OF (corporate affiliation) during ingestion | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-09 |
+| 0091 | retire the `PartyTo` (Entity → Contract) edge and its `party_clause_linking` capability | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-09 |
 | [0092](0092-idempotent-write-graph.md) | `write_graph` is idempotent on its own (create-if-absent), and endpoint filters use `outV()`/`inV()` | accepted | 2026-09-09 |
-| [0093](0093-entities-by-name-seam.md) | `entities_by_name` — a name→entity lookup on the Store seam (restores what `all_entities` removal broke) | accepted | 2026-09-09 |
-| [0094](0094-workspace-document-scope.md) | a workspace `documents` scope on corpus retrieval and graph traversal (store-side) | accepted | 2026-09-10 |
-| [0095](0095-span-page-provenance.md) | carry parse-time page provenance through to the span (CU-B5) | accepted | 2026-09-10 |
-| [0096](0096-carveout-keyword-normalization.md) | keyword-fallback normalization for value-bearing list dimensions (carve_out et al.) | accepted | 2026-09-10 |
-| [0097](0097-caller-configurable-ingest-extraction-models.md) | the ingest extraction models are caller-configurable (extract_model / list_model / samples) | accepted | 2026-09-10 |
-| [0098](0098-invoke-time-document-scope.md) | the `documents` workspace scope is per-invoke on typed-property retrieval (not build-time) | accepted | 2026-09-10 |
-| [0099](0099-mcp-tools-never-take-a-model-supplied-tenant.md) | an MCP tool never takes a model-supplied tenant; the store is caller-bound per session | accepted | 2026-09-11 |
-| [0100](0100-profile-based-model-routing.md) | a model string carries its own access — profile-based per-model routing | accepted | 2026-09-11 |
+| [0093](0093-entities-by-name-seam.md) | `entities_by_name` — a name→entity lookup on the Store seam (restores what `all_entities` removal broke) | accepted, amended by ADR-0151 | 2026-09-09 |
+| [0094](0094-workspace-document-scope.md) | a workspace `documents` scope on corpus retrieval and graph traversal (store-side) | accepted, amended by ADR-0098 | 2026-09-10 |
+| [0095](0095-span-page-provenance.md) | carry parse-time page provenance through to the span (CU-B5) | accepted, amended by ADR-0124 | 2026-09-10 |
+| 0096 | keyword-fallback normalization for value-bearing list dimensions (carve_out et al.) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-10 |
+| 0097 | the ingest extraction models are caller-configurable (extract_model / list_model / samples) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-10 |
+| 0098 | the `documents` workspace scope is per-invoke on typed-property retrieval (not build-time) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-10 |
+| [0099](0099-mcp-tools-never-take-a-model-supplied-tenant.md) | an MCP tool never takes a model-supplied tenant; the store is caller-bound per session | accepted, amended by ADR-0117 | 2026-09-11 |
+| [0100](0100-profile-based-model-routing.md) | a model string carries its own access — profile-based per-model routing | accepted, amended by ADR-0125 | 2026-09-11 |
 | [0101](0101-untagged-spans-reach-extraction-aspect-gate-removed.md) | untagged spans reach clause extraction; the aspect gate is removed | accepted | 2026-09-12 |
 | [0102](0102-open-descriptive-list-dims-retain-verbatim.md) | open descriptive list-dims retain verbatim; damage synonyms via the ontology | accepted | 2026-09-12 |
 | [0103](0103-a-clause-is-a-provision-not-a-span.md) | a Clause is a PROVISION (numbered section), not a span | accepted | 2026-09-12 |

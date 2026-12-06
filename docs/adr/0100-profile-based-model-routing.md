@@ -1,6 +1,6 @@
 # ADR-0100: a model string carries its own access — profile-based per-model routing
 
-**Status:** accepted · **Date:** 2026-09-11 · **Prompted by:** RuleWright · **Generalizes:** ADR-0039 (self-hosted vLLM substrate, the `RAG_SERVING` switch), ADR-0027 (provider flags in config, not code) · **Related:** ADR-0097 (caller-configurable models)
+**Status:** accepted · **Date:** 2026-09-11 · **Amended by:** ADR-0125 · **Prompted by:** RuleWright · **Generalizes:** ADR-0039 (self-hosted vLLM substrate, the `RAG_SERVING` switch), ADR-0027 (provider flags in config, not code) · **Related:** ADR-0097 (caller-configurable models)
 
 ## Context
 

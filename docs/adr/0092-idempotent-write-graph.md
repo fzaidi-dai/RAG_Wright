@@ -1,6 +1,6 @@
 # ADR-0092: `write_graph` is idempotent on its own (create-if-absent), and endpoint filters use `outV()`/`inV()`
 
-**Status:** accepted · **Date:** 2026-09-09 · **Issue:** engine 0029 (RuleWright) · **Related:** ADR-0090 (AFFILIATE_OF + `add_affiliation_edges`), FR-S.1 (one store, atomic graph write)
+**Status:** accepted · **Date:** 2026-09-09 · **Issue:** engine 0029 (RuleWright) · **Related:** ADR-0090 (AFFILIATE_OF + `add_affiliation_edges`, since renamed `add_graph_edges_if_absent`), FR-S.1 (one store, atomic graph write)
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-0089: the forced-structured path emits a Langfuse generation (with real cost)
 
-**Status:** accepted · **Date:** 2026-09-09 · **Issue:** engine 0025 (RuleWright) · **Builds on:** issue 0017 (LLM tracing), issue 0021 (streaming cost recovery), ADR-0088 (the relevance judge, the first path where structured output is most of the bill)
+**Status:** accepted · **Date:** 2026-09-09 · **Amended by:** ADR-0105 · **Issue:** engine 0025 (RuleWright) · **Builds on:** issue 0017 (LLM tracing), issue 0021 (streaming cost recovery), ADR-0088 (the relevance judge, the first path where structured output is most of the bill)
 
 ## Context
 

@@ -243,7 +243,7 @@ PROFILES: dict[str, ModelProfile] = {
         structured_extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         text_extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     ),
-    # THE ENGINE-WIDE DEFAULT (_PRODUCT_LLM / _PRODUCT_EXTRACT_DEFAULT / graph-extract default all point here).
+    # THE ENGINE-WIDE DEFAULT (`_PRODUCT_LLM` points here, ADR-0100).
     # "-modal-or": the model destined for our Modal/vLLM deployment, routed via OPENROUTER FOR NOW (ADR-0125). The
     # self-hosted server now cold-starts from a GPU snapshot (ADR-0132); to move to it, flip THIS ONE entry's
     # `backend` to "vllm" + `served_model_id="Qwen/Qwen3.8-27B"` + the vLLM reasoning flags, and every default
