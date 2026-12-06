@@ -22,8 +22,8 @@ or hardcoding one domain so deeply that the next one is a rewrite. RAG_Wright sp
 
 Answers carry citations and will abstain rather than guess, because retrieval over real corpora has to be
 trustworthy. It is **open-core**: a user-facing product is a separate repo that depends on the engine one way
-(**Product → Engine, never the reverse**). A runnable **reference pack** (a contract/compliance worked example) ships
-here so the engine is demoable out of the box — your product brings its own domain pack, not this one.
+(**Product → Engine, never the reverse**). The engine ships no domain: your product brings its own domain pack. The
+quickstart runs a small neutral example end to end (ADR-0150 moved the earlier contract and compliance example out).
 
 ## What you get
 
@@ -32,7 +32,7 @@ here so the engine is demoable out of the box — your product brings its own do
 - **A capability runtime (ARD).** Parsing, chunking, embedding, hybrid search, reranking, graph extraction, entity
   resolution, reasoning/generation and more are registered capabilities invoked by name through one API — and
   **discoverable by task** (`discover`), so an agent can plan over them. The engine ships with an **empty
-  catalog**; you register your domain's capabilities (or opt into the reference pack).
+  catalog**; you register your domain's capabilities and, if you use them, the engine's own.
 - **Generic, hook-based ingestion.** `build_ingestion(extractor, ...)` runs the engine's own pipeline (parse, chunk,
   segment, index, group into units, write) around your domain's extractor; every other step has a default you can
   override. It reads PDF, Office (Word, PowerPoint) and spreadsheets (including hidden sheets and row-per-record
@@ -61,8 +61,8 @@ The whole doc set is under [`docs/`](docs/). Pick your path:
   kind, a runner with repeats, a report your backend can return, optional Langfuse runs.
 - **Building your product's agent?** [The agent harness](docs/harness.md): the third tier's design, every field a
   product declares, and where it goes quiet rather than failing.
-- **Going deep?** [Architecture](docs/architecture.md), the generated [API reference](docs/api/), the
-  [Reference pack](docs/reference-pack.md), and the [ADR index](docs/adr/README.md).
+- **Going deep?** [Architecture](docs/architecture.md), the generated [API reference](docs/api/), and the
+  [ADR index](docs/adr/README.md).
 - **Releases?** See the [CHANGELOG](CHANGELOG.md) and [how releases work](docs/releasing.md) (batched via
   release-please; products adopt them through automated dependency PRs).
 
@@ -72,11 +72,8 @@ The whole doc set is under [`docs/`](docs/). Pick your path:
 uv add rag-wright
 ```
 
-This installs the latest PyPI release (0.1.0). The generic ingestion builder, the neutral default schema and the
-move of the reference pack to `rag_wright.packs` landed after 0.1.0; until the next release, depend on the engine
-from git or a local path to get them (see [`docs/installation.md`](docs/installation.md)). Code written against
-0.1.0 migrates with the
-[breaking-changes record](docs/specs/ingestion-hooks/ing8-breaking-changes.md).
+This installs the latest PyPI release. Work on `main` lands in the next release; to use it earlier, depend on the
+engine from git or a local path (see [`docs/installation.md`](docs/installation.md)).
 
 Runtime prerequisites: **ArcadeDB** (the store: your product runs its own instance and owns its data, including
 the knowledge graph; see [`docs/installation.md`](docs/installation.md)); **a model provider** (an OpenRouter key by default, or a self-hosted
@@ -85,31 +82,36 @@ endpoint); and, only for NER (named entity recognition), the optional extra `uv 
 
 ## Quickstart (shape)
 
-The whole public surface is `rag_wright.api`. The full runnable walkthrough (ingest a document, then query it) is in
-[`docs/quickstart.md`](docs/quickstart.md) / [`examples/quickstart.py`](examples/quickstart.py):
+The whole public surface is `rag_wright.api`. The full runnable walkthrough (a pack, an extractor, two documents,
+a question) is in [`docs/quickstart.md`](docs/quickstart.md) / [`examples/quickstart.py`](examples/quickstart.py):
 
 ```python
 import asyncio
-from rag_wright.api import EngineConfig, StoreConfig, open_workspace, load_reference_pack, ainvoke_subgraph
+from rag_wright.api import (EngineConfig, EvidenceItem, IngestSource, KgNode, StoreConfig, UnitExtraction,
+                            agenerate_answer, aspan_search, build_ingestion, open_workspace)
 
-load_reference_pack()  # opt in to the contract/compliance worked example (the engine ships an empty catalog)
+async def extract(unit, *, source_doc_id):  # your domain: one unit of a document -> its records, each cited
+    return UnitExtraction(nodes=[KgNode("ReportSection", "section_id", {
+        "section_id": f"{source_doc_id}:{unit.index}", "title": unit.text.splitlines()[0],
+        "span_id": unit.anchor.span_id, "confidence": "EXTRACTED"})])
 
-config = EngineConfig(store=StoreConfig(host="localhost", port="2480", user="root", password="<arcadedb-password>"))
-ws = open_workspace(config, corpus="demo")  # corpus = the backend DB name
-
-# assumes ACME_MSA was already ingested (the ingest step is in docs/quickstart.md)
 async def main():
-    out = await ainvoke_subgraph(
-        "intra_document_qa", {"contract_id": "ACME_MSA", "question": "What is the liability cap?"}, resources=ws)
-    print(out["answer"].answer, out["answer"].citations)   # a grounded, cited answer (or an abstention)
+    config = EngineConfig(store=StoreConfig(host="localhost", port="2480", user="root", password="<arcadedb-password>"),
+                          pack="examples/quickstart_data/pack.ttl")  # your record types, in Turtle
+    ws = open_workspace(config, corpus="demo", reset=True)  # corpus = the backend database name
+    await build_ingestion(extract).aingest(
+        ws, [IngestSource(path="examples/quickstart_data/summer_quality_report.md")], cache_dir="data/cache/demo")
+    question = "Which batch failed its tensile test?"
+    hits = await aspan_search(ws, question)
+    answer = await agenerate_answer(question, [EvidenceItem(chunk_id=h.span_id, text=h.text) for h in hits], ws=ws)
+    print(answer.answer, answer.citations)  # a grounded, cited answer (or an abstention)
 
 asyncio.run(main())
 ```
 
 ## Status
 
-Alpha. Releases are published to PyPI (0.1.0 is the latest); newer engine work is on `main` until the next batched
-release. The bundled reference pack is a worked example, not the product; restrictively-licensed evaluation corpora (CUAD/ACORD) are not shipped.
+Alpha. Releases are published to PyPI; newer engine work is on `main` until the next batched release.
 
 ## Development
 
@@ -136,8 +138,7 @@ src/rag_wright/
   corpus/        document parsing + embedded-file extraction
   skills/        authored SKILL.md content for the generic capabilities
   util/          shared, capability-agnostic utilities
-  packs/         the reference pack: packs/contracts (contract domain) and packs/compliance (built on it),
-                 each with its pack.py, ontology (.ttl), capabilities, graphs, skills and MCP servers
+examples/        the quickstart (a neutral domain end to end) and the agent-harness quickstart
 docs/            documentation (docs/archive/ holds superseded/historical material)
 ```
 

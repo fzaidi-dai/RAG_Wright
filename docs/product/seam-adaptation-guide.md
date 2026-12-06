@@ -1,16 +1,15 @@
 # Adapting a product seam to the RAG_Wright engine API
 
 A short guide for ANY product building on the engine (not just RuleWright). After the domain-agnostic separation
-(ADR-0117/0067), the engine presents a clean API + a reference domain pack, so a product's **seam** shrinks to thin
-domain glue. This is how to shape it. Worked examples: `rag_wright/packs/reference_seam.py` (the contract/
-compliance reference domain) and `tests/journey/incidents_domain.py` (a minimal non-contract domain).
+(ADR-0117/0067), the engine presents a clean API and carries no domain (ADR-0150), so a product's **seam** shrinks
+to thin domain glue. This is how to shape it. Worked example: `tests/journey/incidents_domain.py` (`IncidentSeam`, a
+minimal domain).
 
 ## What a seam IS now
 
 A seam is a thin layer that (1) opens workspaces per tenant, (2) invokes engine capabilities by name with your
 inputs, (3) adds your product concerns, and (4) returns engine types your product renders. Each method is a 1–3
-line composition over `rag_wright.api` + (for the reference contract/compliance domain) the reference-pack store
-extensions. It holds **no** `ArcadeDBStore`, embedder, model id, or id-string parsing.
+line composition over `rag_wright.api` + your own pack's store extensions. It holds **no** `ArcadeDBStore`, embedder, model id, or id-string parsing.
 
 ## The lift / stay rule
 
@@ -26,7 +25,7 @@ extensions. It holds **no** `ArcadeDBStore`, embedder, model id, or id-string pa
 | Parse a file to a document | `parse_document` / `aparse_document` / `source_document` |
 | Generic KG reads/writes/traversal, entity lookup, span positions, id/bbox | `kg_read` / `kg_write` / `kg_edges` / `entities_by_name` / `span_positions` / `document_of` / `decode_bbox` |
 | Usage / cost | `measure_usage()` (wrap a block; nesting is additive) |
-| Domain reads for the *reference* contract/compliance pack | the reference-pack extensions `ContractKGStore` / `ComplianceStore`, built over the workspace store with `pack_store(ws, ContractKGStore)`, and `rag_wright/packs/compliance/invokers.py` |
+| Domain reads for your own pack | your pack's store extensions, built over the workspace store with `pack_store(ws, YourPackStore)` |
 
 **Keep in the seam (the D-bucket) — genuinely yours:**
 
@@ -38,7 +37,7 @@ extensions. It holds **no** `ArcadeDBStore`, embedder, model id, or id-string pa
 - **Observability routing**: the engine emits usage/progress; you route it to your telemetry (correlation ids, spans).
 - **Your data sources & orchestration**: corpus adapters, use-case flows, UI.
 
-**Your own domain (not the reference pack)** additionally builds: your `.ttl` pack (entity/edge/dimension types),
+**Your own domain** additionally builds: your `.ttl` pack (entity/edge/dimension types),
 your record contracts, your domain classifiers, and your domain ingestion/query capabilities (thin subgraphs you
 `register_capability(...)` with an `impl_ref` and then invoke by name). See `new-domain-developer-journey.md`.
 
@@ -61,4 +60,4 @@ with measure_usage() as totals:                              # cost of a block
 4. Replace id-string parsing / bbox decoding / store traversals with the API accessors.
 5. Keep only the D-bucket; mark each with *why it is product-side*.
 6. Run your suite green, and (if an engine import-linter is mirrored product-side) prove the seam imports only
-   `rag_wright.api` + contracts + the reference facades — never `rag_wright.store.*`, an embedder, or a model id.
+   `rag_wright.api` + contracts + your pack's facades — never `rag_wright.store.*`, an embedder, or a model id.

@@ -8,8 +8,7 @@ skill; this page is the orientation.
 **What a capability's code may import.** A pack's capability code builds on two public tiers only: `rag_wright.api`
 (what a product's seam also uses) and `rag_wright.pack_sdk` (the pack-author building blocks: identifiers and
 provenance, the model seam, the LangGraph scaffold, the `Store` protocol, the generic capabilities a pack composes;
-`docs/api/pack_sdk.md`). Anything else in the engine is internal and may change; the engine holds its own reference
-pack to this with an import contract.
+`docs/api/pack_sdk.md`). Anything else in the engine is internal and may change.
 
 ## The manifest
 
@@ -44,8 +43,9 @@ adapter dict, so registering one makes it invocable with zero engine edits (ADR-
 (a classifier, run off the event loop by `ainvoke_model`) or async (an LLM/decision-model-backed cap, awaited).
 
 Capabilities without an `impl_ref` are **composed by import** (most `function`s), **loaded** as agent-skill
-knowledge, or **served** by a deployed MCP server. In the reference pack, 9 of 36 capabilities are
-invocable-by-name; the rest are composed/loaded/served.
+knowledge, or **served** by a deployed MCP server. In the contract domain's pack (the contract reference
+implementation, now a separate repository), 9 of 36 capabilities were invocable-by-name; the rest were
+composed/loaded/served.
 
 ## Registering
 
@@ -74,8 +74,8 @@ Expose a capability over MCP by registering an
 
 **Packaging your capabilities as a pack.** Put your manifests in one module that exposes `register()`, and load it
 with `load_pack("<your module>")` (from `rag_wright.api`). `register()` calls `register_canonical_slugs(...)` for
-your slugs, then `register_capability(m)` for each manifest. The reference pack is the
-example: `load_reference_pack()` is `load_pack("rag_wright.packs.compliance.pack")` (the compliance pack registers the contracts pack it builds on first).
+your slugs, then `register_capability(m)` for each manifest. A pack that builds on another registers that pack
+first (in the contract reference implementation, the compliance pack registers the contracts pack it builds on).
 
 ```python
 # my_product/caps/pack.py

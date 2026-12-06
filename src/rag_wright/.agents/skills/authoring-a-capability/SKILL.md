@@ -19,20 +19,20 @@ functions/models; a product invokes a capability by name through `rag_wright.api
 `capabilities/registry.py` (the canonical-slug set, `register_canonical_slugs`, the internal
 `CapabilityRegistry.register`), `capabilities/manifests.py` (`CapabilityManifest`; `_ENGINE_SPECS`, the engine's
 7 generic manifests returned by `engine_capabilities()`; `MANIFEST_SPECS`, the runtime catalog; `register_capability`,
-`load_pack(module)`), the reference pack's manifests (`CONTRACT_SPECS` / `COMPLIANCE_SPECS` in `rag_wright.packs.{contracts,compliance}.pack`), `capabilities/ard.py` (`EntryKind`, `MEDIA_TYPE_BY_KIND`,
+`load_pack(module)`), `capabilities/ard.py` (`EntryKind`, `MEDIA_TYPE_BY_KIND`,
 `CALLABLE_KINDS`), `scripts/publish_manifests.py`, `api/invoke.py` + `capabilities/invoke.py::capability_impl` (the adapter-free impl_ref invoker + drift guard),
 `api/mcp.py` (generic MCP exposure). The guardrail test is `tests/capabilities/test_authoring_contract.py`.
 Paths here are relative to `src/rag_wright/` unless they start with `scripts/` or `tests/`; all of them
 are in the engine repository: read them there or on GitHub, at the tag matching your installed engine. A product imports the
 authoring surface from `rag_wright.api`: `CapabilityManifest`, `register_capability`, `load_pack`,
-`engine_capabilities`, `register_canonical_slugs`, `canonical_capability_slugs`, `load_reference_pack`,
-`reference_pack` (the same objects as in `capabilities/manifests.py` and `capabilities/registry.py`).
+`engine_capabilities`, `register_canonical_slugs`, `canonical_capability_slugs` (the same objects as in `capabilities/manifests.py` and `capabilities/registry.py`).
 
 **In a product** (the usual case for a new domain): your capabilities live in your own pack package, for example
 `src/<product>/pack/subgraphs/<slug>.py` and `src/<product>/pack/capabilities/<slug>.py`, with a
 `src/<product>/pack/__init__.py` exposing `register()`; everything below applies unchanged, with your pack module in
-place of the engine's `packs/...` paths. Name your slugs with your product's prefix (`<product>_<capability>`), so they
-can never collide with the engine's or the reference pack's. If your subgraph imports `langgraph` directly, declare it
+place of the engine's paths. The engine ships no domain pack; its own worked domain is the incidents journey
+(`tests/journey/incidents_domain.py`), which registers its own capabilities with an `impl_ref` into its own module.
+Name your slugs with your product's prefix (`<product>_<capability>`), so they can never collide with the engine's. If your subgraph imports `langgraph` directly, declare it
 in your own dependencies (`uv add langgraph`): a transitive dependency of the engine is not yours to rely on.
 
 ## The four surfaces (the definition of done)
@@ -50,27 +50,27 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
    `rag_wright.pack_sdk` twin; built from the workspace's embedding profile) and its options with `resources.config`; a model factory is
    store-independent and ignores `resources`. A builder that takes the store as a keyword goes through `pack_store`
    too: `pack_store(resources, lambda store: production_x(store=store, ...))`. The handle's underscored attributes
-   are engine-internal; the reference pack's factories show the public form. The manifest's `impl_ref="module:attr"` points to it. The invoker imports
+   are engine-internal; the incidents journey's factories (`tests/journey/incidents_domain.py`) show the public
+   form. The manifest's `impl_ref="module:attr"` points to it. The invoker imports
    it LAZILY and calls it — there is **NO central adapter dict** (EP-CORE-2). A plain function/agent_skill/mcp_tool
    declares no `impl_ref`.
 3. **ARD manifest + register it** — a `CapabilityManifest(slug, kind, display_name, description,
    representative_queries=(2-5…), tags=…, impl_ref=…)`. **The catalog ships EMPTY (EP-CORE-3):** call
-   `register_capability(manifest)` at runtime to add it (a product registers its own; the engine's reference pack is
-   opt-in via `load_reference_pack()`). `representative_queries` is the field ARD discovery ranks on — write real,
-   specific queries. For the ENGINE's reference pack, the manifest is committed in its pack's `pack.py` (`CONTRACT_SPECS` / `COMPLIANCE_SPECS`) and
-   the slug in its `*_CAPABILITY_SLUGS` (added to the registry by `register_canonical_slugs` when the pack loads);
+   `register_capability(manifest)` at runtime to add it (a product registers its own). `representative_queries` is the field ARD discovery ranks on — write real,
+   specific queries. In a pack, keep the manifests in one module (the incidents journey's `INCIDENT_CAPS` tuple)
+   and the slugs in a set you pass to `register_canonical_slugs` when the pack loads;
    a GENERIC engine capability's manifest is in `manifests.py::_ENGINE_SPECS` and its slug in
    `registry.ENGINE_CAPABILITY_SLUGS`. Engine capabilities (`jev_decision`, `generation`, ...) are NOT in the
    catalog until registered too: register them from `engine_capabilities()` when your pack uses them.
    **Packs:** a pack is a module exposing `register()`, which calls `register_canonical_slugs(...)` for its slugs and
    then `register_capability(m)` per manifest (plus any engine capabilities it builds on); load it with
-   `load_pack("<module>")`. `load_reference_pack()` is just `load_pack("rag_wright.packs.compliance.pack")` (compliance registers contracts first).
+   `load_pack("<module>")`.
    A downstream product can register without touching the canonical set (`register_capability` does not check
    slugs), BUT `manifests.author()` rejects a non-canonical slug, so a product that publishes ARD JSON must call
    `register_canonical_slugs` for its slugs first.
    Publish the ARD JSON (`urn:air`) of what is registered with `publish(slug, root=...)` or `publish_all(root=...)`
    from `rag_wright.api` (the root defaults to `ARD_REGISTRY_ROOT`, else `~/.air/registry`); a slug must be canonical
-   (`register_canonical_slugs`, above). The engine's `scripts/publish_manifests.py` does this for its reference pack.
+   (`register_canonical_slugs`, above). The engine's `scripts/publish_manifests.py` does this for the engine's own capabilities.
    Callable kinds get `ResponseBounds` (defaulted); `agent_skill` must NOT declare bounds (loaded, not called).
 4. **Invocable + MCP for free** — once registered with an `impl_ref`, the capability is callable as
    `ainvoke_subgraph(slug, inputs, resources=ws)` / `invoke_model(slug, inputs, resources=ws)` (or
@@ -89,8 +89,9 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
 ## Per-kind specifics
 
 ### subgraph — a compiled LangGraph `StateGraph`
-- **Home:** a generic engine subgraph in `subgraphs/<slug>.py`; a domain subgraph in its pack, `packs/<pack>/subgraphs/<slug>.py`
-  (the reference pack: `packs/contracts/subgraphs/typed_property_retrieval.py`). A `production_<slug>(*, store, ...) -> CompiledGraph` builder: `g = StateGraph(_State)`,
+- **Home:** a generic engine subgraph in `subgraphs/<slug>.py`; a domain subgraph in your pack,
+  `src/<product>/pack/subgraphs/<slug>.py` (the incidents journey's `incident_ingestion` and `incident_query` are
+  small worked examples whose factories call the engine's `kg_write` and `kg_edges`). A `production_<slug>(*, store, ...) -> CompiledGraph` builder: `g = StateGraph(_State)`,
   add nodes/edges with `START`/`END`, `return g.compile()`. Nodes call functions/models (compose).
 - **Invoke:** the co-located `async def ainvoke(resources, inputs)` factory (impl_ref target) builds + awaits the graph.
 - **An ingestion capability already has its graph.** `build_ingestion(...)` compiles one (LGI, ADR-0124): its
@@ -104,15 +105,14 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
   `capability_interface` on the manifest (`CapabilityInterface`, from `rag_wright.pack_sdk`).
 
 ### function — a plain, typed callable
-- **Home:** `capabilities/<slug>.py` (generic) or `packs/<pack>/capabilities/<slug>.py` (domain). A deterministic or model-backed callable with a Pydantic in/out contract.
+- **Home:** `capabilities/<slug>.py` (generic) or `src/<product>/pack/capabilities/<slug>.py` (domain). A deterministic or model-backed callable with a Pydantic in/out contract.
 - Invoker adapters for `function` are not wired yet (EP-API-2c); until then functions are composed inside
   subgraphs, not invoked standalone through the API. Still register + manifest it.
 
 ### model — a trained checkpoint behind a seam
-- **Home:** a GENERIC engine model capability lives in `capabilities/` (e.g. `capabilities/jev_decision.py`); a
-  domain model (e.g. the reference pack's SetFit clause classifier and 29-dim property fleet) lives with its pack,
-  in the reference pack (`rag_wright.packs.contracts.spans.model_capabilities`) for the engine's worked example, or in
-  your product repo. Load the checkpoint ONCE and cache it (the fleet is heavy).
+- **Home:** a GENERIC engine model capability lives in `capabilities/` (e.g. `capabilities/jev_decision.py`, whose
+  `impl_ref` is `rag_wright.capabilities.jev_decision:jev_decision`); a domain model (a trained classifier
+  fleet, for example) lives with your pack in your product repo. Load the checkpoint ONCE and cache it (the fleet is heavy).
 - Serve behind the existing seam/adapter so nothing upstream changes (to FIND where a model cap belongs, use the
   `classifier-opportunity-analysis` skill; to BUILD/train + checkpoint + serve it, the `setfit` skill). The impl_ref
   factory is `def <slug>(resources, inputs)` for a SYNC impl (CPU-bound local inference — a classifier/XGBoost
@@ -122,8 +122,8 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
   directly, with an optional `sem` for fan-out backpressure.
 
 ### agent_skill — authored SKILL.md + the Deep Agents runtime
-- **Home:** `skills/<slug>/SKILL.md` (generic) or `packs/<pack>/skills/<slug>/SKILL.md` (domain, e.g.
-  `packs/compliance/skills/compliance_judgment/SKILL.md`) + the agent runtime (e.g. `skills/rlm/`). It is LOADED (progressive
+- **Home:** `skills/<slug>/SKILL.md` (generic, e.g. `skills/span_relevance_judgment/SKILL.md` or
+  `skills/generation/SKILL.md`) or `src/<product>/pack/skills/<slug>/SKILL.md` (domain) + the agent runtime (e.g. `skills/rlm/`). It is LOADED (progressive
   disclosure), not called: no `ResponseBounds`. Declare `requires=(...)` for a closure over other skills and
   `skill_runtime` (`SkillRuntime`, from `rag_wright.pack_sdk`) for its intrinsic runtime.
 - A product's agent is not a capability kind yet (an `agent` kind is a later engine workstream, PS-33). Build it on the
@@ -133,8 +133,7 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
 ### mcp_tool — a capability exposed over MCP
 - A distinct ARD identity (`<slug>_mcp`) for the same underlying capability exposed as a cross-agent MCP tool.
   Prefer the generic `build_capability_mcp` (surface 4b); author a bespoke server only for a curated typed
-  signature (the reference pack's are in `packs/contracts/mcp/` and `packs/compliance/mcp/`, e.g.
-  `packs/compliance/mcp/compliance_server.py`). Bind the store server-side (issue 0035) — the tool never takes a tenant/store argument.
+  signature, in your own pack. Bind the store server-side (issue 0035) — the tool never takes a tenant/store argument.
 
 ## Verify (the guardrail)
 
@@ -148,22 +147,20 @@ tests/capabilities/test_registry.py tests/arch/test_import_contracts.py` after a
 skill teaches: no manifest under a non-canonical slug; the reserved-without-manifest set is a fixed allowlist (so
 adding a slug but forgetting its manifest FAILS here); every manifest kind is a real ARD kind; every cap that declares
 an `impl_ref` is a canonical slug with a manifest of the matching kind. The guardrail does not import the
-`impl_ref` itself: add a test of your own that resolves it with `capability_impl(slug)` and calls it (the reference
-pack's is `tests/spans/test_model_capabilities.py`). If you deliberately add a reserved/internal slug (no manifest),
-add it to `_RESERVED_WITHOUT_MANIFEST` with a one-line reason. The engine's `tests/conftest.py` loads the reference
-pack, so these tests see its slugs.
+`impl_ref` itself: add a test of your own that registers the capability and invokes it by name (the engine's
+`jev_decision` has one in `tests/capabilities/test_jev_decision.py`, through `ainvoke_model`). If you deliberately add a reserved/internal slug (no manifest),
+add it to `_RESERVED_WITHOUT_MANIFEST` with a one-line reason. The engine's `tests/conftest.py` registers the
+engine's own capabilities (`engine_capabilities()`); a test that needs a domain capability registers a neutral one
+itself, into a copy of the catalog.
 
-**The import boundary (engine repo).** `pyproject.toml` `[tool.importlinter]` has three forbidden contracts: every
-generic engine package (`source_modules`: `rag_wright.api`, `capabilities`, `contracts`, `corpus`, `evals`, `ingestion`,
-`models`, `ontology`, `pack_sdk`, `skills`, `spans`, `store`, `subgraphs`, `util`) must never import
-`rag_wright.packs`; pack code (`rag_wright.packs`) imports only `rag_wright.api` and `rag_wright.pack_sdk` (plus
-itself), never another engine package directly; and `rag_wright.packs.contracts` must never import
-`rag_wright.packs.compliance`. A pack capability's code therefore takes its building blocks from those two tiers. A new generic top-level package
-goes in the first contract's `source_modules`; a new module inside an existing package or inside `rag_wright.packs`
-needs no edit. `tests/arch/test_import_contracts.py` enforces all three.
+**The import boundary.** A pack's capability code takes its building blocks from the public tiers only,
+`rag_wright.api` and `rag_wright.pack_sdk`, never another engine package directly. In the engine repo,
+`pyproject.toml` `[tool.importlinter]` keeps the agent harness (`rag_wright.harness`) reaching the engine only
+through `rag_wright.api`, and nothing else in the engine importing the harness; a new generic top-level package goes
+in the second contract's `source_modules`. `tests/arch/test_import_contracts.py` enforces them.
 
 **The network guard.** `tests/conftest.py` fails any test that resolves a non-local host unless it carries a live
-marker (`model`, `store`, `parse`, `embed`, `rerank`, `ner`, `fleet`). Mock model and HTTP calls in unit tests, or
+marker (`model`, `store`, `parse`, `embed`, `rerank`, `ner`). Mock model and HTTP calls in unit tests, or
 mark the test live.
 
 ## Common mistakes

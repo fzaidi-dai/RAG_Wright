@@ -1,6 +1,7 @@
 # Engine LLM observability — Langfuse emission contract (issue 0017)
 
-Date: 2026-09-05 (updated 2026-10-07: default model, the decision model and OCR, correlation scope). The engine owns its model calls, so it owns their instrumentation. This is the **emission
+Date: 2026-09-05 (updated 2026-10-07: default model, the decision model and OCR, correlation scope; 2026-12-06: the
+reference pack left the engine, ADR-0150, taking its litellm path and its per-document correlation with it). The engine owns its model calls, so it owns their instrumentation. This is the **emission
 contract** the product queries against — the engine WRITES generations to Langfuse; it is **not** a read API
 (the product queries Langfuse's own REST/v3 API directly).
 
@@ -23,40 +24,37 @@ Tracing never breaks a model call: every langfuse touch degrades to a no-op on e
 
 ## What is emitted
 
-**One Langfuse `generation` per completed model call.** Emitted at the three points every call funnels through:
+**One Langfuse `generation` per completed model call.** Emitted at the two points every call funnels through:
 
 | path | covers | `metadata.stage` |
 |---|---|---|
-| `models.seam.astream_text` (LangChain streaming) | answer generation, query understanding, query constraint extraction, the LLM fallbacks of the reference ingest (the LLM function classifier, the residual clause-value call) | `astream_text` |
-| `models.seam.build_structured` (forced structured output, `.ainvoke`/`.invoke`) | the relevance judge (`span-relevance`), the compliance judge, and every other forced-schema caller (issue 0025) | `build_structured` |
-| docling-graph litellm client (`packs.contracts.capabilities.dg_extraction`, contracts pack) | party extraction, and clause extraction on the legacy path | `litellm` |
+| `models.seam.astream_text` (LangChain streaming) | answer generation, query understanding, query constraint extraction, and a pack's own free-text calls | `astream_text` |
+| `models.seam.build_structured` (forced structured output, `.ainvoke`/`.invoke`) | the relevance judge (`span-relevance`) and every other forced-schema caller (issue 0025) | `build_structured` |
 
 ### Fields (the contract)
 
 | field | meaning |
 |---|---|
-| `name` | the call-site **label** (ADR-0058), e.g. `span-relevance`, `query-constraints`, `affiliations`, `docling-graph-extract` |
+| `name` | the call-site **label** (ADR-0058), e.g. `span-relevance`, `query-constraints` |
 | `model` | the engine model id the call was made with; by default every role uses the Qwen3.8-27B profile `qwen3.8-27b-modal-or` (`models/profiles.py`), unless a `RAG_MODEL_*` override names another |
 | `usage_details` | `{"input": <prompt tokens>, "output": <completion tokens>}` |
-| `cost_details` | `{"total": <USD>}` — the provider's **actual** reported cost, passed through on **all three paths**: `litellm` via `usage.cost`, `astream_text` via the cost-capturing streaming client (issue 0021), `build_structured` via the raw response's `token_usage.cost` (issue 0025). `cost` is None (→ Langfuse prices from its table) only when the backend does not surface it (e.g. self-hosted vLLM) |
-| `metadata` | `label`, `role`, `stage` (`astream_text`\|`build_structured`\|`litellm`), `latency_ms`, `document_id`, + any caller metadata |
+| `cost_details` | `{"total": <USD>}` — the provider's **actual** reported cost, passed through on **both paths**: `astream_text` via the cost-capturing streaming client (issue 0021), `build_structured` via the raw response's `token_usage.cost` (issue 0025). `cost` is None (→ Langfuse prices from its table) only when the backend does not surface it (e.g. self-hosted vLLM) |
+| `metadata` | `label`, `role`, `stage` (`astream_text`\|`build_structured`), `latency_ms`, `document_id` (inside `traced_run`), + any caller metadata |
 | `input` / `output` | prompt / completion text — **only at `verbose`** |
 
 ---
 
 ## Correlation (cost per document / per job)
 
-Each document's ingest runs inside `traced_run(document_id, job_id)` (langfuse `propagate_attributes`), stamping
-every nested generation. Wired in `arun_corpus_ingestion` — `document_id = source_doc_id` flows automatically;
-`job_id` is the optional value the **product supplies** (`arun_corpus_ingestion(..., job_id=...)`).
-
-This is the only place correlation is set. A document ingested any other way (`build_ingestion(...).aingest(...)`,
-or `ainvoke_subgraph("contract_ingestion_pipeline", ...)` through the API) still emits its generations, and each
-API invoke is timed as an `invoke:<name>` span, but they carry no `document_id` / `job_id`; wrap the call in
-`models.tracing.traced_run(document_id=..., job_id=...)` yourself if you need per-document cost.
+The engine sets no correlation on its own: per-document correlation was wired only in the contract reference
+pack's corpus driver, which left the engine with it (ADR-0150). A document ingested with
+`build_ingestion(...).aingest(...)` emits its generations, and each API invoke (`ainvoke_subgraph`, `invoke_model`)
+is timed as an `invoke:<name>` span, but they carry no `document_id` / `job_id`. For per-document or per-job cost,
+wrap the call in `traced_run(document_id=..., job_id=...)` from `rag_wright.api` (langfuse `propagate_attributes`),
+which stamps every generation emitted inside the block; `traced_step(name)` times a step of your own as a span.
 
 - **`session_id`** = `job_id` if given, else `document_id`.
-- **`metadata.document_id`** = the document's `source_doc_id`, always.
+- **`metadata.document_id`** = the `document_id` given to `traced_run`.
 
 So the queries the product runs:
 - **Cost per document** (no job id): group generations by `session_id` (= document_id).
@@ -70,7 +68,7 @@ Cost-per-document is one Langfuse query; no bespoke script, no engine read API.
 ## Pricing (product-owned)
 
 Token counts and call volume are real as soon as generations emit. When the provider reports the actual cost
-(OpenRouter does, on all three paths) it is passed through in `cost_details` and needs no price table. Where it does
+(OpenRouter does, on both paths) it is passed through in `cost_details` and needs no price table. Where it does
 not (for example a self-hosted vLLM endpoint), add a price row to the deployment's Langfuse for each model you serve
 (self-hosted Langfuse ships none for these models), using your provider's current rates.
 
@@ -78,17 +76,14 @@ not (for example a self-hosted vLLM endpoint), add a price row to the deployment
 
 ## Coverage & caveats
 
-- Covered: `astream_text` (the dominant path), `build_structured`, and the docling-graph litellm path. Any remaining direct
+- Covered: `astream_text` (the dominant path) and `build_structured`. Any remaining direct
   `build_model(...).invoke` caller is not yet instrumented (add the same `record_generation` pattern if one is
   found).
-- **Not emitted to Langfuse:** decision-model (Jev) calls (`jev_decision`: the reference ingest's provision
-  boundaries, extraction judge and residual values) and VLM OCR pages (docling makes those requests itself). Both
+- **Not emitted to Langfuse:** decision-model (Jev) calls (`jev_decision`) and VLM OCR pages (docling makes those requests itself). Both
   are metered in-band by `measure_usage()`: Jev calls with the tokens and cost the endpoint reports, OCR as one
   uncosted call per page (`calls_without_cost`). Use `measure_usage()` for the full call count of an ingest.
-- Token classes to expect: **per-document / per-chunk** calls (party and affiliation extraction, an over-cap
-  section's chunk refinement; these scale with text size) and, only where the reference ingest falls back to the
-  LLM (no decision model, or `RAG_SEMANTIC_JUDGE=llm` / `RAG_RESIDUAL_EXTRACTOR=llm`), **per-provision** calls
-  (the residual values call and the judge; small, times the number of provisions). With the decision model, the
-  per-provision work is Jev calls, which appear only in `measure_usage()`.
-- Reference: `models/tracing.py` (emitter), `models/seam.py::astream_text`, `packs/contracts/capabilities/dg_extraction.py`
-  (litellm path), `packs/contracts/subgraphs/contract_ingestion_pipeline.py::arun_corpus_ingestion` (correlation).
+- Token classes to expect: **per-document / per-chunk** calls (an over-cap section's chunk refinement; these scale
+  with text size) and **per-unit** calls from your pack's extractor (small, times the number of units). Where the
+  extractor asks the decision model instead, those calls appear only in `measure_usage()`.
+- Reference: `models/tracing.py` (emitter, `traced_run`), `models/seam.py::astream_text`, `api/invoke.py` (the
+  `invoke:<name>` spans).

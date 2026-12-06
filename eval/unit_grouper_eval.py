@@ -8,8 +8,8 @@ page furniture inside a unit; every content span is covered; every unit fits the
 one record). ING-4a TABLE MODE, against hand labels (rubric: RECORD = rows are independent entities/observations
 sharing the header's schema; BLOCK = rows are fields of one entity, or a criteria matrix), weighted by error cost:
 no BLOCK table is ever split per row; every RECORD table with 8+ columns is; every table is labelled. Smaller RECORD
-tables kept whole are a DIAGNOSTIC (harmless). DIAGNOSTIC: unit counts/sizes; on contracts, generic units vs the
-reference provision units.
+tables kept whole are a DIAGNOSTIC (harmless). DIAGNOSTIC: unit counts/sizes. (The comparison with the contract
+pack's provision units left with the pack, ADR-0150.)
 
 Labels: `data/eval/unit_grouper/table_labels.json` (LOCAL, gitignored: derived from client documents), a list of
 `{"pattern": <regex on the normalized header row>, "label": "record"|"block"}`, first match wins.
@@ -89,15 +89,6 @@ def _score(texts, layouts, max_chars: int) -> dict:
     }
 
 
-def _reference_units(texts) -> int:
-    from rag_wright.api import TaggedSpan
-    from rag_wright.packs.contracts.spans.segment import segment_clause
-    from rag_wright.packs.contracts.subgraphs.contract_ingestion_pipeline import provision_units
-
-    ops = [op for k, c in enumerate(texts) for op in segment_clause(f"eval:{k}:h", c) if op.text.strip()]
-    return len(asyncio.run(provision_units([TaggedSpan(span=op) for op in ops])))
-
-
 def main() -> None:
     from rag_wright.ingestion import DEFAULT_MAX_UNIT_CHARS
 
@@ -112,13 +103,10 @@ def main() -> None:
     for i, (kind, path) in enumerate(sources, 1):
         texts, layouts = S._chunked(path)
         row = {"source": kind, "doc": path.name, **_score(texts, layouts, DEFAULT_MAX_UNIT_CHARS)}
-        if kind == "contract":
-            row["reference_provision_units"] = _reference_units(texts)
         rows.append(row)
         log(f"[unit-eval] {i}/{len(sources)} {kind:9} {path.name[:44]:44} units={row['units']:4} "
             f"heads={row['headings_start_units']} tables={row['tables']}/{row['tables_whole']} "
-            f"furniture={row['furniture_in_units']} cov={row['coverage']} cap={row['cap_ok']}"
-            + (f" ref_units={row['reference_provision_units']}" if kind == "contract" else ""))
+            f"furniture={row['furniture_in_units']} cov={row['coverage']} cap={row['cap_ok']}")
 
     real = [r for r in rows if r["source"] in ("client", "public", "report")]
     labels = json.loads(LABELS.read_text()) if LABELS.exists() else []

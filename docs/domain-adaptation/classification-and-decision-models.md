@@ -22,7 +22,8 @@ robust first:
 | free-text / synthesis | keep the **LLM** |
 | a verdict over a closed label set (compliant/violation, relevant/not) | a **classifier / decision model** (often query-time) |
 
-> Measured in the reference pack (re-measure on YOUR data; ADR-0122, ADR-0040):
+> Measured in the contract domain, in its reference implementation (now a separate repository; re-measure on YOUR
+> data; ADR-0122, ADR-0040):
 > - **Boundary residue:** 460 of 461 hand-labelled lines (99.8%) with zero flips across 3 calls, after the
 >   question was rewritten as a structural rubric (was 94-96%, with answers flipping between calls).
 > - **Judge:** 95.3% vs the LLM judge's 90.1% on 192 cases hand-labelled blind to both.
@@ -42,14 +43,14 @@ For a closed-set decision, three realistic builders (A/B them on the same eval �
 - **System-1 decision model (managed): Jev** — the OpenRouter Decisions API returns a calibrated typed answer
   (`noul`/`choice`/`score`) with **no training**, strong zero/few-shot (ADR-0119). Reach for it first when data is
   scarce or labels are ambiguous, or when you need calibrated uncertainty to route/gate. It is an I/O call, cheap
-  enough to run per unit at ingestion: in the reference pack's live run on one contract (131 provisions), with the
+  enough to run per unit at ingestion: in the contract domain's live run on one contract (131 provisions), with the
   judge and the residual values on Jev, ingestion made 215 calls, all Jev and none to the LLM, for $0.013 in 276 s,
   against 277 calls (276 LLM), $0.277 and 459 s with the LLM judge and LLM residual values (ADR-0040).
 - **System-1 decision model (open): Laya** — the open-weight sibling; near-random zero-shot, must be fine-tuned.
   Use when a managed API is unacceptable (on-prem/data-residency). The **`laya`** skill. Choosing, wiring and
   asking either one: the **`decision-model`** skill.
 
-> Directional, from the reference project (re-measure on YOUR data): on one closed-set gate, zero-shot Jev reached
+> Directional, from the contract domain (re-measure on YOUR data): on one closed-set gate, zero-shot Jev reached
 > the LLM's accuracy where a trained SetFit plateaued below it (ADR-0119). Numbers never transfer — the eval decides.
 
 ### Lessons from running a decision model at ingestion
@@ -61,8 +62,8 @@ For a closed-set decision, three realistic builders (A/B them on the same eval �
   the extraction method) and the exact inputs, so a re-ingest is repeatable and free, and a changed prompt never
   reuses old answers. The engine has no generic decision cache yet (engine gap G6).
 - **Calls are metered.** Each `jev_decision` call is recorded in `measure_usage` with its cost.
-- **Keep a fallback switch.** In the reference pack, `RAG_SEMANTIC_JUDGE=llm` and `RAG_RESIDUAL_EXTRACTOR=llm` put the
-  judge and the residual values back on the LLM; the LLM is also used when no decision model is available.
+- **Keep a fallback switch.** Give each decision a setting that puts it back on the LLM (the contract domain had one
+  for its judge and one for its residual values); use the LLM also when no decision model is available.
 
 ### Asking a decision model well
 
@@ -107,9 +108,8 @@ the eval. This is the engine's "identify → **eval-first** → build" chain.
   api_key_env=...))`, both from `rag_wright.api`, then select it by that id.
 - The decision **questions/criteria live in the `.ttl`** (ADR-0066), not in the capability code — the ontology is
   the knowledge, the capability is the mechanism. Author an option criterion, an option order and one instructions
-  string, as the reference pack does with `cbr:ResidualRole` + `cbr:decisionCriterion` + `cbr:roleOrder`
-  (`contract_bridge.ttl`) and `cmp:decisionCriterion` (`compliance_bridge.ttl`); see
-  [ontology authoring](ontology-authoring.md). Your capability reads them with its own `rdflib` reader (the engine
+  string on your own pack terms (the contract domain authored a role class with a criterion and an order per role);
+  see [ontology authoring](ontology-authoring.md). Your capability reads them with its own `rdflib` reader (the engine
   has no generic one yet, engine gap G7).
 - Keep a **graceful-degrade path** (an abstention/low-confidence routes to the residual LLM or an explicit
   "ambiguous"), never a silent wrong answer.
@@ -203,7 +203,7 @@ register_span_labelling("jev_span_labelling")          # the other arm: the same
 Fill `scores`, not only `tags`. A unit is labelled and cited by its representative span, and a
 `unit_representative` that votes reads `TaggedSpan.scores`; a tagger that returns tags alone leaves it nothing to
 vote with. A `choice` answer carries a probability for every option, so the decision model's scores come for free.
-A voting rule (the reference pack chose its own by measurement, ADR-0126):
+A voting rule (the contract domain chose its own by measurement, ADR-0126):
 
 ```python
 from rag_wright.api import build_ingestion

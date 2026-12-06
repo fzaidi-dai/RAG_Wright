@@ -89,15 +89,6 @@ def test_from_env_and_open_workspace_pass_create_through(monkeypatch):
     assert _FakeDao.created == []
 
 
-def test_the_reference_mcp_servers_never_create_a_corpus():
-    from pathlib import Path
-
-    root = Path(adb.__file__).resolve().parents[1] / "packs"
-    servers = [p for p in root.rglob("*_server.py") if "open_workspace(" in p.read_text(encoding="utf-8")]
-    assert len(servers) == 4
-    assert all("create=False" in p.read_text(encoding="utf-8") for p in servers), [p.name for p in servers]
-
-
 @pytest.mark.store
 def test_live_arcadedb_refuses_with_create_false_and_creates_by_default(monkeypatch, caplog):
     import os

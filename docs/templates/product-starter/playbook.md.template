@@ -40,8 +40,8 @@ engine **only through `rag_wright.api`** (the seam) and **`rag_wright.pack_sdk`*
 never touches the store (ArcadeDB) directly (`pack_store(ws, cls)` builds a pack store over the workspace). A need
 neither tier covers is an engine gap: check the engine's `docs/domain-adaptation/_engine-gaps.md`, and if it is not
 there, write an engine request. Your domain is a `.ttl`
-pack + capabilities authored here against the engine; the contract/compliance **reference pack** is only the
-engine's worked example — a template, never your domain.
+pack + capabilities authored here against the engine; the engine ships no domain pack, and its worked examples
+(the quickstart, the incidents journey test) are templates, never your domain.
 
 ---
 
@@ -106,9 +106,9 @@ code-review-and-quality, using-agent-skills · plus **Graphify** (builds/queries
 8. **Own the capabilities: register them in the engine seam at startup**, before any ingest or query. The engine
    starts with an EMPTY catalog and never registers anything for you. Register your own pack
    (`load_pack("<your pack module>")`) and the engine capabilities you use
-   (only the slugs you use: `for m in engine_capabilities(): if m.slug in USED: register_capability(m)`, and fail loudly when a slug you use is no longer offered), all from `rag_wright.api`; `load_reference_pack()` only
-   if you build on the engine's contract/compliance worked example. Model the seam on the engine's
-   `src/rag_wright/packs/reference_seam.py`, which registers in its constructor. Without it `ainvoke_subgraph` raises
+   (only the slugs you use: `for m in engine_capabilities(): if m.slug in USED: register_capability(m)`, and fail loudly when a slug you use is no longer offered), all from `rag_wright.api`. The engine's
+   `tests/journey/incidents_domain.py` (`IncidentSeam`) shows a thin seam that invokes its capabilities by name;
+   register in your seam's constructor. Without it `ainvoke_subgraph` raises
    `KeyError` and the decision-model paths fall back silently to the LLM.
 9. **Run this product's own ArcadeDB** (the engine's `docs/installation.md`, "Run your product's ArcadeDB"): a
    container named `{{ARCADEDB_CONTAINER}}`, published on `{{ARCADEDB_HTTP_PORT}}`/`{{ARCADEDB_BINARY_PORT}}` (a pair
@@ -152,8 +152,8 @@ code-review-and-quality, using-agent-skills · plus **Graphify** (builds/queries
   installing is not calling: declare+install -> refresh graph -> write the grounded call.
 - Ground engine API calls against the `engine` lane (the installed rag_wright package); ground
   your own libs against `project`.
-- The reference pack (contract/compliance) is the engine's EXAMPLE, not your domain — author your
-  own .ttl pack + capabilities.
+- The engine's worked examples (quickstart, incidents journey) are EXAMPLES, not your domain: author
+  your own .ttl pack + capabilities.
 - Self-hosted model: deploy it with adeploy_model_server (the locked qwen-vllm-modal setup) and put
   server.model_id in EngineConfig.models; never hand-edit VLLM_BASE_URL for it.
 - Workspaces: one corpus + one EngineConfig + one cache_dir per tenant; register capabilities once
@@ -200,8 +200,8 @@ to confirm, then write.** A method name seen in prose is never confirmation.
 pinned install.) `graphify-out/` is gitignored and local-only; it will not work in CI without a build step.
 
 The engine's `docs/` are NOT shipped in the wheel — index them as the `engine-docs` lane (from the engine repo,
-`{{ENGINE_PATH}}/docs/`, at the installed version's tag) and read them there or on GitHub: concepts, architecture, installation, configuration, quickstart, the domain-adaptation guide, reference
-pack, and the generated API reference.
+`{{ENGINE_PATH}}/docs/`, at the installed version's tag) and read them there or on GitHub: concepts, architecture, installation, configuration, quickstart, the domain-adaptation guide, and the
+generated API reference.
 
 **Onboarding a new library:** `uv add` it, then index it by the route that fits (pip-stable → add to the refresh
 script's `PKGS`; fast-moving/monorepo → clone-stage at the installed tag; no source + no docs MCP → LLM-extract its
@@ -257,7 +257,7 @@ Adding a dependency:
 - Do not build an agent harness substrate (loop, retries, deadlines, human-in-the-loop, memory, metering) here.
 - Do not call a `rag_wright.api` symbol without grounding it against the `engine` lane first.
 - Do not reach past `rag_wright.api` into engine internals, or access the store directly.
-- Do not treat the reference pack as your domain, or copy its vocabulary — author your own `.ttl`.
+- Do not treat an engine example as your domain, or copy its vocabulary: author your own `.ttl`.
 - Do not write a library call before the library is in a graph. Split the task instead.
 - Do not skip the contracts phase, or write a capability without its eval first.
 - Do not fork or copy engine code wholesale; depend on it.

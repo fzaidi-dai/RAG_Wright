@@ -1,6 +1,6 @@
 """AC-journey-2: the `incidents` smoke domain -- a NON-CONTRACT domain built entirely on the engine API as
 *config + .ttl + capabilities + seam*, proving a new domain composes the generic engine with NO engine edit and
-NO contract assumptions. Test-only (the contract pack stays the engine's reference); this module is a new domain's
+NO contract assumptions. Test-only; it is the engine's minimal worked domain (ADR-0150); this module is a new domain's
 own code -- its ingestion/query CAPABILITIES (registered + invoked by name) and a thin product SEAM.
 
 It touches NO `ArcadeDBStore`, embedder, model id, id-string parsing, or contract type -- only `rag_wright.api`
@@ -10,9 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rag_wright.api import ainvoke_subgraph, kg_edges, kg_write, open_workspace
-from rag_wright.capabilities.manifests import CapabilityManifest
-from rag_wright.store.seam import KgEdge, KgNode
+from rag_wright.api import CapabilityManifest, KgEdge, KgNode, ainvoke_subgraph, kg_edges, kg_write, open_workspace
 
 # --- Step 3: the domain INGESTION capability (a `subgraph`), composing the engine's generic kg_write ------------
 

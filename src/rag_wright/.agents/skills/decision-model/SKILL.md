@@ -17,7 +17,7 @@ paths in this skill (`docs/`, `tests/`, `src/`) are in the engine repository: re
 A closed-set decision (yes/no, one of N, a level) that an LLM makes today is a candidate. A/B one **before** you train
 a classifier; it often removes the need to:
 
-- **Data is scarce or label-ambiguous.** On the reference pack's operative-rule gate, zero-shot Jev reached 0.92
+- **Data is scarce or label-ambiguous.** On the compliance domain's operative-rule gate (its reference implementation is now a separate repository), zero-shot Jev reached 0.92
   (the label ceiling) where a trained SetFit capped at about 0.82 and a fine-tuned Laya at 0.70-0.74 (ADR-0119).
 - **You need honest uncertainty to route or gate.** Its probabilities are calibrated; a SetFit logistic head is
   overconfident, so a confidence-routed hybrid could not be rescued (ADR-0119).
@@ -76,7 +76,7 @@ accuracy, calibration and flips on your gold set before switching.
 - **Every call is metered** in `measure_usage`, with its cost.
 - **The questions and criteria are domain knowledge**, so a pack keeps them in its ontology, not in code (ADR-0066):
   `docs/domain-adaptation/ontology-authoring.md` section 5 is the pattern.
-- **Keep a switch back to the LLM** per decision (the reference pack's `RAG_SEMANTIC_JUDGE=llm`), so a regression
+- **Keep a switch back to the LLM** per decision (the contract domain's was one setting, `RAG_SEMANTIC_JUDGE=llm`), so a regression
   found live is one setting away.
 
 ## 4. In the agent harness

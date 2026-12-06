@@ -22,7 +22,7 @@ def _workbook(path: Path) -> Path:
     wb = openpyxl.Workbook()
     ws = wb.active
     for row in [["NLI labels -- reviewed by the legal team"], [],
-                [" ID ", "Premise", "hypothesis", "LABEL", "Contract"],
+                [" ID ", "Premise", "hypothesis", "LABEL", "Document"],
                 ["n1", "Either party may end it on 30 days' notice.", "Termination needs notice.", "entailment", "c1"],
                 ["n2", "No fee is payable.", "A fee is payable.", "contradiction", "c1"],
                 [],

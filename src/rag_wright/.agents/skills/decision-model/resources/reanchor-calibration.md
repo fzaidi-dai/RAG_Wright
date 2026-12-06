@@ -1,6 +1,7 @@
 # Calibrating Jev's answers with ReAnchor: measured, no gain
 
-Measured 2026-12-05 on two decision points of the engine's reference pack. Read it before fitting thresholds, score
+Measured 2026-12-05 on two decision points of the contract and compliance reference implementation (then the
+engine's reference pack; a separate repository since ADR-0150). Read it before fitting thresholds, score
 cut points or choice-option weights to a decision model's answers.
 
 ## What was tried

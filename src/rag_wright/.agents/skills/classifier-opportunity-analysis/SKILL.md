@@ -85,7 +85,7 @@ and most robust first):
 6. **Open / numeric / free-text / synthesis**: no closed set. Often still not LLM work: **propose candidates
    deterministically** (the numbers, amounts, durations in the unit), then a **decision model labels each
    candidate's role** in one batched call per unit. Author the roles and their one-line criteria in the pack `.ttl`
-   (the reference pack's `cbr:ResidualRole` + `cbr:decisionCriterion`). Keep the LLM, as **one residual call per
+   (the contract reference implementation, now a separate repository, declared a role class and a criterion property). Keep the LLM, as **one residual call per
    unit**, only for values no candidate generator can propose.
 7. **Pair / entailment / verdict**: rerank a candidate against a query, or a judge verdict over a (subject, rule)
    pair → a **decision model** is a strong candidate (a verdict over a closed label set IS a classification), then
@@ -162,7 +162,7 @@ Produce a decomposition plan, not prose:
   ADR-0119). The `decision-model` skill covers choosing one, wiring it (a `jev_decision`-style model capability with a
   `DecisionModelProfile`) and asking it well; `laya` is only for fine-tuning the open one. **Evaluate this first; it may remove the need to train at all.**
   The decision path runs only when `jev_decision` is registered (from `engine_capabilities()`) AND
-  `OPENROUTER_API_KEY` is set; otherwise the reference pack's decision paths degrade silently (to the deterministic
+  `OPENROUTER_API_KEY` is set; otherwise a pack's decision paths may degrade silently (to the deterministic
   rule or the LLM), so check both before reading a number.
 - **Trained classifier** → build it with the **`setfit`** skill (framing, symmetric leakage-safe eval, per-class
   floor, soft-tag/top-k, rare-class curation, checkpointing). Serve the teacher / bulk-labeler with **`qwen-vllm-modal`**.

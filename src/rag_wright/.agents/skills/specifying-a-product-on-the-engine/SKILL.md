@@ -35,8 +35,9 @@ Not for engine work: the engine's own specs follow its own process.
 5. **The engine-shipped skills** linked in your `.claude/skills/`: `using-the-rag-wright-engine`,
    `authoring-a-capability`, `building-an-ingestion-capability`, `creating-evals`, `building-an-agent-harness`,
    `building-a-product-backend`, `building-a-product-frontend`, `classifier-opportunity-analysis`, `setfit`, `laya`.
-6. **The reference pack** (`docs/reference-pack.md`): a worked example of every shape below, in a different domain.
-   Read it as a pattern, never copy its vocabulary.
+6. **The engine's worked examples**: the quickstart (`docs/quickstart.md`, `examples/quickstart.py`) and the
+   incidents journey (`tests/journey/incidents_domain.py`), small and in other domains. Read them as patterns,
+   never copy their vocabulary.
 
 Read; do not skim. A spec that names an API the engine does not have costs a task to discover it.
 
@@ -81,7 +82,8 @@ path (never in an unambiguous button click) and whether it needs the harness.
 The engine reads only its own declaration vocabulary (`eng:KgVertexType`, `eng:KgStructuralEdge`), so the domain
 ontology stays the authority for meaning and a **bridge** `.ttl` declares the graph types the store creates, over
 it. Prefer generating the bridge's declarations from the domain ontology with a CI drift check (regenerate, diff,
-fail) to hand-maintaining a second copy; the reference pack's bridges over their source ontologies are the pattern.
+fail) to hand-maintaining a second copy (the contract domain's reference implementation, now a separate
+repository, bridges its source ontologies this way).
 Spec it as its own requirement, with the mapping decisions (which classes become vertex types, which object
 properties become edges, which literals become typed properties, what is the unique key) as reviewable items.
 
@@ -195,7 +197,7 @@ grounding instead of searching.
 
 - **Naming an engine internal in the spec.** Only `rag_wright.api`, `rag_wright.pack_sdk` and
   `rag_wright.harness` symbols; anything else is an engine request.
-- **Copying the reference pack's vocabulary or shapes into the domain.** It is a different domain.
+- **Copying an example domain's vocabulary or shapes into the domain.** It is a different domain.
 - **Specifying a workaround for an engine gap in product code.** The spec names the gap and the request; the
   interim stays on the public surface.
 - **A success criterion with no eval behind it**, or an eval written after the implementation it judges.

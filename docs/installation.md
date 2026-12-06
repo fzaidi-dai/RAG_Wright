@@ -41,7 +41,7 @@ The engine's own live store tests and evals use the engine developer's ArcadeDB 
 
 The default suite is hermetic and enforces it: `tests/conftest.py` fails any test that is not marked live and tries
 to reach the network (mock the call, or mark the test). The live markers, declared in `pyproject.toml`, are `model`,
-`store`, `parse`, `embed`, `rerank`, `ner` and `fleet`; run one with `uv run pytest -m <marker>`.
+`store`, `parse`, `embed`, `rerank` and `ner`; run one with `uv run pytest -m <marker>`.
 
 ### Optional extras
 

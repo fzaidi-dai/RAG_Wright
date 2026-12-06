@@ -43,5 +43,7 @@ def migrate(db: str) -> None:
 
 
 if __name__ == "__main__":
-    for database in sys.argv[1:] or ["ragwright_cuad_full"]:
+    if len(sys.argv) < 2:
+        sys.exit("usage: migrate_entity_cik_to_canonical_id.py <database> [<database> ...]")
+    for database in sys.argv[1:]:
         migrate(database)

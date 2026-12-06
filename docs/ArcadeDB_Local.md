@@ -26,7 +26,7 @@ docker run -d --name arcadedb-ragwright \
 - Data persists under this checkout's gitignored `data/arcadedb/`: engine test and eval databases only, never
   committed.
 - `ARCADEDB_OPTS_MEMORY` sets the JVM heap, the store's capacity limit (the image default is `-Xms2G -Xmx2G`, which
-  ran out of memory part-way through the full CUAD evaluation knowledge graph). It is read at container start, so changing it
+  ran out of memory part-way through a full contract-corpus evaluation knowledge graph of about 500 documents). It is read at container start, so changing it
   means recreating the container.
 - Set the same password in `.env` as `ARCADEDB_PASSWORD` (with `ARCADEDB_HOST=localhost`,
   `ARCADEDB_PORT=2480`, `ARCADEDB_USER=root`, `ARCADEDB_DATABASE=rag_wright`). `.env` is gitignored.
@@ -48,15 +48,14 @@ uv run pytest                 # default suite skips them (hermetic)
 
 The default suite is not just skipped but guarded: `tests/conftest.py` fails any test that is not marked live and
 tries to reach the network. The live markers (declared in `pyproject.toml`) are `model`, `store`, `parse`, `embed`,
-`rerank`, `ner` and `fleet`.
+`rerank` and `ner`.
 
 ## What a new database contains
 
 `open_workspace` (or `ensure_schema`) gives a new database only the neutral engine schema: the vertex types `Chunk`,
 `Entity`, `Span` and `Document`, the edge types `Relationship`, `Mentions`, `EmbeddedIn` and `AttachedTo`, and their
-id and vector indexes. A domain's types come from its pack (`EngineConfig(pack=...)`). The reference pack's store
-extensions create theirs when constructed: `ContractKGStore` creates `Clause`, `Contract`, `PropertyValue` and the
-typed edges, and `ComplianceStore` creates `Requirement`, so they appear the first time the reference pipelines run.
+id and vector indexes. A domain's types come from its pack (`EngineConfig(pack=...)`), or from a pack store extension
+when it is constructed, so they appear the first time the domain's pipeline runs.
 
 A database created before the `Span` field rename (`contract_id`, `function`, `functions` became `document_id`,
 `primary_tag`, `tags`) is refused by `ensure_schema` with a `RuntimeError`; migrate it once with

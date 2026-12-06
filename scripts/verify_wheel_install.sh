@@ -36,7 +36,7 @@ from rag_wright import api
 need = [
     "EngineConfig", "StoreConfig", "WorkspaceHandle", "open_workspace",
     "ainvoke_subgraph", "invoke_model", "ainvoke_model",
-    "register_capability", "load_reference_pack", "reference_pack",
+    "register_capability", "load_pack", "engine_capabilities",
     "kg_read", "kg_write", "kg_edges", "entities_by_name", "measure_usage",
     "parse_document", "source_document",
 ]
@@ -46,15 +46,12 @@ assert not missing, f"missing from rag_wright.api: {missing}"
 pkg = pathlib.Path(rag_wright.__file__).parent
 assert "site-packages" in str(pkg), f"imported from {pkg}, not site-packages (source-tree leak)"
 assert (pkg / "py.typed").exists(), "py.typed marker not installed"
-ttls = sorted(p.name for p in (pkg / "ontology").glob("*.ttl"))
-assert ttls, "reference-pack .ttl not installed"
 skills = sorted(p.parent.name for p in (pkg / "skills").glob("*/SKILL.md"))
 assert skills, "capability SKILL.md not installed"
 
 print("OK  import root :", pkg)
 print("OK  api symbols :", len(need), "present")
 print("OK  py.typed    : shipped")
-print("OK  ontology ttl:", ttls)
 print("OK  skills       :", len(skills), "SKILL.md packaged")
 PY
 echo "PREP-1.6 PASS — the wheel installs clean and the public surface + data resolve from site-packages."

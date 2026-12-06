@@ -79,15 +79,16 @@ ADR-0117/0118 engine API + capability runtime). Read [Concepts](../concepts.md) 
    (ADR-0139), the public tier `rag_wright.harness`, so your product writes its agents, tools, prompts and guardrails,
    not a harness. (Product-repo work, not engine.)
 
-9. **(Optional) a product demo** for your users. (Distinct from the engine's [reference pack](../reference-pack.md),
-   which is the engine's own worked example — your domain pack is steps 3–4.)
+9. **(Optional) a product demo** for your users. (Distinct from the engine's own small worked example, the
+   [Quickstart](../quickstart.md); your domain pack is steps 3–4.)
 
 ## Terminology
 
 - **Domain pack** = your product's `.ttl` + capabilities + classifiers (steps 3–4).
-- **Reference pack** = the ENGINE's contract/compliance worked example, opt-in via `load_reference_pack()` — read it
-  as a template ([reference-pack](../reference-pack.md)).
-- The engine ships an **empty ARD catalog**; a fresh install registers nothing until you (or the reference pack) do.
+- The engine ships **no domain pack**. Its neutral worked example is the [Quickstart](../quickstart.md)
+  (`examples/quickstart.py` with the pack `examples/quickstart_data/pack.ttl`: quality reports, one `ReportSection`
+  record type).
+- The engine ships an **empty ARD catalog**; a fresh install registers nothing until you do.
   That includes the engine's own generic capabilities (`jev_decision`, `generation`, ...): register the ones you use
   from `engine_capabilities()` ([authoring capabilities](authoring-capabilities.md)).
 

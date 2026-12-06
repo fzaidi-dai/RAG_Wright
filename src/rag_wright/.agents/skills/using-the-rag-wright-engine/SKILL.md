@@ -16,7 +16,7 @@ You are building a **product** in its own repo on top of the RAG_Wright **engine
 open-core and domain-neutral; your product brings the domain. Hard rules:
 
 - **You own your capabilities.** The engine's catalog starts empty; your seam registers everything you invoke, at
-  startup (section 1). The contract/compliance capabilities are the engine's reference pack, not the engine.
+  startup (section 1). The engine ships no domain pack.
 - **Product → Engine, one way.** Never fork, edit, or reach into engine internals. If the engine needs a change,
   write an engine request (section 6) — don't work around it here: a product-side patch hides the defect from
   every other product built on the engine.
@@ -37,7 +37,7 @@ open-core and domain-neutral; your product brings the domain. Hard rules:
   `start_generation`/`finish_generation`/`flush_tracing`), the query embedder (`ws.embedder` where you hold a
   workspace, `query_embedder()` where you do not), `agent_chat_model` (an agent's chat model from an engine model id), answers (`agenerate_answer`, `ajudge_spans` with `EvidenceItem`/`Condition`, the
   models from the workspace's roles, your domain wording via `guidance=`), `ModelRole`, pack loading
-  (`register_capability`/`load_pack`/`engine_capabilities`/`load_reference_pack`), the document helpers
+  (`register_capability`/`load_pack`/`engine_capabilities`), the document helpers
   (`parse_document`/`aparse_document`, `parse_document_bytes`/`aparse_document_bytes` for uploads,
   `source_document`/`table_rows`, `decode_bbox`, `document_of`), and the **ingestion surface**: `build_ingestion`
   (returns an `IngestionPipeline`; `await pipeline.aingest(ws, sources, cache_dir=...)` returns an
@@ -83,9 +83,9 @@ The product-starter playbook (section 5) has both modes.
 **The product owns its capabilities.** The engine starts with an EMPTY catalog and never registers anything on your
 behalf. In your engine seam, once, at startup, before any ingest or query: register your own pack
 (`load_pack("<your pack module>")`) and the engine capabilities you use
-(only the slugs you use: `for m in engine_capabilities(): if m.slug in USED: register_capability(m)`, and fail loudly when a slug you use is no longer offered); `load_reference_pack()` only if you build on the engine's
-contract/compliance worked example. The engine's `src/rag_wright/packs/reference_seam.py` shows the shape (it
-registers in its constructor). Without it `ainvoke_subgraph` raises `KeyError` and the decision-model paths fall back
+(only the slugs you use: `for m in engine_capabilities(): if m.slug in USED: register_capability(m)`, and fail loudly when a slug you use is no longer offered). The engine's incidents journey,
+`tests/journey/incidents_domain.py`, shows the shape (its seam invokes by name the capabilities its manifests
+register). Without it `ainvoke_subgraph` raises `KeyError` and the decision-model paths fall back
 silently to the LLM.
 
 The catalog is **one per process** (a known limitation): it is shared by every workspace, and registering a slug
@@ -125,7 +125,7 @@ Never call an engine API you have not confirmed against the index. Build the gro
   path dep). This is the source of truth for what the API and the pack SDK expose and each symbol's exact
   signature. Ground every `rag_wright.api` / `rag_wright.pack_sdk` call against it before writing.
 - **`engine-docs` lane** — index the engine repo's `docs/` (concepts, architecture, the domain-adaptation guide, the
-  generated `docs/api/` references, the reference pack), checked out at the tag matching the installed engine
+  generated `docs/api/` references, the quickstart), checked out at the tag matching the installed engine
   version (the docs are not in the wheel; the engine's skills are, see "Engine skills to use"). This is how the engine's docs are grounded: query it
   to understand how a feature is meant to be wired, then confirm the call against the `engine` lane.
 - **`project` lane** — your own product repo, as you build it.
@@ -145,8 +145,8 @@ The engine's `docs/` are NOT shipped in the wheel — read them in the engine re
 or on GitHub. Start with **Concepts** and **Architecture**, then the **domain-adaptation guide**
 (`docs/domain-adaptation/README.md`) — the 9-step sequence this skill operationalizes — and its companions
 (ontology authoring, KG construction, entity resolution, authoring capabilities, classification & decision models),
-plus **Quickstart**, **Workspaces** (`docs/workspaces.md`: per workspace, per call, per process), **Reference
-pack**, and the generated **API reference** (`docs/api/`).
+plus **Quickstart**, **Workspaces** (`docs/workspaces.md`: per workspace, per call, per process), and the
+generated **API reference** (`docs/api/`).
 
 ## 4. Follow the build sequence
 
@@ -215,13 +215,15 @@ stay below `max_num_seqs` (`aingest` warns when its own peak exceeds it).
 Full walk-through: `docs/configuration.md`, "A self-hosted model server".
 
 **Using the decision model (Jev).** Register `jev_decision` (from `engine_capabilities()`) and set
-`OPENROUTER_API_KEY` (`RAG_DECISION_MODEL` overrides the default profile `jev-1.14`, ADR-0147). Without both, the reference
-pack's decision paths silently fall back (to deterministic rules or the LLM); your own
+`OPENROUTER_API_KEY` (`RAG_DECISION_MODEL` overrides the default profile `jev-1.14`, ADR-0147). Without both, a decision path
+that has a fallback silently falls back (to deterministic rules or the LLM); your own
 `ainvoke_model("jev_decision", ...)` raises `KeyError` when it is not registered and `RuntimeError` when the key is
 unset. Check both before trusting a run's numbers.
 
-Read the engine's **reference pack** (`load_reference_pack()`) as a worked template — but the contract/compliance
-domain is only an example; your pack and capabilities are your own.
+The engine's own worked examples are neutral and small: the quickstart (`examples/quickstart.py` with its pack
+`examples/quickstart_data/pack.ttl`, quality reports with a `ReportSection` record type) and the incidents journey
+(`tests/journey/incidents_pack.ttl`, `tests/journey/incidents_domain.py`). Read them as templates; your pack and
+capabilities are your own.
 
 ## 5. Evals behind your product's backend
 Domain experts own the gold; your UI lets them upload it, run it and compare runs. The engine gives you the pieces
@@ -286,8 +288,8 @@ link). Link these, and any product-building skills another repo writes for produ
 - Calling an engine API without grounding it against the `engine` lane first.
 - Importing engine internals instead of `rag_wright.api` (and `rag_wright.pack_sdk` in pack code); forking or
   editing the engine.
-- Treating the contract/compliance reference pack as the engine's purpose, or copying its vocabulary into your
-  domain instead of authoring your own `.ttl`.
+- Copying an example domain's vocabulary (the quickstart's, the incidents journey's, or another product's) into
+  your domain instead of authoring your own `.ttl`.
 - Hand-constructing a capability's logic instead of invoking it by name through the invoker.
 - Skipping the eval: write it before the implementation.
 - Patching around an engine defect in product code instead of writing the engine request.

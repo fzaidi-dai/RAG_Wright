@@ -45,7 +45,8 @@ your label set, data volume, and confusable structure differ, so re-measure ever
 
 Once the task is framed as a closed-set decision (Phase 0), a trained classifier is NOT the only option, and often not
 the best: a decision model (Jev zero- or few-shot) answers with calibrated probabilities and no training. On the
-reference pack's operative-rule gate it reached 0.92 where a trained SetFit capped near 0.82 (ADR-0119). When to
+compliance domain's operative-rule gate (in the contract reference implementation, now a separate repository) it
+reached 0.92 where a trained SetFit capped near 0.82 (ADR-0119). When to
 prefer it, how to wire it and how to ask it are the **`decision-model`** skill.
 
 **Rule of thumb: for a closed-set decision, A/B a decision model against a trained classifier on your REAL gold, and

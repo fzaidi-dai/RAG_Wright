@@ -29,7 +29,7 @@ _BASELINE = Path(__file__).with_name("domain_vocabulary_baseline.json")
 _SKILL_ALLOW: dict[str, str] = {}
 
 
-# The reference contracts pack's clause-type labels (its `FUNCTION_LABELS`, packs/contracts/schemas/function.py),
+# The reference contracts pack's clause-type labels (its `FUNCTION_LABELS`, copied before the pack left the engine in ADR-0150),
 # copied literally on 2026-12-06 (RX-2) so this guard keeps its strength once the pack leaves the engine.
 # Do not trim it: it is the vocabulary the generic engine must not carry.
 _FUNCTION_LABELS: tuple[str, ...] = (

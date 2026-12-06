@@ -1,7 +1,7 @@
 """Issue 0032: the generic `to_span_record` carries a span's page provenance onto its `SpanRecord`.
 
 Hermetic and deterministic (no model). The pack segmenter's own tests (tiling, tables, furniture, provision
-boundaries) are in `test_segment_reference_pack.py`.
+boundaries) are in the reference project (RX-2, ADR-0150).
 """
 
 from __future__ import annotations

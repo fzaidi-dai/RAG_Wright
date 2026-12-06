@@ -16,9 +16,8 @@ in an ontology pack, so the same engine serves contracts, textiles, or policies 
 
 This repository is the **engine**. A **product** (a user-facing app) is a separate repository that depends on it,
 one way only: **Product → Engine, never the reverse**, enforced in CI by an import-linter rule. The engine stays
-domain-retargetable; the product owns UI, orchestration, and domain packs. A **reference pack** (a
-contract/compliance worked example) ships in the engine so the open-core is runnable and demoable — it is an
-example, not the product.
+domain-retargetable; the product owns UI, orchestration, and domain packs. The engine ships no domain pack
+(ADR-0150); its runnable worked example is the neutral [quickstart](quickstart.md) (`examples/quickstart.py`).
 
 ## Workspace — how you talk to the engine
 
@@ -28,8 +27,7 @@ A product configures the engine once and opens a workspace:
   the embedding profile, the options catalog (`EngineOptions`: the generic ingest knobs in `IngestOptions`, plus
   each domain pack's own options under `EngineOptions.packs`, keyed by pack name), and `pack` (the path to a domain
   `.ttl`; `None` means no domain pack: only the neutral engine schema -- the vertex types `Chunk`, `Entity`, `Span`,
-  `Document` and the edge types `Relationship`, `Mentions`, `EmbeddedIn`, `AttachedTo`. The reference contract
-  pipeline ensures its own pack schema when it runs).
+  `Document` and the edge types `Relationship`, `Mentions`, `EmbeddedIn`, `AttachedTo`).
 - **`open_workspace(config, *, corpus, reset=False) -> WorkspaceHandle`** — resolves and caches a workspace and
   ensures the schema. `corpus` is the backend database name (tenancy is the product's concern). The returned
   `WorkspaceHandle` is opaque: the store and embedder are private; you pass the handle to the invokers and the KG
@@ -53,20 +51,18 @@ Three things matter for a new domain:
 
 - **Invocable-by-name vs composed-by-import.** A capability with an `impl_ref` ("module:attr" pointing at a
   `(resources, inputs) -> result` factory) is invoked **by name** through the engine — zero engine edits. Capabilities
-  without one (most `function`s) are composed by direct import. In the reference pack, 9 of 36 capabilities are
-  invocable-by-name; the rest are composed or served.
+  without one (most `function`s) are composed by direct import.
 - **The catalog ships empty, and the product owns it.** The runtime ARD catalog (`MANIFEST_SPECS`) is empty on
   install and import; nothing in the engine registers capabilities on a product's behalf. A product registers what it
   invokes, once, at startup in its seam: its own pack (`load_pack`), the engine's domain-neutral capabilities it uses
-  (`engine_capabilities()` offers their definitions), and the reference pack only if it builds on that worked example
-  (`load_reference_pack()`). The contract/compliance capabilities belong to the reference pack, not to the engine. The invoker
+  (`engine_capabilities()` offers their definitions). The invoker
   resolves `impl_ref` lazily — there is no central adapter table.
 - **Packs and canonical slugs.** A registration is accepted only for a canonical slug. The engine's own generic
   capabilities (generation, the RLM skills, vision-to-text, the `jev_decision` decision model, span relevance
   judgment) are listed by `engine_capabilities()`; a pack adds its own slugs with `register_canonical_slugs(...)`
   (the current set is `canonical_capability_slugs()`). A capability pack is a module that exposes `register()`, and
-  `load_pack("<module>")` imports it and calls `register()`; `load_reference_pack()` is just
-  `load_pack("rag_wright.packs.compliance.pack")` (the compliance pack registers the contracts pack it builds on first). All of these are imported from `rag_wright.api`.
+  `load_pack("<module>")` imports it and calls `register()` (a pack built on another registers that one first). All
+  of these are imported from `rag_wright.api`.
 
 Discovery is `capability_index()` (the flat `slug → kind + description` listing) or `discover(task, resources=ws)`
 (embedding-ranked selection over the live catalog, for an agent planning over the engine). Authoring one is the
@@ -131,7 +127,7 @@ report = await pipeline.aingest(ws, sources, cache_dir="cache/")
   well units are labelled. `table_rows(source_document)` reads a parsed table's rows from the
   cell grid, whole even when the chunker split the table.
 
-The reference contract pipeline (`contract_ingestion_pipeline`) drives these same stages with legal hooks. Hook signatures are in the
+The contract reference implementation, now a separate repository, drives these same stages with legal hooks. Hook signatures are in the
 [API reference](api/README.md) ("Hook protocols"); the decision record is
 [ADR-0124](adr/0124-generic-ingestion-builder-and-hooks.md); the new-domain walkthrough is
 [KG construction](domain-adaptation/kg-construction.md).
@@ -149,12 +145,12 @@ They link chunks to graph nodes, so changing either scheme is an ask-first chang
 expensive ingestion stages are content-hash gated so re-ingest is cheap. The rule downstream is absolute: **no
 claim without a citation.**
 
-## The reference pack
+## The worked example
 
-The engine ships a contract/compliance worked example (the ontology bridges, the ingestion/retrieval/compliance
-subgraphs, demo fixtures) so the open-core is runnable. Opt in with `load_reference_pack()`; read it as a template
-for your own pack in [`reference-pack.md`](reference-pack.md). Restrictively-licensed evaluation corpora (CUAD/ACORD)
-are *not* shipped — they have a separate acquisition path.
+The engine ships no domain pack (ADR-0150). Its own neutral worked example is the quickstart: a small `.ttl` pack of
+quality reports (`examples/quickstart_data/pack.ttl`, one `ReportSection` record type) ingested with
+`build_ingestion` by `examples/quickstart.py`. The contract/compliance pack that used to ship here is now the contract
+reference implementation, a separate repository.
 
 ## Next
 

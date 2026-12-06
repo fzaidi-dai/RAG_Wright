@@ -111,7 +111,7 @@ def _sample(corpus: Path, limit: int) -> list[Path]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["structural", "composite", "single", "ab"], default="structural")
-    ap.add_argument("--corpus", default="data/cuad/subset/pdf")
+    ap.add_argument("--corpus", required=True, help="a folder of PDFs to chunk")
     ap.add_argument("--cache-dir", default="data/cache/chunk_ab")
     ap.add_argument("--limit", type=int, default=12)
     ap.add_argument("--token-cap", type=int, default=20_000)

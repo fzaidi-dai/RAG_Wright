@@ -28,8 +28,9 @@ progress, repeats, a failed call kept as an error) and returns an `EvalReport` -
 kept, so `rescore_eval` can score it again later without calling anything. Use it rather than hand-writing a
 harness; section 6 is a complete example.
 
-Repository paths in this skill (`docs/`, `eval/`, `scripts/`, `tests/`, `src/`) are in the engine repository: read them there or on GitHub, at the tag matching your installed engine. The `eval/` and `scripts/` files named as patterns are the engine's own evals: read them as
-worked examples; your evals live in your repo.
+Repository paths in this skill (`docs/`, `eval/`, `scripts/`, `tests/`, `src/`) are in the engine repository: read them there or on GitHub, at the tag matching your installed engine. The `eval/` files named as patterns are the engine's own evals: read them as
+worked examples; your evals live in your repo. `docs/evals.md` is the toolkit's reference. Several measured lessons
+below come from the contract domain's evals (in the contract reference implementation, now a separate repository); they are cited in prose, as figures, not as files to read.
 
 ## When to use
 - **Starting a new domain**: the FIRST build step after capabilities are defined (step 5 of the domain-adaptation guide, `docs/domain-adaptation/README.md`) — write
@@ -41,23 +42,24 @@ worked examples; your evals live in your repo.
 ## 1. Design the gold set (the foundation — get this right FIRST)
 - **Real, in-domain items + expected outputs/labels.** Small but REPRESENTATIVE; never the easy cases only.
 - **Reproducible + pinned + gitignored.** The gold is a generated artifact: pin its source snapshot + the selected
-  ids so it rebuilds identically; gitignore the data, commit the BUILDER. (Pattern: `eval/build_golden.py`.)
+  ids so it rebuilds identically; gitignore the data, commit the BUILDER. (Pattern: `eval/segmenter_eval.py`: committed hand gold, a public report
+  pinned by sha256 and downloaded at run time, client files read from a local directory, results gitignored.)
 - **Leakage-safe + balanced.** Split by the natural grouping unit (document / source / record), not by row.
   For classification, a SYMMETRIC per-class test and a per-class FLOOR (not overall accuracy — it hides dead
   classes). "k-shot" = k per class.
 - **The gold is the CEILING — measure its RELIABILITY.** For subjective/ambiguous labels, get a second
   independent labeling and report inter-annotator (or inter-pass) agreement; adjudicate the disagreements and
   document the calls. A model cannot beat the gold's own consistency, and label ambiguity in the gold shows up as a
-  classifier ceiling you cannot train past (CIC-1c: a two-pass gold agreed at 0.905 and a trained SetFit capped
-  ~0.82 — diagnose the gold before blaming the model). If you have no human expert yet, a documented rubric + a
+  classifier ceiling you cannot train past (in the compliance domain's operative-rule gate, CIC-1c: a two-pass gold
+  agreed at 0.905 and a trained SetFit capped ~0.82 — diagnose the gold before blaming the model). If you have no human expert yet, a documented rubric + a
   two-pass consensus is
   the honest proxy — say so.
 - **Validate silver against a small BLIND hand-labelled sample before treating it as gold.** Label the sample
   without seeing any model output, then measure silver-vs-hand agreement. If it is low, the hand-labelled sample IS
-  the gold. (ING-9: silver judge labels derived from classifier test sets agreed only 64% with hand labels; the
-  decision rested on 192 blind hand-labelled cases. Pattern: `eval/semantic_judge_gold.py --score-blind`.)
+  the gold. (ING-9, in the contract domain's extraction judge: silver judge labels derived from classifier test
+  sets agreed only 64% with hand labels; the decision rested on 192 blind hand-labelled cases.)
 - **Separate a tuning set from a held-out set.** Label the held-out set BEFORE any prompt runs on it, tune only on
-  the tuning set, and report both numbers (ADR-0122 boundary residue prompt: 94.5% held-out vs 96.2% tuning). A
+  the tuning set, and report both numbers (ADR-0122, the contract domain's boundary residue prompt: 94.5% held-out vs 96.2% tuning). A
   number measured only on the set you tuned on is not a result.
 - **Gold from your experts' own files.** Domain experts label in spreadsheets: `load_gold_set(path_or_upload,
   GoldMapping(id=..., input=..., expected=..., group=...), name=..., version=...)` reads them as written -- the header
@@ -71,12 +73,12 @@ worked examples; your evals live in your repo.
   a small builder that turns it into the gold format (JSONL, one item per record or per question), commit the builder,
   keep its output local, and record `provenance=` honestly (`hand` only if a person checked it). Counts, keys and a
   handful of hand-checked records are a gold before any expert sample exists.
-- **Gold stays local when the corpus is restrictively licensed** (CUAD/ACORD-derived gold lives under the
-  gitignored `data/eval/`); commit the builder and the scorer, never the data.
+- **Gold stays local when the corpus is restrictively licensed** (or is client data: the engine's own eval outputs
+  live under the gitignored `data/eval/`); commit the builder and the scorer, never the data.
 
 ## 2. Pick the metric by capability KIND, and split GATE vs DIAGNOSTIC
 Always set ONE pass/fail **gate** (from the acceptance criterion) and report **diagnostics** alongside (never gate
-on a diagnostic). Each kind has its scorer on `rag_wright.api`, checked against the engine evals named below:
+on a diagnostic). Each kind has its scorer on `rag_wright.api` (tested in the engine's `tests/evals/`):
 
 | kind | scorer | gate |
 |---|---|---|
@@ -89,7 +91,7 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api`, checked against 
 | ingestion structure / unit labelling | `score_ingestion` | `evaluate_ingestion`'s checks (+ label accuracy) |
 | candidate-then-choose | `score_candidate_choice` | candidate coverage, value-level recall and precision |
 
-- **Extraction** (section → records, clauses, requirements): recall / precision / F1 of extracted items vs gold,
+- **Extraction** (section → records, items, requirements): recall / precision / F1 of extracted items vs gold,
   reported SEPARATELY (under- vs over-extraction are different failures). Watch over-extraction on non-operative
   input (definitions) and under-extraction on long input.
 - **Classification / typed decision** (incl. SetFit, Laya, **Jev**): per-class recall + the per-class **floor**;
@@ -100,25 +102,23 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api`, checked against 
     metric hides a confusable pair whose correct label is always rank 2. Measure on PIPELINE-PRODUCED inputs (what the
     segmenter really emits: headings, fragments, mixed sentences, the many no-label spans), not only on curated
     snippets. And before declaring a classifier swap has "no downstream impact", check each consumer of its primary
-    label end to end. (ADR-0114's SetFit clause classifier passed >0.65 top-3 recall on gold snippets; in the pipeline
+    label end to end. (In the contract domain, ADR-0114's SetFit clause classifier passed >0.65 top-3 recall on gold snippets; in the pipeline
     its top-1 confused Cap / Uncapped Liability, which silently broke exception linking.)
 - **Retrieval**: recall@k (binary, relevant = grade ≥ a floor) as the GATE; nDCG@k (graded, exp gain) as a
-  DIAGNOSTIC (do NOT threshold nDCG). Isolate the retrieval legs (score corpus-ids before rehydration). Pattern:
-  `eval/acord_retrieval.py`.
+  DIAGNOSTIC (do NOT threshold nDCG). Isolate the retrieval legs (score corpus-ids before rehydration).
 - **Graph / relational**: recall over the answer SET (reachability/traversal), k large enough to cover the set;
-  node ids match gold by construction. Pattern: `eval/relational_eval.py`.
+  node ids match gold by construction.
 - **Generation / QA**: citation-recall / groundedness / correct-abstention; LLM-as-judge for free-text, but anchor
   with deterministic checks (a cited span must exist). Generation is non-deterministic near the abstain boundary —
   measure over several runs.
 - **Judgment / compliance verdicts**: report PRECISION and RECALL of the actionable class (e.g. violation)
-  SEPARATELY (alert-fatigue vs missed), and break out by provenance (real vs constructed). Pattern:
-  `scripts/eval_compliance_gold.py`. For a judge that accepts or refutes other outputs, report the **error-catch
+  SEPARATELY (alert-fatigue vs missed), and break out by provenance (real vs constructed). For a judge that accepts or refutes other outputs, report the **error-catch
   rate** (wrong outputs refuted), the **false-refute rate** (correct outputs refuted) and **calibration** (do its
-  scores mean what they say), not one accuracy number. Pattern: `eval/semantic_judge_gold.py` (ING-9: decision
+  scores mean what they say), not one accuracy number (ING-9, the contract domain's extraction judge: decision
   model 95.3% vs LLM 90.1% on 192 blind hand-labelled cases).
 - **Candidate-then-choose pipelines** (a generator proposes, a model picks): measure the generator's **coverage**
-  separately, because it caps recall (ING-9b residual values: candidate coverage 0.93, 188/203 recomputed from the saved outputs; value-level recall 0.83 /
-  precision 0.88 vs the LLM's 0.60 / 0.79. Pattern: `eval/residual_decision_gold.py`). **Count is not accuracy**:
+  separately, because it caps recall (ING-9b, the contract domain's residual values: candidate coverage 0.93,
+  188/203 recomputed from the saved outputs; value-level recall 0.83 / precision 0.88 vs the LLM's 0.60 / 0.79). **Count is not accuracy**:
   emitting more values is not a win without precision.
 - **Ingestion content (field-level accuracy)**: structure passing is not values being right. Read the ingested records
   back (`kg_read`) and score them against gold records with `score_extraction`, each record's fields given as items
@@ -128,7 +128,7 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api`, checked against 
   customer's "fields correct" criterion asks for.
 - **Ingestion structure**: `evaluate_ingestion` (in `rag_wright.api`) is the packaged structural eval of the
   ingestion hooks (tiling, table-row integrity, layout respect, coverage) on your own sample documents. Gate
-  patterns: `eval/segmenter_eval.py`, `eval/unit_grouper_eval.py`.
+  patterns: `eval/segmenter_eval.py`, `eval/unit_grouper_eval.py`, and `eval/embedded_eval.py` for embedded files.
 - **Unit labelling** (when a unit's leading tag is a label something acts on): the same call with your
   `span_tagger`, any `unit_representative` and `unit_labels`, the gold `{<file name>: [{"text": <a snippet that
   occurs in exactly one unit>, "label": <expected, "" for none>}]}`. It needs no knowledge graph, so build it before
@@ -138,7 +138,7 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api`, checked against 
   different labels, are failures, because that gold cannot be scored (if your units hold several labelled things,
   label the unit, not each thing in it).
   Compare candidate representatives (and the first-member baseline) on the same gold. Reference example, numbers
-  only: the reference pack chose its rule this way on 510 documents with gold (ADR-0126): a vote over the non-heading
+  only: the contract domain chose its rule this way on 510 documents with gold (ADR-0126): a vote over the non-heading
   members labelled 56.6% of units correctly, against 46.8% for the first member (usually the heading).
 
 - **Judged by a person** (is this result a useful starting point?): the judgments ARE the gold. Capture each
@@ -167,18 +167,17 @@ or a plain function, which runs off the event loop) on every item, `repeats` tim
 answer), scores each repeat, and passes a scorer only if it passes on every repeat (its gate is the worst repeat;
 `per_repeat_gate` lists each). `run_eval` is the synchronous form; inside a web backend, await `arun_eval` as a
 background job. What is still yours:
-- **Isolate the capability under test**: the task calls ONE capability, injected (a seam, such as the reference pack's
-  `extract_override` or an injected `retrieve`), so the eval measures it, not the whole pipeline. Invoke production code THROUGH the
+- **Isolate the capability under test**: the task calls ONE capability, injected (a seam, such as an extractor override or an injected `retrieve`), so the eval measures it, not the whole pipeline. Invoke production code THROUGH the
   capability layer (`ainvoke_subgraph`/`ainvoke_model`), never a hand-built copy. Score the **shipped request** (the
-  exact prompt/question builder production uses, e.g. the reference pack's `judge_request`), not a copy of it re-typed in the eval.
+  exact prompt/question builder production uses), not a copy of it re-typed in the eval.
 - **Repeatability for non-deterministic models.** Use `repeats` and read `report.flips`; flips cluster near the
   threshold and usually mean the QUESTION is ambiguous: fix the question, do not vote it away (Jev flipped 5/181
   answers at scores 0.47-0.56; temperature/seed did not help, majority voting barely helped, rewriting the ambiguous
-  question did. The ADR-0122 boundary residue prompt went from 94-96% with flips to 460/461, zero flips across 3
-  calls). Pattern: `eval/boundary_residue_gold.py`.
+  question did. The contract domain's ADR-0122 boundary residue prompt went from 94-96% with flips to 460/461, zero
+  flips across 3 calls).
 - **Cache keys include the prompt and the method.** Any decision or extraction cache must key on the prompt text
   and the method (decision model vs LLM, and which model), so an eval never reuses outputs a different prompt or
-  method produced (ADR-0122 ING-4d / ADR-0040 ING-9b: the residue decision cache and the clause cache).
+  method produced (ADR-0122 ING-4d / ADR-0040 ING-9b: the contract domain's residue decision cache and its extraction cache).
 - **Keep the report.** `report.model_dump_json()` holds every item's outputs; save it next to the gold version.
   `rescore_eval(report, gold, scorers)` re-scores it with new thresholds, a new scorer or a corrected gold, free. An
   eval kept only as aggregate numbers can never be checked again.
@@ -221,7 +220,7 @@ from rag_wright.api import (EvalReport, GoldMapping, arun_eval, load_gold_set, r
 GOLD_FILE = "gold/nli_expert_labels.xlsx"  # the expert's own file
 REPORT = "eval_runs/nli_judge.json"
 
-mapping = GoldMapping(id="ID", input=["Premise", "Hypothesis"], expected="Label", group="Contract")
+mapping = GoldMapping(id="ID", input=["Premise", "Hypothesis"], expected="Label", group="Document")
 gold = load_gold_set(GOLD_FILE, mapping, name="nli-judge", version="2026-10-12")
 
 

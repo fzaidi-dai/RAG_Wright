@@ -1,5 +1,5 @@
 """CU-B3 (ADR-0029): the within-document typed span filter (live ArcadeDB, -m store). The reference pack's Contract
-vertex tests are in test_arcadedb_contract_reference_pack.py (RX-2, ADR-0150)."""
+vertex tests are in the reference project (RX-2, ADR-0150)."""
 
 from __future__ import annotations
 

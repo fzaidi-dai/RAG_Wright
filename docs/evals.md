@@ -16,7 +16,9 @@ skill; this page is the reference for the pieces. A product's guide to building 
 | `EvalReport`, `ItemResult`, `ScorerResult` | the JSON-ready result: `passed`, each scorer's gate and diagnostics, `errors`, `flips`, every item's outputs, what was measured |
 | `rescore_eval` | score a saved report again (new thresholds, a corrected gold) without calling anything |
 
-Each scorer reproduces an engine eval's own numbers on that eval's saved outputs (`tests/evals/test_scorer_parity.py`).
+Each scorer was checked to reproduce the numbers of the contract-domain evals it was drawn from, on their saved
+outputs; that parity check moved with those evals to the contract reference implementation, now a separate
+repository.
 
 ## Run an eval
 

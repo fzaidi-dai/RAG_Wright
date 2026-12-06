@@ -30,9 +30,10 @@ pipeline = build_ingestion(
 report = await pipeline.aingest(ws, ["a.pdf", IngestSource(path="b.xlsx", table_mode="record")], cache_dir="cache/")
 ```
 
-The reference pack's contract pipeline is one instantiation of the same stages (`IngestionStages`): it passes a
-legal segmenter, a function tagger, a provision grouper, a decision-model boundary decider, its clause extractor and
-its typed writer. Read it as an example of hooks, not as the engine's definition of ingestion.
+A domain pipeline is one instantiation of the same stages (`IngestionStages`). The contract reference
+implementation (now a separate repository), for example, passes a legal segmenter, a function tagger, a provision
+grouper, a decision-model boundary decider, its clause extractor and its typed writer: an example of hooks, not the
+engine's definition of ingestion.
 
 A hook you pass replaces the default for the whole pipeline, for every document it ingests. When your documents
 need the default's behaviour in most places and your own rule in a few, build on the default rather than replace it:

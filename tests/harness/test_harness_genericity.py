@@ -35,7 +35,7 @@ KNOWN_VENDOR = {
     # `extra_body` dialects, the provider pin and the `ProviderProfile` registration are all gone -- the
     # engine builds the model now (PS-36). What is left is ONE trace-metadata key,
     # `"openrouter_generation_id"`, and it is deliberately still here: the same key is written by
-    # `packs/contracts/capabilities/dg_extraction.py`, so renaming it in the substrate alone would split one
+    # the contract pack's docling-graph extractor (in the reference project since ADR-0150), so renaming it in the substrate alone would split one
     # concept across two key names in Langfuse, which is worse than the vendor word. Retiring it is a trace
     # SCHEMA change across both writers and any saved query that reads it.
     "models.py": 'the trace metadata key "openrouter_generation_id", shared with the contracts pack',

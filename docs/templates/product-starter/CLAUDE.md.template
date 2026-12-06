@@ -78,7 +78,7 @@ engine — a separate repo that depends on the open-core engine, one way.
   for an agent planning over the engine), `kg_read`/`kg_write`/`kg_edges`/`measure_usage`,
   `agent_chat_model`, answers (`agenerate_answer`/`ajudge_spans`), the eval toolkit (`aload_gold_set`/`arun_eval`/
   `EvalReport`), the document helpers (`aparse_document_bytes`, `pdf_page_count`),
-  `register_capability`/`load_reference_pack`,
+  `register_capability`,
   and the ingestion surface (`build_ingestion` -> `IngestionPipeline.aingest` -> `IngestionReport`; the pipeline is a
   LangGraph graph, `IngestionPipeline.graph`, and `aingest(..., checkpointer=, run_id=)` resumes an interrupted run,
   `IngestionTuning`, `IngestSource`, `evaluate_ingestion`, `table_rows`/`TableRow`, the hook contracts
@@ -95,18 +95,18 @@ engine — a separate repo that depends on the open-core engine, one way.
   around a missing piece. If you need something that is on neither tier and not listed, write an engine request;
   never import an engine internal to work around it.
 - **Your domain is a `.ttl` pack + capabilities, authored HERE against the engine** (the engine is
-  domain-neutral; the contract/compliance **reference pack** is only the engine's worked example — read it as a
-  template, never as your domain). Follow the engine's domain-adaptation guide.
+  domain-neutral and ships no domain pack; its worked examples are the quickstart and the incidents journey test,
+  templates, never your domain). Follow the engine's domain-adaptation guide.
 - **GraphWright is PARKED (ADR-0052).** There is no orchestration compiler; the product hand-builds orchestration.
 - **The product owns its capabilities; register them in the engine seam at startup.** The engine starts with an
   EMPTY capability catalog: installing or importing it registers nothing, and nothing in the engine registers
   capabilities on the product's behalf. The domain capabilities this product invokes are this product's (its own pack,
-  registered with `load_pack("<its pack module>")`); the contract/compliance capabilities belong to the engine's
-  reference pack (`load_reference_pack()`), only for a product that builds on that worked example; the engine's 7
+  registered with `load_pack("<its pack module>")`); the engine's 7
   domain-neutral capabilities (`jev_decision`, `generation`, `vision_to_text`, `span_relevance_judgment`, the RLM
   skills) are offered as definitions by `engine_capabilities()` and registered by the product if it uses them
   (only the slugs you use: `for m in engine_capabilities(): if m.slug in USED: register_capability(m)`, and fail loudly when a slug you use is no longer offered). Registration is the engine seam's first job, once,
-  before any ingest or query; the engine's `src/rag_wright/packs/reference_seam.py` shows the shape. Without it
+  before any ingest or query; the engine's `tests/journey/incidents_domain.py` (`IncidentSeam`) shows a thin seam
+  that invokes its capabilities by name. Without it
   `ainvoke_subgraph` raises `KeyError` and the decision-model paths fall back silently to many more LLM calls.
 - **The engine dependency follows the mode in playbook section 5.** *Local co-development* (engine and product
   developed together on one machine): `rag-wright>={{ENGINE_FLOOR}}` plus an editable `[tool.uv.sources]` path to the
@@ -191,7 +191,6 @@ engine-skill links are re-made after every engine upgrade.
   workspace, per call and per process; document metadata; how a config change takes effect.
 - **Domain adaptation** (`docs/domain-adaptation/`) — the build sequence + companions (ontology, KG, ER,
   capabilities, classification & decision models).
-- **Reference pack** — the contract/compliance worked example (a template, not your domain).
 - **API reference** (`docs/api/`) — generated from `rag_wright.api`.
 
 ## Environment discipline
@@ -294,7 +293,7 @@ behaviour is two changes: separate refactoring from feature work.
 - **Never:** modify the engine from this repo/session; work around an engine defect in product code; fork or copy
   engine code wholesale; reach past `rag_wright.api` / `rag_wright.pack_sdk` into engine internals; give product
   code an ArcadeDB client or point it at another product's or the engine's instance; name a model, vendor or vendor
-  flag in code; put a model in the path of an unambiguous button click; treat the reference pack as your domain;
+  flag in code; put a model in the path of an unambiguous button click; treat an engine example as your domain;
   silently omit a document from a sweep; mark a task done or start a new one without approval; run bare
   `python`/`pip`; commit secrets; let a claim out without a citation; suggest pausing/stopping as a recommendation
   (we decide when to pause — propose only substantive next steps, or state done and wait).

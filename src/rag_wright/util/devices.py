@@ -10,10 +10,10 @@ another, and a server embeds a query while an upload parses.
 So the engine's automatic choice keeps ONE model family on Metal, the BGE family (the BGE-M3 embedder and the BGE
 reranker, the hot path, ~2x faster there), and every call to it on Metal holds `METAL_LOCK`, one lock per process,
 so two instances (a query embedder and a workspace's, two workspaces, the embedder and the reranker) never run on
-Metal at once. Docling's layout, table and OCR models and the reference pack's classifiers run on CPU where Metal
+Metal at once. Docling's layout, table and OCR models and a pack's own classifiers run on CPU where Metal
 would otherwise be chosen (Docling's output is identical; measured on the engine's fixtures).
 
-Explicit choices always win (`EMBED_DEVICE`, `DOCLING_DEVICE`, `RAG_SETFIT_DEVICE`, a `device=` argument), `mps`
+Explicit choices always win (`EMBED_DEVICE`, `DOCLING_DEVICE`, a pack's own variable, a `device=` argument), `mps`
 included -- which keeps the crash reproducible. A CUDA or CPU-only host is unchanged: this only decides between
 Metal and CPU.
 """

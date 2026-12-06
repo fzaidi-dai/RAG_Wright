@@ -100,7 +100,7 @@ def test_content_items_reconstructs_the_enumerated_section_marker():
     items = content_items(doc)
     texts = [it.text for it in items]
     assert texts[0].startswith("1.1. ") and texts[1].startswith("4.1. ")   # marker restored
-    # the pack's provision detector firing on these is asserted in test_document_parser_reference_pack.py
+    # the pack's provision detector firing on these is asserted in the reference project (RX-2, ADR-0150)
 
 
 def test_content_items_does_not_double_prepend_or_touch_plain_text():

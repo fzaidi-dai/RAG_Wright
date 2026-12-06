@@ -1,6 +1,6 @@
 """MS1-3 (ADR-0039): the production ingestion is fully vLLM-routable. The chunker reaches the product LLM through
 the seam. Hermetic -- no model, no network. The pack's extraction-model and semantic-judge tests are in
-`test_serving_wiring_reference_pack.py`."""
+the reference project (RX-2, ADR-0150)."""
 
 from __future__ import annotations
 

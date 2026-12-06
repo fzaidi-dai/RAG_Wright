@@ -7,8 +7,8 @@ pack, not an engine edit.
 
 The engine provides a small, domain-neutral declaration vocabulary (the `eng:` namespace,
 `https://ragwright.local/ontology/engine#`). You use it to declare your own types; your subjects and vocabulary are
-yours. The bundled [reference pack](../reference-pack.md) is a full worked example of everything below — read it
-alongside this guide.
+yours. The engine ships no domain pack; its own small worked example is the [Quickstart](../quickstart.md)'s pack
+(see [Worked example](#worked-example) below).
 
 ## What a pack declares
 
@@ -39,7 +39,7 @@ ex:RecordNode a eng:KgVertexType ;
 # a structural edge between vertices
 ex:RelatesToEdgeDecl a eng:KgStructuralEdge ; eng:edgeName "RELATES_TO" .
 
-# optional: entity-graph taxonomy labels (read only by the reference pack's own loader today)
+# optional: entity-graph taxonomy labels (no engine code reads them today)
 ex:Organization a eng:EntityNodeType ; rdfs:label "Organization" .
 ex:LinkedTo a eng:EntityRelationshipType ; rdfs:label "Linked To" .
 ```
@@ -53,8 +53,7 @@ ex:LinkedTo a eng:EntityRelationshipType ; rdfs:label "Linked To" .
   engine's `check_extraction` requires every `span_id` to be a span of the unit, a non-empty extraction to cite at
   least once, and any `confidence` to be a `ConfidenceTag` (`EXTRACTED`, `INFERRED` or `AMBIGUOUS`)
   ([KG construction](kg-construction.md)).
-- **`eng:EntityNodeType` / `eng:EntityRelationshipType` are optional.** Only the reference pack's loader and code
-  generator read them; the engine's `EntityNode.entity_type` and `RelationshipFact.relationship_type` are opaque
+- **`eng:EntityNodeType` / `eng:EntityRelationshipType` are optional.** No engine code reads them; the engine's `EntityNode.entity_type` and `RelationshipFact.relationship_type` are opaque
   strings your domain names (`rag_wright.contracts.graph`).
 
 The generic infra types (`Chunk`, `Span`, `Entity`, `Relationship`, `Mentions`, `Document`, `EmbeddedIn`,
@@ -71,8 +70,8 @@ source.
 
 Express applicability and cardinality as SHACL `sh:NodeShape`s: which properties apply to which unit, how many
 values are allowed, and any domain-specific polarity. Your capabilities validate records against them with
-`pyshacl`. `build_ingestion` has no SHACL gate; the reference pack runs its own symbolic validation gate inside its
-contract pipeline (engine gap G10).
+`pyshacl`. `build_ingestion` has no SHACL gate, so a domain that wants one runs it in its own hooks (engine gap
+G10).
 
 ### 4. Mappings and synonyms
 
@@ -84,7 +83,7 @@ canonical values — again, read from the one pack, used everywhere.
 When a capability asks a typed decision model (Jev, ADR-0119) to choose among options, the options and their
 criteria are domain knowledge, so they live in the pack (ADR-0066), not in the capability code. Author three
 things: a criterion property (one line per option), an order property (a stable option order), and one
-instructions string stated once before the items. The reference pack's residual-value roles are the pattern:
+instructions string stated once before the items. For example:
 
 ```turtle
 @prefix ex:   <https://example.com/mydomain#> .
@@ -104,9 +103,9 @@ ex:role_none     a ex:SampleRole ; skos:prefLabel "none"     ; ex:roleOrder 1 ;
     ex:decisionCriterion "none of these" .
 ```
 
-In the reference pack these are `cbr:ResidualRole` + `cbr:decisionCriterion` + `cbr:roleOrder` +
-`cbr:residualRoleQuestion` in `contract_bridge.ttl`, and `cmp:decisionCriterion` on vocabulary members in
-`compliance_bridge.ttl`. The engine has no generic reader for criteria yet (engine gap G7): your capability reads
+The contract domain (its reference implementation, now a separate repository) authored the same three things for
+its residual-value roles and on its compliance vocabulary. The engine has no generic reader for criteria yet (engine
+gap G7): your capability reads
 them with a few lines of `rdflib` (labels and criteria in order) and builds the `questions` it sends to
 `jev_decision` ([classification & decision models](classification-and-decision-models.md)). Include a `none`
 option so the model can decline.
@@ -126,7 +125,7 @@ beside it that declares the graph types the store creates over it:
 
 Prefer **generating** the bridge from the domain ontology plus a small reviewed mapping table (which classes, which
 key, which literals), with a CI drift check (regenerate, diff, fail on any delta), over hand-maintaining a second
-copy. The reference pack's bridges over their source ontologies are the pattern. `EngineConfig.pack` takes the
+copy. The contract domain's bridges over its source ontologies followed this pattern. `EngineConfig.pack` takes the
 bridge; your capabilities read meaning from the domain ontology with `rdflib`.
 
 ## How the pack is loaded
@@ -139,23 +138,23 @@ ws = open_workspace(cfg, corpus="mydomain")   # ensure_schema() creates your dec
 
 `EngineConfig.pack` takes one `.ttl`; there is no public way yet to add a second pack's schema to a workspace
 (engine gap G9). The engine reads only the schema vocabulary (the vertex and edge declarations). Your capabilities read your own
-value sets, shapes, mappings and criteria (with `rdflib` / `pyshacl`), as the reference pack does for its packs
-(its loader, `rag_wright.packs.contracts.ontology.loader`, is reference-pack code). Changing the domain = editing the `.ttl`.
+value sets, shapes, mappings and criteria (with `rdflib` / `pyshacl`), with a loader of their own. Changing the
+domain = editing the `.ttl`.
 
 ## Source of truth + no drift (ADR-0066)
 
 The `.ttl` is the single authoritative source of domain knowledge. Where a consumer needs a form the ontology can't
 express (e.g. an LLM prompt overlay), you **generate** that artifact from the pack and have CI diff it (regenerate →
 diff → fail on any delta) — never hand-edit a second copy into code. Solve staleness by enforced synchronization,
-not by moving truth into Python. Validate the pack itself with SHACL (`pyshacl`); the reference pack's
-`tests/ontology/test_ttl_is_source_of_truth.py` shows the drift-guard pattern to mirror.
+not by moving truth into Python. Validate the pack itself with SHACL (`pyshacl`), and keep a test that fails when a
+generated artifact drifts from the pack.
 
 ## Worked example
 
-The reference pack's bridges are the complete example of every section above:
-`rag_wright/packs/contracts/ontology/contract_bridge.ttl` (vertex/edge declarations, value sets, SHACL shapes, SKOS roll-ups —
-grounded in external standards *as that domain's choice*, not an engine requirement), `compliance_bridge.ttl` (its
-`cmp:RequirementNode` is a compact `eng:KgVertexType` example: the `Requirement` type, created by
-`ensure_pack_schema` when the compliance pack's `ComplianceStore` is constructed), and
-the domain pack `rag_wright/packs/compliance/ontology/packs/ftc_16cfr255.ttl`. Next: [KG construction](kg-construction.md)
+The engine's own examples are small and neutral: `examples/quickstart_data/pack.ttl` (the
+[Quickstart](../quickstart.md)'s pack: quality reports, one `ReportSection` record type with its provenance
+properties) and `tests/journey/incidents_pack.ttl` (two vertex types, `Incident` and `System`, and an `AFFECTS`
+edge). They show section 1 only. The contract reference implementation (now a separate repository) is a complete
+example of every section: bridges with vertex and edge declarations, value sets, SHACL shapes and SKOS roll-ups,
+grounded in external standards *as that domain's choice*, not an engine requirement. Next: [KG construction](kg-construction.md)
 populates the schema this pack declares; [entity resolution](entity-resolution.md) canonicalizes the entity-graph types.

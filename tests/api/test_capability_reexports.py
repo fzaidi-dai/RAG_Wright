@@ -10,8 +10,7 @@ import rag_wright.capabilities.manifests as manifests
 import rag_wright.capabilities.registry as registry
 from rag_wright import api
 
-REEXPORTED = ("register_capability", "load_reference_pack", "reference_pack", "load_pack", "engine_capabilities",
-              "CapabilityManifest")
+REEXPORTED = ("register_capability", "load_pack", "engine_capabilities", "CapabilityManifest")
 REEXPORTED_FROM_REGISTRY = ("register_canonical_slugs", "canonical_capability_slugs")
 
 
@@ -36,8 +35,11 @@ def test_the_compliance_id_helper_is_not_engine_api():
 
 
 def test_old_import_path_still_works():
-    from rag_wright.capabilities.manifests import (  # noqa: F401
-        load_reference_pack,
-        reference_pack,
-        register_capability,
-    )
+    from rag_wright.capabilities.manifests import register_capability  # noqa: F401
+
+
+def test_the_reference_pack_loaders_left_with_the_pack():
+    # ADR-0150: `load_reference_pack` / `reference_pack` moved to the reference project (`rulewright_reference`)
+    for name in ("load_reference_pack", "reference_pack"):
+        assert not hasattr(api, name) and name not in api.__all__
+        assert not hasattr(manifests, name)

@@ -1,11 +1,12 @@
-"""ING-2 (ADR-0124): eval for the engine's default segmenter vs the reference pack's legal `segment_clause`.
+"""ING-2 (ADR-0124): eval for the engine's default segmenter.
 
 Sources (each parsed through the engine's public `parse_document`, content-hash cached; chunked with the
 deterministic structural discoverer so the run is model-free and reproducible):
   - synthetic  : the committed textile fixtures, scored against the hand gold (exact spans);
   - client     : real textile forms from `$RAG_EVAL_TEXTILE_DIR` (PDF + XLSX/XLSM) -- LOCAL ONLY, never committed;
   - public     : a public textile test report, downloaded at run time (pinned sha256), never committed;
-  - contract   : a few contract PDFs (diagnostic only; the reference pack keeps `segment_clause` for contracts).
+  - contract   : the committed contract PDF fixture (diagnostic only). The comparison with the contract pack's
+                 legal `segment_clause` left with the pack (ADR-0150).
 
 Structural truth for real documents comes from the parse's own layout (table rows, headings, item edges), so these
 metrics measure how faithfully a segmenter follows the document's structure, not parse quality.
@@ -34,8 +35,7 @@ FIXTURES = ROOT / "tests" / "fixtures" / "ingestion"
 PUBLIC = [("assevero_test_report.pdf",
            "https://openlab.citytech.cuny.edu/tassevero-eportfolio/files/2023/05/Technical-Report-Assevero.pdf",
            "1d125be3bda6ac5eeb312c80a2cadcf03f94ec46848c8d854041d6be82ab8ce1")]
-CONTRACTS = [ROOT / "tests" / "fixtures" / "table-bearing-contract.pdf"] + sorted(
-    (ROOT / "data" / "cuad" / "subset" / "pdf").glob("*.pdf"))[:4]
+CONTRACTS = [ROOT / "tests" / "fixtures" / "table-bearing-contract.pdf"]
 GATE = {"table_row_integrity": 0.98, "layout_respect": 0.98}
 
 
@@ -80,9 +80,8 @@ def _chunked(path: Path):
 
 def _segmenters():
     from rag_wright.ingestion import segment_layout
-    from rag_wright.packs.contracts.spans.segment import segment_clause
 
-    return {"generic": segment_layout, "segment_clause": lambda cid, text, layout: segment_clause(cid, text)}
+    return {"generic": segment_layout}
 
 
 def _table_rows(text: str, item) -> list[tuple[int, int]]:
@@ -139,13 +138,6 @@ def _score(texts, layouts, segment) -> dict:
             "heading_only_chunks": heading_only}
 
 
-def _cuts(texts, layouts, segment) -> set:
-    out = set()
-    for ci, (text, layout) in enumerate(zip(texts, layouts)):
-        out |= {(ci, s.start) for s in segment(f"eval:{ci}:h", text, layout)[1:]}
-    return out
-
-
 def main() -> None:
     segs = _segmenters()
     client_dir = os.environ.get("RAG_EVAL_TEXTILE_DIR")
@@ -165,10 +157,6 @@ def main() -> None:
             got = [_norm(s.text) for ci, (t, lay) in enumerate(zip(texts, layouts))
                    for s in segs["generic"](f"eval:{ci}:h", t, lay)]
             row["gold_exact"] = got == gold[path.name]
-        if kind == "contract":
-            g, c = _cuts(texts, layouts, segs["generic"]), _cuts(texts, layouts, segs["segment_clause"])
-            row["cut_agreement"] = {"clause_cuts_kept_by_generic": len(g & c) / len(c) if c else None,
-                                    "generic_cuts_shared_with_clause": len(g & c) / len(g) if g else None}
         rows.append(row)
         gm = row["generic"]
         log(f"[seg-eval] {i}/{len(sources)} {kind:9} {path.name[:48]:48} spans={gm['spans']:4} "

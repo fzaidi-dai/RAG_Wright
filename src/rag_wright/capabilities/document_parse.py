@@ -3,10 +3,9 @@ helpers that build one from raw bytes.
 
 DOMAIN-FREE on purpose. It uses only the generic docling parser (`capabilities.parsing`) and the generic text
 extraction (`corpus.document_parser`) -- nothing contract/clause/edgar -- so the engine's public parse API
-(`api.parse_document`) depends on THIS, not on the contract ingestion pipeline (which would drag the whole
-contract reference pack into any caller just to parse a PDF). A byte-source corpus adapter for ANY domain builds
-a structure-bearing `SourceDocument` the same way. (Relocated out of `packs/contracts/subgraphs/contract_ingestion_pipeline`,
-which now re-exports these for its existing importers.)
+(`api.parse_document`) depends on THIS, not on any domain's ingestion pipeline. A byte-source corpus adapter for ANY domain builds
+a structure-bearing `SourceDocument` the same way. (Relocated out of the reference contract pipeline, which left
+the engine in ADR-0150.)
 """
 from __future__ import annotations
 

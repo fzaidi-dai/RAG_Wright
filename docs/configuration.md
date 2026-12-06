@@ -25,7 +25,7 @@ ws = open_workspace(config, corpus="my_corpus", reset=False)   # corpus = the ba
 | `models` | `dict[str,str]` | `{}` | override the model for a `ModelRole` (e.g. `{"general": "ibm-granite/granite-4.2-8b"}`) |
 | `embeddings` | `dict[str,str]` | `{"text": "bge-m3"}` | the embedding profile → supported embedder |
 | `options` | `EngineOptions` | defaults | the options catalog: `ingest` (an `IngestOptions`) and `packs` (each domain pack's options, keyed by pack name) |
-| `pack` | `str \| None` | `None` | path to the domain `.ttl` pack, whose types are created on top of the engine's; `None` = the neutral engine schema only (`Chunk`, `Entity`, `Span`, `Document` vertices; `Relationship`, `Mentions`, `EmbeddedIn`, `AttachedTo` edges). The reference contract pipeline ensures its own pack schema on first use. |
+| `pack` | `str \| None` | `None` | path to the domain `.ttl` pack, whose types are created on top of the engine's; `None` = the neutral engine schema only (`Chunk`, `Entity`, `Span`, `Document` vertices; `Relationship`, `Mentions`, `EmbeddedIn`, `AttachedTo` edges). |
 
 `open_workspace(config, *, corpus, reset=False, create=True)` resolves and caches a workspace and ensures the schema.
 `corpus` is the backend database name (tenancy is the product's concern); `reset=True` drops and recreates it and
@@ -69,22 +69,20 @@ pack reads its entry and falls back to its defaults when it is absent.
 |---|---|---|---|
 | `tuning` | `IngestionTuning` | — | the structural thresholds of the generic ingestion hooks (unit size cap, record-table rule, identifier rule, extraction and document concurrency). `build_ingestion` uses its own `tuning=` argument, else this, else the defaults. Tune it from `evaluate_ingestion` runs on your own samples. |
 
-The reference contracts pack reads `EngineOptions.packs["contracts"]`, a `ContractIngestOptions`
-(`rag_wright.packs.contracts.options`); any other type under `"contracts"` raises a `TypeError`. Every field defaults
-to `None` = the pack's env/default:
-
-| `ContractIngestOptions` field | type | env fallback | meaning |
-|---|---|---|---|
-| `classify_concurrency` | `int` | `CLASSIFY_CONCURRENCY` | function-classify parallelism |
-| `clause_concurrency` | `int` | `CLAUSE_CONCURRENCY` (default 8) | clause-extraction parallelism |
-| `affiliations` | `bool` | `RAG_INGEST_AFFILIATIONS` (default on; `0` turns it off) | run affiliation extraction |
-| `function_classifier` | `str` | `RAG_FUNCTION_CLASSIFIER` | `"setfit"` (default, the trained SetFit ensemble) \| `"llm"` |
+A pack defines its own options type and reads its own entry. For example, a pack named `incidents`:
 
 ```python
-from rag_wright.api import EngineConfig, EngineOptions
-from rag_wright.packs.contracts.options import ContractIngestOptions
+from dataclasses import dataclass
 
-cfg = EngineConfig(store=..., options=EngineOptions(packs={"contracts": ContractIngestOptions(clause_concurrency=8)}))
+from rag_wright.api import EngineConfig, EngineOptions
+
+
+@dataclass(frozen=True)
+class IncidentOptions:  # the pack's own options; None = the pack's default
+    extract_concurrency: int | None = None
+
+
+cfg = EngineConfig(store=..., options=EngineOptions(packs={"incidents": IncidentOptions(extract_concurrency=4)}))
 ```
 
 ## Models and the model-profile seam
@@ -100,15 +98,12 @@ own. Wrap a call that takes no workspace in `with use_workspace_models(ws):`, fo
 (its OCR escalation uses `VISION_OCR`) or a `default_chunk_discoverer` run. Not per workspace, set once for the
 process: the serving backend and its endpoints (`RAG_SERVING`, `VLLM_BASE_URL`, `OPENROUTER_*`), the decision
 model's profile (`RAG_DECISION_MODEL`; a call can name one in the `jev_decision` input `model`), the call timeouts,
-the trained classifier weights (`RAG_MODELS_DIR`), and the reference pack's graph-extraction model
-(`RAG_GRAPH_EXTRACT_MODEL`) and standalone MCP servers, which resolve their models from the environment when they
-start. [`workspaces.md`](workspaces.md) has the full picture: what applies per workspace, per call and per process,
+and the trained classifier weights (`RAG_MODELS_DIR`). [`workspaces.md`](workspaces.md) has the full picture: what applies per workspace, per call and per process,
 and how to manage workspaces.
 
 - **Serving backend** — `RAG_SERVING` selects `openrouter` (default) or `vllm` (self-hosted). For vLLM set
   `VLLM_BASE_URL` and `VLLM_API_KEY`; for OpenRouter set `OPENROUTER_API_KEY` (optionally `OPENROUTER_PROVIDER`, a
-  comma-separated provider list, with `OPENROUTER_ALLOW_FALLBACKS` to allow routing beyond it; the contracts pack's
-  docling-graph extraction reads its own `OPENROUTER_PROVIDER_ORDER` / `OPENROUTER_SORT`).
+  comma-separated provider list, with `OPENROUTER_ALLOW_FALLBACKS` to allow routing beyond it).
 - **Roles** (`ModelRole`): `STRUCTURED_REASONING` (extraction/grading/synthesis), `STRUCTURED_REASONING_SECONDARY`
   (the same call class, a selectable fallback), `GENERAL` (reasoning/generation/vision, the local-deployment
   default), `SUMMARIZATION` (chunking/summarization),
@@ -125,12 +120,8 @@ and how to manage workspaces.
 - **Structured output** is client-side tag-parse (ADR-0045); any provider flags live in the profile.
 - **A self-hosted Qwen server**: see [A self-hosted model server](#a-self-hosted-model-server-qwen-on-modal) below.
 - **Decision models** (e.g. Jev) are reached through a `DecisionModelProfile` (default `jev-1.14`, ADR-0147;
-  `RAG_DECISION_MODEL` only overrides which profile). The reference contract pipeline uses the decision model
-  whenever its key (`OPENROUTER_API_KEY`) is set **and** the `jev_decision` capability is registered
-  (`load_reference_pack()` registers it): for the uncertain provision boundaries, the extraction judge, and the
-  numeric/open property values, so there is no per-provision LLM call. Without either, those steps fall back
-  (deterministic boundaries; the LLM judge and residual call). `RAG_SEMANTIC_JUDGE=llm` / `RAG_RESIDUAL_EXTRACTOR=llm`
-  switch the judge / the residual values back to the LLM.
+  `RAG_DECISION_MODEL` only overrides which profile). A pack or the harness reaches it through the `jev_decision`
+  capability, which a product registers from `engine_capabilities()`; it needs its key (`OPENROUTER_API_KEY`).
 
 ### An agent's chat model
 
@@ -266,8 +257,6 @@ can call the server at the same moment:
 
 - `build_ingestion`'s `aingest` runs up to `min(document_concurrency, documents) x extract_concurrency` extractor
   calls at once (`IngestionTuning`, defaults 2 x 8 = 16), per `aingest` call. Two `aingest` runs in parallel are 32.
-- The reference contracts pack runs `CLAUSE_CONCURRENCY` (default 8) extractions per document (Jev calls by default;
-  Qwen calls only when Qwen is its extraction model), capped process-wide by `RAG_EXTRACT_WORKERS` (default 32).
 - Plus your own concurrent queries and answers.
 
 The server's profile carries its ceiling (`max_concurrency`, set from `max_num_seqs`), and `aingest` warns before it
@@ -315,18 +304,14 @@ Prefer config; use env for secrets and for non-API callers. The common ones the 
 |---|---|
 | `ARCADEDB_HOST` / `ARCADEDB_PORT` / `ARCADEDB_USER` / `ARCADEDB_PASSWORD` / `ARCADEDB_DATABASE` / `ARCADEDB_PROTOCOL` | store connection: `StoreConfig.from_env()` reads them (and the scripts do); `open_workspace` itself reads only the `StoreConfig` it is given |
 | `ARCADEDB_CONFLICT_ATTEMPTS` / `ARCADEDB_CONFLICT_BACKOFF_CAP_S` | the write-conflict retry budget when `StoreConfig.conflict_attempts` / `conflict_backoff_cap_s` are unset |
-| `OPENROUTER_API_KEY` / `OPENROUTER_BASE_URL` / `OPENROUTER_PROVIDER` / `OPENROUTER_ALLOW_FALLBACKS` | OpenRouter access + provider routing (`OPENROUTER_SORT` / `OPENROUTER_PROVIDER_ORDER`: the contracts pack's docling-graph extraction only) |
+| `OPENROUTER_API_KEY` / `OPENROUTER_BASE_URL` / `OPENROUTER_PROVIDER` / `OPENROUTER_ALLOW_FALLBACKS` | OpenRouter access + provider routing |
 | `RAG_SERVING` / `VLLM_BASE_URL` / `VLLM_API_KEY` / `STACK_URL` | serving backend (openrouter \| vllm) + self-hosted endpoint |
-| `RAG_MODEL_<ROLE>` (e.g. `RAG_MODEL_GENERAL`, `RAG_MODEL_VISION_OCR`) / `RAG_MODEL_ALL` / `RAG_GRAPH_EXTRACT_MODEL` / `RAG_DECISION_MODEL` | model overrides (one role / all roles / graph extraction / decision-model profile) |
-| `RAG_SEMANTIC_JUDGE` / `RAG_RESIDUAL_EXTRACTOR` | set to `llm` to move the reference pipeline's extraction judge / residual property values off the decision model |
-| `CLASSIFY_CONCURRENCY` / `CLAUSE_CONCURRENCY` / `RAG_INGEST_AFFILIATIONS` / `RAG_FUNCTION_CLASSIFIER` | contracts-pack ingest knobs (mirror `ContractIngestOptions`) |
-| `RAG_INGEST_LIST_MODEL` / `RAG_INGEST_CLAUSE_SAMPLES` / `RAG_INGEST_CLAUSE_EXTRACTOR` | read only by the contracts pack's legacy tag-parse clause extractor, which the default pipeline does not use (it is classifier-first); its second list model runs only when `RAG_INGEST_LIST_MODEL` names one (no default model) |
-| `RAG_STRUCTURED_TIMEOUT_S` / `RAG_JEV_TIMEOUT_S` / `RAG_JUDGE_TIMEOUT_S` / `RAG_RELEVANCE_TIMEOUT_S` | call timeouts (raise for reasoning-ON bulk work) |
+| `RAG_MODEL_<ROLE>` (e.g. `RAG_MODEL_GENERAL`, `RAG_MODEL_VISION_OCR`) / `RAG_MODEL_ALL` / `RAG_DECISION_MODEL` | model overrides (one role / all roles / decision-model profile) |
+| `RAG_STRUCTURED_TIMEOUT_S` / `RAG_JEV_TIMEOUT_S` / `RAG_RELEVANCE_TIMEOUT_S` | call timeouts (raise for reasoning-ON bulk work) |
 | `RAG_MODEL_DEADLINE_S` | total wall-clock limit for one model call across its retries (default: follows `RAG_STRUCTURED_TIMEOUT_S`, never under 180 s) |
 | `RAG_SPACY_MODEL` | the spaCy model name for the optional NER extra |
-| `RAG_MODELS_DIR` | the models root every trained classifier loads its weights from (default: the engine checkout's `data/models` when it exists, else `./data/models`); fill it with `scripts/fetch_reference_models.py` for the reference pack |
-| `EMBED_DEVICE` / `DOCLING_DEVICE` / `RAG_SETFIT_DEVICE` | where the local models run. Unset: CUDA when present; on Apple Silicon the BGE embedder and reranker (`EMBED_DEVICE`) run on Metal under one process lock and Docling and the classifiers on CPU, because Metal is not safe for concurrent use (PS-55, `docs/workspaces.md`). An explicit value, `mps` included, always wins |
-| `RAG_SETFIT_CLAUSE_DIR` / `RAG_SETFIT_THRESHOLD` / `RAG_SETFIT_TOPK` | classifier fleet knobs (`RAG_SETFIT_CLAUSE_DIR` overrides `<models root>/setfit_clause`) |
+| `RAG_MODELS_DIR` | the models root every trained classifier loads its weights from (default: the engine checkout's `data/models` when it exists, else `./data/models`); a pack's classifier loaders take their paths under it |
+| `EMBED_DEVICE` / `DOCLING_DEVICE` | where the local models run. Unset: CUDA when present; on Apple Silicon the BGE embedder and reranker (`EMBED_DEVICE`) run on Metal under one process lock and Docling on CPU (a pack's own models choose their device with `pack_sdk.torch_device(env=...)`, naming their own variable), because Metal is not safe for concurrent use (PS-55, `docs/workspaces.md`). An explicit value, `mps` included, always wins |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` / `RAG_TRACE_LEVEL` | observability (Langfuse tracing; see [`OBSERVABILITY.md`](OBSERVABILITY.md)) |
 | `RAG_EVAL_BACKEND` | `local` (default) or `langfuse`: where `arun_eval` runs when its `langfuse` argument is not given. `langfuse` needs the Langfuse keys and a gold set with `local_only=False`; a `local_only` gold set is refused before anything is sent |
 

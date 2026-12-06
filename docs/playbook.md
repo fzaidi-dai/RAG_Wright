@@ -3,15 +3,15 @@
 The DreamAI recipe for building a spec-driven project with Claude Code, following spec-driven development, test-driven development, contracts-first, and library-grounded coding. Filled for RAG_Wright: the parameters below are set, and the body applies as written. RAG_Wright is the reusable **engine/platform** (open-core candidate) of the Hybrid RAG system; the user-facing **product** is a separate repo that depends on it, and GraphWright (the orchestration compiler) is PARKED (ADR-0052).
 
 > **Current active workstream (2026-10-07): ingestion hooks** (ADR-0124): a generic, domain-neutral ingestion
-> builder (`build_ingestion`) with domain hooks, a neutral default schema, and the reference pack gathered into its
-> own packages (`rag_wright.packs.contracts` / `rag_wright.packs.compliance`, ING-8). Still open: ING-CLEAN (dropping
-> the redundant scratch and test databases).
+> builder (`build_ingestion`) with domain hooks and a neutral default schema. The contract/compliance reference pack
+> it gathered into its own packages (ING-8) has since left the engine for a separate repository (ADR-0150). Still
+> open: ING-CLEAN (dropping the redundant scratch and test databases).
 > Driven by **`docs/specs/ingestion-hooks/plan.md`** (`ING-*`); follow that plan for current work. The preceding
 > **engine-prep** workstream (`docs/specs/engine-prep/plan.md`, `PREP-*`) is closed: it packaged and documented the
 > engine. The **engine-platform boundary** (engine API + capability runtime + de-domaining, ADR-0117) landed the
 > public API; its spec/ledger (`docs/specs/engine-platform/SPEC.md` + `TASKS.md`) remain the reference for that
 > surface. The consolidated doc set is under `docs/` (`concepts`, `architecture`, `installation`, `configuration`,
-> `quickstart`, `reference-pack`, `api/`, and the `domain-adaptation/` guide); historical docs are in
+> `quickstart`, `api/`, and the `domain-adaptation/` guide); historical docs are in
 > `docs/archive/`; the ADR index is `docs/adr/README.md`; product-starter templates are
 > `docs/templates/product-starter/`.
 
@@ -51,7 +51,7 @@ The DreamAI recipe for building a spec-driven project with Claude Code, followin
 
 ### The engine / product boundary (ADR-0052)
 
-This repo is the ENGINE/platform (open-core candidate): it builds and registers the capabilities from the capability spec (FR-C, FR-I, FR-Q) plus the ingestion/query pipelines, MCP servers, and ARD, as ordinary tested software. The user-facing PRODUCT (contract management + compliance app: UI, product-named tools, hand-built orchestration, connectors, guardrails, feedback loops) is a SEPARATE, closed-source repo that depends on this engine and has its own SPEC/plan/tasks; product work is not done here. Dependency direction is strict: Product → Engine, never the reverse. GraphWright (the orchestration compiler) is PARKED (ADR-0052) — no compiler step; the product hand-builds orchestration, which becomes GraphWright's future spec. If a task is UI, a product-named tool, or higher-level orchestration, it belongs in the product repo; flag it.
+This repo is the ENGINE/platform (open-core candidate): it builds and registers the capabilities from the capability spec (FR-C, FR-I, FR-Q) plus the ingestion/query pipelines, MCP servers, and ARD, as ordinary tested software. The user-facing PRODUCT (for example a contract management + compliance app: UI, product-named tools, hand-built orchestration, connectors, guardrails, feedback loops) is a SEPARATE, closed-source repo that depends on this engine and has its own SPEC/plan/tasks; product work is not done here. Dependency direction is strict: Product → Engine, never the reverse. GraphWright (the orchestration compiler) is PARKED (ADR-0052) — no compiler step; the product hand-builds orchestration, which becomes GraphWright's future spec. If a task is UI, a product-named tool, or higher-level orchestration, it belongs in the product repo; flag it.
 
 ---
 

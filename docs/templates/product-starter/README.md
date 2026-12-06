@@ -47,8 +47,9 @@ Confirm nothing is left unfilled: `rg '\{\{' CLAUDE.md docs/playbook.md` should 
 
 - **Product → Engine, one way.** You consume the engine through `rag_wright.api` (and your pack's code through
   `rag_wright.pack_sdk`, which carries the entity-resolution building blocks); you never fork it or touch the store
-  directly. A need neither covers is an engine request, written in your repo's `docs/engine-requests/`. The
-  contract/compliance **reference pack** is the engine's worked example — a template, never your domain.
+  directly. A need neither covers is an engine request, written in your repo's `docs/engine-requests/`. The engine
+  ships no domain pack; its worked examples (the quickstart, the incidents journey test) are templates, never your
+  domain.
 - **Your product owns its store.** It runs its own ArcadeDB instance and owns every database in it; the engine
   only mediates access.
 - **The agent harness substrate is the engine's** (engine ADR-0139): the public tier `rag_wright.harness`
@@ -57,5 +58,5 @@ Confirm nothing is left unfilled: `rg '\{\{' CLAUDE.md docs/playbook.md` should 
 - **The product-building skills ship with the engine**: specifying the product, its backend, its front end and its
   agent, beside the ingestion, capability and eval skills. Link them all from the installed engine.
 - The engine's documentation lives in the engine repo (not the wheel): concepts, architecture, installation,
-  configuration, quickstart, the domain-adaptation guide, reference pack, and the generated API reference. Read it
+  configuration, quickstart, the domain-adaptation guide, and the generated API reference. Read it
   there or on GitHub.

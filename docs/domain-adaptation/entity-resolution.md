@@ -4,8 +4,7 @@ The entity graph is only useful if the same real-world entity is **one node**, h
 corpus. The engine provides two domain-neutral phases, then links each entity to a canonical `entity_id`.
 
 These are building blocks, not stages `build_ingestion` runs: the generic pipeline builds no entity graph unless you
-pass a `document_hook` that does ([KG construction](kg-construction.md)). The reference pack's contract pipeline
-runs them as its own steps.
+pass a `document_hook` that does ([KG construction](kg-construction.md)).
 
 ## The two phases
 
@@ -37,7 +36,7 @@ is generic; a domain's canonical ids and their normalization are the domain's co
 
 1. **Name your entity and relationship types.** They are opaque strings on `EntityNode.entity_type` and
    `RelationshipFact.relationship_type`. Listing them in your pack (`eng:EntityNodeType` /
-   `eng:EntityRelationshipType`) is optional: only the reference pack's loader reads those today
+   `eng:EntityRelationshipType`) is optional: no engine code reads those today
    ([ontology authoring](ontology-authoring.md)).
 2. **Provide a resolver.** Either populate an `EntityRegistry` with your canonical entities
    (`registry.add(RegistryRecord(entity_id=EntityId(value=…), canonical_name=…, aliases=[…]))`; the name and each
@@ -48,8 +47,8 @@ is generic; a domain's canonical ids and their normalization are the domain's co
    like "Company" or "Holdings"). Words that name a ROLE in your documents ("the applicant", "the supplier") and
    phrases that mark a role description ("together with", "collectively") are your domain's: declare them in your
    pack and pass them as `EntityRules(role_terms=..., role_phrases=...)` (`rag_wright.pack_sdk`) to both
-   `disambiguate` and `resolve_entities`. The reference pack declares its contract roles on `cbr:entityRules` in
-   `contract_bridge.ttl` (ADR-0066).
+   `disambiguate` and `resolve_entities`. Keep the words in your `.ttl` and read them into `EntityRules`, so the
+   ontology stays their source (ADR-0066).
 4. **Run it in a `document_hook`**: pass your resolver and rules to `resolve_entities`. The clustering/dedup stays
    the engine's generic disambiguation; only the lookup and the rules are yours.
 
@@ -84,16 +83,15 @@ pipeline = build_ingestion(extractor, document_hook=entity_graph_hook)
 - Each graph extractor implements the graph-extraction protocol `GraphExtractor` (`rag_wright.pack_sdk`)
   (`name`, and `extract(chunk_id, text) -> ExtractionResult`, whose `entity_mentions` are `EntityMention`s); this
   is a different protocol from the ingestion `Extractor` you pass to `build_ingestion`. `extractors` is required:
-  the reference pack's party-extraction stack
-  (`rag_wright.packs.contracts.capabilities.graph_extraction.default_extractors`) is reference-pack code, not an
-  engine default.
+  the engine has no default extractor stack.
 - The generic graph targets are `EntityNode` and `RelationshipFact` (`rag_wright.pack_sdk`); their type
   fields are opaque strings your domain names.
 - `GraphWriter` writes `Entity` nodes and `Relationship` edges, and skips a document whose content hash it has
   already written. A linked entity's node key is its canonical id; an unlinked one is `UNLINKED:<normalized name>`
   with an empty `canonical_id`.
-- None of these is exported from `rag_wright.api` yet, and `GraphWriter` needs the workspace's internal store (engine
-  gap G1). Run the graph off the event loop (`asyncio.to_thread`) if your extractors are slow.
+- These building blocks are on the pack tier `rag_wright.pack_sdk`, not on `rag_wright.api`; `pack_store(ws,
+  GraphWriter, ...)` hands `GraphWriter` the workspace's store. Run the graph off the event loop
+  (`asyncio.to_thread`) if your extractors are slow.
 
 ### The `entity_id` rule
 
@@ -105,15 +103,15 @@ per entity; keep it stable.
 
 `build_ingestion(document_hook=)` is now a public per-document seam, so a domain runs its entity graph and resolver
 there (the recipe above). Still open (engine gap G1): `entity_resolution` and `entity_disambiguation` are internal
-steps (ADR-0118, EP-CORE-1b-iii), not invocable-by-name capabilities; there is no resolver/registry hook on
-`EngineConfig` or `rag_wright.api`; and `build_graph_extraction`, `disambiguate`, `resolve_entities` and `GraphWriter`,
-with their contracts (`ExtractionResult`, `EntityMention`, `ChunkId`, `EntityId`) and the registry (`EntityRegistry`,
-`RegistryRecord`), are imported from engine modules rather than `rag_wright.api`. The disambiguation rules are
-contract-party-shaped and not injectable (engine gap G13).
+steps (ADR-0118, EP-CORE-1b-iii), not invocable-by-name capabilities, and there is no resolver/registry hook on
+`EngineConfig` or `rag_wright.api`. The building blocks themselves (`build_graph_extraction`, `disambiguate`,
+`resolve_entities`, `GraphWriter`, their contracts `ExtractionResult`, `EntityMention`, `ChunkId`, `EntityId`, and
+the registry `EntityRegistry`, `RegistryRecord`) are public on `rag_wright.pack_sdk`, and the role rules are
+injectable as `EntityRules`. What stays fixed is the name normalizer the clustering uses (engine gap G13).
 
-## Reference example
+## An example from the contract domain
 
-The reference pack populates the registry with SEC EDGAR entities and resolves parties to their CIK — that EDGAR/
-CIK choice is **the reference domain's**, not an engine assumption. The reference pack (`rag_wright.packs.contracts`)
-runs extraction, disambiguation and resolution inside its own contract pipeline; read it as an example.
+The contract reference implementation (now a separate repository) populates its registry from a public company
+register and resolves contract parties to that register's ids; that choice of authority is **the contract domain's**,
+not an engine assumption. It runs extraction, disambiguation and resolution inside its own contract pipeline.
 Next: [authoring capabilities](authoring-capabilities.md).

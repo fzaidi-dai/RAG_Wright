@@ -187,3 +187,31 @@ Two kept files still name the pack, and both change in RX-4:
 The domain-vocabulary ratchet was lowered from 66 lines to 47 across the generic engine. Some of that drop records
 earlier clean-ups the baseline had not caught up with. The lines left in the files RX-2b touched are SQL `clauses`
 variables, provenance notes and the consumer example named on purpose.
+
+## RX-4 results (2026-12-06)
+
+The pack and everything that left with it are deleted from the engine: 413 files. Each one was first confirmed in
+the reference repo's committed tree. Changes:
+- `load_reference_pack` and `reference_pack` are gone from `rag_wright.api` and `capabilities.manifests`.
+- The test conftest registers only the engine's own capabilities. A store test now restores `os.environ` after it,
+  so `.env` no longer leaks into later tests (RX-2's finding).
+- The `fleet` marker is gone, and so is `eval` from `testpaths`.
+- Three import contracts went (the two pack contracts moved to the reference repo); the two harness contracts stay.
+- D1: `docling-graph`, `google-cloud-storage`, `laya`, `pyshacl` and `scikit-learn` were removed. That exposed an
+  undeclared dependency: the engine imports `rdflib` itself and had it only through `pyshacl`. It is now declared,
+  and every engine module and every third-party import in `src/` was checked to resolve.
+- The two kept evaluations lost their contract comparison legs.
+- Kept scripts no longer default to CUAD data.
+- 27 docs and 9 shipped skills were edited so they name only what exists and no longer say the engine ships a pack.
+  The engine's worked examples are the quickstart and the incidents journey. The full rewrite is GR.
+- Two more tests turned out to scan the pack's folder and moved to the reference repo:
+  `test_packs_use_store_primitives.py`, and one test of `test_store_create_flag.py`.
+
+| Check | Before RX-4 | After |
+|---|---|---|
+| Wheel | 1,077,964 bytes, 289 files, 114 pack files | 702,926 bytes, 175 files, none |
+| Required dependencies in the wheel | 29 | 25 |
+| Packages in `uv.lock` | 322 | 293 |
+| Engine suite | 3,151 passed (with the pack) | 2,169 passed, 76 skipped |
+| Engine live (`store`, `embed`, `parse`) | | 61 passed, 1 skipped; quickstart live passes |
+| Reference repo against the slimmed engine | | 970 passed; contract and compliance live checks pass |

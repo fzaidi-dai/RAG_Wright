@@ -1,8 +1,8 @@
 """LG-2: `graph_extraction` as a granular, PARALLEL LangGraph subgraph.
 
 The extractor stack (FR-C.6), behind the `Extractor` seam, expressed as a fan-out/fan-in graph rather than a
-sequential `run_extractors` loop. The default stack is now the single GP-1B docling-graph party extractor
-(ADR-0035; the retired T23-27 hybrid was spaCy NER + contract-LLM + escalation), but the graph is generic over
+sequential `run_extractors` loop. The engine has no default extractor stack: a pack supplies its own (the contract
+pack used a docling-graph party extractor, ADR-0035, and left the engine in ADR-0150). The graph is generic over
 any list of extractors:
 
         START

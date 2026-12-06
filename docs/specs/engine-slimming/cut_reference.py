@@ -6,7 +6,8 @@ the `rag_wright` namespace). References to `rag_wright.packs` are rewritten, the
 `reference_pack` (which leave the engine API in RX-4) become the new package's own, and the project files are
 written: pyproject, the test conftests, a README naming the engine commit cut from, a .gitignore.
 
-Refuses to write into a TARGET that already has content. Run from the engine root:
+It ran once, at engine commit 1d61e36 (with RX-3a's bound); RX-4 then deleted the files it copied, so it is the
+record of how the cut was made. Refuses to write into a TARGET that already has content. Run from the engine root:
 `UV_NO_SYNC=1 uv run python docs/specs/engine-slimming/cut_reference.py /Users/farhan/work/RuleWright-reference`.
 """
 from __future__ import annotations

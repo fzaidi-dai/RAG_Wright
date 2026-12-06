@@ -4,7 +4,7 @@ The registry is the closed set entity resolution resolves against: lookup is by 
 case- and punctuation-insensitive, and closed-world (unknown surface forms resolve to None, never fabricated) --
 this is what prevents the graph from fragmenting. The registry here is hand-built with the engine's default
 surface normalizer; the reference pack's ontology reconciliation and its registry builder are tested in
-`test_derivation_reference_pack.py`.
+the reference project (RX-2, ADR-0150).
 """
 
 

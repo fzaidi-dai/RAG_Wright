@@ -5,7 +5,7 @@ captured `_query` (the established store-test pattern); no ArcadeDB connection.
 `kg_read(node_type, *, where, fields, distinct, order_by, limit)` is the generic read the domain store extensions
 (DD-1b) will delegate to, so a domain pack never emits ArcadeDB SQL. These tests pin its SQL contract, then prove
 `spans_by_document` emits the IDENTICAL SQL through it (no behavior change). The reference pack's two re-expressed
-reads have their parity tests in test_kg_read_reference_pack.py (RX-2, ADR-0150).
+reads have their parity tests in the reference project (RX-2, ADR-0150).
 """
 from __future__ import annotations
 

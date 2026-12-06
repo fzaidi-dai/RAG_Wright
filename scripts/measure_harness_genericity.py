@@ -12,7 +12,7 @@ So: one script, run from either repo, over any package.
 
 **In the engine (PS-32)** a "product import" is any import of a product package (`rulewright.*`) or of an engine
 module other than the harness itself and its one door, `rag_wright.api`; the import contracts in `pyproject.toml`
-enforce the same boundary. The domain packages are the engine's reference packs (`rag_wright.packs`).
+enforce the same boundary. The engine carries no domain package (ADR-0150).
 
 **Axis 3 is the one the ENGINE runs** over `rag_wright.harness` in its own suite from adoption onward. It
 is the axis both of our earlier tests were blind to: a module can name no domain word and import nothing

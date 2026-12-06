@@ -1,9 +1,10 @@
 """EP-CORE-3 (ADR-0118): the engine ships an EMPTY ARD catalog -- a developer registers their product's
-capabilities at runtime. The ENGINE's own test suite, however, treats the contract/compliance pack as its worked
-domain, so we load the reference pack here, at conftest IMPORT time (before any test module is collected -- some
-tests parametrize over `MANIFEST_SPECS` at collection). A downstream product would NOT do this; it registers its own.
+capabilities at runtime. The engine's own suite registers the engine's generic capabilities here, at conftest IMPORT
+time (before any test module is collected -- some tests parametrize over `MANIFEST_SPECS` at collection). A test
+that needs a domain capability registers a neutral one itself, into a copy of the catalog. The contract/compliance
+reference pack the suite once loaded left the engine (ADR-0150).
 
-Network guard (ING-9): a test that is not marked live (`model`, `store`, `parse`, `embed`, `rerank`, `ner`, `fleet`)
+Network guard (ING-9): a test that is not marked live (`model`, `store`, `parse`, `embed`, `rerank`, `ner`)
 must not reach the network. Unmocked model calls in the default suite cost real money twice (a vision-OCR
 escalation on a synthetic PDF), so any non-local lookup is blocked AND fails the test, naming the host.
 """
@@ -18,29 +19,12 @@ os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")  # litellm's bundl
 # import, so it is set here; a live run that must download a model first sets HF_HUB_OFFLINE=0.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
-if os.environ.get("RAG_TEST_WITHOUT_PACK") == "1":
-    # RX-2 (ADR-0150): rehearse the engine without its reference pack. Any import of `rag_wright.packs` fails as it
-    # will once the pack has moved out, and only the engine's own capabilities are registered.
-    import sys
-    from importlib.abc import MetaPathFinder
+from rag_wright.capabilities.manifests import engine_capabilities, register_capability  # noqa: E402
 
-    class _PackGone(MetaPathFinder):
-        def find_spec(self, name, path=None, target=None):
-            if name == "rag_wright.packs" or name.startswith("rag_wright.packs."):
-                raise ModuleNotFoundError(f"No module named {name!r} (RAG_TEST_WITHOUT_PACK)", name=name)
-            return None
+for _manifest in engine_capabilities():
+    register_capability(_manifest)
 
-    sys.meta_path.insert(0, _PackGone())
-    from rag_wright.capabilities.manifests import engine_capabilities, register_capability  # noqa: E402
-
-    for _manifest in engine_capabilities():
-        register_capability(_manifest)
-else:
-    from rag_wright.capabilities.manifests import load_reference_pack  # noqa: E402 - after the litellm env default
-
-    load_reference_pack()
-
-_LIVE_MARKERS = {"model", "store", "parse", "embed", "rerank", "ner", "fleet"}
+_LIVE_MARKERS = {"model", "store", "parse", "embed", "rerank", "ner"}
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0", ""}
 
 

@@ -1,6 +1,6 @@
 """PS-5 (G20): one models root for every trained classifier -- `RAG_MODELS_DIR`, else the engine checkout's
 `data/models` when it exists, else `./data/models` (a product's own copy). The pack loaders that honour it are tested
-in `test_models_dir_reference_pack.py`."""
+in the reference project (RX-2, ADR-0150)."""
 from __future__ import annotations
 
 from pathlib import Path

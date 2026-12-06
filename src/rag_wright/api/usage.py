@@ -7,7 +7,7 @@ the product reads stats without reaching into engine internals. Ambient (a `Cont
 (an outer scope totals everything; inner scopes attribute their slice), and carried into worker threads/executors.
 
     with engine.measure_usage() as usage:
-        out = await engine.ainvoke_subgraph("intra_document_qa", {...}, resources=ws)
+        answer = await engine.agenerate_answer(question, evidence, ws=ws)
     usage.calls, usage.input_tokens, usage.output_tokens, usage.cost_usd, usage.calls_without_cost,
     usage.latency_ms_total, usage.by_model  # {model_id: ModelUsage(...)}
 

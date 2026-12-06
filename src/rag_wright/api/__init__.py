@@ -13,10 +13,8 @@ from rag_wright.capabilities.manifests import (
     CapabilityManifest,
     engine_capabilities,
     load_pack,
-    load_reference_pack,
     publish,
     publish_all,
-    reference_pack,
     register_capability,
 )
 from rag_wright.capabilities.registry import canonical_capability_slugs, register_canonical_slugs
@@ -125,7 +123,7 @@ __all__ = [
     "RelevanceVerdict", "Relevance", "Condition",
     "measure_usage", "record_usage", "UsageTotals", "ModelUsage", "traced_run", "traced_step",
     "tracing_on", "trace_level", "start_generation", "finish_generation", "flush_tracing",  # PS-32: own-generation emitters
-    "register_capability", "load_reference_pack", "reference_pack",
+    "register_capability",
     # G5: a product authors + loads its own pack through the API (no engine internals)
     "CapabilityManifest", "load_pack", "engine_capabilities", "register_canonical_slugs", "canonical_capability_slugs",
     # ING-1 (ADR-0124): the ingestion hook contracts + the engine-enforced checks

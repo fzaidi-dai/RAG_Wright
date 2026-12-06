@@ -8,7 +8,7 @@ generation uses `ModelRole.GENERAL`, the relevance judge `ModelRole.STRUCTURED_R
     verdicts = await ajudge_spans([(s.text, []) for s in spans], Condition(category="safety requirement"), ws=ws)
 
 Both methods are domain-neutral; pass `guidance=` (prose: what your documents, categories and questions look like)
-to add your domain's wording to the method, as the engine's reference pack does.
+to add your domain's wording to the method.
 """
 from __future__ import annotations
 

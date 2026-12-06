@@ -19,7 +19,7 @@ counting, or a Langfuse client -- GraphWright installs global OpenTelemetry inst
 Langfuse or any swappable OTLP backend). Requirements every subgraph MUST meet to be observable for free:
   - construct EVERY model through the LangChain seam (`models/seam.py::build_model`/`build_structured` ->
     `ChatOpenAI`); those calls are auto-captured with token counts + latency;
-  - a **raw-SDK** call that bypasses LangChain (notably **docling-graph / LiteLLM** in `dg_extraction`, or any
+  - a **raw-SDK** call that bypasses LangChain (for example a pack's docling-graph / LiteLLM extractor, or any
     sandboxed model call) is INVISIBLE to tracing -- wrap it in `observability.raw_llm_span(...)` +
     `record_tokens(...)` on the ambient tracer (never a new provider);
   - use `observability.business_span(...)` for optional domain spans; never manually span a LangChain call;

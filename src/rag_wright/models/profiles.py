@@ -166,7 +166,7 @@ PROFILES: dict[str, ModelProfile] = {
     # It does reasoning + structured output together (function_calling, no thinking-disable needed) and returns
     # content directly. The `~...-latest` alias otherwise routes to a SLOW/flaky provider (measured 6.9s vs 1.0s),
     # so pin `provider.sort=latency` -- OpenRouter routes to the lowest-latency provider (applied to every seam
-    # call; the docling-graph extraction path injects the same routing separately in `dg_extraction`). Replaces the
+    # call; a pack's raw-SDK model path must inject the same routing itself). Replaces the
     # de-listed `ibm-granite/granite-4.1-8b` (OpenRouter 404: no endpoints); granite-4.2-8b needed reasoning
     # disabled to avoid empty content, so DeepSeek Flash is the lower-friction default.
     # Product default (ADR-0079). Granite-4.1-8b was de-listed on OpenRouter (404); granite-4.2-8b is its direct

@@ -1,6 +1,6 @@
 """`aparsed_source_document`, the async, wall-clock-bounded twin of `parsed_source_document` (for a hand-built ingest).
 Hermetic: the sync parse is monkeypatched. The pack's job model and runner tests are in
-`test_async_ingestion_reference_pack.py`."""
+the reference project (RX-2, ADR-0150)."""
 
 from __future__ import annotations
 

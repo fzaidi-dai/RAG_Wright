@@ -59,9 +59,9 @@ The unit is the text one extractor call reads. Get it right first; every other c
   with their tags -> the one that represents it). The chosen span becomes `unit.anchor` (the citation your records
   carry, `span_id = unit.anchor.span_id`) and its primary tag leads `unit.tags` (the label your extractor reads).
   Without it a unit is represented by its first member, which is usually its heading: the weakest text to tag and a
-  poor citation. The reference contracts pack passes `provision_vote` (ADR-0126): the label with the highest
-  probability summed over the non-heading members, cited by the member most confident in it; on 510 CUAD contracts
-  that beat heading-first by about 10 points. Build the gold BEFORE you choose a rule: for a sample of your documents,
+  poor citation. The contract domain's reference implementation (now a separate repository) chose a vote (ADR-0126):
+  the label with the highest probability summed over the non-heading members, cited by the member most confident in
+  it; on 510 documents of its corpus that beat heading-first by about 10 points. Build the gold BEFORE you choose a rule: for a sample of your documents,
   a short snippet from each unit you can label, with its expected label. Then compare rules with
   `evaluate_ingestion(..., span_tagger=..., unit_representative=..., unit_labels=...)` (leave out
   `unit_representative` for the first-member baseline) and keep the rule that labels best (the creating-evals skill).

@@ -1,9 +1,9 @@
 # Engine gaps surfaced by the domain-adaptation docs
 
 Writing the engine docs + the domain-adaptation guide (engine-prep WS2/WS4) surfaced places where the engine's
-surface still assumes the reference (contract/compliance) domain, or where a seam a new domain needs is not yet
-exposed. These are **engine follow-ups**, not blockers — a new domain works today via the documented paths — but
-they are the real "does a new customer benefit?" items. The genuine engine ones are cross-posted into
+surface still assumed the contract/compliance domain (whose reference implementation has since left the engine for a
+separate repository, ADR-0150), or where a seam a new domain needs is not yet exposed. These are **engine
+follow-ups**, not blockers (a new domain works today via the documented paths), but they are the real "does a new customer benefit?" items. The genuine engine ones are cross-posted into
 `docs/specs/engine-platform/TASKS.md`.
 
 ## Open (engine follow-ups)
@@ -22,13 +22,12 @@ they are the real "does a new customer benefit?" items. The genuine engine ones 
 ### G2: The public config/env names carry contract-domain vocabulary (closed)
 - **Closed part:** the `Clause` (and other contract) KG types are no longer in the default schema; `pack=None`
   creates only the engine types (ING-8a).
-- **Closed by ING-8d:** `IngestOptions` holds only the generic `tuning`; the contract knobs moved to the pack's
-  `ContractIngestOptions` (via `EngineOptions.packs["contracts"]`); the span fields are `document_id`,
-  `primary_tag`, `tags` (`parent_okf_path` left the engine `Span`). The env vars `CLAUSE_CONCURRENCY`,
-  `RAG_INGEST_CLAUSE_*`, `RAG_SETFIT_CLAUSE_DIR` are read only inside the contracts pack.
-- **Closed by ING-8e:** the generic store no longer carries contract- or compliance-shaped methods or types: the
-  contract reads/writes live on `ContractKGStore`, the Requirement schema (declared in `compliance_bridge.ttl`) and
-  reads on `ComplianceStore`, and the span reads are per document (`spans_by_document`, `all_spans_by_document`).
+- **Closed by ING-8d:** `IngestOptions` holds only the generic `tuning`; a pack's own knobs go under
+  `EngineOptions.packs[...]`; the span fields are `document_id`, `primary_tag`, `tags` (`parent_okf_path` left the
+  engine `Span`). The contract domain's env vars left the engine with its pack.
+- **Closed by ING-8e:** the generic store no longer carries contract- or compliance-shaped methods or types (those
+  left with the pack, ADR-0150), and the span reads are per document (`spans_by_document`,
+  `all_spans_by_document`).
 - Surfaced: PREP-4.1 audit.
 
 ### G5: Pack and manifest helpers are not on `rag_wright.api` (closed)
@@ -37,18 +36,17 @@ they are the real "does a new customer benefit?" items. The genuine engine ones 
   `rag_wright.capabilities.*` homes).
 
 ### G6: A domain's decision-model boundary decider has no cache or repeatability
-- **Where:** `build_ingestion(boundary_decider=)` takes any async decider, but the decision cache
-  (`cached_decider`) and the Jev-backed residue decider (`jev_boundary_decider`, `residue_request`) live only in the
-  reference pack (`rag_wright.packs.contracts.spans.boundary`).
+- **Where:** `build_ingestion(boundary_decider=)` takes any async decider, but the engine has no decision cache and
+  no decision-model-backed residue decider. The contract domain's pack had both; they left the engine with it
+  (ADR-0150).
 - **Impact:** a domain that adjudicates its boundary residue with the decision model (Jev) pays for every call again
   on a re-ingest, and its boundaries can change between runs (Jev is not repeatable call to call).
 - **Proposed:** a generic `cached_decider` in the engine (keyed by the decision model, the prompt and the batch).
 
 ### G7: No generic reader for decision criteria authored in a pack `.ttl`
-- **Where:** the reference pack authors its decision options and criteria in the ontology (`cbr:ResidualRole` +
-  `cbr:decisionCriterion` + `cbr:roleOrder`, `cmp:decisionCriterion`), but the reader
-  (`load_residual_role_criteria`) is in the reference loader `rag_wright.packs.contracts.ontology.loader`, which generic code may
-  not import.
+- **Where:** a pack can author its decision options and criteria in the ontology (a criterion and an order per
+  option, [ontology authoring](ontology-authoring.md)), but the engine reads only the schema vocabulary; the contract
+  domain's reader for its criteria was pack code and left the engine with it (ADR-0150).
 - **Impact:** a domain writes its own small `rdflib` reader for its criteria.
 - **Proposed:** a generic reader in `ontology.pack_schema` (or similar) over an engine-namespaced criterion
   vocabulary.
@@ -70,13 +68,13 @@ they are the real "does a new customer benefit?" items. The genuine engine ones 
 - **Proposed:** accept several packs on `EngineConfig`, or a public helper that ensures a pack's schema.
 
 ### G10: No SHACL gate in `build_ingestion`
-- **Where:** the symbolic SHACL validation gate (ADR-0040 layer 2) runs only inside the reference contract pipeline.
-  `build_ingestion` enforces the structural checks (`check_tiling`, `check_units`, `check_extraction`) but does not
+- **Where:** the symbolic SHACL validation gate (ADR-0040 layer 2) was part of the contract domain's own pipeline and
+  left the engine with it (ADR-0150). `build_ingestion` enforces the structural checks (`check_tiling`, `check_units`, `check_extraction`) but does not
   validate records against a pack's SHACL shapes.
 - **Impact:** a domain that authors shapes validates its records itself (in its extractor or writer).
 - **Proposed:** an optional SHACL validation step over the pack's shapes.
 
-### G11: Dead reference-pipeline knobs (closed)
+### G11: Dead contract-pipeline knobs (closed)
 - `IngestOptions.list_model` / `clause_samples` and the pipeline's `list_model=` / `samples=` were removed (ING-8d).
 
 ### G12: No config route to register a decision-model profile (closed)
@@ -93,11 +91,12 @@ they are the real "does a new customer benefit?" items. The genuine engine ones 
 
 ### G13: Entity disambiguation is tuned for contract parties and not injectable (mostly closed)
 - **Closed by PS-R5b:** the contract role words and phrases moved out of `rag_wright.corpus.canonicalize` into the
-  contracts pack (`cbr:entityRules` in `contract_bridge.ttl`, ADR-0066); a domain injects its own as `EntityRules`
+  contract domain's ontology (ADR-0066; they left the engine with that pack, ADR-0150); a domain injects its own as
+  `EntityRules`
   through `is_entity` / `disambiguate` / `resolve_entities`. The engine keeps only generic organization rules
   (company-form suffixes, alias markers, placeholders, bare broad words).
 - **Still open:** the name normalizer is not injectable into `disambiguate` (it is into `EntityRegistry`), and the
-  generic `RegistryRecord` still carries `ticker` (the reference domain's SEC alias).
+  generic `RegistryRecord` still carries `ticker` (an alias the contract domain needed for listed companies).
 - Surfaced: ING-5 doc audit.
 
 ### G14: ARD publication is not on `rag_wright.api` (closed)
@@ -113,12 +112,12 @@ they are the real "does a new customer benefit?" items. The genuine engine ones 
 - **Where:** a pack subgraph gets its store with `pack_store(resources, cls)` and its models with
   `resources.model_id(role)`, but the workspace's configured embedder is only `WorkspaceHandle._embedder`
   (engine-internal). `pack_sdk.query_embedder` builds one from the environment, not from the workspace's config.
-- **Impact:** a pack capability that embeds its own queries either reads a private attribute (the reference pack
-  does) or may embed with a different model than the workspace was indexed with.
+- **Impact:** a pack capability that embeds its own queries either reads a private attribute (the contract pack
+  did) or may embed with a different model than the workspace was indexed with.
 - **Proposed:** a public accessor (for example `WorkspaceHandle.embedder()`, or a `pack_sdk` helper taking the
-  handle), and move the reference pack onto it and onto `pack_store`.
-- **Closed by PS-38:** `workspace_embedder(ws)` on `rag_wright.pack_sdk`, `WorkspaceHandle.config` (read-only), and the
-  reference pack's factories moved onto them and onto `pack_store`. PS-39 put the same embedder on `rag_wright.api`
+  handle).
+- **Closed by PS-38:** `workspace_embedder(ws)` on `rag_wright.pack_sdk` and `WorkspaceHandle.config` (read-only); the
+  contract pack's factories moved onto them and onto `pack_store`. PS-39 put the same embedder on `rag_wright.api`
   as the read-only `WorkspaceHandle.embedder`, with `query_embedder()` for code that holds no workspace, because a
   product's seam may not import the pack tier.
 - Surfaced: the 2026-10-13 product-starter review.
@@ -132,9 +131,9 @@ they are the real "does a new customer benefit?" items. The genuine engine ones 
 
 ### G15: No public accessor for the workspace store (pack store extensions take `ws._store`) (closed)
 - Closed by PS-7: `pack_store(ws, cls, *args, **kwargs)` (in `rag_wright.api`) builds `cls(<workspace store>, ...)`,
-  so a pack store extension (`pack_store(ws, ContractKGStore)`, a product pack's own) or another store wrapper
-  (`pack_store(ws, GraphWriter, checkpoint_dir=...)`) is built without `ws._store`, which stays private. The reference
-  seam and the guides use it; the interim rule given to RuleWright is replaced.
+  so a pack store extension (`pack_store(ws, MyPackStore)`, a product pack's own) or another store wrapper
+  (`pack_store(ws, GraphWriter, checkpoint_dir=...)`) is built without `ws._store`, which stays private. The guides
+  use it.
 
 ### G16: No public bytes entry for document parsing (closed)
 - Closed by PS-2: `parse_document_bytes(document_id, name, data, *, cache_dir, ...)` and its async twin
@@ -158,34 +157,33 @@ they are the real "does a new customer benefit?" items. The genuine engine ones 
   invokers.
 
 ### G20: Trained classifier weights are not packaged and the property fleet's location is not configurable (closed)
-- Closed by PS-5: every reference-pack classifier (the property fleet, the clause-type ensemble, the query-side
-  LegalBERT) loads from one models root, `RAG_MODELS_DIR` (default: the engine checkout's `data/models` when it
-  exists, else `./data/models`), resolved by `rag_wright.models.weights.models_dir()`. The weights are published as
-  checksummed per-model archives under `gs://dreamai-pocs-ragwright-ingest/models/reference-pack/v1/` (private) and
-  fetched with `scripts/fetch_reference_models.py`. Removing them from the engine checkout is a later step.
+- Closed by PS-5: trained classifier weights load from one models root, `RAG_MODELS_DIR` (default: the engine
+  checkout's `data/models` when it exists, else `./data/models`), resolved by
+  `rag_wright.models.weights.models_dir()`. The classifiers this was built for (the contract domain's) and the script
+  that fetched their published weights left the engine with that pack (ADR-0150).
 
 ### G21: No defined "pack SDK" surface for pack code (closed)
 - Closed by PS-6 / PS-8a / PS-8b / PS-8c: `rag_wright.pack_sdk` is the pack-author tier (re-exports of the engine
   building blocks a pack needs beyond `rag_wright.api`, same compatibility promise; `docs/api/pack_sdk.md`); the
-  store primitives `kg_count` / `kg_delete` / `kg_update` / `key_range` replaced the reference pack's raw SQL; the
-  reference pack imports only `api` + `pack_sdk`, enforced by an import contract (ADR-0128).
+  store primitives `kg_count` / `kg_delete` / `kg_update` / `key_range` replaced the contract pack's raw SQL, and
+  that pack was held to importing only `api` + `pack_sdk` (ADR-0128) until it left the engine (ADR-0150).
 
 ## Resolved during engine-prep (for the record)
 
 - **spaCy is an optional runtime asset**, not a hard/direct-URL dependency — the publish blocker is gone
   (PREP-1.1, ADR-0121).
-- **`register_capability` / `load_reference_pack` / `reference_pack` re-exported from `rag_wright.api`** so the
-  public surface is uniformly `rag_wright.api` (PREP-1.5).
-- **`intra_document_qa` abstained on every document** — a three-bug chain (provision boundary, clause `span_id`,
-  the `ContractKGStore.all_spans_by_contract` serve regression) — fixed with tests + a live cited answer
+- **`register_capability` re-exported from `rag_wright.api`** so the public surface is uniformly `rag_wright.api`
+  (PREP-1.5). The reference-pack loaders re-exported with it were removed when the pack left (ADR-0150).
+- **The contract domain's per-document question answering abstained on every document**, a three-bug chain in that
+  pack (provision boundary, clause span ids, a span-read regression), fixed with tests and a live cited answer
   (PREP-2.5 diversion, ADR-0122).
 - **G3/G4: the ingestion seam was internal (`abuild_document_ingest`) and the extraction unit was a contract
   provision.** Closed by ING-1 to ING-4b: the public `build_ingestion` with hooks and domain-neutral defaults
   (ADR-0124).
 - **Neutral default schema** (ING-8a): `pack=None` creates only the engine types (`Chunk`, `Span`, `Entity`,
   `Relationship`, `Mentions`, `Document`, `EmbeddedIn`, `AttachedTo`).
-- **No generic module imports the reference pack** (ING-8b), enforced by the import-linter contract
-  (`tests/arch/test_import_contracts.py`).
+- **No generic module imports the reference pack** (ING-8b), enforced by an import-linter contract until the pack
+  left the engine (ADR-0150); the engine now has no pack to import.
 - **`CANONICAL_CAPABILITY_SLUGS` replaced by `canonical_capability_slugs()`**: the engine's own slugs plus those each
   loaded pack adds with `register_canonical_slugs` (ING-8b).
 - **Spreadsheets and attachments:** hidden sheets are ingested by default (ING-4a); files embedded in Office

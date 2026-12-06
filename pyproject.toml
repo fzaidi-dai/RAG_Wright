@@ -31,10 +31,8 @@ dependencies = [
     "deepagents>=0.7.15", # floor, not a hard pin: an == bound every downstream consumer (issue 0047, ADR-0015)
     "docling>=2.109.0",
     "docling-core>=2.86.0",
-    "docling-graph[templategen]>=1.9.1",
     "fastmcp>=3.4.6",
     "flagembedding>=1.4.0",
-    "google-cloud-storage>=3.13.1",
     "langchain>=1.4.2",
     "langchain-core>=1.6.3",
     "langchain-mcp-adapters>=0.3.2",
@@ -42,7 +40,6 @@ dependencies = [
     "langchain-quickjs>=0.3.2", # floor, not a hard pin (no-== rule); MIT (quickjs-rs); used by the RLM interpreter agent (parked surface, ADR-0015/0052)
     "langfuse>=4.15.1",
     "langgraph>=1.2.11",
-    "laya>=0.3.22",
     "mcp>=1.28.1",
     "olefile>=0.47",
     "openai>=2.26,<3",
@@ -50,10 +47,9 @@ dependencies = [
     "pillow>=12.3.0",
     "pydantic>=2.0",
     "pypdfium2>=5.11",
-    "pyshacl>=0.40.1",
     "python-dotenv>=1.2",
+    "rdflib>=7.6",
     "requests>=2.34.2",
-    "scikit-learn>=1.9.1",
     "sentence-transformers>=6.1.0",
     "transformers>=5.4,<5.9",
 ]
@@ -104,7 +100,7 @@ packages = ["src/rag_wright"]
 "src/rag_wright/.agents" = "src/rag_wright/.agents"
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "eval"]
+testpaths = ["tests"]
 pythonpath = ["src", "."]
 # ASYNC-A1 (ADR-0057): the engine is going async; "auto" mode runs an `async def test_*` natively without a
 # per-test marker, so async tests read like sync ones. Sync tests are unaffected.
@@ -116,68 +112,18 @@ markers = [
     "embed: opt-in live BGE-M3 encode (downloads the model); run with -m embed",
     "rerank: opt-in live BGE-reranker cross-encoder (downloads the model); run with -m rerank",
     "ner: opt-in live spaCy NER model (en_core_web_sm); run with -m ner",
-    "fleet: opt-in load of the LOCAL clause-classifier fleet (20+ transformer models, multi-GB RSS); run with -m fleet",
 ]
 
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
 
-# DD-6 (ADR-0067 #5, AC-no-leak): the de-domaining import boundary, enforced by import-linter (run as a pytest
-# test, tests/arch/test_import_contracts.py -- no separate CI). The GENERIC engine foundation (the store, the engine
-# API surface, and the de-domained generic primitives) must not import the reference CONTRACT/COMPLIANCE domain pack;
-# a re-coupling import fails the contract. `rag_wright.api` joined the source set in EP-API-6b, once the generic
-# docling-parse helpers moved out of the contract pipeline into `capabilities.document_parse`. NOT in the source set:
-# the domain GRAPHS (contract_ingestion_pipeline, compliance_check, the contract/compliance stores) -- they are allowed
-# to import domain (the primitives-vs-domain-graphs rule). Product->Engine (the other half of ADR-0067 #5) is a
-# PRODUCT-repo contract, enforced in RuleWright.
+# The engine's import boundaries, enforced by import-linter (run as a pytest test, tests/arch/test_import_contracts.py
+# -- no separate CI): the agent harness reaches the engine only through `rag_wright.api`, and nothing else imports the
+# harness. The engine carries no domain pack (ADR-0150): a domain's pack lives in its product's repo, which enforces
+# its own Product -> Engine boundary (ADR-0067 #5).
 [tool.importlinter]
 root_packages = ["rag_wright"]
-
-[[tool.importlinter.contracts]]
-name = "Generic engine is domain-free: nothing outside rag_wright.packs imports a domain pack (ADR-0067 #5, ING-8b, ING-8c)"
-type = "forbidden"
-source_modules = [
-    "rag_wright.api",
-    "rag_wright.capabilities",
-    "rag_wright.contracts",
-    "rag_wright.corpus",
-    "rag_wright.evals",
-    "rag_wright.harness",
-    "rag_wright.ingestion",
-    "rag_wright.models",
-    "rag_wright.ontology",
-    "rag_wright.pack_sdk",
-    "rag_wright.skills",
-    "rag_wright.spans",
-    "rag_wright.store",
-    "rag_wright.subgraphs",
-    "rag_wright.util",
-]
-forbidden_modules = [
-    "rag_wright.packs",
-]
-
-[[tool.importlinter.contracts]]
-name = "A domain pack builds only on the public tiers: rag_wright.packs imports rag_wright.api and rag_wright.pack_sdk, never engine internals (PS-8c, G21)"
-type = "forbidden"
-source_modules = ["rag_wright.packs"]
-forbidden_modules = [
-    "rag_wright.capabilities",
-    "rag_wright.contracts",
-    "rag_wright.corpus",
-    "rag_wright.evals",
-    "rag_wright.ingestion",
-    "rag_wright.models",
-    "rag_wright.ontology",
-    "rag_wright.skills",
-    "rag_wright.spans",
-    "rag_wright.store",
-    "rag_wright.subgraphs",
-    "rag_wright.util",
-]
-# the public tiers themselves re-export internals; only a DIRECT import from a pack is the violation
-allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "The agent harness reaches the engine only through rag_wright.api (PS-32, ADR-0139)"
@@ -192,7 +138,6 @@ forbidden_modules = [
     "rag_wright.models",
     "rag_wright.ontology",
     "rag_wright.pack_sdk",
-    "rag_wright.packs",
     "rag_wright.skills",
     "rag_wright.spans",
     "rag_wright.store",
@@ -215,7 +160,6 @@ source_modules = [
     "rag_wright.models",
     "rag_wright.ontology",
     "rag_wright.pack_sdk",
-    "rag_wright.packs",
     "rag_wright.skills",
     "rag_wright.spans",
     "rag_wright.store",
@@ -223,9 +167,3 @@ source_modules = [
     "rag_wright.util",
 ]
 forbidden_modules = ["rag_wright.harness"]
-
-[[tool.importlinter.contracts]]
-name = "The contracts pack does not depend on the compliance pack built on it (ING-8c)"
-type = "forbidden"
-source_modules = ["rag_wright.packs.contracts"]
-forbidden_modules = ["rag_wright.packs.compliance"]
