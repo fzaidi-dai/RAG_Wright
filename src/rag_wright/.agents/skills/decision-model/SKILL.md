@@ -17,14 +17,14 @@ paths in this skill (`docs/`, `tests/`, `src/`) are in the engine repository: re
 A closed-set decision (yes/no, one of N, a level) that an LLM makes today is a candidate. A/B one **before** you train
 a classifier; it often removes the need to:
 
-- **Data is scarce or label-ambiguous.** On the compliance domain's operative-rule gate (its reference implementation is now a separate repository), zero-shot Jev reached 0.92
+- **Data is scarce or label-ambiguous.** On a product's operative-rule gate (e.g. RuleWright's compliance domain), zero-shot Jev reached 0.92
   (the label ceiling) where a trained SetFit capped at about 0.82 and a fine-tuned Laya at 0.70-0.74 (ADR-0119).
 - **You need honest uncertainty to route or gate.** Its probabilities are calibrated; a SetFit logistic head is
   overconfident, so a confidence-routed hybrid could not be rescued (ADR-0119).
-- **It replaces LLM calls outright.** Ingestion, one contract's 131 provisions: 215 decision-model calls and no LLM
+- **It replaces LLM calls outright.** A product's ingestion (e.g. RuleWright, one contract's 131 provisions): 215 decision-model calls and no LLM
   call for $0.013, against 277 calls ($0.277) on the LLM path; the extraction judge 95.3% against the LLM judge's
   90.1% on 192 hand-labelled cases; boundary residue 460/461. Harness grading: a judgement rule settled in under a
-  second at about $0.00003, against 3-12 s and $0.001-0.009 for the LLM grader (PS-79, PS-95).
+  second at about $0.00003, against 3-12 s and $0.001-0.009 for the LLM grader.
 
 **Prefer a trained classifier** (the `setfit` skill) at high volume with a large labelled corpus, or when the
 decision needs features a question cannot express. **Keep the LLM** for generation, multi-hop reasoning, arithmetic
@@ -68,7 +68,7 @@ accuracy, calibration and flips on your gold set before switching.
                                                  api_key_env="LAYA_API_KEY", fallback="jev-1.14"))
   ```
 
-- **A down model is asked once.** A profile's `fallback` is asked once when it fails and says which answered (PS-89).
+- **A down model is asked once.** A profile's `fallback` is asked once when it fails, and the answer's `answered_by` says which answered.
 - **Unavailable is an answer, not an error.** Without credentials (`OPENROUTER_API_KEY` by default), or after a
   failed call, a caller decides as it did before there was a decision model (the deterministic rule, the LLM) and
   the process warns once. Check registration and credentials before reading any number: a silently degraded path
@@ -76,7 +76,7 @@ accuracy, calibration and flips on your gold set before switching.
 - **Every call is metered** in `measure_usage`, with its cost.
 - **The questions and criteria are domain knowledge**, so a pack keeps them in its ontology, not in code (ADR-0066):
   `docs/domain-adaptation/ontology-authoring.md` section 5 is the pattern.
-- **Keep a switch back to the LLM** per decision (the contract domain's was one setting, `RAG_SEMANTIC_JUDGE=llm`), so a regression
+- **Keep a switch back to the LLM** per decision (for example one setting in your pack), so a regression
   found live is one setting away.
 
 ## 4. In the agent harness
@@ -84,10 +84,10 @@ accuracy, calibration and flips on your gold set before switching.
 The harness carries its own decision model; a product registers nothing.
 
 - **Routing** (ADR-0146): the chat-manager's turn (D1), a verbatim brief (B1) and the orchestrator's workers (D2),
-  each left to the tier's model below `RoutingThresholds`; `routing=None` turns it off. Your tools', orchestrator's
+  each left to the tier's model below `RoutingThresholds` (defaults d1 0.7, d2 0.5, b1 0.6); `routing=None` turns it off. Your tools', orchestrator's
   and workers' descriptions are what it reads: write them to tell the options apart.
-- **Grading** (PS-79, PS-95): a judgement rule is asked of the decision model and the LLM grader is paid only below
-  `Grading(threshold=)`. Write a rule's criterion as short, literal `;`-separated parts (section 5).
+- **Grading**: a judgement rule is asked of the decision model and the LLM grader is paid only below
+  `Grading(threshold=)` (default 0.8). Write a rule's criterion as short, literal `;`-separated parts (section 5).
 - **One record per run.** Answers are cached per run, so a question asked twice in one run gets the first answer;
   the run's ledger (`WhatTheRunDecided`) records which model answered, or that none could.
 - **A new decision point**: the `building-an-agent-harness` skill, "Where a decision model pays": shadow it first,
@@ -96,7 +96,7 @@ The harness carries its own decision model; a product registers nothing.
 ## 5. Asking it well
 
 The single biggest lever, and free. Moving harness grading to these rules took judgement rules settled at 0.8 from 30
-to 46 of 54 held-out cases, none wrong, with no training (PS-95, 480 calls). TypeSafe's guidance says the same:
+to 46 of 54 held-out cases, none wrong, with no training (480 calls). TypeSafe's guidance says the same:
 "keep code in control", "break broad judgments into narrow, typed questions", "give each question only the context
 it needs".
 

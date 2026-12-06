@@ -20,7 +20,7 @@ Repository paths in this skill (`docs/`, `eval/`, `scripts/`, `tests/`, `src/`) 
 
 | stage | owner | default (engine) | override with |
 |---|---|---|---|
-| parse (PDF, Office, spreadsheets incl. hidden sheets, HTML, Markdown, images and scans; embedded files) | engine | docling, content-hash cached; images and scanned pages are OCR'd, and only degraded pages escalate to the vision model (the `VISION_OCR` role) | (none) |
+| parse (PDF, Office, spreadsheets incl. hidden sheets, HTML, Markdown, images and scans; embedded files) | engine | docling, content-hash cached; images and scanned pages are OCR'd, and only degraded pages escalate to the vision model (the `VISION_OCR` role); a page still unreadable is reported in `DocumentReport.ocr_unreadable_pages` and not ingested | `IngestionTuning(page_judge=...)`, `(page, ocr_text, vlm_text) -> bool`, replaces the engine's readable-page verdict on every escalated page |
 | chunk | engine default, domain may override | structural boundaries; a model refines only an over-cap section (domain-neutral prompt) | `chunk_model=`, `chunk_discoverer=` (e.g. `default_chunk_discoverer(guidance=...)` to say what a coherent unit is in your documents) |
 | segment a chunk into spans | engine default, domain may override | layout-driven: a table row per span, sentences for prose, a heading joins what follows | `segmenter=` (to adjust the default rather than replace it, wrap `pack_sdk.segment_layout`) |
 | tag spans (soft tags) | domain, optional | none | `span_tagger=` (to compare models behind it, see section 5 of `docs/domain-adaptation/classification-and-decision-models.md`) |
@@ -59,7 +59,7 @@ The unit is the text one extractor call reads. Get it right first; every other c
   with their tags -> the one that represents it). The chosen span becomes `unit.anchor` (the citation your records
   carry, `span_id = unit.anchor.span_id`) and its primary tag leads `unit.tags` (the label your extractor reads).
   Without it a unit is represented by its first member, which is usually its heading: the weakest text to tag and a
-  poor citation. The contract domain's reference implementation (now a separate repository) chose a vote (ADR-0126):
+  poor citation. A product (e.g. RuleWright, for contracts) chose a vote:
   the label with the highest probability summed over the non-heading members, cited by the member most confident in
   it; on 510 documents of its corpus that beat heading-first by about 10 points. Build the gold BEFORE you choose a rule: for a sample of your documents,
   a short snippet from each unit you can label, with its expected label. Then compare rules with
@@ -158,6 +158,11 @@ category.
   by an earlier engine with `VISION_OCR` configured, run `find_blank_pages_with_text(cache_dir, sources)` once:
   delete each finding's `cache_files` and re-ingest that document (its blank pages may hold invented text).
 
+- **Unreadable scanned pages.** A page that neither the OCR nor the vision model reads is listed in
+  `DocumentReport.ocr_unreadable_pages` (rescan it); what the vision model wrote for it is dropped and the rest of the
+  document lands. Only a parse that came through OCR (a PDF or an image) is judged. What an invented page looks like
+  is domain knowledge: set `IngestionTuning(page_judge=...)` when the engine's verdict (the two reads agree, else a
+  common-word rate) passes fluent invented text on your scans (ADR-0155).
 - **Hidden sheets** are ingested by default; `IngestSource(include_hidden_sheets=False)` skips them (listed in
   `DocumentReport.skipped_hidden_sheets`).
 - **Blank rows inside a table**: the parse cuts a sheet's table at every blank row; the engine glues a piece back
@@ -201,7 +206,7 @@ category.
   `document_hook=` that reads the whole table with `table_rows` and writes the grouped record. An entity several units
   mention (a case its trial rows share) is emitted by its key from each unit and upserted by that key; an edge to it
   emitted from each unit lands once, because the default writer keeps one edge per (type, from node, to node)
-  (PS-63). A `writer=` of your own gets the same with `kg_write(ws, nodes, edges, ensure_edges=True)`; leave the flag
+  A `writer=` of your own gets the same with `kg_write(ws, nodes, edges, ensure_edges=True)`; leave the flag
   off only when parallel edges of one type between the same two nodes are meant to stay (each with its own
   provenance).
 - **Resume a long ingest instead of restarting it.** Pass a LangGraph checkpointer (yours, for example a Postgres
@@ -221,7 +226,7 @@ category.
 1. `evaluate_ingestion` passes on a representative sample of YOUR documents (not a hand-picked easy one), with
    `table_labels` covering every table type you have. If your units carry labels, its `labels` report on your gold
    meets the bar you set, with the confusions understood. Inside a web backend use `aevaluate_ingestion` (with
-   `progress`) as a background job.
+   `progress`) inside your product's own background job (the product owns the job record and status, ADR-0152).
 2. A live ingest of that sample, in a disposable database (`with temporary_workspace(config, prefix="trial") as ws:`),
    no dead letters, `extraction_failures` explained, records cite spans
    (`kg_read(ws, "<your type>", fields=["span_id"])`), and `span_positions(ws, doc_id)` gives the citation positions.

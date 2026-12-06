@@ -38,15 +38,15 @@ your label set, data volume, and confusable structure differ, so re-measure ever
   metric hides a confusable pair whose correct label is always rank 2. Measure on PIPELINE-PRODUCED inputs (what the
   segmenter really emits: headings, fragments, mixed sentences, the many no-label spans), not only on curated
   snippets. And before declaring a classifier swap has "no downstream impact", check each consumer of its primary
-  label end to end. (ADR-0114's SetFit clause classifier passed >0.65 top-3 recall on gold snippets; in the pipeline
-  its top-1 confused Cap / Uncapped Liability, which silently broke exception linking.)
+  label end to end. (A product's SetFit classifier, e.g. RuleWright's clause classifier, passed >0.65 top-3 recall on
+  gold snippets; in the pipeline its top-1 confused two sibling labels, which silently broke a link built on it.)
 
 ## Phase 0.5 — Before you train: A/B a System-1 decision model
 
 Once the task is framed as a closed-set decision (Phase 0), a trained classifier is NOT the only option, and often not
-the best: a decision model (Jev zero- or few-shot) answers with calibrated probabilities and no training. On the
-compliance domain's operative-rule gate (in the contract reference implementation, now a separate repository) it
-reached 0.92 where a trained SetFit capped near 0.82 (ADR-0119). When to
+the best: a decision model (Jev zero- or few-shot) answers with calibrated probabilities and no training. On a
+product's operative-rule gate (e.g. RuleWright's compliance domain) it reached 0.92 where a trained SetFit capped
+near 0.82 (ADR-0119). When to
 prefer it, how to wire it and how to ask it are the **`decision-model`** skill.
 
 **Rule of thumb: for a closed-set decision, A/B a decision model against a trained classifier on your REAL gold, and
@@ -184,8 +184,8 @@ after the 21-classifier runs — each one cost real time and each is avoidable w
 order before you fan out any bulk job.
 
 1. **Resolve the model from the engine, never hardcode a model id.** A hardcoded id rots: `ibm-granite/granite-4.1-8b`
-   now 404s on OpenRouter ("No endpoints found"). Use the engine resolver (`rag_wright.pack_sdk.model_for(ModelRole.<ROLE>)`,
-   or `ws.model_id(role)` on a workspace; the model-profile seam) so the id and backend come from config, and **confirm it with a one-call smoke before any
+   now 404s on OpenRouter ("No endpoints found"). Use the engine resolver (`rag_wright.pack_sdk.model_for(role)` with a
+   `rag_wright.api.ModelRole`, or `ws.model_id(role)` on a workspace; the model-profile seam) so the id and backend come from config, and **confirm it with a one-call smoke before any
    bulk run**. Bulk teacher labeling runs on **self-hosted Qwen on Modal** (`qwen-vllm-modal` skill + ADR-0110), NOT
    OpenRouter (a flat GPU rate, not a per-call bill: before more than ~50 paid calls, print the exact count and cost
    and wait for approval); reasoning ON for label fidelity; client concurrency below the server's `max_num_seqs`

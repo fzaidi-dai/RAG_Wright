@@ -44,7 +44,7 @@ The engine is domain-neutral. It offers three kinds of thing, and a new domain u
 |---|---|---|
 | **mechanism** | the store, model profiles, tracing, encoders, the registry, document parsing | use it as is |
 | **generic primitives** | `build_ingestion` and its hooks, hybrid search, graph query, answer generation, span judging, the decision model | compose them |
-| **worked examples** | the quickstart's quality-report pack, the incidents journey's capabilities | read them as worked examples; never your domain |
+| **worked examples** | the quickstart's quality-report pack (`examples/quickstart.py`), the incidents journey's capabilities (`tests/journey/incidents_domain.py`) | read them as worked examples; never your domain |
 
 **Your domain's composites are your pack's capabilities.** An ingestion pipeline for your documents is
 `build_ingestion` plus your extractor and hooks; a query workflow is your capability composing the engine's

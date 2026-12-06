@@ -26,7 +26,10 @@ open-core and domain-neutral; your product brings the domain. Hard rules:
   code) and `rag_wright.harness` (your agent).** From `rag_wright.api` import
   `EngineConfig`/`StoreConfig` (`StoreConfig.from_env()` reads `ARCADEDB_*`)/`open_workspace`
   (`temporary_workspace`/`drop_workspace` for disposable and removed databases), the invokers
-  (`ainvoke_subgraph`/`invoke_model`/`ainvoke_model`), discovery (`capability_index`/`discover`), the KG accessors
+  (`ainvoke_subgraph`/`invoke_model`/`ainvoke_model`: only `subgraph` and `model` capabilities are invoked by name; a
+  `function`, `agent_skill` or `mcp_tool` capability is registered and discoverable only, ADR-0156), discovery
+  (`capability_index`/`discover`), `build_capability_mcp(slug, resources=ws)` (one catalogued capability served as
+  an MCP tool), the KG accessors
   (`kg_read`, `kg_write`, `kg_edges`, `kg_count`/`kg_delete`/`kg_update`, all filtering by `where` values that
   are equality, a list for membership, `NOT_NULL`, a `Range(gt=, ge=, lt=, le=)` or a `Contains(text, case_sensitive=False)` (a literal
   substring; an empty field never matches) on any number of fields, evaluated in the store;
@@ -52,7 +55,8 @@ open-core and domain-neutral; your product brings the domain. Hard rules:
   entity-graph building blocks (`build_graph_extraction`, `disambiguate`, `resolve_entities`, `EntityRules`,
   `GraphWriter`, `EntityRegistry`), reranking, embedding, parsing and chunking. Your **agent** imports
   `rag_wright.harness` (`AgentDefinition`, `AgentPrompts`, `ToolSurface`, `RunScope`, `start_run` / `resume_run` /
-  `stream_run`; `docs/api/harness.md`). Nothing deeper: anything else in the
+  `stream_run`; `report(label, definition, context)` prints what a run will use before an eval spends anything;
+  `docs/api/harness.md`). Nothing deeper: anything else in the
   engine (`ArcadeDBStore`, `rag_wright.capabilities.*`, engine id formats) is internal and may change. The generated
   `docs/api/README.md`, `docs/api/pack_sdk.md` and `docs/api/harness.md` list the three tiers. To **plan** over the engine for a task,
   `discover(task, resources=ws)` returns the best-matching capabilities (embedding-ranked); then invoke the top ones
@@ -61,7 +65,7 @@ open-core and domain-neutral; your product brings the domain. Hard rules:
 ## 1. Install
 
 ```sh
-uv add 'rag-wright>=0.10.0'              # released-product mode (PyPI); see below for local co-development
+uv add 'rag-wright>=0.21.0'              # released-product mode (PyPI); see below for local co-development
 ```
 
 Stand up the runtime prerequisites you provide: ArcadeDB (the store), a model provider (OpenRouter or self-hosted
@@ -195,7 +199,7 @@ vendor or vendor flag; every call, a subagent's included, is recorded into `meas
 real cost and traced when tracing is on. The generic harness substrate (the loop, error levels and deadlines,
 retries, interrupts and human-in-the-loop, replay on resume, memory practice, metering, the event stream, and from
 0.19.0 the decision whether a turn is answered directly or delegated, ADR-0146, tuned by `RoutingThresholds`) is
-engine scope (engine ADR-0139, PS-32): the third public tier `rag_wright.harness` (engine 0.10.0 and later;
+engine scope (engine ADR-0139): the third public tier `rag_wright.harness` (engine 0.10.0 and later;
 reference `docs/api/harness.md`, guide `docs/harness.md`). Start from `examples/harness_quickstart.py` (a whole
 product on the tier, run by the engine's tests) and the `building-an-agent-harness` skill's "If you consume the
 tier" section, which says which of its lessons the tier already ships and the order to build yours in. Never
@@ -215,7 +219,8 @@ stay below `max_num_seqs` (`aingest` warns when its own peak exceeds it).
 Full walk-through: `docs/configuration.md`, "A self-hosted model server".
 
 **Using the decision model (Jev).** Register `jev_decision` (from `engine_capabilities()`) and set
-`OPENROUTER_API_KEY` (`RAG_DECISION_MODEL` overrides the default profile `jev-1.14`, ADR-0147). Without both, a decision path
+`OPENROUTER_API_KEY` (`RAG_DECISION_MODEL` overrides the default profile `jev-1.14`, which falls back to
+`pplx-decider-v1.2` when Jev fails, ADR-0147; the run records which model answered). Without both, a decision path
 that has a fallback silently falls back (to deterministic rules or the LLM); your own
 `ainvoke_model("jev_decision", ...)` raises `KeyError` when it is not registered and `RuntimeError` when the key is
 unset. Check both before trusting a run's numbers.
@@ -231,7 +236,8 @@ Domain experts own the gold; your UI lets them upload it, run it and compare run
 - **Upload a gold set**: `aload_gold_set(IngestSource(data=uploaded_bytes, name=filename), GoldMapping(...),
   name=..., version=...)` -- CSV / XLSX / JSONL as the expert wrote it; a `GoldImportError` says where the file is
   wrong, which you show as is. Client data stays `local_only` (the default).
-- **Run it as a background job**, never inside the request: start `arun_eval(gold, task, scorers, repeats=...,
+- **Run it as a background job your product owns** (its record, status and tenancy are yours, ADR-0152), never
+  inside the request: start `arun_eval(gold, task, scorers, repeats=...,
   progress=...)` as a task you keep a reference to, return a job id at once, and let the UI poll. `progress` receives
   `[eval] i/N <item> r<k> ok|error` lines; `evaluate_ingestion`'s async form `aevaluate_ingestion` works the same
   way for ingestion structure. The synchronous `run_eval` raises inside a running event loop.
@@ -270,7 +276,8 @@ engine PR:
 `classifier-opportunity-analysis` → `decision-model` (ask a decision model) or `setfit`/`laya` (train one),
 `authoring-a-capability` (register a cap), `building-an-agent-harness` (your agent on `rag_wright.harness`),
 `building-a-product-backend` and `building-a-product-frontend` (the backend's operation layer and the front end's
-architecture), `qwen-vllm-modal` (bulk teacher-labeling substrate, with its Modal deploy script). They ship inside the installed engine, at `rag_wright/.agents/skills/<name>/` (the convention
+architecture), `deploying-on-modal-for-engine-products` (a model server, web app or job on Modal),
+`qwen-vllm-modal` (bulk teacher-labeling substrate, with its Modal deploy script). They ship inside the installed engine, at `rag_wright/.agents/skills/<name>/` (the convention
 docling and fastapi use), so they always match your engine version. Link them into your repo's `.claude/skills/`
 (gitignored) from the installed package, which works for a PyPI install and an editable path dependency alike:
 

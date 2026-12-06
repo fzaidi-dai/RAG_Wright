@@ -68,7 +68,8 @@ every reference to it still resolve.
 | GR-9 | the doc set consolidated | done |
 | GR-10 | the user guides grounded and rewritten short | done |
 | GR-10a | public exports for `build_capability_mcp` and the harness `report`; task ids out of docstrings | done |
-| GR-11 to GR-12 | the skills, CLAUDE.md (see `plan.md`) | todo |
+| GR-11 | the 14 shipped skills grounded | done |
+| GR-12 | CLAUDE.md and memory (see `plan.md`) | todo |
 
 ## Ledger
 
@@ -411,3 +412,8 @@ every reference to it still resolve.
 | 335 | docs/templates/product-starter/ | stale | two public tiers; two shipped skills missing; harness version fallbacks; jobs not shown as the product's (ADR-0152) | engine | GR-10: rewritten (667 to 352 lines); all 19 placeholders match the README table |
 | 336 | `ModelCallTimeout`, `build_capability_mcp`, `rag_wright.harness.preflight.report` | contradicts-code | raised to or used by products but not exported from a public tier's `__all__`, so a product reaches them through a private module | engine | GR-10a (user's choice): `build_capability_mcp` on `rag_wright.api` (imported on first use, so the API import does not load MCP) and `report` on `rag_wright.harness`; `ModelCallTimeout` was already on `pack_sdk` (a name lives on one tier), so it stays there; guard tests/arch/test_public_names_and_docstrings.py |
 | 337 | generated `AgentDefinition` docstrings; `open_workspace` docstring | stale | task ids (PS-73, PS-96, PS-97, HD-10, ING-8d, PS-27) in docstrings that feed docs/harness.md and docs/api | engine | GR-10a: 64 public docstrings and the `AgentDefinition` field comments cleaned (78 ids); the guard keeps the generated reference free of task ids |
+| 338 | skills: authoring-a-capability, building-an-agent-harness | stale | said a function invoker was not wired yet (ADR-0156: only subgraph and model kinds are invoked by name); the run context listed only `scope` (`RunScope` also has `shared_scope`); about 30 task ids | engine | GR-11: corrected; `build_capability_mcp` named on rag_wright.api |
+| 339 | skills: deploying-on-modal-for-engine-products, qwen-vllm-modal, laya | stale | laya called a reference fleet the engine's and pointed at an extractor seam that no longer exists; task ids (MD-x, PS-x, EV-6); a compliance workload presented as the engine's | engine | GR-11: corrected; every default and path the Markdown names checked against the templates; laya's own API not installed here, left as written |
+| 340 | skills: building-a-product-backend, building-a-product-frontend, specifying-a-product-on-the-engine | stale | three shipped skills missing from the inputs; `adeploy_model_server` described as Qwen-only; invocation by name stated without ADR-0156's limit | engine | GR-11: corrected |
+| 341 | skills: building-an-ingestion-capability, creating-evals, using-the-rag-wright-engine | stale | OCR verdicts and `page_judge` missing (ADR-0155); contract ADRs (0011, 0040, 0114, 0122) cited as the engine's; install floor 0.10.0; jobs not shown as the product's (ADR-0152) | engine | GR-11: corrected; the ingestion example passes live (parse, store, embed) |
+| 342 | skills: decision-model, setfit, classifier-opportunity-analysis | moved-domain | a setting that no longer exists (`RAG_SEMANTIC_JUDGE`); `ModelRole` placed on pack_sdk (it is on api); a contracts-versus-compliance precedent table presented as the engine's | RuleWright | GR-11: corrected; the table moved verbatim to RuleWright-reference/docs/moved-from-engine-skills/classifier-opportunity-analysis.md |

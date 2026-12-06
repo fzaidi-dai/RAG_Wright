@@ -20,11 +20,11 @@ for it when a managed API is unacceptable, or a closed-vocab value plateaus on e
 behind the engine's decision-model profile like any model that speaks the Decisions API.
 
 ## When to use Laya (vs SetFit)
-- A closed-vocab value **plateaus below the bar with EVERY encoder backbone you try** (we ruled it out with
-  LegalBERT, bge-large, all-mpnet, AND ModernBERT-large as SetFit bodies — all stuck). That means the bottleneck is
+- A closed-vocab value **plateaus below the bar with EVERY encoder backbone you try** (a product, RuleWright, on
+  contract clauses, ruled it out with LegalBERT, bge-large, all-mpnet, AND ModernBERT-large as SetFit bodies: all stuck). That means the bottleneck is
   the *decision* ("who bears the obligation", "which side is favored", "may either party terminate?"), not the
   embedding. Laya's RL-against-proper-scoring-rules training targets exactly that.
-- Measured proof it's a different mechanism: `termination_right` cleared 0.68 with Laya where four encoders maxed at
+- Measured proof it's a different mechanism (RuleWright): `termination_right` cleared 0.68 with Laya where four encoders maxed at
   0.60–0.64. It is NOT magic — it did NOT rescue minority-data-starved or purely-numeric dims (see Limits).
 - Default to SetFit first (cheaper, simpler, CPU-native). Reach for Laya only for the residual confusable/relational
   dims SetFit can't crack.
@@ -42,7 +42,7 @@ behind the engine's decision-model profile like any model that speaks the Decisi
   ModernBERT-large. `subfolder="multilingual"` = mmBERT; `subfolder="typed-decisions"` = a fine-tuned variant.
 - **The fine-tune script defaults `--model-dir` to the MULTILINGUAL subfolder** — you must pass the English root
   explicitly, e.g. `snapshot_download("convaiinnovations/laya", allow_patterns=["*.json","*.safetensors","encoder/*","tokenizer/*"])` and point `--model-dir` there. A checkpoint dir = `{encoder/, tokenizer/, model.safetensors, rl_agent_config.json}`.
-- Base checkpoints score ~chance zero-shot (~0.36); **all the value is in fine-tuning.** (Zero-shot on our clauses
+- Base checkpoints score ~chance zero-shot (~0.36); **all the value is in fine-tuning.** (Zero-shot on RuleWright's clauses
   was directionally right but ~0.5 confidence — expected.)
 
 ## Data — the JSONL schema + criteria (the differentiator)
@@ -64,7 +64,7 @@ One JSONL line per case (`research/scripts/finetune_single_device.py` reads this
 
 ## Fine-tune — single T4, RLCD, calibration built in
 - From a clone of the laya repo (its own uv project, not your product's env): `uv run python research/scripts/finetune_single_device.py --data <train.jsonl> --model-dir <english-base> --output-dir <out> --epochs 4` (reproduces the 2×T4 notebook without DDP; CPU/one-GPU; flags: `--data`, `--model-dir`, `--output-dir`, `--device`, `--epochs`, `--seed`). Inside the Modal image the harness runs the copied script with the container's own `python`.
-- Runs on **one 16 GB GPU (T4)** — ~1–2 h for large data, minutes for our small dims. RLCD = soft-CE + GRPO-style
+- Runs on **one 16 GB GPU (T4)** — ~1–2 h for large data, minutes for RuleWright's small dims. RLCD = soft-CE + GRPO-style
   policy gradient on proper scoring rules. Calibration (one temperature per type) is fitted inside the run on a
   held-out slice; **argmax/accuracy unchanged, only confidence moves** — always fit before gating on confidence.
 - **Check the fitted temperatures against the SERVING runtime's range (a known Laya mismatch).** The research
@@ -81,7 +81,7 @@ One JSONL line per case (`research/scripts/finetune_single_device.py` reads this
      `fit_temperature_map(records)`, whose fits are clamped to the runtime range), save it with
      `Agent.save_calibration(path)` and serve with `Agent.load_calibration(path)`.
 
-  The engine's reference fleet has nine such checkpoints and only ranks (ADR-0129). A report to Laya upstream is
+  RuleWright's reference fleet (moved out of the engine, ADR-0150) had nine such checkpoints and only ranks (ADR-0129). A report to Laya upstream is
   drafted in the engine repository (`docs/upstream/laya-temperature-range-mismatch.md`, not yet filed); check the
   Laya release notes before relying on either range. Repository paths in this skill (`docs/`) are in the engine repository:
   read them there or on GitHub.
@@ -89,7 +89,7 @@ One JSONL line per case (`research/scripts/finetune_single_device.py` reads this
   head pickled by a newer scikit-learn warns on load and can change predictions without an error.
 - **OOM knobs:** ModernBERT-large (~400M) is tight on a 16 GB T4/L4. The single-device script has NO batch or
   sequence flags: it fixes `micro_batch = 8`, `max_tokens_per_batch = 4096`, `max_len = 1024` and `head_max_len = 256`
-  in code, and turns on gradient checkpointing on CUDA. Our short-clause dims ran with it unchanged. If a run still
+  in code, and turns on gradient checkpointing on CUDA. RuleWright's short-clause dims ran with it unchanged. If a run still
   OOMs, lower those values in a copy of the script, or use the repo's `laya_finetune_typed_decisions_mps.py` (under notebooks/), which
   takes `--micro-batch` and `--grad-accum`.
 - **Run preflight FIRST — see the [[setfit]] "Run preflight & monitoring" section.** It is framework-agnostic and
@@ -108,7 +108,7 @@ One JSONL line per case (`research/scripts/finetune_single_device.py` reads this
   wave count honestly. This is a DIFFERENT knob from the vLLM `max_containers=1` + `@modal.concurrent` batching in the
   qwen-vllm-modal skill — do not conflate. (Ignored the stated cap once, spawned 29 → 3 waves.)
 
-## Levers that matter (measured, dim-dependent)
+## Levers that matter (measured on RuleWright's contract dims, dim-dependent)
 - **Few-shot in the state** is an inference-time lever for any decision model (the `decision-model` skill); on Laya
   it was dim-dependent. Take its exemplars from TRAIN only.
 - **Balance: don't down-sample to tiny data.** Balancing favorability DOWN to 18/18 (36 rows) + soft targets
@@ -126,8 +126,9 @@ One JSONL line per case (`research/scripts/finetune_single_device.py` reads this
 - `agent = laya.load(<checkpoint>)` — device auto: CUDA → MPS → CPU. **Verified on a Mac (MPS): ~25 s load, ~1.8 s
   first-call warmup, then ~80–140 ms/call.** Runs on CPU too. So it honors the engine's "use a GPU if present, else
   CPU" philosophy — same as SetFit and the LLM profiles.
-- **Load once / preload** (`Router(preload=True)`); never load per call. Serve behind the existing extractor seam so
-  nothing upstream changes. The checkpoint is ~820 MB (ModernBERT-large) — heavier than a SetFit body+joblib head;
+- **Load once / preload** (`Router(preload=True)`); never load per call. Serve it behind a Decisions API endpoint and
+  register a `DecisionModelProfile` (`rag_wright.api`) for it, so the engine reaches it as configuration (the
+  `decision-model` skill). The checkpoint is ~820 MB (ModernBERT-large) — heavier than a SetFit body+joblib head;
   budget the memory when co-loading with SetFit models.
 - Serving location is NOT pinned: single T4, share the LLM's A100, or CPU/Mac — the seam + a device arg decide at
   runtime, exactly like the model-profile seam for the LLM.

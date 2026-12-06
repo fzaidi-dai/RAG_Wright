@@ -34,7 +34,8 @@ Not for engine work: the engine's own specs follow its own process.
    (`rag_wright.pack_sdk`, your pack's capability code), `docs/api/harness.md` (`rag_wright.harness`, your agent).
 5. **The engine-shipped skills** linked in your `.claude/skills/`: `using-the-rag-wright-engine`,
    `authoring-a-capability`, `building-an-ingestion-capability`, `creating-evals`, `building-an-agent-harness`,
-   `building-a-product-backend`, `building-a-product-frontend`, `classifier-opportunity-analysis`, `setfit`, `laya`.
+   `building-a-product-backend`, `building-a-product-frontend`, `classifier-opportunity-analysis`, `decision-model`,
+   `setfit`, `laya`, `deploying-on-modal-for-engine-products`, `qwen-vllm-modal`.
 6. **The engine's worked examples**: the quickstart (`docs/quickstart.md`, `examples/quickstart.py`) and the
    incidents journey (`tests/journey/incidents_domain.py`), small and in other domains. Read them as patterns,
    never copy their vocabulary.
@@ -61,7 +62,7 @@ Every product item lands in one or more of these. The route column is where the 
 | **Entity and registry resolution** | "resolve against the yarn register", "queue unresolved mentions" | your `document_hook`; the entity-resolution building blocks on `rag_wright.pack_sdk` | `building-an-ingestion-capability` | entity resolution |
 | **A typed query or retrieval** | "find similar cases", "filter the table", "the dossier" | a query capability of your pack composing the primitives (`kg_read`, `kg_edges`, `NOT_NULL`, `Range`, `Contains`, hybrid span search with `span_search` from `rag_wright.api`), registered with `CapabilityManifest` + `register_capability` / `load_pack`, invoked with `ainvoke_subgraph` | `authoring-a-capability` | authoring capabilities |
 | **A cited answer, or a refusal** | "every answer cites its source", "say when it is not in the records" | `agenerate_answer` over `EvidenceItem`s (an answer states its support; "none" abstains), `ajudge_spans` | `authoring-a-capability` | concepts (answers) |
-| **A typed decision or classification** | "classify the structure", "which of these is it" | `classifier-opportunity-analysis` first; then rules, a trained classifier, or the decision model (`jev_decision` from `engine_capabilities()`, criteria in the pack) | `classifier-opportunity-analysis` → `setfit` / `laya` | classification and decision models |
+| **A typed decision or classification** | "classify the structure", "which of these is it" | `classifier-opportunity-analysis` first; then rules, a trained classifier, or the decision model (`jev_decision` from `engine_capabilities()`, criteria in the pack) | `classifier-opportunity-analysis` → `decision-model` / `setfit` / `laya` | classification and decision models |
 | **A deterministic workflow behind a button** (mode **D**) | "upload, confirm, save", "export CSV" | a product **operation** (one function per user operation) calling your capabilities; the route calls the operation | `building-a-product-backend` | domain-adaptation step 8 |
 | **The user-facing operations themselves** | "a menu of queries", "the same answers in chat and on screen" | a product **operations registry** (id, version, typed parameters, result shape, kind, whether it writes) that both the routes and the agent's tools call; a **parity test** that each returns the same result from both; write operations never on the agent's tool surface | `building-a-product-backend` | none |
 | **The same workflow reached from chat** (mode **A**) | "ask about this case", "continue in chat" | the operation exposed as a tool on your `ToolSurface`; the agent is an `AgentDefinition` run with `start_run` / `resume_run` / `stream_run`; its model from `agent_chat_model` | `building-an-agent-harness` | the harness reference |
@@ -70,7 +71,7 @@ Every product item lands in one or more of these. The route column is where the 
 | **A screen or interaction rule** | "the dossier screen", "the chat panel", "citations open the record" | the front end over the generated API client | `building-a-product-frontend` + `frontend-ui-engineering` | none |
 | **A success criterion** | "95% of fields correct", "top-3 useful", "20-question set" | an eval written FIRST: `aload_gold_set`, `arun_eval`, `EvalReport`; `aevaluate_ingestion` for extraction | `creating-evals` | `docs/evals.md`, evals from experts' files |
 | **Cost and usage** | "log cost per case and per query" | `measure_usage`, `traced_run`; every engine model call is metered | none | configuration (tracing) |
-| **The model boundary** | "managed or self-hosted, swappable" | model ids in `EngineConfig.models`; `register_model_profile` for your own endpoint; `adeploy_model_server` for a self-hosted Qwen | `qwen-vllm-modal` | configuration |
+| **The model boundary** | "managed or self-hosted, swappable" | model ids in `EngineConfig.models`; `register_model_profile` for your own endpoint; `adeploy_model_server` for a self-hosted model on Modal (for example Qwen on vLLM) | `deploying-on-modal-for-engine-products`, `qwen-vllm-modal` | configuration |
 | **The store, provenance and tenancy** | "one store", "provenance on every record", "single tenant" | the product's own ArcadeDB; `open_workspace` (`create=False` for a keeper), `temporary_workspace` for trials; every record carries `span_id` + a confidence tag; a `Document` node per source | `using-the-rag-wright-engine` | installation, workspaces |
 
 **Classify every operation's mode (D / A / N) in the spec**, not later: it decides whether a model may be in its
@@ -148,7 +149,8 @@ Add these sections beyond the generic ones:
   does, which operations use it, the engine capabilities it builds on), and one requirement binding all of them to
   the `authoring-a-capability` definition of done: an `ainvoke` factory over the workspace handle, a
   `CapabilityManifest` registered by the pack's `register()` through `load_pack`, invocation by name only (never a
-  direct import of the implementation), the ARD manifests published, a product-side conformance test, and the eval
+  direct import of the implementation; only `subgraph` and `model` capabilities are invokable by name, through
+  `ainvoke_subgraph` and `ainvoke_model`, while the other kinds are registered and discoverable only), the ARD manifests published, a product-side conformance test, and the eval
   first. Deterministic product functions with no model (a rules layer, a filter) stay plain functions.
 - **Models**: the model per role and the decision model (Step 4), and when classifiers come in.
 - **Orchestration**: every operation with its D / A / N mode and the one implementation both callers share; the two

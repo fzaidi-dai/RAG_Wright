@@ -85,10 +85,10 @@ below it.
   change, and check the model's architecture and parsers are in that vLLM release.
 - **Status never wakes it, nor keeps it awake**: `amodel_server_status` reads only Modal's records (the app, its
   container count, the weights Volume). A request to a scaled-down server starts a cold start, and a request to a
-  running one restarts its idle window: MD-7 polled `/health` each minute and an idle L4 stayed up past 1,100 s
+  running one restarts its idle window: one test polled `/health` each minute and an idle L4 stayed up past 1,100 s
   against its 600 s window. `check_health=True` asks `/health` once; never put it in a loop.
 
-## Measured (MD-7: Granite 4.2 8B FP8 on one L4, through `adeploy_model_server`)
+## Measured (Granite 4.2 8B FP8 on one L4, through `adeploy_model_server`)
 
 One deploy, single observations; directions, not targets. The spec: `model="ibm-granite/granite-4.2-8b-fp8"`,
 `served_name="ibm-granite/granite-4.2-8b"`, `gpu="L4:1"`, `kv_cache_dtype="fp8"`, `max_len=16384`, `gpu_util=0.90`,

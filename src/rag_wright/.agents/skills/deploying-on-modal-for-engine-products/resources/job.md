@@ -90,14 +90,14 @@ and fine-tuning runs (the `setfit` and `laya` skills' operational notes) and its
 
 - The app stops when `run` returns. To kill a run: `modal app list`, then `modal app stop <app id> --yes`
   (scripted: `modal app list --json`, whose rows carry `app_id`, `description` and `state`); resume it with the
-  same run id. Measured (MD-5): stopped after 4 of 12 items, the 4 item files were on the Volume; the items in
+  same run id. Measured on the template: stopped after 4 of 12 items, the 4 item files were on the Volume; the items in
   flight came back to `run` as keyless `RemoteError('')`, and `run` still wrote `result.json` with them failed
   before it went. The rerun logged `12 items: 4 already done, 8 to run`, did those 8, and its results matched an
   uninterrupted run's.
 - `modal volume rm <volume> runs/<id> -r` removes one run. Deleting the Volume also deletes the cached model
   weights: make it a separate, typed-out command (`SKILL.md`, section 6).
 
-## Measured (MD-5, the template with BGE-M3 embedding 256 sentences per item, 12 items)
+## Measured (the template with BGE-M3 embedding 256 sentences per item, 12 items)
 
 One run each; directions, not targets.
 

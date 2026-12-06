@@ -36,8 +36,7 @@ tier = importlib.import_module("rag_wright.harness")   # ModuleNotFoundError -> 
 print(sorted(tier.__all__))
 ```
 
-**From `rag-wright` 0.10.0 the engine ships it** as `rag_wright.harness`, its third public tier (ADR-0139,
-PS-32): the separation was handed over and adopted, and the tier declares `__all__` (reference:
+**From `rag-wright` 0.10.0 the engine ships it** as `rag_wright.harness`, its third public tier (ADR-0139): the separation was handed over and adopted, and the tier declares `__all__` (reference:
 `docs/api/harness.md`). On an older engine the import raises `ModuleNotFoundError` and everything below applies
 as instructions. On 0.10.0 or later, **consume the tier**: most of this skill becomes background reading, and
 following it as instructions means hand-building several thousand lines the engine ships and maintains. A
@@ -85,18 +84,18 @@ and to verify it, not to build it again; a product that cards them as its own wo
 | the context type, tenancy the model cannot reach | **yours**: a context type with `scope` / `shared_scope` and tools reading it from the run; the tier validates the scope and keys memory and threads by it |
 | one entry point | **yours**: one function that builds the context from the authenticated principal and calls `start_run` / `resume_run` / `stream_run`; the tier refuses an agent that cannot carry a context |
 | take the tool away, the dispatch bound, per-tier reasoning, error levels and their order, signposts | **the tier's**, inside `build_chat_agent` / `build_orchestrator` (`withhold`, `error_middleware`, `DISPATCHES_PER_RUN`) |
-| the ask-only tool, workers that cannot ask | **the tier's** (`clarification_tool`, `CANNOT_ASK`): a worker reports `status: "blocked"` with its `need`; what a paused run asked, of every kind, is `RunResult.waiting_on` (a `Pending`), and a `waiting` event on the stream (PS-83) |
+| the ask-only tool, workers that cannot ask | **the tier's** (`clarification_tool`, `CANNOT_ASK`): a worker reports `status: "blocked"` with its `need`; what a paused run asked, of every kind, is `RunResult.waiting_on` (a `Pending`), and a `waiting` event on the stream |
 | a changed subject confirmed deterministically | **the tier's** (`ConfirmTheView`); your continuation type and its resolution are yours |
 | memory that refuses without a context | **the tier's** (`MemoryWithoutTenancy`); you pass the `store` |
-| large results passed by reference between tiers | **the tier's** (PS-96, ADR-0148): a result over `AgentDefinition.hold_over` is held in the store and the model shown a reference with the result's own `result`/`detail`/`answer`/`note`, so fill one; your tool receives real values, your report's fields take references, the person's answer carries values, and `read_result` on every tier reads part of a held result. **Yours**: a durable `store` beside a durable checkpointer (the build refuses without one), `forget_held` (`aforget_held` on an async store) where you remove a thread, `shown_in_full` for a tool a worker must read whole, `hold_over=None` to turn it off |
-| two calls written differently that ask the same question | **yours to declare** (PS-97): `AgentDefinition.same_question`, per `repeatable` tool, a `SameQuestion` naming the arguments whose order does not matter (`unordered`) and a page size with your test of whether a page held every match (`page_size`, `complete`); **the tier's** to serve the second from the record, in one turn or across turns, saying what differed |
+| large results passed by reference between tiers | **the tier's** (ADR-0148): a result over `AgentDefinition.hold_over` is held in the store and the model shown a reference with the result's own `result`/`detail`/`answer`/`note`, so fill one; your tool receives real values, your report's fields take references, the person's answer carries values, and `read_result` on every tier reads part of a held result. **Yours**: a durable `store` beside a durable checkpointer (the build refuses without one), `forget_held` (`aforget_held` on an async store) where you remove a thread, `shown_in_full` for a tool a worker must read whole, `hold_over=None` to turn it off |
+| two calls written differently that ask the same question | **yours to declare**: `AgentDefinition.same_question`, per `repeatable` tool, a `SameQuestion` naming the arguments whose order does not matter (`unordered`) and a page size with your test of whether a page held every match (`page_size`, `complete`); **the tier's** to serve the second from the record, in one turn or across turns, saying what differed |
 | routing D1, B1, D2 with a decision model | **the tier's** (ADR-0146); your descriptions are what it reads, `routing=None` turns it off |
 | the durable checkpointer, in its own schema | **yours**, passed as `checkpointer=`; the default is in-memory and loses a suspended run on restart |
 | tracing, metering, the run's duration | **the tier's** (`accounted_run`, `harness_tracing_on`, `spend`), on the engine's configuration; the `accounting` object is yours |
 | the event contract | **the tier's** `translate`: `stream_run`'s items become `RunEvent`s; your client routes on their names |
-| what one question may spend | **yours**: `AgentDefinition.budget` (`RunBudget`, per question, counted from the person's latest message, PS-88: model calls, tool calls, a reserve each tier keeps for the tiers above it, and `dispatches`, the workers the orchestrator may dispatch per thing asked, PS-86), and `worker_spec(..., model_calls=, tool_calls=)` for one worker's cap per dispatch; what each tier spent, and what it dispatched or had refused, is `WhatTheRunSpent`, passed as `build_chat_agent(spent=)` (PS-80) |
-| what a worker hands back | **yours**: its report, a `WorkerReport` subclass, is the whole of what the orchestrator reads of it (DeepAgents returns the structured report as the `task` reply, not the worker's messages or tool results); key it the way the plan asks, or the orchestrator re-dispatches to recover what the report dropped (PS-86) |
-| which model each worker reasons with | **yours**: `definition.model_id_for` for every tier, or `worker_spec(..., model_id=)` for one worker; the tier builds it through the profile seam, meters it under its own id and names it on that worker's verdicts (PS-78) |
+| what one question may spend | **yours**: `AgentDefinition.budget` (`RunBudget`, per question, counted from the person's latest message: model calls, tool calls, a reserve each tier keeps for the tiers above it, and `dispatches`, the workers the orchestrator may dispatch per thing asked), and `worker_spec(..., model_calls=, tool_calls=)` for one worker's cap per dispatch; what each tier spent, and what it dispatched or had refused, is `WhatTheRunSpent`, passed as `build_chat_agent(spent=)` |
+| what a worker hands back | **yours**: its report, a `WorkerReport` subclass, is the whole of what the orchestrator reads of it (DeepAgents returns the structured report as the `task` reply, not the worker's messages or tool results); key it the way the plan asks, or the orchestrator re-dispatches to recover what the report dropped |
+| which model each worker reasons with | **yours**: `definition.model_id_for` for every tier, or `worker_spec(..., model_id=)` for one worker; the tier builds it through the profile seam, meters it under its own id and names it on that worker's verdicts |
 | the agent's skills | **yours**: `AgentPrompts.skills` is `{path: text}`, so keep the files anywhere version-controlled and load them |
 | your rules, decision points, gold sets, the replay test against YOUR asking tools | **yours**; the grading, the ledger and the instruments are the tier's: declare `rules` and pass `grading=Grading(on_evaluation)` to `build_chat_agent`, and every tier with a rule (the chat-manager included) is recorded and graded |
 
@@ -163,7 +162,7 @@ letting the next product supply three that disagree with each other.
 **So write a second product. On day one, before the seams exist.**
 
 A ~200-line fake product in a domain with nothing in common with yours -- ours was fabric composition
-against a legal-contract harness -- implementing each seam as it stands. Hermetic: no model, no store, no
+against a product's (e.g. RuleWright's) legal-contract harness -- implementing each seam as it stands. Hermetic: no model, no store, no
 credentials. Mark what it cannot do yet as `xfail(strict=True)` so a gap that closes without its exemption
 being removed fails.
 
@@ -191,7 +190,7 @@ them later and each one is a refactor with its own test fallout:
 | the tool surface | one object: `build(context, resources, only=None)` + `exposed_names` |
 | the worker roster | a tuple of factories, passed in |
 | which operations need PLANNING | declared by the product; the substrate DERIVES the direct surface from it |
-| the context type | a `runtime_checkable` protocol whose member is `scope: tuple[str, ...]` |
+| the context type | a `runtime_checkable` protocol whose members are `scope: tuple[str, ...]` and `shared_scope` (a tuple, or `None`) |
 | accounting | an object with `collecting()`, `record(...)`, `trace_metadata` |
 | the checkpointer | built by the product, accepted by the substrate |
 | resuming a suspended run | the continuation renders ITSELF; the substrate asks |
@@ -204,7 +203,7 @@ The other eleven are the customization surface, and an agent without them runs b
 `retry_on`, `message_for`, `model_id_for`, `prompts` (an `AgentPrompts`, eleven fields of its own: every word
 the model reads), `repeatable`, `question_argument`, `framings`, `carry_forward`, `rules`, `decision_points` and
 `read_framing`. The rest are optional, with defaults: `routing`, `budget`, `hold_over` and `shown_in_full` (results
-passed by reference, PS-96), and `same_question` (PS-97: per `repeatable` tool, a `SameQuestion` saying which
+passed by reference), and `same_question` (per `repeatable` tool, a `SameQuestion` saying which
 differences in how a call is written leave it the same question -- an argument whose order does not matter, and a
 page size with your test of whether a page held every match -- so the second is served from the record). The
 field-by-field reference, generated from the tier, is `docs/harness.md` in the engine repository.
@@ -320,7 +319,7 @@ commonest path. A model must never sit in the path of an unambiguous request.
 call, and there is no way to show it one it may read but not run. So the orchestrator holds no operation: the
 chat-manager holds the half that needs no planning, workers hold the rest, and the orchestrator plans from each
 worker's description, which the engine ends with what that worker can call. An operation that needs planning and
-that no worker holds is refused when the agent is built (PS-84). Give a worker any direct operation a delegated
+that no worker holds is refused when the agent is built. Give a worker any direct operation a delegated
 message may also need: once the message is handed down, the chat-manager's direct tools are out of reach.
 
 **And the split is a judgement, so write it down rather than dressing it up as a derivation.** The tempting
@@ -333,7 +332,7 @@ down, ratchet that every exposed operation lands in exactly one half, and keep t
 model routes the chat-manager's turn (D1, ADR-0146): above its threshold it decides and a direct tool with no
 arguments is called with no model call at all; below it, or without the decision model, the tier's model routes.
 Either way, whether a request takes the direct path is measured on your gold sets, not asserted.
-A chat-manager with no direct tools is not offered `answer` (PS-87): it has nothing to answer from, so its
+A chat-manager with no direct tools is not offered `answer`: it has nothing to answer from, so its
 routed choices are `delegate` and `ask_the_user`.
 
 ## Take the tool away. Do not ask the model not to use it.
@@ -350,7 +349,7 @@ routed choices are `delegate` and `ask_the_user`.
   reasoning settings only picks which failure you prefer. A dispatch past the bound never runs - no model
   call, no subagent, no second copy of a reply the tier already has. Twenty-three of those twenty-four were
   pure waste.
-  **And bound what the tier does with the report** (PS-76): with the dispatch bound in place, a chat-manager
+  **And bound what the tier does with the report**: with the dispatch bound in place, a chat-manager
   handed a complete report re-derived it with its own direct tools, 6 metered calls becoming 35 for the same
   answer. Once a report is back in a turn, the chat-manager's next call has no direct tools (it keeps
   `ask_the_user`); the person's next message, or their answer to that question, restores them. Measure it as the parent's tool calls after the
@@ -395,7 +394,7 @@ can act on; missing information interrupts for a human; anything unexpected reac
 loops are capped - cap model calls and tool calls per invocation of each tier, ending with what you have rather
 than raising, so a partial answer still reaches the user. **And bound the run as a whole, with a reserve per tier
 above**: per-invocation caps restart on every dispatch, so they never bound the bill, and a run-wide budget with no
-reserve lets a worker spend what the tiers above need to compose (PS-80).
+reserve lets a worker spend what the tiers above need to compose.
 
 **Composition order is load-bearing.** Retry middleware goes INNER, configured so exceptions reach the
 error middleware. The other way round, a tool failure is converted to a message before the retry ever sees
@@ -428,7 +427,7 @@ that would ask instead reports "blocked, I need X" through its structured result
 once. The less obvious benefit is bigger: a need that reaches the orchestrator can often be answered *by* the
 orchestrator, which already knows what the conversation settled on, and never troubles the user at all.
 
-**Never bridge the asking tool into a code interpreter**, if you give a tier one (the engine gives none, PS-84).
+**Never bridge the asking tool into a code interpreter**, if you give a tier one (the engine gives none).
 A question raised from inside a loop re-runs the whole program on resume - every tool call it had already made,
 again, with nothing on screen to say so.
 
@@ -453,21 +452,21 @@ not an error, and raising would put a foreign identifier on the model's path ins
    an asking tool must reach a person every time); key it on the **run**, not the dispatch (a worker
    re-dispatched asks the same question in different words, and a dispatch-scoped record matches nothing);
    and remember that what prevents a wrong answer is the **subject** check, not which brief did the asking.
-   **Every tier carries it, the chat-manager included** (PS-73): a chat-manager with direct tools and no
+   **Every tier carries it, the chat-manager included**: a chat-manager with direct tools and no
    orchestrator cycled five identical calls until the run's call limit stopped it.
-   **And the record stops the tool, not the model** (PS-74): with every repeat served, one model still asked
+   **And the record stops the tool, not the model**: with every repeat served, one model still asked
    seventeen times. So once one call is served a second time to the same context, the next model call has no
-   tools and the model must answer. A re-dispatched worker is a fresh context and counts afresh (PS-92): counted
-   run-wide, a third dispatch lost its tools on its first repeat and asked the person to give its tool back. Taking tools away is only half of it (PS-93): langchain runs any call in the reply whose tool the tier holds, shown or not. So a reply that does nothing -- a call to a tool that model call was not offered, the same call back with the same result twice running, or no text and no call, a tool call written as text, or a call whose arguments did not parse (PS-94) -- is asked for once, told that what came back stands, and then ends the tier with what came back; a run that ended so, or on the run's budget, does not read back as `COMPLETE`. Count what ran by the served marker (`ToolMessage.artifact["served_from_record"]`), never by
+   tools and the model must answer. A re-dispatched worker is a fresh context and counts afresh: counted
+   run-wide, a third dispatch lost its tools on its first repeat and asked the person to give its tool back. Taking tools away is only half of it: langchain runs any call in the reply whose tool the tier holds, shown or not. So a reply that does nothing -- a call to a tool that model call was not offered, the same call back with the same result twice running, or no text and no call, a tool call written as text, or a call whose arguments did not parse -- is asked for once, told that what came back stands, and then ends the tier with what came back; a run that ended so, or on the run's budget, does not read back as `COMPLETE`. Count what ran by the served marker (`ToolMessage.artifact["served_from_record"]`), never by
    the calls a model emitted.
-   **And a quote says what it is** (PS-90): a served reply quoted the first 400 of 1,875 characters as "this
+   **And a quote says what it is**: a served reply quoted the first 400 of 1,875 characters as "this
    is what it returned", and two runs reported a truncated tool result and asked the person, unable to tell a
    cut tool from a cut quote. A cut quote says it is the start, gives both lengths and says the tool did not
    cut it. A tool that returns a dict with a `result`, `detail`, `answer` or `note` sentence is quoted by that
    sentence instead of the start of its payload. **And a quote only saves what the context already holds**: the
    record is the run's but a context is the dispatch's, so a re-dispatched worker never saw the first result; it is
    served the whole of it (the tool still does not run), where 400 characters of it read as a broken tool 4/4.
-   **And a resumed run keeps it only if you pass it** (PS-91): the record lived in the agent object, so a resume on a
+   **And a resumed run keeps it only if you pass it**: the record lived in the agent object, so a resume on a
    rebuilt agent re-ran a call its paused half had made. Build both halves with the same
    `build_chat_agent(seen=WhatTheRunCalled())`, as you pass the same `ledger=` and `spent=`.
 2. **Progressive disclosure for the rare procedure.** What a tier needs on every turn belongs in its prompt
@@ -581,8 +580,8 @@ its own decision reports an intention.
 What stays yours is the rules themselves, delivering each `instruction` into its tier's prompt, and a test that it is
 there (`instructions_for`). A rule with a detector is settled in code; a judgement rule is asked of the decision model,
 one yes/no per `;`-separated part of its criterion, with each sentence of the answer asked whether it breaks it, over the
-tier's run as named fields with every call in order (PS-95; a rule breaks once one part surely breaks), and
-the LLM grader judges a tier only below `Grading(threshold=)` or without the decision model (PS-79: the LLM grader had
+tier's run as named fields with every call in order (a rule breaks once one part surely breaks), and
+the LLM grader judges a tier only below `Grading(threshold=)` or without the decision model (the LLM grader had
 only ever copied the detectors' answers, and a judgement rule is a yes/no). Each verdict says which did, `graded_by`:
 `code`, `decision_model` or `llm`. **Write a judgement rule's criterion as short, literal `;`-separated parts**: the
 decision model reads literally, and a negated clause ("rather than", "not about which tools") or a conditional one

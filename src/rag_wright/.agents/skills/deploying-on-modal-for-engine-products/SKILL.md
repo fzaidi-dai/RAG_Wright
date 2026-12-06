@@ -95,7 +95,7 @@ its stores, says it is serving, and dies on `cannot import name 'sentinel' from 
 `uv export --frozen` keeps the lock as the authority; `uv pip install` adds without pruning, so `uv` survives.
 `--no-sources` on the editable install: uv reads the project's `[tool.uv.sources]` even with `--no-deps`, and
 refuses a relative source path that climbs above `/` in the image (`cannot normalize a relative path beyond the base
-directory`; measured, MD-3). Each package is installed on its own, so the sources are not needed.
+directory`; measured on the web-app template). Each package is installed on its own, so the sources are not needed.
 
 **(any host) A path dependency in the lock travels too.** A product that installs the engine editable from a
 checkout (`source = { editable = "../RAG_Wright" }`) fails the build with `Distribution not found`. Either:
@@ -146,7 +146,7 @@ A deploy is three separable costs; know which one you are paying (TexWright meas
       ...
   ```
 - **No secret in a script, an image layer or a default.** An API key with a default is public; the engine's model
-  server refuses to deploy without `VLLM_API_KEY` set (PS-21). Rotating a named secret is one `--force`, with no
+  server refuses to deploy without `VLLM_API_KEY` set. Rotating a named secret is one `--force`, with no
   rebuild.
 - **(any host) A root derived from `__file__` is wrong in a container.** `Path(__file__).parents[N]` is `/app`
   while the data is on the Volume. Make each such root answerable by an environment variable (defaulting to today's

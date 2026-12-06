@@ -5,7 +5,7 @@ description: >-
   replaced by a deterministic rule, a trained classifier, or a routing decision. Use it BEFORE building or
   refactoring a domain pack, when an LLM is doing per-unit work that multiplies over a document, or when
   onboarding a new domain — it is the identification/decision step upstream of `setfit` (which BUILDS the
-  classifier) and `authoring-a-capability` (which REGISTERS it as a capability). It captures the recipe applied
+  classifier) and `authoring-a-capability` (which REGISTERS it as a capability). It captures the recipe a product applied
   twice (contracts, then compliance) so the next domain is mapped the same way instead of re-derived.
 ---
 
@@ -17,7 +17,7 @@ decision, or a deterministic rule belong, and where must the LLM stay?" Build wh
 skill, serve the teacher with `qwen-vllm-modal`, and register each result as a capability with
 `authoring-a-capability`.
 
-## The core pattern (why this works, and why we have done it twice)
+## The core pattern (why this works)
 
 A per-unit "do everything" LLM extraction is almost never one decision. It is a **bundle of separable decisions**
 wearing one prompt. Decomposed, most of the bundle is not LLM-shaped work:
@@ -28,19 +28,12 @@ wearing one prompt. Decomposed, most of the bundle is not LLM-shaped work:
 - only the **genuinely open part** (numbers, free text, synthesis) needs an LLM, and then only **one residual call
   per unit**.
 
-Worked precedent in this engine:
-
-| | Contracts (decomposed) | Compliance (the CIC arc) |
-|---|---|---|
-| Unit boundaries | deterministic (section numbering / headings) + a decision-model residue decider (one batched `noul` call for the uncertain lines; ADR-0122) | deterministic operative-rule spans + one `jev_decision` call per span for the operative gate (the default `extraction_backend="jev"`) |
-| Closed-vocab tags | the 21-dim / 29-dim classifier fleet | deontic cue-rule + actor / claim-types in that same per-span Jev call |
-| Open / numeric field | deterministic candidate spans + one Jev `choice` call per provision with candidates (none without); the LLM only as fallback (`RAG_RESIDUAL_EXTRACTOR=llm`). Value recall / precision 0.83 / 0.88 vs the LLM's 0.60 / 0.79 | applicability + evidence standard: one gated residual LLM call, only for a rule with a conditional or evidence cue (most skip it); the `"docling"` fallback keeps one LLM extraction per section |
-| Extraction judge | the Layer-3 judge on Jev: one batched call per provision, 95.3% vs the LLM judge's 90.1% (192 blind hand-labelled cases); `RAG_SEMANTIC_JUDGE=llm` opts out | (none) |
-| Text of the record | verbatim span | verbatim span (was a paraphrase) |
-| Structure / graph extraction | once per document (parties), keep the LLM | once per document, keep the LLM |
-
-Cost shape (live, 131 provisions of one contract): 215 Jev calls, 0 LLM calls, $0.013, against 277 calls (276 of them
-LLM) and $0.277 on the LLM path (ADR-0040, ING-9 / ING-9b addendum). One batched call per unit is the shape to aim for.
+A product (e.g. RuleWright) applied this twice, to contracts and then to compliance: deterministic unit boundaries
+with a decision-model residue decider, closed-vocabulary tags from classifiers or cue-rules, open values from
+deterministic candidate spans labelled by one batched decision-model call per unit, verbatim record text, and the LLM
+kept only for the once-per-document structure pass. On one contract's 131 provisions that was 215 decision-model
+calls, 0 LLM calls and $0.013, against 277 calls and $0.277 on the LLM path. One batched call per unit is the shape
+to aim for.
 
 The pattern is domain-independent. What changes per domain is the vocabulary and the document structure — which is
 exactly what the phases below make you look at.
@@ -59,8 +52,7 @@ Two things to separate immediately:
 
 1. **Structure / connection extraction** (entities, parties, graph edges — "who/what is in this document and how is
    it connected") is a **once-per-document** pass. It is NOT the per-unit cost; leave the LLM there. Do not mistake
-   it for the thing to decompose. (In this engine that is the docling-graph pass; it runs once per contract and once
-   per regulation.)
+   it for the thing to decompose. (In the engine that is the docling-graph pass; it runs once per document.)
 2. **Per-unit semantic tagging** (what IS this unit, what are its typed properties) is the multiplying cost. This is
    the target.
 
@@ -85,11 +77,11 @@ and most robust first):
 6. **Open / numeric / free-text / synthesis**: no closed set. Often still not LLM work: **propose candidates
    deterministically** (the numbers, amounts, durations in the unit), then a **decision model labels each
    candidate's role** in one batched call per unit. Author the roles and their one-line criteria in the pack `.ttl`
-   (the contract reference implementation, now a separate repository, declared a role class and a criterion property). Keep the LLM, as **one residual call per
+   (for example a role class and a criterion property). Keep the LLM, as **one residual call per
    unit**, only for values no candidate generator can propose.
 7. **Pair / entailment / verdict**: rerank a candidate against a query, or a judge verdict over a (subject, rule)
    pair → a **decision model** is a strong candidate (a verdict over a closed label set IS a classification), then
-   a **cross-encoder / NLI classifier**. The ingestion extraction judge moved to a decision model (ING-9). Often
+   a **cross-encoder / NLI classifier**. A product's ingestion extraction judge moved to a decision model this way. Often
    query-time; see Phase D.
 
 ## Phase C — What to look for in the documents themselves
@@ -111,7 +103,7 @@ reasoning, long-prose synthesis, values that depend on interpretation rather tha
 - **Retrieval / query time** is typically a **few calls per request** (classify the query, extract its constraints,
   rerank, judge). These ARE classifier/routing shapes (closed-set query routing, a pair-classifier reranker or
   judge), but the volume is low and you often want the LLM's rationale or synthesis. It is legitimate to **live with
-  the LLM at query time** (as this engine does for the contract and compliance judges) and still decompose
+  the LLM at query time** (as a product, e.g. RuleWright, does for its contract and compliance judges) and still decompose
   ingestion fully. State this as a deliberate choice per decision; do not reflexively de-LLM query time.
 
 ## Phase E — Soft-tag vs hard-gate: decide the role before committing
@@ -158,7 +150,7 @@ Produce a decomposition plan, not prose:
 - **System-1 decision model (NO training)** → for a closed-set decision (yes/no, choice, score), A/B a decision
   model — **Jev** (managed, OpenRouter Decisions API, zero/few-shot, calibrated) or **Laya** (open, fine-tuned) —
   BEFORE committing to a trained classifier. It often wins when data is scarce or label-ambiguous, or when you need
-  calibrated uncertainty to route/gate (measured: RAG_Wright CIC-1c — Jev zero-shot 0.92 vs a trained SetFit 0.82;
+  calibrated uncertainty to route/gate (measured on a product's compliance gate: Jev zero-shot 0.92 against a trained SetFit 0.82;
   ADR-0119). The `decision-model` skill covers choosing one, wiring it (a `jev_decision`-style model capability with a
   `DecisionModelProfile`) and asking it well; `laya` is only for fine-tuning the open one. **Evaluate this first; it may remove the need to train at all.**
   The decision path runs only when `jev_decision` is registered (from `engine_capabilities()`) AND

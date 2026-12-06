@@ -30,7 +30,7 @@ separate from production's.
 - **One container, `max_containers=1`, and `@modal.concurrent`.** One container is what the stores require (one
   writer per data directory); without `@modal.concurrent` Modal hands that one container ONE request at a time and
   the next waits behind it (the engine's model server hit the same, `qwen-vllm-modal`).
-- **A redeploy was a gap, not an overlap, in the one redeploy measured (MD-3).** With `max_containers=1` Modal
+- **A redeploy was a gap, not an overlap, in the one redeploy measured.** With `max_containers=1` Modal
   stopped the old container (its ArcadeDB logged `Server is down`) before the new one started, so the store had one
   writer throughout, and a request sent in between waited 28.2 s. That is observed, not documented by Modal: read
   your own logs after a redeploy (the old store's `[stop]` before the new one's `[start]`), and deploy outside the
@@ -41,7 +41,7 @@ separate from production's.
   is the state of record, `building-a-product-frontend`); a path outside the directory is never served.
 - **The image, least-changing first**: the base and the JRE, the lock, the third-party dependencies, the engine
   checkout (if the lock points to one) with its own editable install, your source with its editable install and the
-  import check, the settings, then the front end. Measured once each on the template (MD-3): with both editable
+  import check, the settings, then the front end. Measured once each on the template: with both editable
   installs in one layer after your source, a code-only deploy took 104 s; with the engine's in its own layer
   before it, 48 s. Your README and LICENSE are copied just before your own install, so editing them costs no
   dependency install. The template exports the lock **without** its path dependencies
@@ -93,7 +93,7 @@ search went from 0.94 s to 0.01 s), never on every start.
 `modal app logs <APP_NAME> --timestamps`, where a request's `duration` minus its `execution` is the cold start, and
 print your own start-up phases (the template prints when the store answered and when it is serving).
 
-- The template with a minimal app (MD-3, one cold start): ArcadeDB answered 6.7 s after the container started, the app served
+- The template with a minimal app (one cold start): ArcadeDB answered 6.7 s after the container started, the app served
   after 11.3 s, and the first request took 15.6 s against ~140 ms warm. TexWright measured **31.1 s cold against
   109-152 ms warm**; ~11 s of it was a schema migration with nothing to do.
   Run migrations from the deploy script, not on every container start.

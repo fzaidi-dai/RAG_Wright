@@ -9,7 +9,7 @@ description: Authoritative recipe for standing up the self-hosted Qwen3.8-27B vL
 half-remembered fragments and iterating live cost a full painful session even though it had all been done, decided,
 and tested before. The two sources of truth:
 1. **ADR-0110** (`docs/adr/0110-fp8-kv-cache-16k-single-a100.md`) — the LOCKED config + why.
-2. **`scripts/modal_qwen3_vllm_server.py`** — the deploy script. Since MD-6 it is the model-neutral template
+2. **`scripts/modal_qwen3_vllm_server.py`** — the deploy script. It is the model-neutral template
    [model_server.py](../deploying-on-modal-for-engine-products/templates/model_server.py) of the
    `deploying-on-modal-for-engine-products` skill (whose
    [model-server.md](../deploying-on-modal-for-engine-products/resources/model-server.md) covers serving any model); this skill's `scripts/modal_qwen3_vllm_server.py`, and in
@@ -27,14 +27,14 @@ once, let it scale to zero between uses, never stop it between runs.
 ## The LOCKED production config (ADR-0110) — do not re-litigate
 **Config B: `Qwen/Qwen3.8-27B-FP8` weights + `--kv-cache-dtype fp8`, on 1× A100-80GB, TP=1, `--max-model-len 16384`, `--gpu-memory-utilization 0.95`.**
 - Config B (FP8 weights) is the **locked deploy** — 52.71× concurrency @16K (ADR-0110 rounds it to 53×), ~23% higher throughput, ~31 GB weights (30.9 GB on disk, 28.9 GiB in VRAM);
-  accuracy measured **identical to bf16** on the real compliance workload (no FP8 penalty).
+  accuracy measured **identical to bf16** on a product's (RuleWright's) compliance workload (no FP8 penalty).
 - **Config A** (`Qwen/Qwen3.8-27B`, **bf16 weights** + FP8 KV) is the **documented FALLBACK only** — 25.47× concurrency,
   "zero weight-loss" — use it *only* if a later clean check ever shows an FP8-weight regression. Don't default to A.
 - If anyone (including a future you) says "config A is production" — **check ADR-0110 first**; the ADR locks **B**.
 - Served-model-name is `Qwen/Qwen3.8-27B` (what the engine profile `qwen3.8-27b-modal` asks for), even though the
   weights are the `-FP8` repo.
 
-**From the engine (PS-19): deploy, then use the server like any model.** `ModelServerSpec`'s defaults ARE the
+**From the engine: deploy, then use the server like any model.** `ModelServerSpec`'s defaults ARE the
 locked config below (FP8 weights + FP8 KV, one A100-80GB, TP 1, 16K, 0.95, served `Qwen/Qwen3.8-27B`, hermes +
 qwen3 parsers, image builder 2025.06); state only the concurrency target, which ADR-0110 leaves to you.
 `adeploy_model_server` runs the deploy below with those settings, waits for `/health` (with progress; a restore from
@@ -90,7 +90,7 @@ the OFFICIAL prebuilt vLLM image** rather than pip-building vLLM:
 1. `pip_install("vllm")` (unpinned) on `cuda:12.8.1` → **`xformers` source-builds** → `ModuleNotFound: torch`
    (pip build-isolation). Don't pip-build vLLM.
 2. `uv_pip_install("vllm", extra_index_url=pytorch-cu)` → resolver "no versions of vllm … unsatisfiable" — also fragile.
-3. **WORKING:** `modal.Image.from_registry("vllm/vllm-openai:<tag>")` (pinned since MD-6: `v0.34.0`, the digest
+3. **WORKING:** `modal.Image.from_registry("vllm/vllm-openai:<tag>")` (pinned: `v0.34.0`, the digest
    `:latest` had on 2026-12-05; a moving `:latest` could change the server on a redeploy) — vllm+torch+xformers+flashinfer prebuilt,
    nothing compiles. It needs two adjustments:
    - `setup_dockerfile_commands=["RUN ln -sf $(command -v python3) /usr/local/bin/python"]` — the image ships
@@ -122,13 +122,13 @@ the OFFICIAL prebuilt vLLM image** rather than pip-building vLLM:
 4. **Reasoning ON vs OFF for bulk classification:** reasoning-OFF is ~30× faster but **changes the labels**
    (over-keeps / different distribution) — do NOT swap it in for work that must match the reasoning-teacher's gold
    (e.g. distillation silver). Keep reasoning ON when fidelity to the gold teacher matters; accept the cost.
-5. **Never expose vLLM's port directly (PS-20).** Sleep mode needs `VLLM_SERVER_DEV_MODE=1`, which adds
+5. **Never expose vLLM's port directly.** Sleep mode needs `VLLM_SERVER_DEV_MODE=1`, which adds
    unauthenticated `/sleep`, `/wake_up` and `/collective_rpc` routes (`--api-key` guards only `/v1`, `/v2`,
    `/inference`, `/cohere`). The script binds vLLM to 127.0.0.1:8001 and serves `rw_gate.py` on the public port,
    forwarding only `/v1/*` and `/health`; keep `rw_gate.py` next to the script.
 
 ## Cold start & cost
-- **The server is a class restored from a Modal GPU memory snapshot (PS-20, ADR-0132).** A boot without a snapshot
+- **The server is a class restored from a Modal GPU memory snapshot (ADR-0132).** A boot without a snapshot
   starts vLLM with `--enable-sleep-mode`, warms it, sleeps it at level 1 (weights to host RAM, KV discarded) and
   Modal snapshots the container; a restore only wakes vLLM (~3.5 s) and is ready ~13 s after its container starts.
   Modal builds the first few snapshots after a deploy (4-9 min boots; 3-4 in our runs) and now and then another
@@ -139,7 +139,7 @@ the OFFICIAL prebuilt vLLM image** rather than pip-building vLLM:
   a weight read of 12-154 s from the Volume (9P), then compile-cache load + CUDA-graph capture. Measured and NOT
   worth adopting (ADR-0109 addendum): `--load-format runai_streamer`, precompiled `.pyc`, `HF_HUB_OFFLINE=1` (it
   changes vLLM's compile-cache key every container, so each start recompiles). Poll `/health` for readiness.
-- **When to stop it -- one rule (EV-6; it used to contradict the line above).** The A100 is billed only while a
+- **When to stop it: one rule.** The A100 is billed only while a
   container runs; the server scales to zero after 10 idle minutes (`scaledown_window=600`, no warm minimum) and then
   costs nothing and KEEPS its snapshots, so the next request is back in ~13 s. `modal app stop` saves at most those
   10 minutes and makes the next deploy pay a snapshot-building boot (usually 4-9 min; 15 min seen once) (2026-10-12: a stop after a failed smoke

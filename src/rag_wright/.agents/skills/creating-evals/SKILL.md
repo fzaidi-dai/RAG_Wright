@@ -30,7 +30,8 @@ harness; section 6 is a complete example.
 
 Repository paths in this skill (`docs/`, `eval/`, `scripts/`, `tests/`, `src/`) are in the engine repository: read them there or on GitHub, at the tag matching your installed engine. The `eval/` files named as patterns are the engine's own evals: read them as
 worked examples; your evals live in your repo. `docs/evals.md` is the toolkit's reference. Several measured lessons
-below come from the contract domain's evals (in the contract reference implementation, now a separate repository); they are cited in prose, as figures, not as files to read.
+below come from a product's evals (RuleWright, for contracts and compliance; the engine ships no domain, ADR-0150);
+they are cited in prose, as figures, and the ADRs they name are RuleWright's, not files in the engine.
 
 ## When to use
 - **Starting a new domain**: the FIRST build step after capabilities are defined (step 5 of the domain-adaptation guide, `docs/domain-adaptation/README.md`) — write
@@ -50,16 +51,16 @@ below come from the contract domain's evals (in the contract reference implement
 - **The gold is the CEILING — measure its RELIABILITY.** For subjective/ambiguous labels, get a second
   independent labeling and report inter-annotator (or inter-pass) agreement; adjudicate the disagreements and
   document the calls. A model cannot beat the gold's own consistency, and label ambiguity in the gold shows up as a
-  classifier ceiling you cannot train past (in the compliance domain's operative-rule gate, CIC-1c: a two-pass gold
-  agreed at 0.905 and a trained SetFit capped ~0.82 — diagnose the gold before blaming the model). If you have no human expert yet, a documented rubric + a
+  classifier ceiling you cannot train past (in RuleWright's operative-rule gate: a two-pass gold agreed at 0.905
+  and a trained SetFit capped about 0.82; diagnose the gold before blaming the model). If you have no human expert yet, a documented rubric + a
   two-pass consensus is
   the honest proxy — say so.
 - **Validate silver against a small BLIND hand-labelled sample before treating it as gold.** Label the sample
   without seeing any model output, then measure silver-vs-hand agreement. If it is low, the hand-labelled sample IS
-  the gold. (ING-9, in the contract domain's extraction judge: silver judge labels derived from classifier test
+  the gold. (In RuleWright's extraction judge: silver judge labels derived from classifier test
   sets agreed only 64% with hand labels; the decision rested on 192 blind hand-labelled cases.)
 - **Separate a tuning set from a held-out set.** Label the held-out set BEFORE any prompt runs on it, tune only on
-  the tuning set, and report both numbers (ADR-0122, the contract domain's boundary residue prompt: 94.5% held-out vs 96.2% tuning). A
+  the tuning set, and report both numbers (RuleWright's ADR-0122, its boundary residue prompt: 94.5% held-out vs 96.2% tuning). A
   number measured only on the set you tuned on is not a result.
 - **Gold from your experts' own files.** Domain experts label in spreadsheets: `load_gold_set(path_or_upload,
   GoldMapping(id=..., input=..., expected=..., group=...), name=..., version=...)` reads them as written -- the header
@@ -102,7 +103,7 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api` (tested in the en
     metric hides a confusable pair whose correct label is always rank 2. Measure on PIPELINE-PRODUCED inputs (what the
     segmenter really emits: headings, fragments, mixed sentences, the many no-label spans), not only on curated
     snippets. And before declaring a classifier swap has "no downstream impact", check each consumer of its primary
-    label end to end. (In the contract domain, ADR-0114's SetFit clause classifier passed >0.65 top-3 recall on gold snippets; in the pipeline
+    label end to end. (In RuleWright, the SetFit clause classifier of its ADR-0114 passed >0.65 top-3 recall on gold snippets; in the pipeline
     its top-1 confused Cap / Uncapped Liability, which silently broke exception linking.)
 - **Retrieval**: recall@k (binary, relevant = grade ≥ a floor) as the GATE; nDCG@k (graded, exp gain) as a
   DIAGNOSTIC (do NOT threshold nDCG). Isolate the retrieval legs (score corpus-ids before rehydration).
@@ -114,10 +115,10 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api` (tested in the en
 - **Judgment / compliance verdicts**: report PRECISION and RECALL of the actionable class (e.g. violation)
   SEPARATELY (alert-fatigue vs missed), and break out by provenance (real vs constructed). For a judge that accepts or refutes other outputs, report the **error-catch
   rate** (wrong outputs refuted), the **false-refute rate** (correct outputs refuted) and **calibration** (do its
-  scores mean what they say), not one accuracy number (ING-9, the contract domain's extraction judge: decision
+  scores mean what they say), not one accuracy number (RuleWright's extraction judge: decision
   model 95.3% vs LLM 90.1% on 192 blind hand-labelled cases).
 - **Candidate-then-choose pipelines** (a generator proposes, a model picks): measure the generator's **coverage**
-  separately, because it caps recall (ING-9b, the contract domain's residual values: candidate coverage 0.93,
+  separately, because it caps recall (RuleWright's residual values: candidate coverage 0.93,
   188/203 recomputed from the saved outputs; value-level recall 0.83 / precision 0.88 vs the LLM's 0.60 / 0.79). **Count is not accuracy**:
   emitting more values is not a win without precision.
 - **Ingestion content (field-level accuracy)**: structure passing is not values being right. Read the ingested records
@@ -138,7 +139,7 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api` (tested in the en
   different labels, are failures, because that gold cannot be scored (if your units hold several labelled things,
   label the unit, not each thing in it).
   Compare candidate representatives (and the first-member baseline) on the same gold. Reference example, numbers
-  only: the contract domain chose its rule this way on 510 documents with gold (ADR-0126): a vote over the non-heading
+  only: RuleWright chose its rule this way on 510 documents with gold (ADR-0126): a vote over the non-heading
   members labelled 56.6% of units correctly, against 46.8% for the first member (usually the heading).
 
 - **Judged by a person** (is this result a useful starting point?): the judgments ARE the gold. Capture each
@@ -165,19 +166,19 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api` (tested in the en
 or a plain function, which runs off the event loop) on every item, `repeats` times, `concurrency` at a time, streams
 `[eval] i/N` lines to `progress`, keeps a call that raises as an ERROR in that item's slot (never dropped, never an
 answer), scores each repeat, and passes a scorer only if it passes on every repeat (its gate is the worst repeat;
-`per_repeat_gate` lists each). `run_eval` is the synchronous form; inside a web backend, await `arun_eval` as a
-background job. What is still yours:
+`per_repeat_gate` lists each). `run_eval` is the synchronous form; inside a web backend, await `arun_eval` in a
+background job your product owns (ADR-0152). What is still yours:
 - **Isolate the capability under test**: the task calls ONE capability, injected (a seam, such as an extractor override or an injected `retrieve`), so the eval measures it, not the whole pipeline. Invoke production code THROUGH the
   capability layer (`ainvoke_subgraph`/`ainvoke_model`), never a hand-built copy. Score the **shipped request** (the
   exact prompt/question builder production uses), not a copy of it re-typed in the eval.
 - **Repeatability for non-deterministic models.** Use `repeats` and read `report.flips`; flips cluster near the
   threshold and usually mean the QUESTION is ambiguous: fix the question, do not vote it away (Jev flipped 5/181
   answers at scores 0.47-0.56; temperature/seed did not help, majority voting barely helped, rewriting the ambiguous
-  question did. The contract domain's ADR-0122 boundary residue prompt went from 94-96% with flips to 460/461, zero
+  question did. RuleWright's ADR-0122 boundary residue prompt went from 94-96% with flips to 460/461, zero
   flips across 3 calls).
 - **Cache keys include the prompt and the method.** Any decision or extraction cache must key on the prompt text
   and the method (decision model vs LLM, and which model), so an eval never reuses outputs a different prompt or
-  method produced (ADR-0122 ING-4d / ADR-0040 ING-9b: the contract domain's residue decision cache and its extraction cache).
+  method produced (RuleWright's ADR-0122 and ADR-0040: its residue decision cache and its extraction cache).
 - **Keep the report.** `report.model_dump_json()` holds every item's outputs; save it next to the gold version.
   `rescore_eval(report, gold, scorers)` re-scores it with new thresholds, a new scorer or a corrected gold, free. An
   eval kept only as aggregate numbers can never be checked again.
@@ -250,7 +251,7 @@ print("at 0.9 precision:", rescore_eval(saved, gold, [stricter]).passed)
 - **Testing on teacher/generated data as if it were gold** — measures mimicry, not accuracy; keep the test real + adjudicated.
 - **Retrieval queries generated from the answers** — a model that writes a question while seeing the passage copies
   its vocabulary, so retrieval is easy by construction and the score measures the generator, not the retriever.
-  Use independently written queries; if none exist, ask before generating any (the contract domain's ADR-0011).
+  Use independently written queries; if none exist, ask before generating any (RuleWright's ADR-0011).
 - **Gating on a diagnostic** (e.g. nDCG) — report it, don't threshold it.
 - **No reliability check on a subjective gold** — you can't read a number off a gold whose own labels disagree.
 - **Eval not isolated** to the capability (measures the whole pipeline) — you can't attribute a regression.

@@ -52,10 +52,10 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
    too: `pack_store(resources, lambda store: production_x(store=store, ...))`. The handle's underscored attributes
    are engine-internal; the incidents journey's factories (`tests/journey/incidents_domain.py`) show the public
    form. The manifest's `impl_ref="module:attr"` points to it. The invoker imports
-   it LAZILY and calls it — there is **NO central adapter dict** (EP-CORE-2). A plain function/agent_skill/mcp_tool
+   it LAZILY and calls it; there is **no central adapter dict**. A plain function, agent_skill or mcp_tool
    declares no `impl_ref`.
 3. **ARD manifest + register it** — a `CapabilityManifest(slug, kind, display_name, description,
-   representative_queries=(2-5…), tags=…, impl_ref=…)`. **The catalog ships EMPTY (EP-CORE-3):** call
+   representative_queries=(2-5…), tags=…, impl_ref=…)`. **The catalog ships empty:** call
    `register_capability(manifest)` at runtime to add it (a product registers its own). `representative_queries` is the field ARD discovery ranks on — write real,
    specific queries. In a pack, keep the manifests in one module (the incidents journey's `INCIDENT_CAPS` tuple)
    and the slugs in a set you pass to `register_canonical_slugs` when the pack loads;
@@ -76,14 +76,14 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
    `ainvoke_subgraph(slug, inputs, resources=ws)` / `invoke_model(slug, inputs, resources=ws)` (or
    `ainvoke_model(...)`, all on `rag_wright.api`). The invoker first checks the slug is in the catalog with the
    kind that invoker serves (`KeyError` / `ValueError` otherwise), then imports the `impl_ref` via
-   `capabilities.invoke.capability_impl` — AND exposable over MCP (surface 4b), with **zero engine edits**.
+   `capabilities.invoke.capability_impl`, and it is exposable over MCP (surface 4b) with **zero engine edits**.
 
 5. **The eval, written first** (`creating-evals`): the capability's executable acceptance, run through the
    capability layer (`ainvoke_subgraph` / `ainvoke_model`), so it measures what production runs. A capability without
    one is not done.
 
-4b. **MCP exposure** (optional) — any invokable capability is already an MCP tool with zero extra code via
-   `api/mcp.py::build_capability_mcp(slug, resources=ws)` (EP-RT-2). Write a bespoke FastMCP server only
+4b. **MCP exposure** (optional): any invokable capability (subgraph or model) is already an MCP tool with zero extra
+   code via `build_capability_mcp(slug, resources=ws)` (on `rag_wright.api`; it refuses the other kinds). Write a bespoke FastMCP server only
    when you want a CURATED, typed tool signature instead of the generic opaque-`inputs` surface.
 
 ## Per-kind specifics
@@ -106,8 +106,9 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
 
 ### function — a plain, typed callable
 - **Home:** `capabilities/<slug>.py` (generic) or `src/<product>/pack/capabilities/<slug>.py` (domain). A deterministic or model-backed callable with a Pydantic in/out contract.
-- Invoker adapters for `function` are not wired yet (EP-API-2c); until then functions are composed inside
-  subgraphs, not invoked standalone through the API. Still register + manifest it.
+- A `function` capability is registered and discoverable but not invoked by name (ADR-0156: only subgraph and
+  model capabilities are invokable; a function invoker is built when a first consumer needs one). Compose functions
+  inside subgraphs or model capabilities. Still register and manifest it.
 
 ### model — a trained checkpoint behind a seam
 - **Home:** a GENERIC engine model capability lives in `capabilities/` (e.g. `capabilities/jev_decision.py`, whose
@@ -118,7 +119,7 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
   factory is `def <slug>(resources, inputs)` for a SYNC impl (CPU-bound local inference — a classifier/XGBoost
   checkpoint; `resources` ignored) or `async def <slug>(resources, inputs)` for an ASYNC impl (I/O-bound — an
   LLM-backed model cap calling OpenRouter / a local vLLM client). `invoke_model` runs a sync impl and REFUSES an
-  async one; `ainvoke_model` (EP-API-7) off-loads a sync impl with `asyncio.to_thread` and awaits an async impl
+  async one; `ainvoke_model` off-loads a sync impl with `asyncio.to_thread` and awaits an async impl
   directly, with an optional `sem` for fan-out backpressure.
 
 ### agent_skill — authored SKILL.md + the Deep Agents runtime
@@ -126,7 +127,8 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
   `skills/generation/SKILL.md`) or `src/<product>/pack/skills/<slug>/SKILL.md` (domain) + the agent runtime (e.g. `skills/rlm/`). It is LOADED (progressive
   disclosure), not called: no `ResponseBounds`. Declare `requires=(...)` for a closure over other skills and
   `skill_runtime` (`SkillRuntime`, from `rag_wright.pack_sdk`) for its intrinsic runtime.
-- A product's agent is not a capability kind yet (an `agent` kind is a later engine workstream, PS-33). Build it on the
+- A product's agent is not a capability kind yet (an `agent` kind is later engine work), and an `agent_skill` is
+  not invoked by name (ADR-0156). Build it on the
   engine's harness tier, `rag_wright.harness` (an `AgentDefinition` run with `start_run` / `resume_run`; the
   `building-an-agent-harness` skill); its tools call your capabilities by name, through your operations.
 
