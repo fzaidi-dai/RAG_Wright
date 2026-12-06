@@ -1,6 +1,6 @@
 # Plan: the reference pack leaves the engine, then every record is grounded
 
-Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. RX-1, RX-1b, RX-2, RX-2b done. Next: RX-3.
+Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. RX-1 to RX-3a done. Next: RX-4.
 
 ## Why
 
@@ -54,6 +54,7 @@ mentions it. Removing it breaks no consumer, but it is a breaking change to the 
 | **RX-2** | **Re-home the generic tests.** Move every *rewrite* test from RX-0 onto the neutral example or a fixture under `tests/fixtures`. Tests that check only the pack go into the move list, untouched. | No test outside the move list imports `rag_wright.packs`. | A per-mechanism map from old test to new test, so no generic mechanism loses coverage. Full suite green. |
 | **RX-2b** | **The domain in generic code.** Fix the findings in `inventory.md` (the evidence annotations in `answer_generator`, the clause-shaped names in `retrieval_core` given neutral names with aliases, `add_affiliation_edges` moving out, docstrings naming moved paths). `typed_constraint_match_rank` and `ModelRole.FUNCTION_CLASSIFY` stay, because RuleWright and TexWright call them. | No generic module carries the contract domain beyond what the vocabulary baseline records. | The domain-vocabulary guard passes on a frozen word list. Full suite green. |
 | **RX-3** | **Create the new folder.** Create `/Users/farhan/work/RuleWright-reference` (name to confirm), a uv project that depends on the engine as an editable path. Copy in the pack (renamed to its own package, because it can no longer live in the `rag_wright` namespace), its tests, scripts, evaluations, domain docs and domain skills, with a README that names the engine commit it was cut from. `git init` and one first commit, local only. | The copied pack imports only `rag_wright.api`, `pack_sdk` and `harness`. | Its hermetic tests pass there. **Live:** one contract ingest and one compliance check through the moved pack. |
+| **RX-3a** | **The engine bounds openai to the major it is tested on.** Found by RX-3: the cut project resolved fresh, got openai 3 (langchain-openai 1.8 allows it), and every model call failed, because openai 3's HTTP layer (httpx2) does not fit the engine's per-loop async client (PS-24). The engine now declares `openai>=2.26,<3`. | A fresh install resolves an openai the engine works with. | `tests/arch/test_dependency_bounds.py`; the cut project's live checks pass after re-resolving. |
 | **RX-4** | **Remove it from the engine.** Delete `src/rag_wright/packs` and the reference-only API names. Update the import-linter contracts, `__all__` and its guard, the package data, and the moved tests, scripts and evaluations. Rebuild graphify. | No `rag_wright.packs` left anywhere. The wheel ships no pack. | Full suite green. Build the wheel and list its contents (size before and after). Import contracts pass. Doc-reference guard passes. |
 | **RX-5** | **Move the domain data to Google Cloud Storage (GCS).** Upload the contract and compliance corpora, their ArcadeDB databases and the trained classifier weights (about 20 GB) to a folder in the engine's GCS bucket, with a manifest (path, size, checksum) and a restore command in the new folder's README. Delete the local copies only after every object is verified. Keep the engine's own fixtures and caches. | The engine's `data/` holds only what engine tests and examples use. The domain data exists only in GCS, and can be restored with one command. | Compare checksums before deleting anything. List sizes before and after. Restore one sample file and check it. The engine's suite and the quickstart still pass. |
 | **RX-6** | **The breaking-change guide.** Write `docs/specs/engine-slimming/migration.md`: what left, where it went, and what a product calls instead. Add a CHANGELOG note. Release only when you ask. | | The doc-reference guard passes. |
@@ -116,3 +117,9 @@ full suite pass, and the docs read as one consistent, shorter set.
 3. ADRs only about the contract domain move to the new folder, and the engine's index keeps a one-line stub, so ADR
    numbers stay stable.
 4. The new folder starts as a fresh git repo, and its README names the engine commit it was cut from.
+
+## Found along the way (owner, action)
+
+- **Support openai 3 (engine).** The engine is bounded to `openai<3` (RX-3a). Porting `models.seam._LoopLocalAsyncClient`
+  to openai 3's HTTP layer (httpx2), tested on both majors, lifts the bound. Its own task, after this plan or when a
+  product needs openai 3. RuleWright and TexWright hold openai 2.54 in their locks today.
