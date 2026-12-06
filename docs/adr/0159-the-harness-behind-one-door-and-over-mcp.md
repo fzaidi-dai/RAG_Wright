@@ -25,7 +25,9 @@ not an agent.
 3. **`build_agent_mcp(door, *, scope_for, auth=None)` serves the door over MCP** with three tools, `ask`, `answer`
    and `status`, each returning one envelope (`run_id`, `outcome`, `answer`, `waiting_on`, `finished`). A pause is
    returned as `waiting_on_a_person` with the question, not held open, so it works with every client and outlives the
-   connection. `scope_for` turns the request's access token into the run's scope on every call, the resume included;
+   connection. When the client declares it can be asked (MCP elicitation), the question is asked inside the same
+   call and the answer resumes the run (MCP-2); a declined or cancelled question leaves the run waiting for
+   `answer`, and `ask_inline=False` always returns the pause. `scope_for` turns the request's access token into the run's scope on every call, the resume included;
    no tool has a scope parameter.
 
 ## Consequences
@@ -34,5 +36,5 @@ not an agent.
   envelope as its suspended result.
 - A run's records live in the door's process; after a restart a resume finds the run in a durable checkpointer but
   starts with fresh records. A served product passes a durable checkpointer.
-- Still open in this workstream: inline MCP elicitation (MCP-2), progress and background tasks for long runs (MCP-3),
+- Still open in this workstream: progress and background tasks for long runs (MCP-3),
   and the product's operations served as typed MCP tools (MCP-4).

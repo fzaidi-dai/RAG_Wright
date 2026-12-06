@@ -698,9 +698,9 @@ So the scope is part of the key rather than a comparison somebody must remember 
 
 The run id stays the PUBLIC identity: it is what `usage_run.correlation_id` joins on and what a client keeps to reconnect. The thread id is ours and never leaves the process.
 
-### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None) -> 'Any'`
+### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None, ask_inline: 'bool' = True) -> 'Any'`
 
-An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server).
+An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False` returns every pause instead of asking a client that can be asked.
 
 ### `envelope(result: 'RunResult') -> 'dict[str, Any]'`
 

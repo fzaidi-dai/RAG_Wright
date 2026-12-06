@@ -142,3 +142,53 @@ async def test_A_BLOCKED_WORKERS_NEED_REACHES_THE_CALLER_THROUGH_THE_ORCHESTRATO
 
     assert done.outcome == RunOutcome.COMPLETE
     assert "yes" in " ".join(str(m.content) for m in done.state["messages"]), "the answer never reached the tier"
+
+
+# --- MCP-2: asked inline when the client can ------------------------------------------------------------
+
+
+def _answers(reply, asked: list):
+    async def handler(message, response_type, params, context):
+        asked.append(message)
+        return reply
+    return handler
+
+
+async def test_A_CLIENT_THAT_CAN_BE_ASKED_IS_ASKED_INLINE_AND_THE_ONE_CALL_FINISHES() -> None:
+    from fastmcp import Client
+
+    asked: list = []
+    async with Client(_server(_door("orchestrator", *_asks_then_answers()), []),
+                      elicitation_handler=_answers("ss26", asked)) as client:
+        done = (await client.call_tool("ask", {"message": "Find me a jersey."})).data
+
+    assert asked == ["Which season?"]
+    assert done["outcome"] == "complete" and done["answer"] == "Using ss26."
+
+
+async def test_A_DECLINED_QUESTION_LEAVES_THE_RUN_WAITING_FOR_A_LATER_ANSWER() -> None:
+    from fastmcp import Client
+    from fastmcp.client.elicitation import ElicitResult
+
+    asked: list = []
+    async with Client(_server(_door("chat_manager", *_asks_then_answers()), []),
+                      elicitation_handler=_answers(ElicitResult(action="decline"), asked)) as client:
+        paused = (await client.call_tool("ask", {"message": "Find me a jersey."})).data
+        assert paused["outcome"] == "waiting_on_a_person" and asked == ["Which season?"]
+        done = (await client.call_tool("answer", {"run_id": paused["run_id"], "answer": "ss26"})).data
+
+    assert done["outcome"] == "complete"
+
+
+async def test_A_SERVER_SET_NOT_TO_ASK_INLINE_RETURNS_THE_PAUSE_EVEN_TO_A_CLIENT_THAT_CAN_BE_ASKED() -> None:
+    from fastmcp import Client
+
+    from rag_wright.harness.mcp import build_agent_mcp
+
+    asked: list = []
+    server = build_agent_mcp(_door("chat_manager", *_asks_then_answers()), scope_for=lambda token: _context(),
+                             ask_inline=False)
+    async with Client(server, elicitation_handler=_answers("ss26", asked)) as client:
+        paused = (await client.call_tool("ask", {"message": "Find me a jersey."})).data
+
+    assert paused["outcome"] == "waiting_on_a_person" and asked == []

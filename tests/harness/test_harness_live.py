@@ -94,3 +94,27 @@ async def test_AN_AGENT_OVER_MCP_IS_ASKED_BACK_AND_ANSWERS_ON_A_REAL_MODEL(entry
     assert done["outcome"] == "complete" and done["answer"], done
     print(f"\nlive MCP door ({entry}): asked {paused['waiting_on']['question']!r}; answered {done['answer']!r}; "
           f"{usage.calls} calls, ${usage.cost_usd:.5f}")
+
+
+async def test_A_CLIENT_THAT_CAN_BE_ASKED_IS_ASKED_INLINE_ON_A_REAL_MODEL():
+    """MCP-2 live: the orchestrator's question goes to the client inside the one `ask` call, and the call finishes."""
+    from fastmcp import Client
+
+    from rag_wright.harness import AgentDoor, build_agent_mcp
+
+    door = AgentDoor(definition=dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL),
+                     resources_for=lambda context: _resources(), settings=SimpleNamespace(), entry="orchestrator")
+    asked = []
+
+    async def person(message, response_type, params, context):
+        asked.append(message)
+        return "Spring/summer 2026. Reply with one short sentence confirming it."
+
+    with measure_usage() as usage:
+        async with Client(build_agent_mcp(door, scope_for=lambda token: _a_context()),
+                          elicitation_handler=person) as client:
+            done = (await client.call_tool("ask", {"message": (
+                "Before doing anything else, call ask_the_user to ask me which season I mean. "
+                "Do not call any other tool and do not answer yet.")})).data
+    assert asked and done["outcome"] == "complete" and done["answer"], (asked, done)
+    print(f"\nlive inline ask: asked {asked}; answered {done['answer']!r}; {usage.calls} calls, ${usage.cost_usd:.5f}")

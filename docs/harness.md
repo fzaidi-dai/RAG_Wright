@@ -194,7 +194,9 @@ server.run(transport="http")
 waiting, in its process; pass a durable `checkpointer` when served. The MCP server has three tools, `ask`, `answer`
 and `status`, and each returns `{run_id, outcome, answer, waiting_on, finished}`. A pause is returned as
 `waiting_on_a_person` with `waiting_on.question` (the chat-manager's question, or the workers' needs batched by the
-orchestrator), and the caller sends `answer` with the same `run_id`. `scope_for` turns the request's access token
+orchestrator), and the caller sends `answer` with the same `run_id`. A client that declares MCP elicitation is asked
+inside the same call instead, and the call returns when the run stops waiting; if it declines, the pause is returned
+(`ask_inline=False` always returns it). `scope_for` turns the request's access token
 (`None` without `auth`) into the run's scope on every call; no tool takes a scope (ADR-0159).
 
 ---
