@@ -1,6 +1,6 @@
 # ADR-0109: cutting Qwen3.8-27B cold start toward sub-60s — the reframe, and why the Modal GPU snapshot path is newly viable
 
-**Status:** accepted (direction) · **Date:** 2026-09-16 · **Related:** ADR-0108 (single-A100 serving profile), ADR-0039 (product substrate: self-hosted vLLM on Modal/A100) · **Prototype: pending approval**
+**Status:** accepted · **Date:** 2026-09-16 · **Amended by:** ADR-0132 · **Related:** ADR-0108, ADR-0039; the snapshot direction was built in ADR-0132 (PS-20)
 
 ## Context
 

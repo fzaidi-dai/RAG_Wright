@@ -1,9 +1,6 @@
 # ADR-0121: spaCy is an optional extra; its model is a runtime download (supersedes ADR-0012's wheel-URL pin)
 
-- Status: Accepted
-- Date: 2026-10-05
-- Supersedes: ADR-0012 point 4 (the `en_core_web_sm` dependency mechanism) only; the rest of ADR-0012 stands.
-- Context: engine-prep PREP-1.1 (ready the engine for PyPI release).
+**Status:** accepted · **Date:** 2026-10-05 · Supersedes ADR-0012 point 4 only (the `en_core_web_sm` dependency mechanism); engine-prep PREP-1.1.
 
 ## Context
 

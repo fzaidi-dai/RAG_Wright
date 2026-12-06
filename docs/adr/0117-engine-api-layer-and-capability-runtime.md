@@ -1,9 +1,6 @@
 # ADR-0117: The engine API layer + capability runtime (the engine-as-platform boundary)
 
-Date: 2026-10-02
-Status: **Accepted** (design approved 2026-10-02; implementation phased + gated via the child spec
-`docs/specs/engine-platform/`). Supersedes nothing; extends ADR-0003 (ARD registration), ADR-0052 (engine/product
-split), ADR-0066 (knowledge in the ontology), ADR-0067 (de-domaining the KG/entity layer).
+**Status:** accepted · **Date:** 2026-10-02 · **Amended by:** ADR-0118, ADR-0150, ADR-0156 · Extends ADR-0003, ADR-0052, ADR-0066, ADR-0067; design approved 2026-10-02, built through `docs/specs/engine-platform/`.
 
 Design detail lives in `docs/proposals/de-domaining-and-capability-runtime.md` (engineering plan) and
 `docs/proposals/new-domain-developer-journey.md` (the acceptance test — a new-domain dev's journey, BidWright/RFP +

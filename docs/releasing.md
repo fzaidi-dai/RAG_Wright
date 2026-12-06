@@ -40,9 +40,9 @@ conventional is ignored for versioning, so it will not trigger or appear in a re
    **Contents: read/write** and **Pull requests: read/write**, and add it under
    **Settings → Secrets and variables → Actions → New repository secret**. It is needed because a Release created
    with the default `GITHUB_TOKEN` does not trigger other workflows, so `publish.yml` would not fire. Without the
-   secret, release-please still opens release PRs and creates releases (enable **Settings → Actions → General →
-   "Allow GitHub Actions to create and approve pull requests"**), but you then publish by running `publish.yml`
-   manually from the Actions tab with the release **tag** selected as the ref.
+   secret the Release Please workflow fails at its first step with an error naming it (it never falls back to
+   `GITHUB_TOKEN`, which would create a release that silently misses PyPI; ADR-0123). To publish a release made
+   some other way, run `publish.yml` manually from the Actions tab with the release **tag** selected as the ref.
 2. **`pypi` environment tag rule** must allow plain `X.Y.Z` tags (e.g. `*.*.*`); release-please tags without a `v`.
 3. PyPI trusted publisher stays as is (owner `fzaidi-dai`, repo `RAG_Wright`, workflow `publish.yml`,
    environment `pypi`).

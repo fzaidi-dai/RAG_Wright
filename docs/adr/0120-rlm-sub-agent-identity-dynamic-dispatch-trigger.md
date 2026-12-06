@@ -1,12 +1,6 @@
 # ADR-0120: RLM sub-agent identity, and the dynamic-dispatch trigger under hydrated instructions
 
-> **Numbering:** formerly mis-filed as a second `ADR-0015` (heading read `ADR-00XX`); the collision was repaired on
-> 2026-10-05 (engine-prep PREP-0.5) by renumbering this record to 0120. Content unchanged.
-
-> **Status: PARKED (ADR-0052).** Part of the GraphWright-era RLM-as-interpreter / dynamic-sub-agent runtime, which is parked. The engine's RLM today is authored SKILL.md content built as ordinary software (used by the `rlm_chunking` / `rlm_synthesis` capabilities); there is no interpreter or dynamic-dispatch runtime in this repo.
-
-
-Status: Accepted. Owns what grantedSubagents holds and how the RLM skill guarantees dynamic dispatch. The control-level rule for RLM nodes is owned by the GraphWright side and recorded here only as context. Complements the RLM-requirements ADR (recursive decomposition, per-slice tools, per-slice skills, dynamic sub-agents as enforceable tests).
+**Status:** accepted · **Date:** 2026-07-15 · **Related:** ADR-0015, ADR-0017 · Owns what grantedSubagents holds and how the RLM skill guarantees dynamic dispatch; the control-level rule for RLM nodes is GraphWright's (parked, ADR-0052), recorded here as context. Formerly mis-filed as a second ADR-0015, renumbered 2026-10-05 (PREP-0.5).
 
 ## Context
 The RLM (Recursive Language Models) capability is being rebuilt from interpreter-plus-model-calls to interpreter-plus-dynamic-sub-agents. Grounding against the Deep Agents subagents and dynamic-subagents docs settled two questions this side owns.

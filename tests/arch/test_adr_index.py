@@ -23,7 +23,7 @@ sys.modules[_spec.name] = index  # a dataclass resolves its module by name
 _spec.loader.exec_module(index)
 
 # ADRs not yet through the grounding pass. GR-1 removes 1-25, GR-2 26-50, ... GR-6 126-149.
-_NOT_YET_GROUNDED = set(range(101, 150))
+_NOT_YET_GROUNDED = set(range(126, 150))
 
 
 def test_the_index_is_the_generated_one():

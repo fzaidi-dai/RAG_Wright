@@ -1,6 +1,6 @@
 # ADR-0105: in-band model usage accounting (usage returned with the answer, no Langfuse round-trip)
 
-**Status:** accepted · **Date:** 2026-09-13 · **Resolves:** engine issue 0042 · **Related:** ADR-0100 (model seam), ISSUE-0025 (structured-call tracing), issue 0021 (OpenRouter real cost), ISSUE-0018 (context copied across the extraction executor)
+**Status:** accepted · **Date:** 2026-09-13 · **Amended by:** ADR-0150 · **Resolves:** engine issue 0042 · **Related:** ADR-0100 (model seam), ISSUE-0025 (structured-call tracing), issue 0021 (OpenRouter real cost), ISSUE-0018 (context copied across the extraction executor)
 
 ## Context
 

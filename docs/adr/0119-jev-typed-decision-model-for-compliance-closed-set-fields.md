@@ -1,8 +1,6 @@
 # ADR-0119: Jev typed-decision model for the compliance closed-set decisions
 
-Status: accepted (2026-10-05)
-Related: ADR-0115/0116 (classifier-only Step-3a for contracts), ADR-0117/0118 (capability runtime), the `setfit`
-and `laya` skills, `docs/proposals/compliance-ingest-classifier-decomposition.md`.
+**Status:** accepted · **Date:** 2026-10-05 · **Amended by:** ADR-0147, ADR-0150 · **Related:** ADR-0115/0116, ADR-0117/0118, ADR-0146, the `setfit` and `laya` skills
 
 ## Context
 

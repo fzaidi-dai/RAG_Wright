@@ -316,31 +316,31 @@ Generated from each ADR's status line; do not edit by hand.
 | 0098 | the `documents` workspace scope is per-invoke on typed-property retrieval (not build-time) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-10 |
 | [0099](0099-mcp-tools-never-take-a-model-supplied-tenant.md) | an MCP tool never takes a model-supplied tenant; the store is caller-bound per session | accepted, amended by ADR-0117 | 2026-09-11 |
 | [0100](0100-profile-based-model-routing.md) | a model string carries its own access — profile-based per-model routing | accepted, amended by ADR-0125 | 2026-09-11 |
-| [0101](0101-untagged-spans-reach-extraction-aspect-gate-removed.md) | untagged spans reach clause extraction; the aspect gate is removed | accepted | 2026-09-12 |
-| [0102](0102-open-descriptive-list-dims-retain-verbatim.md) | open descriptive list-dims retain verbatim; damage synonyms via the ontology | accepted | 2026-09-12 |
-| [0103](0103-a-clause-is-a-provision-not-a-span.md) | a Clause is a PROVISION (numbered section), not a span | accepted | 2026-09-12 |
-| [0104](0104-dense-floor-protection-in-leg-b.md) | dense floor-protection in Leg B (a strong dense match always survives RRF) | accepted | 2026-09-12 |
-| [0105](0105-in-band-model-usage-accounting.md) | in-band model usage accounting (usage returned with the answer, no Langfuse round-trip) | accepted | 2026-09-13 |
-| [0106](0106-document-signals-off-the-citation.md) | judge-only document signals stay off the citation; verbatim vs assembled is flagged | accepted | 2026-09-14 |
-| [0107](0107-requirement-page-provenance.md) | page provenance on a Requirement (the policy side of a finding can point into its document) | accepted | 2026-09-14 |
-| [0108](0108-qwen3-27b-single-a100-serving-profile.md) | Qwen3.8-27B serves on a single A100-80GB; max_model_len is the concurrency lever | not yet grounded |  |
-| [0109](0109-vllm-cold-start-reduction.md) | cutting Qwen3.8-27B cold start toward sub-60s — the reframe, and why the Modal GPU snapshot path is newly viable | accepted | 2026-09-16 |
+| 0101 | untagged spans reach clause extraction; the aspect gate is removed | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-12 |
+| 0102 | open descriptive list-dims retain verbatim; damage synonyms via the ontology | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-12 |
+| 0103 | a Clause is a PROVISION (numbered section), not a span | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-12 |
+| 0104 | dense floor-protection in Leg B (a strong dense match always survives RRF) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-12 |
+| [0105](0105-in-band-model-usage-accounting.md) | in-band model usage accounting (usage returned with the answer, no Langfuse round-trip) | accepted, amended by ADR-0150 | 2026-09-13 |
+| 0106 | judge-only document signals stay off the citation; verbatim vs assembled is flagged | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-14 |
+| 0107 | page provenance on a Requirement (the policy side of a finding can point into its document) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-14 |
+| [0108](0108-qwen3-27b-single-a100-serving-profile.md) | Qwen3.8-27B serves on a single A100-80GB; max_model_len is the concurrency lever | superseded, superseded by ADR-0110 | 2026-09-16 |
+| [0109](0109-vllm-cold-start-reduction.md) | cutting Qwen3.8-27B cold start toward sub-60s — the reframe, and why the Modal GPU snapshot path is newly viable | accepted, amended by ADR-0132 | 2026-09-16 |
 | [0110](0110-fp8-kv-cache-16k-single-a100.md) | FP8 KV cache lets Qwen3.8-27B serve 16K context at ≥20× concurrency on one A100-80GB | accepted | 2026-09-18 |
-| [0111](0111-pin-qwen3-27b-deepinfra-bf16.md) | pin Qwen3.8-27b to DeepInfra's bf16 endpoint on OpenRouter (engine-wide) | superseded | 2026-09-20 |
+| [0111](0111-pin-qwen3-27b-deepinfra-bf16.md) | pin Qwen3.8-27b to DeepInfra's bf16 endpoint on OpenRouter (engine-wide) | superseded, superseded by ADR-0125 | 2026-09-20 |
 | [0112](0112-relax-deepagents-pin-to-floor.md) | relax the `deepagents` pin from `==0.6.12` to a `>=0.7.15` floor | accepted | 2026-09-20 |
 | [0113](0113-llm-span-instrumentation-for-latency-attribution.md) | real span durations, TTFT, retrieval spans, and provider generation ids (issue 0048, part 1) | accepted | 2026-09-20 |
-| [0114](0114-setfit-default-clause-function-classifier.md) | Trained SetFit ensemble is the default clause-function classifier (LLM shelved behind a flag) | Accepted |  |
-| [0115](0115-classifier-only-step3a-property-extraction.md) | Classifier-only Step-3a property extraction (21-dim best-of-both fleet + one residual numeric LLM call) | not yet grounded |  |
-| [0116](0116-soft-function-scoping-classifier-lane.md) | Soft function-scoping for the classifier lane (the "classifiers can't abstain" fix) | not yet grounded |  |
-| [0117](0117-engine-api-layer-and-capability-runtime.md) | The engine API layer + capability runtime (the engine-as-platform boundary) | not yet grounded |  |
-| [0118](0118-engine-core-api-vs-ard-adapter-free-impl-ref-client.md) | Engine core API vs ARD — generic primitives are core, the invoker is an adapter-free `impl_ref` ARD client | not yet grounded |  |
-| [0119](0119-jev-typed-decision-model-for-compliance-closed-set-fields.md) | Jev typed-decision model for the compliance closed-set decisions | not yet grounded |  |
-| [0120](0120-rlm-sub-agent-identity-dynamic-dispatch-trigger.md) | RLM sub-agent identity, and the dynamic-dispatch trigger under hydrated instructions | not yet grounded |  |
-| [0121](0121-spacy-optional-extra-model-runtime-download.md) | spaCy is an optional extra; its model is a runtime download (supersedes ADR-0012's wheel-URL pin) | not yet grounded |  |
-| [0122](0122-provision-boundary-deterministic-plus-decision-model-residue.md) | Provision-boundary detection is deterministic-first with a decision-model fallback for the residue | not yet grounded |  |
-| [0123](0123-batched-releases-release-please-and-consumer-dependabot.md) | Batched engine releases via release-please; products consume releases via Dependabot | not yet grounded |  |
-| [0124](0124-generic-ingestion-builder-and-hooks.md) | A generic ingestion builder with domain hooks; the legal pipeline becomes the reference instantiation | not yet grounded |  |
-| [0125](0125-qwen-openrouter-unpinned.md) | Qwen3.8-27b on OpenRouter is unpinned (no provider routing) | accepted | 2026-10-09 |
+| 0114 | Trained SetFit ensemble is the default clause-function classifier (LLM shelved behind a flag) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-29 |
+| 0115 | Classifier-only Step-3a property extraction (21-dim best-of-both fleet + one residual numeric LLM call) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-30 |
+| 0116 | Soft function-scoping for the classifier lane (the "classifiers can't abstain" fix) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-30 |
+| [0117](0117-engine-api-layer-and-capability-runtime.md) | The engine API layer + capability runtime (the engine-as-platform boundary) | accepted, amended by ADR-0118, amended by ADR-0150, amended by ADR-0156 | 2026-10-02 |
+| [0118](0118-engine-core-api-vs-ard-adapter-free-impl-ref-client.md) | Engine core API vs ARD — generic primitives are core, the invoker is an adapter-free `impl_ref` ARD client | accepted | 2026-10-03 |
+| [0119](0119-jev-typed-decision-model-for-compliance-closed-set-fields.md) | Jev typed-decision model for the compliance closed-set decisions | accepted, amended by ADR-0147, amended by ADR-0150 | 2026-10-05 |
+| [0120](0120-rlm-sub-agent-identity-dynamic-dispatch-trigger.md) | RLM sub-agent identity, and the dynamic-dispatch trigger under hydrated instructions | accepted | 2026-07-15 |
+| [0121](0121-spacy-optional-extra-model-runtime-download.md) | spaCy is an optional extra; its model is a runtime download (supersedes ADR-0012's wheel-URL pin) | accepted | 2026-10-05 |
+| 0122 | Provision-boundary detection is deterministic-first with a decision-model fallback for the residue | moved to the RuleWright reference implementation (ADR-0150) | 2026-10-06 |
+| [0123](0123-batched-releases-release-please-and-consumer-dependabot.md) | Batched engine releases via release-please; products consume releases via Dependabot | accepted | 2026-10-07 |
+| [0124](0124-generic-ingestion-builder-and-hooks.md) | A generic ingestion builder with domain hooks; the legal pipeline becomes the reference instantiation | accepted, amended by ADR-0126, amended by ADR-0136, amended by ADR-0141, amended by ADR-0142, amended by ADR-0150, amended by ADR-0155 | 2026-10-07 |
+| [0125](0125-qwen-openrouter-unpinned.md) | Qwen3.8-27b on OpenRouter is unpinned (no provider routing) | accepted, amended by ADR-0150 | 2026-10-09 |
 | [0126](0126-unit-representative-hook-and-the-reference-vote.md) | Which span represents a unit is a domain hook; the reference pack votes over operative spans | accepted | 2026-10-09 |
 | [0127](0127-retire-the-okf-code.md) | Retire the OKF code | accepted | 2026-10-09 |
 | [0128](0128-two-public-tiers-api-and-pack-sdk.md) | Two public tiers: `rag_wright.api` for products, `rag_wright.pack_sdk` for packs | accepted | 2026-10-09 |
@@ -371,4 +371,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0153](0153-sync-conveniences-over-the-async-core.md) | A few synchronous conveniences stay over the async core | accepted | 2026-12-06 |
 | [0154](0154-registry-ticker-is-a-generic-identifier.md) | The entity registry's `ticker` is a generic optional identifier | accepted | 2026-12-06 |
 | [0155](0155-ocr-verdicts-reach-the-report.md) | Unreadable OCR pages reach the ingest report, and only OCR'd pages are judged | accepted | 2026-12-06 |
+| [0156](0156-invokers-as-built.md) | The capability invokers are the ones built; the others wait for a first use | accepted | 2026-12-06 |
 <!-- adr-index:end -->

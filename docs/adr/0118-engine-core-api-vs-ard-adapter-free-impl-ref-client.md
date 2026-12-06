@@ -1,9 +1,6 @@
 # ADR-0118: Engine core API vs ARD — generic primitives are core, the invoker is an adapter-free `impl_ref` ARD client
 
-Date: 2026-10-03
-Status: **Accepted** (design approved 2026-10-03). Extends ADR-0003 (ARD registration is metadata, no callables),
-ADR-0052 (engine/product split), ADR-0066 (knowledge in the ontology), ADR-0117 (engine API layer + capability
-runtime). Sharpens ADR-0117's invoker: supersedes its interim central adapter-dict binding.
+**Status:** accepted · **Date:** 2026-10-03 · Extends ADR-0003, ADR-0052, ADR-0066, ADR-0117; replaces ADR-0117's interim central adapter-dict binding.
 
 ## Context
 

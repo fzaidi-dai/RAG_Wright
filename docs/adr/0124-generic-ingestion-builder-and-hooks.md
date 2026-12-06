@@ -1,7 +1,6 @@
 # ADR-0124: A generic ingestion builder with domain hooks; the legal pipeline becomes the reference instantiation
 
-- Status: Accepted (ING-1: contracts; ING-2..5 build on it)
-- Date: 2026-10-07
+**Status:** accepted · **Date:** 2026-10-07 · **Amended by:** ADR-0126, ADR-0136, ADR-0141, ADR-0142, ADR-0150, ADR-0155 · ING-1 (contracts); the ING-2..8, ING-3b and LGI-1..3 addenda follow.
 
 ## Context
 

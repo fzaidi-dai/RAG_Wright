@@ -1,6 +1,6 @@
 # ADR-0125: Qwen3.8-27b on OpenRouter is unpinned (no provider routing)
 
-**Status:** accepted · **Date:** 2026-10-09 · **Supersedes:** ADR-0111 · **Related:** ADR-0027 (provider flags live in
+**Status:** accepted · **Date:** 2026-10-09 · **Amended by:** ADR-0150 · **Supersedes:** ADR-0111 · **Related:** ADR-0027 (provider flags live in
 config + a dated ADR), ADR-0100 (profile-based routing), ADR-0110 (FP8 Qwen on Modal), ADR-0115 / ADR-0119
 (classifiers and the Jev decision model)
 

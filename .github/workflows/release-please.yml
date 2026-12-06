@@ -7,8 +7,10 @@ name: Release Please
 #
 # Requires the repo secret RELEASE_PLEASE_TOKEN: a fine-grained PAT scoped to this repo with
 # Contents: read/write and Pull requests: read/write. A Release created with the default GITHUB_TOKEN does NOT
-# trigger other workflows, so without the PAT publish.yml won't fire automatically. Fallback: run publish.yml by
-# hand from the Actions tab, selecting the release TAG as the ref. See docs/releasing.md.
+# trigger other workflows, so without the PAT publish.yml would never fire and the version would silently miss PyPI.
+# So there is no fallback to GITHUB_TOKEN: a missing PAT fails this workflow with a clear error (ADR-0123, GR-5).
+# To publish a Release made some other way, run publish.yml by hand from the Actions tab, selecting the release TAG
+# as the ref. See docs/releasing.md.
 
 on:
   push:
@@ -23,8 +25,16 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
+      - name: Require RELEASE_PLEASE_TOKEN
+        env:
+          TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::RELEASE_PLEASE_TOKEN is not set. A Release made with GITHUB_TOKEN does not trigger publish.yml, so the version would never reach PyPI. Add the PAT (docs/releasing.md)."
+            exit 1
+          fi
       - uses: googleapis/release-please-action@v4
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json

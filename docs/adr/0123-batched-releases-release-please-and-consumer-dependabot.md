@@ -1,7 +1,6 @@
 # ADR-0123: Batched engine releases via release-please; products consume releases via Dependabot
 
-- Status: Accepted
-- Date: 2026-10-07
+**Status:** accepted · **Date:** 2026-10-07
 
 ## Context
 
