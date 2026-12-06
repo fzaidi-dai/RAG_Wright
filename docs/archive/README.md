@@ -27,6 +27,8 @@ below.
 - `results/` — historical benchmark/run reports
 - `design/` — delivered engine-issue design notes
 - `engine-issues/` — resolved numbered issue write-ups (each maps to an ADR)
-- `misc/` — other superseded root/top-level docs (e.g. the legacy build plan and task ledger)
+- `misc/` — other superseded root/top-level docs, among them the task ledger of July to December 2026
+  (`tasks-ledger-2026-07-to-2026-12.md`) and the original phased plan (`plan-v0.1.md`), archived in
+  engine-slimming GR-8
 
 Files are moved here with `git mv`, so `git log --follow <path>` recovers their full history.

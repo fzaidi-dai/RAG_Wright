@@ -1,6 +1,6 @@
 # Harness decisions: plan and ledger (HD)
 
-Status: HD-1 and HD-2 done 2026-11-13; HD-3 decided (ADR-0146); HD-4..HD-8 the build. Scope: the agent harness only (`rag_wright.harness`): the decisions the chat-manager,
+Status: COMPLETE (HD-1 to HD-10 done; released in `rag-wright` 0.19.0, PR #26; noted in engine-slimming GR-8). History: HD-1 and HD-2 done 2026-11-13; HD-3 decided (ADR-0146); HD-4..HD-8 the build. Scope: the agent harness only (`rag_wright.harness`): the decisions the chat-manager,
 orchestrator and workers take themselves, and their handoffs. Tools and their internals are the product's (RuleWright,
 TexWright), which already use Jev inside their own capabilities; nothing here touches them.
 

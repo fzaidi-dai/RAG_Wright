@@ -64,7 +64,8 @@ every reference to it still resolve.
 | GR-5 | ADRs 0101-0125 | done |
 | GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | done |
 | GR-7 | `SPEC.md` rewritten to the engine as it stands | done |
-| GR-8 to GR-12 | tasks.md and plan.md, the doc set, the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
+| GR-8 | tasks.md and plan.md archived; a short live ledger | done |
+| GR-9 to GR-12 | the doc set, the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
 
 ## Ledger
 
@@ -388,3 +389,7 @@ every reference to it still resolve.
 | 316 | SPEC.md sections 9, 10 | stale | Phase 0 placeholders for commands and project structure | engine | GR-7: the real commands and package layout |
 | 317 | SPEC.md section 16 | stale | ten open questions; six resolved by ADRs, five FR-K ones retired | engine | GR-7: resolved ones point to their ADRs; six remain open |
 | 318 | `ontology_registry_derivation` slug | contradicts-code | a canonical slug with no implementation of that name and no manifest; the pack's `.ttl` loading does its job | engine | GR-7 (user's decision): kept as a reserved name for a planned capability, deriving an ontology for a domain that has none ready-made (from its corpus, database schemas and more, with a model or otherwise); SPEC FR-C.8 and open question 7 say so |
+| 319 | tasks.md (5,157 lines) | stale | the full task history July to December 2026; four rows still marked todo (T30, T31, T32, T59) were done differently, moved or became an open question | engine | GR-8: archived to docs/archive/misc/; a short live ledger replaces it, listing the open items (EV-7, PS-30, PS-33, openai 3, ontology derivation, the ADR-0015 re-check) and why the old todo rows are closed |
+| 320 | plan.md (root, 323 lines) | superseded | the July 2026 phased plan (Phase 0 to 5), complete or retired; work runs as workstreams under docs/specs/ | engine | GR-8: archived to docs/archive/misc/plan-v0.1.md; plan.md now explains workstreams and lists them |
+| 321 | docs/specs/engine-platform/TASKS.md | stale | EP-RT-4 (built by LGI), EP-SEAM-1 to 3 (product side) and CIC-1b to 1e (compliance, moved) still marked todo | engine | GR-8: closed in tasks.md's 'Closed' table; the old ledger is history |
+| 322 | docs/specs/harness-decisions/plan.md, docs/specs/engine-prep/plan.md | stale | status lines said the build was still ahead and 'awaiting review'; both workstreams are complete | engine | GR-8: status lines corrected |

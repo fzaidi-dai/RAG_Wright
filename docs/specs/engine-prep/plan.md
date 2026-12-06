@@ -1,6 +1,6 @@
 # Plan: Engine-prep — ready the RAG_Wright engine for consumption by a new product
 
-Status: **PLAN / awaiting review** (drafted 2026-10-05). This is a scoped engagement plan **and** its task
+Status: **COMPLETE** (noted in engine-slimming GR-8; see `CLAUDE.md`). Drafted 2026-10-05. This is a scoped engagement plan **and** its task
 ledger: run it under the standard working loop (one task → ground → contract/TDD where code is touched → verify →
 stop for approval → commit atomically). It is subordinate to the root `SPEC.md` and the engine-platform child spec
 (`docs/specs/engine-platform/SPEC.md`), and governed by ADR-0052 (engine/product split, GraphWright parked),
