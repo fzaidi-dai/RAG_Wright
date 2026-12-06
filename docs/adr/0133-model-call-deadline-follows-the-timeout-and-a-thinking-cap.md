@@ -1,6 +1,6 @@
 # ADR-0133: The model-call deadline follows the configured timeout, and a thinking model's structured output is capped by its profile
 
-**Status:** accepted · **Date:** 2026-10-11 · **Related:** ADR-0056/0057 (one bounded retry layer; the async
+**Status:** accepted · **Date:** 2026-10-11 · **Amended by:** ADR-0150 · **Related:** ADR-0056/0057 (one bounded retry layer; the async
 wall-clock deadline), ADR-0110 (the timeout trap on reasoning-on calls), PS-22
 
 ## Context

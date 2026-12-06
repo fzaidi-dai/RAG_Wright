@@ -1,6 +1,6 @@
 # ADR-0129: The shipped Laya temperatures stay as fitted; scikit-learn floor at 1.9.1
 
-**Status:** accepted · **Date:** 2026-10-10 · **Related:** ADR-0116 (Laya property classifiers), ADR-0119 (decision
+**Status:** accepted · **Date:** 2026-10-10 · **Amended by:** ADR-0150 · **Related:** ADR-0116 (Laya property classifiers), ADR-0119 (decision
 models), PS-5 (reference weights on GCS)
 
 ## Context

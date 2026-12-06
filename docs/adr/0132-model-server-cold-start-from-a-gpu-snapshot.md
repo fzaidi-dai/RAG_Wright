@@ -1,6 +1,6 @@
 # ADR-0132: The model server cold-starts from a Modal GPU memory snapshot, behind a public-route gate
 
-**Status:** accepted · **Date:** 2026-10-11 · **Related:** ADR-0109 (cold-start reduction: direction and the
+**Status:** accepted · **Date:** 2026-10-11 · **Amended by:** ADR-0149 · **Related:** ADR-0109 (cold-start reduction: direction and the
 measurements behind it), ADR-0110 (Config B), ADR-0130/0131 (the model-server API), PS-20
 
 ## Context

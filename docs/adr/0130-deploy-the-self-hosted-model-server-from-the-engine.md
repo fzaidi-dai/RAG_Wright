@@ -1,6 +1,6 @@
 # ADR-0130: A product deploys the self-hosted model server from the engine and uses it like any model
 
-**Status:** accepted · **Date:** 2026-10-10 · **Related:** ADR-0110 (the locked Qwen config), ADR-0109 (cold start),
+**Status:** accepted · **Date:** 2026-10-10 · **Amended by:** ADR-0131, ADR-0132, ADR-0149 · **Related:** ADR-0110 (the locked Qwen config), ADR-0109 (cold start),
 ADR-0100 (model strings carry their backend), PS-14 (per-workspace models)
 
 ## Context

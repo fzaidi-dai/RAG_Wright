@@ -1,6 +1,6 @@
 # ADR-0140: One model family on Metal, under one process lock
 
-**Status:** accepted · **Date:** 2026-10-29 · **Related:** PS-55, TexWright's request
+**Status:** accepted · **Date:** 2026-10-29 · **Amended by:** ADR-0144, ADR-0150 · **Related:** PS-55, TexWright's request
 `2026-10-25-two-model-families-in-one-process-abort-on-metal.md`, RuleWright T-7.25 / T-7.46 (`_avoid_mps`), ADR-0076
 (issue 0016, the per-instance embedder lock), ADR-0138 (pdfium)
 

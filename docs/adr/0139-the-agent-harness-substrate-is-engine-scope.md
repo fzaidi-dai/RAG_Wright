@@ -1,6 +1,6 @@
 # ADR-0139: The agent harness substrate is engine scope
 
-**Status:** accepted · **Date:** 2026-10-12 · **Supersedes in part:** ADR-0052 (the placement of the agent harness
+**Status:** accepted · **Date:** 2026-10-12 · **Amended by:** ADR-0146, ADR-0148 · **Supersedes in part:** ADR-0052 (the placement of the agent harness
 in the product) · **Amends later:** ADR-0041 (an `agent` capability kind, PS-33) · **Related:** ADR-0128 (the public
 tiers), ADR-0134 (skill placement), ADR-0015 (the RLM Deep Agent), RuleWright's request of 2026-10-12 and its
 ADR-0021 amendment

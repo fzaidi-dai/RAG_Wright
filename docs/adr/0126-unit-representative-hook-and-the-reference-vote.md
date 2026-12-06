@@ -1,6 +1,6 @@
 # ADR-0126: Which span represents a unit is a domain hook; the reference pack votes over operative spans
 
-**Status:** accepted · **Date:** 2026-10-09 · **Related:** ADR-0124 (ingestion builder and hooks), ADR-0114 (SetFit
+**Status:** accepted · **Date:** 2026-10-09 · **Amended by:** ADR-0150 · **Related:** ADR-0124 (ingestion builder and hooks), ADR-0114 (SetFit
 clause-function classifier), ADR-0044 (cap / carve-out exception links)
 
 ## Context

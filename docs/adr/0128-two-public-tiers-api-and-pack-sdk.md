@@ -1,6 +1,6 @@
 # ADR-0128: Two public tiers: `rag_wright.api` for products, `rag_wright.pack_sdk` for packs
 
-**Status:** accepted · **Date:** 2026-10-09 · **Related:** ADR-0117 (the engine API layer), ADR-0124 (ingestion hooks),
+**Status:** accepted · **Date:** 2026-10-09 · **Amended by:** ADR-0139, ADR-0150 · **Related:** ADR-0117 (the engine API layer), ADR-0124 (ingestion hooks),
 ADR-0125 / ADR-0126 / ADR-0127 (decisions taken inside this workstream), gaps G15-G21
 
 ## Context

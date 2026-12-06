@@ -62,7 +62,7 @@ every reference to it still resolve.
 | GR-3a | Unreadable OCR pages reach the ingest report (ADR-0062; ADR-0155) | done |
 | GR-4 | ADRs 0076-0100 | done |
 | GR-5 | ADRs 0101-0125 | done |
-| GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | todo |
+| GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | done |
 | GR-7 to GR-12 | SPEC.md, tasks.md and plan.md, the doc set, the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
 
 ## Ledger
@@ -363,3 +363,20 @@ every reference to it still resolve.
 | 292 | ADR-0123 (lines 19-20) | contradicts-code | the release workflow falls back to GITHUB_TOKEN when RELEASE_PLEASE_TOKEN is missing (.github/workflows/release-please.yml:28); a Release made with GITHUB_TOKEN does not trigger publish.yml, the failure the ADR guards against | engine | GR-5 (user's choice a): no fallback; a first step fails with a clear error when the secret is missing; guard tests/arch/test_release_workflow.py; docs/releasing.md updated |
 | 293 | ADR-0124 | superseded | decision 4 and the ING-8c pack addendum (ADR-0150); split tables keep rows (ADR-0141); the default writer keeps one edge (ADR-0142); `unit_representative` hook (ADR-0126); sheet tables glued (ADR-0136); OCR verdicts and `page_judge` (ADR-0155); `aproduction_document_ingest` gone | engine | GR-5: Amended by ADR-0126, 0136, 0141, 0142, 0150, 0155 |
 | 294 | ADR-0125 (lines 25-28) | moved-domain | docling-graph extraction and `OPENROUTER_SORT` / `OPENROUTER_PROVIDER_ORDER` are gone; only `OPENROUTER_PROVIDER` remains (models/seam.py) | engine | GR-5: Amended by ADR-0150 |
+| 295 | ADR-0126 (lines 23-46) | moved-domain | decision 2 (`provision_vote`, `with_probabilities`) and the CUAD evidence left with the pack; the engine hook `apply_unit_representative` holds (ingestion/group.py) | engine | GR-6: Amended by ADR-0150 |
+| 296 | ADR-0127 | stale | `src/rag_wright/okf` is gone, so the deletion holds; its 'two pack slugs' are moot with no `rag_wright.packs` | engine | GR-6: logged; accepted |
+| 297 | ADR-0128 (decisions 1, 3) | superseded | two public tiers are now three (`rag_wright.harness`, ADR-0139); the reference pack and its import contract are gone (ADR-0150) | engine | GR-6: Amended by ADR-0139, ADR-0150 |
+| 298 | ADR-0129 (decision 3) | contradicts-code | the scikit-learn>=1.9.1 floor and `tests/models/test_classifier_heads_load_clean.py` left with the pack (RX-4); a product loading its own SetFit heads owns that floor | engine | GR-6: Amended by ADR-0150; the Laya range lesson stays in the `laya` skill |
+| 299 | ADR-0130, ADR-0132 | stale | deploying is now the shipped `deploying-on-modal-for-engine-products` skill (ADR-0149); `rw_gate.py` and the Qwen deploy script each have one source, the other paths are symlinks | engine | GR-6: Amended by ADR-0149 (0130 also by ADR-0131, ADR-0132) |
+| 300 | ADR-0131 | holds | the no-default-key guard (`test_no_server_script_or_engine_path_defaults_the_api_key`, tests/models/test_model_servers.py) and the ingest concurrency RuntimeWarning (ingestion/builder.py) exist | engine | GR-6: accepted |
+| 301 | ADR-0133 (decision 4, lines 29-30) | moved-domain | `eval/contractnli_judge.py` left with the pack; seam.py comments still state the old '60 x 3 = 180s' worst case beside the new deadline | engine | GR-6: Amended by ADR-0150; the comments logged |
+| 302 | ADR-0139 (status line, l.244, l.347) | superseded | ADR-0146 (routing by a decision model) and ADR-0148 (results by reference) extend it; `langchain-quickjs` is now used only by the RLM agent (the harness names it in text only) | engine | GR-6: Amended by ADR-0146, ADR-0148 |
+| 303 | ADR-0140 (l.513-518) | superseded | off Metal one model and one lock per key (`shared_model`/`model_lock`, ADR-0144); the reference pack's SetFit/Laya device rule and `RAG_SETFIT_DEVICE` left with the pack | engine | GR-6: Amended by ADR-0144, ADR-0150 |
+| 304 | ADR-0142, ADR-0144 (body) | dead-reference | the reference pack's clause assertions and `intra_document_qa` are no longer in the engine | engine | GR-6: history, logged |
+| 305 | ADR-0146 (lines 14-23) | superseded | the default decision model is jev-1.14 with a pplx-decider fallback (models/profiles.py); the routing thresholds were measured on jev-1.13 | engine | GR-6: Amended by ADR-0147 |
+| 306 | ADR-0147 (title, decision) | stale | the title and decision name Perplexity's decider as the default; its own addendum and the code restore jev-1.14 (`_DEFAULT_DECISION_MODEL`) | engine | GR-6: history; the addendum carries the current default |
+| 307 | ADR-0148 vs CLAUDE.md | contradicts-record | CLAUDE.md's banner says 0.18.0 removed `guessed_identifiers`; it is a harness rule today (harness/rules.py, exported) | engine | GR-12: correct the CLAUDE.md wording |
+| 308 | ADR-0149 (consequences) | stale | MD-6 (model-neutral) and MD-8 (scripts retired) are done (docs/specs/modal-deployment/plan.md) | engine | GR-6: history, logged |
+| 309 | ADR-0007 | contradicts-record | ADR-0008 replaces ADR-0007's interim doc-fetch grounding of the ArcadeDB SQL functions; ADR-0007 did not name it (cross-check) | engine | GR-6: Amended by ADR-0008 |
+| 310 | docs/adr/README.md curated sections | contradicts-record | named moved ADRs (0033, 0103, 0114-0116) as the engine's spine, listed the RLM ADRs as parked, and kept a hand list of 'current' ADRs that had drifted (rows 29, 42, 46, 48, 51, 79, 152, 189) | engine | GR-6: rewritten as a short spine of current engine ADRs plus a key to the statuses; every status is in the generated table |
+| 311 | Index cross-check (GR-6) | holds | every later ADR that supersedes, replaces, amends or retires an earlier engine ADR is named in that ADR's status line (one gap, ADR-0007, fixed); `_NOT_YET_GROUNDED` is empty, so every ADR follows the status model | engine | GR-6: done |
