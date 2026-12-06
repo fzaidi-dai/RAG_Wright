@@ -4,6 +4,35 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.21.0...0.22.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **RX-4:** rag_wright.packs, rag_wright.api.load_reference_pack and reference_pack are removed (ADR-0150); the pack lives on as rulewright_reference in its own project. The engine no longer depends on docling-graph, google-cloud-storage, laya, pyshacl or scikit-learn (declare them yourself if you import them), and now declares rdflib, which it imports. 413 files deleted; docs, skills, README and CLAUDE.md name only what exists. Wheel 1.08 MB -> 0.70 MB (289 -> 175 files); suite 2,169 passed; live checks pass here and in the reference repo.
+
+### Features
+
+* **GR-10a:** build_capability_mcp and the harness report are public; no task ids in the reference ([24a2d96](https://github.com/fzaidi-dai/RAG_Wright/commit/24a2d961de308d80cea63c931849ae0b97e25918))
+* **GR-1b:** a product declares its own company forms ([9f11a34](https://github.com/fzaidi-dai/RAG_Wright/commit/9f11a34aa545396a292d5529b0ac575183ef1894))
+* **MD-2:** the web-app recipe, its Modal template and AST guards ([03ea81e](https://github.com/fzaidi-dai/RAG_Wright/commit/03ea81e0e77c4fb0b777361fff58947fa4bcdb50))
+* **MD-4:** the job recipe, its Modal template and job AST guards ([8832b5d](https://github.com/fzaidi-dai/RAG_Wright/commit/8832b5d3338387034d5bfb61aa27cb9b6bc79fc2))
+* **MD-6:** the model server is model-neutral; template moved, vLLM image pinned ([1625a4c](https://github.com/fzaidi-dai/RAG_Wright/commit/1625a4c151ce689057346be382b25b6d6f54ef9d))
+* **PS-30:** PDF parses in worker processes ([63e7e8d](https://github.com/fzaidi-dai/RAG_Wright/commit/63e7e8d9d94b9014b38298a56ab23162689df627))
+* **RX-1:** a neutral quickstart the engine owns ([eafbc29](https://github.com/fzaidi-dai/RAG_Wright/commit/eafbc29f5fd4f22ca88ec9548f9ffae7306bd530))
+* **RX-4:** the reference pack leaves the engine ([6588958](https://github.com/fzaidi-dai/RAG_Wright/commit/6588958cd7a0da03c560284b8b3945cfcc742009))
+
+
+### Bug Fixes
+
+* **GR-1a:** entity keys keep non-ASCII names ([43bfe36](https://github.com/fzaidi-dai/RAG_Wright/commit/43bfe36749311b292a4088e3820acbed3a5ea2e5))
+* **GR-3a:** unreadable OCR pages reach the ingest report; a product judges invented pages ([3c6e865](https://github.com/fzaidi-dai/RAG_Wright/commit/3c6e865a8fdcfbfe48190b15016d279ef4d35564))
+* **GR-3b:** without a page judge an unreadable page's vision text is kept and flagged ([b2040da](https://github.com/fzaidi-dai/RAG_Wright/commit/b2040da6450d73339633f84b7a9100309b273f55))
+* **MD-3:** the web-app template deployed live; --no-sources and a per-dependency install layer ([85e121b](https://github.com/fzaidi-dai/RAG_Wright/commit/85e121b062ecd7e59730bc8850b1c6e28a8d01d9))
+* **MD-7:** a small model live on an L4; sync tag path and status polling fixed ([f069705](https://github.com/fzaidi-dai/RAG_Wright/commit/f0697055105adb13649badad6be4f1a50ae837b4))
+* **RX-1b:** a paragraph Docling splits into an inline group is one content item ([0d818a9](https://github.com/fzaidi-dai/RAG_Wright/commit/0d818a9ad894acba37114017c6b4f6dd05bfc115))
+* **RX-3a:** bound openai below 3, the major the engine is not tested on ([d13bea7](https://github.com/fzaidi-dai/RAG_Wright/commit/d13bea76c39a9007dabf7901c8ea19dcbbab7245))
+
 ## [0.21.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.20.1...0.21.0) (2026-12-04)
 
 
