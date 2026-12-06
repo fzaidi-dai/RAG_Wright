@@ -1,7 +1,6 @@
 # ADR-0038: The full 506-contract CUAD KG is built on a GCP GPU VM and backed up to GCS
 
-Date: 2026-08-03
-Status: Accepted
+**Status:** accepted · **Date:** 2026-08-03 · **Amended by:** ADR-0039 · ADR-0039 made Modal the KG's home, replacing the adoption paths below.
 
 ## Context
 

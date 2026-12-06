@@ -1,7 +1,6 @@
 # ADR-0039: Self-hosted open-model stack on Modal/A100 is the product substrate (no foundation-model-API dependency)
 
-Date: 2026-08-03
-Status: Accepted
+**Status:** accepted · **Date:** 2026-08-03 · **Amended by:** ADR-0079, ADR-0100, ADR-0110, ADR-0125, ADR-0149
 
 ## Context
 

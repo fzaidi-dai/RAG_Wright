@@ -1,5 +1,7 @@
 # ADR-0049: The generic-customer lens — evaluate every ingestion/KG move by what a new customer inherits
 
+**Status:** accepted · **Date:** 2026-08-10 · **Amended by:** ADR-0052, ADR-0150
+
 ## Context
 
 RAG_Wright is the capability half of a **generic SME contract-intelligence product** (see

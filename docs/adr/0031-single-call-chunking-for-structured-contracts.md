@@ -1,8 +1,7 @@
 # ADR-0031: Single-call boundary discovery (+ deterministic repair) for structured-contract chunking
 
-Status: accepted
-Date: 2026-07-26
-Related: ADR-0020 (RLM interpreter process-lock), ADR-0025 (retrieval architecture), ADR-0029 (portability),
+**Status:** accepted · **Date:** 2026-07-26 · **Amended by:** ADR-0058 · ADR-0058 made structure-first chunking the
+ingestion default and kept this discoverer seam-swappable. Related: ADR-0020 (RLM interpreter process-lock), ADR-0025 (retrieval architecture), ADR-0029 (portability),
 FR-I.1 (deterministic chunking), CU-B4.
 
 ## Context

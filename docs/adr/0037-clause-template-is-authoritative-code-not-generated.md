@@ -1,8 +1,6 @@
 # ADR-0037: The clause template is authoritative hand-maintained code, not a regenerated artifact
 
-- Status: accepted
-- Date: 2026-07-31
-- Related: ADR-0033 (unified contract KG), KG-1 (compiled the bridge OWL -> Pydantic template),
+**Status:** superseded · **Date:** 2026-07-31 · **Superseded by:** ADR-0066 · **Related:** ADR-0033 (unified contract KG), KG-1 (compiled the bridge OWL -> Pydantic template),
   INGEST-REFACTOR (the `document_reference` truncation runaway), `src/rag_wright/ontology/clause_template.py`,
   `contract_bridge.ttl`, `contract_bridge.spec.yaml`.
 

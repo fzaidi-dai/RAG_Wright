@@ -1,11 +1,9 @@
 # ADR-0032: NL->type via two-step reason->emit on the GENERAL model (Gemma)
 
-> **Status: SUPERSEDED (ADR-0045).** The two-step reason→emit guided-decoding path is replaced by client-side tag-parse (ADR-0045).
-
-
-Status: accepted
-Date: 2026-07-26
-Related: ADR-0006 (model profile / Qwen thinking-disable), ADR-0023 (DeepSeek default, Gemma as benchmarked
+**Status:** accepted · **Date:** 2026-07-26 · **Amended by:** ADR-0045, ADR-0100 · Formerly bannered as superseded
+by ADR-0045: "The two-step reason→emit guided-decoding path is replaced by client-side tag-parse (ADR-0045)". ADR-0045
+replaced the server-side emit of step 2; the two-step itself and the Gemma profile flag (decision 3) stand. ADR-0100
+moved every role's default to the product LLM. Related: ADR-0006 (model profile / Qwen thinking-disable), ADR-0023 (DeepSeek default, Gemma as benchmarked
 exception), ADR-0031 (Gemma for structured chunking), CLAUDE.md standing rule (reason+structured -> split),
 CU-C1, CU-D2.
 

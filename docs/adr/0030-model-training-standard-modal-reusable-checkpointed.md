@@ -1,7 +1,7 @@
 # ADR-0030: Model-training standard — Modal, reusable registered training assets, mandatory checkpointing / best-model / versioning
 
-Status: accepted (2026-07-26)
-Relates to: T56/T60 (LegalBERT function classifier — the production trainer that already does best-model
+**Status:** accepted · **Date:** 2026-07-26 · The two exemplar scripts it names left the engine with the reference pack
+(ADR-0150); the standard itself is engine-wide. Relates to: T56/T60 (LegalBERT function classifier — the production trainer that already does best-model
 retention + adopt-only-if-better + resume), the T-distill cross-encoder work (`scripts/distill/train_modal.py`,
 Modal A10), the Modal grounding (modal SDK in the framework graph + official modal skill), memory
 `reranker-operating-point-b`.

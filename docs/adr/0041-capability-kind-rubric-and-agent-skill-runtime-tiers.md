@@ -1,7 +1,6 @@
 # ADR-0041: Capability-kind rubric and agent-skill runtime tiers (SKILL-SPLIT)
 
-Date: 2026-08-05
-Status: Accepted
+**Status:** accepted · **Date:** 2026-08-05
 
 ## Context
 

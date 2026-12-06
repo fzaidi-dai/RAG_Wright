@@ -1,8 +1,6 @@
 # ADR-0035: Re-back `graph_extraction` with the GP-1B docling-graph extractor; retire the T23-27 hybrid
 
-- Status: accepted
-- Date: 2026-07-31
-- Related: FR-C.6, ADR-0012 (structural CONTRACTS_WITH, no proximity edges), ADR-0033 (unified contract KG,
+**Status:** accepted · **Date:** 2026-07-31 · **Amended by:** ADR-0118, ADR-0124, ADR-0150 · **Related:** FR-C.6, ADR-0012 (structural CONTRACTS_WITH, no proximity edges), ADR-0033 (unified contract KG,
   three legs), GP-1B (docling-graph entity extraction recipe), LG-2c (`graph_extraction` LangGraph subgraph).
 
 ## Context

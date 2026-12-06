@@ -241,31 +241,31 @@ Generated from each ADR's status line; do not edit by hand.
 | [0023](0023-cheap-model-for-okf-enrichment.md) | A cheap model role for OKF signpost enrichment (Gemma-4-26b-a4b), this task only | retired | 2026-07-22 |
 | [0024](0024-reader-parallelism-lives-in-python-not-the-interpreter.md) | OKF reader parallelism lives in a Python PTC tool, not sub-agent dispatch | retired | 2026-07-22 |
 | [0025](0025-retrieval-pivot-function-classify-property-graph-rerank.md) | ACORD recall is expert-graded and method-invariant — pivot to function-classify → property-graph → rerank | accepted, amended by ADR-0047, amended by ADR-0103 | 2026-07-23 |
-| [0026](0026-property-schema-and-extended-function-taxonomy.md) | Demand-driven property schema + extended function taxonomy (T57) | not yet grounded |  |
-| [0027](0027-openrouter-provider-routing-by-throughput.md) | Route DeepSeek V4 Pro by OpenRouter throughput (provider flag in the profile) | not yet grounded |  |
-| [0028](0028-deterministic-grounding-judge-and-flash-pro-cascade.md) | Deterministic property-grounding judge + Flash→Pro extraction cascade | not yet grounded |  |
-| [0029](0029-retrieval-pipeline-domain-portability-and-adaptation.md) | The (b) retrieval pipeline is domain-portable; coupling is isolated to trained artifacts + two schemas | not yet grounded |  |
-| [0030](0030-model-training-standard-modal-reusable-checkpointed.md) | Model-training standard — Modal, reusable registered training assets, mandatory checkpointing / best-model / versioning | not yet grounded |  |
-| [0031](0031-single-call-chunking-for-structured-contracts.md) | Single-call boundary discovery (+ deterministic repair) for structured-contract chunking | not yet grounded |  |
-| [0032](0032-nl-to-type-two-step-reason-emit-on-gemma.md) | NL->type via two-step reason->emit on the GENERAL model (Gemma) | not yet grounded |  |
-| [0033](0033-unified-contract-kg-three-legs-one-graph.md) | One unified contract KG; the three legs are scoped queries over it | not yet grounded |  |
-| [0034](0034-granite-json-schema-structured-output-profile.md) | Granite 4.1-8b uses `json_schema` structured output (model-profile seam) | not yet grounded |  |
-| [0035](0035-graph-extraction-rebacked-with-gp1b-retire-hybrid.md) | Re-back `graph_extraction` with the GP-1B docling-graph extractor; retire the T23-27 hybrid | not yet grounded |  |
-| [0036](0036-party-clause-link-party-to-edge.md) | The `Party <-> Contract` unifying link (`PARTY_TO` edge) | not yet grounded |  |
-| [0037](0037-clause-template-is-authoritative-code-not-generated.md) | The clause template is authoritative hand-maintained code, not a regenerated artifact | not yet grounded |  |
-| [0038](0038-full-cuad-kg-on-gcp-gpu-vm-and-gcs-backup.md) | The full 506-contract CUAD KG is built on a GCP GPU VM and backed up to GCS | not yet grounded |  |
-| [0039](0039-self-hosted-open-model-stack-on-modal-a100.md) | Self-hosted open-model stack on Modal/A100 is the product substrate (no foundation-model-API dependency) | not yet grounded |  |
-| [0040](0040-neuro-symbolic-extraction-fidelity-ontology-shacl-validation.md) | Neuro-symbolic extraction fidelity — ontology-driven SHACL validation + a narrowed semantic-judge | not yet grounded |  |
-| [0041](0041-capability-kind-rubric-and-agent-skill-runtime-tiers.md) | Capability-kind rubric and agent-skill runtime tiers (SKILL-SPLIT) | not yet grounded |  |
-| [0042](0042-clause-level-span-id-provenance-and-content-hash-backfill.md) | Persist the clause-level span_id, and backfill it by content-hash join | not yet grounded |  |
-| [0043](0043-retire-cross-corpus-retrieval-standardize-on-leg-b.md) | Retire cross_corpus_retrieval; standardize on typed_property_retrieval (Leg B) | not yet grounded |  |
-| [0044](0044-is-exception-to-derived-carveout-relationship.md) | (DRAFT / PROPOSED): The IS_EXCEPTION_TO derived relationship (cap ↔ uncapped carve-out) | not yet grounded |  |
-| [0045](0045-client-side-tag-parse-structured-output.md) | Structured output via client-side XML-tag parsing, app-wide and LLM-agnostic | not yet grounded |  |
-| [0046](0046-acord-unified-into-one-production-kg.md) | ACORD folded into the one production KG (ADR-0033 realized); the OKF span field retired | not yet grounded |  |
-| [0047](0047-retire-precomputed-clause-function-gate.md) | Retire the precomputed clause-function pre-filter (Option B); it is not load-bearing for recall | not yet grounded |  |
-| [0048](0048-ingest-llm-classifier-nondestructive-reclassify.md) | INGEST-LLM-CLASSIFIER — LLM clause classification (multi-label + confidence) as a non-destructive, upsert-style reclassify pass | not yet grounded |  |
-| [0049](0049-generic-customer-lens-for-ingestion.md) | The generic-customer lens — evaluate every ingestion/KG move by what a new customer inherits | not yet grounded |  |
-| [0050](0050-async-langgraph-ingestion.md) | Async, LangGraph-based ingestion (job submit + status, not a blocking run) | not yet grounded |  |
+| 0026 | Demand-driven property schema + extended function taxonomy (T57) | moved to the RuleWright reference implementation (ADR-0150) | 2026-07-23 |
+| [0027](0027-openrouter-provider-routing-by-throughput.md) | Route DeepSeek V4 Pro by OpenRouter throughput (provider flag in the profile) | accepted | 2026-07-24 |
+| 0028 | Deterministic property-grounding judge + Flash→Pro extraction cascade | moved to the RuleWright reference implementation (ADR-0150) | 2026-07-24 |
+| 0029 | The (b) retrieval pipeline is domain-portable; coupling is isolated to trained artifacts + two schemas | moved to the RuleWright reference implementation (ADR-0150) | 2026-07-26 |
+| [0030](0030-model-training-standard-modal-reusable-checkpointed.md) | Model-training standard — Modal, reusable registered training assets, mandatory checkpointing / best-model / versioning | accepted | 2026-07-26 |
+| [0031](0031-single-call-chunking-for-structured-contracts.md) | Single-call boundary discovery (+ deterministic repair) for structured-contract chunking | accepted, amended by ADR-0058 | 2026-07-26 |
+| [0032](0032-nl-to-type-two-step-reason-emit-on-gemma.md) | NL->type via two-step reason->emit on the GENERAL model (Gemma) | accepted, amended by ADR-0045, amended by ADR-0100 | 2026-07-26 |
+| [0033](0033-unified-contract-kg-three-legs-one-graph.md) | One unified contract KG; the three legs are scoped queries over it | accepted, amended by ADR-0046, amended by ADR-0067 | 2026-07-28 |
+| [0034](0034-granite-json-schema-structured-output-profile.md) | Granite 4.1-8b uses `json_schema` structured output (model-profile seam) | superseded, superseded by ADR-0045, superseded by ADR-0079 | 2026-07-29 |
+| [0035](0035-graph-extraction-rebacked-with-gp1b-retire-hybrid.md) | Re-back `graph_extraction` with the GP-1B docling-graph extractor; retire the T23-27 hybrid | accepted, amended by ADR-0118, amended by ADR-0124, amended by ADR-0150 | 2026-07-31 |
+| 0036 | The `Party <-> Contract` unifying link (`PARTY_TO` edge) | moved to the RuleWright reference implementation (ADR-0150) | 2026-07-31 |
+| [0037](0037-clause-template-is-authoritative-code-not-generated.md) | The clause template is authoritative hand-maintained code, not a regenerated artifact | superseded, superseded by ADR-0066 | 2026-07-31 |
+| [0038](0038-full-cuad-kg-on-gcp-gpu-vm-and-gcs-backup.md) | The full 506-contract CUAD KG is built on a GCP GPU VM and backed up to GCS | accepted, amended by ADR-0039 | 2026-08-03 |
+| [0039](0039-self-hosted-open-model-stack-on-modal-a100.md) | Self-hosted open-model stack on Modal/A100 is the product substrate (no foundation-model-API dependency) | accepted, amended by ADR-0079, amended by ADR-0100, amended by ADR-0110, amended by ADR-0125, amended by ADR-0149 | 2026-08-03 |
+| 0040 | Neuro-symbolic extraction fidelity — ontology-driven SHACL validation + a narrowed semantic-judge | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-03 |
+| [0041](0041-capability-kind-rubric-and-agent-skill-runtime-tiers.md) | Capability-kind rubric and agent-skill runtime tiers (SKILL-SPLIT) | accepted | 2026-08-05 |
+| 0042 | Persist the clause-level span_id, and backfill it by content-hash join | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-07 |
+| 0043 | Retire cross_corpus_retrieval; standardize on typed_property_retrieval (Leg B) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-07 |
+| 0044 | The IS_EXCEPTION_TO derived relationship (cap ↔ uncapped carve-out) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-07 |
+| [0045](0045-client-side-tag-parse-structured-output.md) | Structured output via client-side XML-tag parsing, app-wide and LLM-agnostic | accepted, amended by ADR-0080, amended by ADR-0081 | 2026-08-08 |
+| 0046 | ACORD folded into the one production KG (ADR-0033 realized); the OKF span field retired | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-09 |
+| 0047 | Retire the precomputed clause-function pre-filter (Option B); it is not load-bearing for recall | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-09 |
+| 0048 | INGEST-LLM-CLASSIFIER — LLM clause classification (multi-label + confidence) as a non-destructive, upsert-style reclassify pass | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-09 |
+| [0049](0049-generic-customer-lens-for-ingestion.md) | The generic-customer lens — evaluate every ingestion/KG move by what a new customer inherits | accepted, amended by ADR-0052, amended by ADR-0150 | 2026-08-10 |
+| [0050](0050-async-langgraph-ingestion.md) | Async, LangGraph-based ingestion (job submit + status, not a blocking run) | accepted, amended by ADR-0124, amended by ADR-0152 | 2026-08-10 |
 | [0051](0051-schema-bootstrap-and-feedback-driven-ontology-evolution.md) | Schema bootstrap + feedback-driven ontology evolution (the living ontology) | not yet grounded |  |
 | [0052](0052-engine-product-split-graphwright-parked.md) | Engine / Product split (open-core); GraphWright parked | not yet grounded |  |
 | [0053](0053-answer-prose-output-hygiene.md) | Answer-generation output hygiene — internal annotations never leak into user-facing prose | not yet grounded |  |
@@ -367,4 +367,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0149](0149-deploying-on-modal-is-a-skill-not-a-capability.md) | Deploying on Modal is a shipped skill with three recipes, not a capability kind | accepted | 2026-12-05 |
 | [0150](0150-the-reference-pack-leaves-the-engine.md) | The contract and compliance reference pack leaves the engine | accepted | 2026-12-06 |
 | [0151](0151-entity-disambiguation-rules-as-built.md) | Entity disambiguation keeps the rules it was built with | accepted | 2026-12-06 |
+| [0152](0152-ingestion-jobs-are-a-products.md) | An ingestion job's record, status tools and cancel belong to the product | accepted | 2026-12-06 |
 <!-- adr-index:end -->

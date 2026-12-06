@@ -36,10 +36,9 @@ class ModelProfile(BaseModel):
 
     model_id: str
     structured_method: StructuredMethod = "function_calling"
-    # Some serving stacks cannot do SERVER-SIDE grammar-constrained structured output at all (self-hosted
-    # Gemma 4 on vLLM 0.26: json_schema/json_mode run away to max_model_len; function_calling needs a buggy
-    # tool-parser -- while FREE-TEXT is perfect). Flag those models so generation uses the CLIENT-SIDE
-    # free-text + tag-parse path (answer_generator.answer_model_for) instead of the guided-decoding seam.
+    # Marks a model that cannot do SERVER-SIDE grammar-constrained structured output (self-hosted Gemma 4 on
+    # vLLM 0.26: json_schema/json_mode run away to max_model_len). Informational since ADR-0045: generation always
+    # uses the CLIENT-SIDE free-text + tag-parse path (answer_generator.answer_model_for), so no code reads it.
     client_side_structured: bool = False
     # Applied by the seam only to the forced structured call, never to the base client.
     structured_extra_body: Optional[dict[str, Any]] = Field(default=None)
@@ -104,8 +103,8 @@ DEFAULT_STRUCTURED_REASONING = "deepseek/deepseek-v4-pro"
 DEFAULT_STRUCTURED_REASONING_SECONDARY = "qwen/qwen3.7-plus"
 DEFAULT_SUMMARIZATION = "deepseek/deepseek-v4-flash"  # the smaller/faster DeepSeek (FR-I.6)
 
-# MS1-2 (ADR-0039): the product substrate is a SINGLE self-hosted model on the A100. EVERY role defaults to
-# Granite -- Gemma/DeepSeek are DROPPED from the product default but stay REGISTERED in `PROFILES` below, so a
+# MS1-2 (ADR-0039): every role defaults to ONE product model, `_PRODUCT_LLM` (ADR-0100; Qwen3.8-27b via OpenRouter
+# for now, ADR-0125). Gemma/DeepSeek/Granite are not defaults but stay REGISTERED in `PROFILES` below, so a
 # dev run can still select any of them via the `RAG_MODEL_*` / `RAG_MODEL_ALL` env overrides. The DEFAULT_*
 # constants above are kept as those foundation-model profile keys + documented dev-override values.
 # PS-22: the structured-output cap for a thinking model. Correct ContractNLI verdicts took up to ~7k tokens; a
@@ -153,7 +152,7 @@ PROFILES: dict[str, ModelProfile] = {
         structured_extra_body={"reasoning": {"enabled": False}},
     ),
     # DeepSeek V4 Flash does reasoning + structured output together, like V4 Pro (ADR-0006); no
-    # thinking-disable needed. As the T58 BULK property extractor (Flash->Pro cascade, ADR-0028) it routes
+    # thinking-disable needed. As a BULK extractor it routes
     # by THROUGHPUT too, to dodge the cheapest-provider throttle (ADR-0027).
     DEFAULT_SUMMARIZATION: ModelProfile(
         model_id=DEFAULT_SUMMARIZATION,
@@ -162,14 +161,14 @@ PROFILES: dict[str, ModelProfile] = {
     # Gemma 4 26b-a4b takes the forced tool call cleanly (default function_calling, no extra_body);
     # 0 structured-output errors across the 20-clause bench (ADR-0023).
     "google/gemma-4-26b-a4b-it": ModelProfile(model_id="google/gemma-4-26b-a4b-it"),  # a cheap Gemma (dev override)
-    # The ADOPTED default (2026-09-04): DeepSeek V4 Flash via OpenRouter's auto-updating `~...-latest` alias.
+    # The adopted default on 2026-09-04, before ADR-0100: DeepSeek V4 Flash via OpenRouter's `~...-latest` alias.
     # It does reasoning + structured output together (function_calling, no thinking-disable needed) and returns
     # content directly. The `~...-latest` alias otherwise routes to a SLOW/flaky provider (measured 6.9s vs 1.0s),
     # so pin `provider.sort=latency` -- OpenRouter routes to the lowest-latency provider (applied to every seam
     # call; a pack's raw-SDK model path must inject the same routing itself). Replaces the
     # de-listed `ibm-granite/granite-4.1-8b` (OpenRouter 404: no endpoints); granite-4.2-8b needed reasoning
-    # disabled to avoid empty content, so DeepSeek Flash is the lower-friction default.
-    # Product default (ADR-0079). Granite-4.1-8b was de-listed on OpenRouter (404); granite-4.2-8b is its direct
+    # disabled to avoid empty content, so DeepSeek Flash was the lower-friction default.
+    # The product default from ADR-0079 until ADR-0100. Granite-4.1-8b was de-listed on OpenRouter (404); granite-4.2-8b is its direct
     # successor and the replacement default -- same family, same reasoning-off handling, and RELIABLE on the
     # docling-graph extraction path (measured 5/5 clean clause extractions vs deepseek-v4-flash's flaky ~2/5,
     # which produced "no models" a large fraction of the time regardless of provider). `reasoning:{enabled:false}`
@@ -245,8 +244,8 @@ PROFILES: dict[str, ModelProfile] = {
         text_extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     ),
     # THE ENGINE-WIDE DEFAULT (_PRODUCT_LLM / _PRODUCT_EXTRACT_DEFAULT / graph-extract default all point here).
-    # "-modal-or": the model destined for our Modal/vLLM deployment, but routed via OPENROUTER FOR NOW because the
-    # Modal cold-start/warmup is unsolved (snapshot path fails today). WHEN warmup is solved, flip THIS ONE entry's
+    # "-modal-or": the model destined for our Modal/vLLM deployment, routed via OPENROUTER FOR NOW (ADR-0125). The
+    # self-hosted server now cold-starts from a GPU snapshot (ADR-0132); to move to it, flip THIS ONE entry's
     # `backend` to "vllm" + `served_model_id="Qwen/Qwen3.8-27B"` + the vLLM reasoning flags, and every default
     # follows -- no other change. Carries the OpenRouter Qwen flags (reasoning on judge / off free-text).
     "qwen3.8-27b-modal-or": ModelProfile(

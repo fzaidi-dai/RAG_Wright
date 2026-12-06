@@ -1,7 +1,6 @@
 # ADR-0045: Structured output via client-side XML-tag parsing, app-wide and LLM-agnostic
 
-Date: 2026-08-08
-Status: Accepted
+**Status:** accepted · **Date:** 2026-08-08 · **Amended by:** ADR-0080, ADR-0081
 
 ## Context
 

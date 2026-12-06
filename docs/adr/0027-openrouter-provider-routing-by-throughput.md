@@ -1,7 +1,6 @@
 # ADR-0027: Route DeepSeek V4 Pro by OpenRouter throughput (provider flag in the profile)
 
-Status: accepted (2026-07-24)
-Relates to: ADR-0006 (the model-profile seam; provider flags live in the profile config + a dated ADR),
+**Status:** accepted · **Date:** 2026-07-24 · **Related:** ADR-0100, ADR-0125 · Relates to: ADR-0006 (the model-profile seam; provider flags live in the profile config + a dated ADR),
 the model rule (DeepSeek V4 Pro is the STRUCTURED_REASONING default).
 
 ## Context

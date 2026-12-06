@@ -1,9 +1,8 @@
 # ADR-0034: Granite 4.1-8b uses `json_schema` structured output (model-profile seam)
 
-Date: 2026-07-29
-Status: Accepted; superseded for the query side by ADR-0045 (query-side structured output is now client-side
+**Status:** superseded · **Date:** 2026-07-29 · **Superseded by:** ADR-0045, ADR-0079 · Superseded for the query side by ADR-0045 (query-side structured output is now client-side
 XML-tag parsing, not server-side guided decoding). Still applies to any caller that uses `build_structured`
-directly (ingestion, explicit opt-in).
+directly (ingestion, explicit opt-in). ADR-0079 replaced the de-listed granite-4.1-8b and removed its profile.
 
 ## Context
 

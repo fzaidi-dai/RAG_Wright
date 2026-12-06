@@ -1,6 +1,8 @@
 # ADR-0033: One unified contract KG; the three legs are scoped queries over it
 
-Status: Accepted (2026-07-28) — plan approved; build not yet started (resume point).
+**Status:** accepted · **Date:** 2026-07-28 · **Amended by:** ADR-0046, ADR-0067 · **Related:** ADR-0150 · Plan
+approved; build not yet started (resume point). The contract KG it decided left the engine with the reference pack
+(ADR-0150); the engine keeps the recall-safe typed-property rerank mechanism (`typed_constraint_match_rank`).
 
 ## Context
 

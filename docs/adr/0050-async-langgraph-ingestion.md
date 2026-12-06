@@ -1,5 +1,7 @@
 # ADR-0050: Async, LangGraph-based ingestion (job submit + status, not a blocking run)
 
+**Status:** accepted · **Date:** 2026-08-10 · **Amended by:** ADR-0124, ADR-0152 · **Related:** ADR-0057, ADR-0059
+
 ## Context
 
 `run_corpus_ingestion` is a synchronous, blocking for-loop over documents (PROD-1). That is fine for a dev/CI

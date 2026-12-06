@@ -412,7 +412,7 @@ Map a `ResolutionResult` to store nodes + edges. A relationship endpoint that ha
 
 ### `build_graph_extraction(extractors: 'list[Extractor]', *, retry_policy: 'Any' = RetryPolicy(initial_interval=1.0, backoff_factor=2.0, max_interval=128.0, max_attempts=3, jitter=True, retry_on=default_retry_on))`
 
-Compile the `graph_extraction` subgraph (per chunk) over the given `extractors` (a domain supplies its stack; the reference contract pack's is `capabilities.graph_extraction.default_extractors()` -- ING-8b: no default here). `retry_policy` is each extractor node's policy (overridable for fast tests).
+Compile the `graph_extraction` subgraph (per chunk) over the given `extractors` (a domain supplies its stack; ING-8b: the engine has no default). `retry_policy` is each extractor node's policy (overridable for fast tests).
 
 ### `graph_query(start_entity_id: 'str', *, store: 'Store', relationship_type: 'str', max_hops: 'int' = 1, documents: 'Optional[list[str]]' = None) -> 'GraphAnswer'`
 
