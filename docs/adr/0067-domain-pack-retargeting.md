@@ -1,7 +1,9 @@
-# ADR-0067 (DRAFT / PROPOSED): Domain-pack retargeting — decouple the KG schema + entity resolution from contracts/CUAD/EDGAR
+# ADR-0067: Domain-pack retargeting — decouple the KG schema + entity resolution from contracts/CUAD/EDGAR
 
-Date: 2026-09-01
-Status: **Accepted** (design approved 2026-09-01; implementation phased, each phase gated)
+**Status:** accepted · **Date:** 2026-09-01 · **Amended by:** ADR-0124, ADR-0150, ADR-0154 · Design approved 2026-09-01;
+implementation phased, each phase gated. P5b and P5c hold in the engine (`load_kg_schema`, `ensure_pack_schema`,
+`EntityResolver`, `Entity.canonical_id`) with no default pack (ADR-0124, ING-8a); the contract typed-edge map (P5a),
+its storage section and the SEC resolver left with the reference pack (ADR-0150).
 
 The P5 program of ADR-0066 (deferred there as "a separate later program with its own ADR"). ADR-0066 made the
 contract + compliance *knowledge* ttl-authoritative (vocab, template, SHACL constraints, requirement side, query

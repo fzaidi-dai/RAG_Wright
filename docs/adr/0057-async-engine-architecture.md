@@ -1,7 +1,7 @@
 # ADR-0057: Async engine architecture (true wall-clock cancellation, no sync pipeline)
 
-Status: Accepted (foundational; supersedes the ADR-0056 per-attempt bounding as the real fix for issue 0003)
-Date: 2026-08-18
+**Status:** accepted · **Date:** 2026-08-18 · **Amended by:** ADR-0133, ADR-0135, ADR-0150, ADR-0153 · Foundational;
+supersedes the ADR-0056 per-attempt bounding as the real fix for issue 0003.
 Component: the whole engine — `models/seam.py`, the ingestion and query pipelines, the MCP servers, the
 entrypoints, and the RuleWright product interface. Raised by: RuleWright (product), engine issue 0003 (reopened).
 Related: ADR-0056 (bounded per-attempt retry — necessary but insufficient), ADR-0006 (single model seam),

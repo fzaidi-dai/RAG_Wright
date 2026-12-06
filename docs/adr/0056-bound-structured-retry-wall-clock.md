@@ -1,10 +1,8 @@
 # ADR-0056: Bound the structured-call retry to one layer (no stacked retry budgets)
 
-> **Status: SUPERSEDED (ADR-0057).** Retry bounding is subsumed by the async engine architecture (ADR-0057).
-
-
-Status: Accepted
-Date: 2026-08-18
+**Status:** accepted · **Date:** 2026-08-18 · **Amended by:** ADR-0057 · Formerly bannered as superseded by
+ADR-0057: "Retry bounding is subsumed by the async engine architecture (ADR-0057)". ADR-0057 keeps this one bounded
+retry layer inside its async deadline, and the sync path still runs it as decided here.
 Component: `models/seam.py` (`build_structured`), surfaced through `spans/clause_function_classifier.py`
 Related: ADR-0006 (retry configured at the single seam), ADR-0001 (langchain_openai grounding), the
 `dg_extraction` per-call cap precedent (`_DEFAULT_TIMEOUT_S=90`, `_DEFAULT_MAX_RETRIES=1`). Raised by:

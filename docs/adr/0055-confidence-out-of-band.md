@@ -1,7 +1,6 @@
 # ADR-0055: Confidence delivered out-of-band as a hedging directive, not an inline evidence marker
 
-Status: Accepted
-Date: 2026-08-18
+**Status:** accepted · **Date:** 2026-08-18 ·
 Component: `capabilities/answer_generator.py` / `generation` skill
 Related: ADR-0053 (answer output hygiene, issue 0001), ADR-0054 (remove auto-tag from evidence, issue 0002
 Option A), ADR-0028 (grounding/confidence cascade), FR-S.4 (provenance/confidence). Raised by: RuleWright

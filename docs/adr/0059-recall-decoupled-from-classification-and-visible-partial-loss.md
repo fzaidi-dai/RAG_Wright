@@ -1,7 +1,9 @@
 # ADR-0059: Retrieval recall is decoupled from classification; structure survives ingest; a partial loss is never silent
 
-Status: Accepted (2026-08-19)
-Date: 2026-08-19
+**Status:** accepted · **Date:** 2026-08-19 · **Amended by:** ADR-0124, ADR-0150 · The generic fixes hold (structure
+survives chunking, a bare heading never stands alone, a failed span write is reported); the generic builder reports
+it as `DocumentReport.span_failures` in place of `partial[]` and `build_partial_entry` (ADR-0124), and the contract QA
+path (`intra_document_qa`, `contract_clause_index`, `segment_clause`) left with the reference pack (ADR-0150).
 Component: the intra-document QA subgraph (`subgraphs/intra_document_qa.py`), the clause-serving capability
 (`capabilities/contract_kg_serve.py::contract_clause_index`), the operative-span segmenter (`spans/segment.py`),
 the chunking capability (`capabilities/rlm_chunking.py` — the `BoundaryDiscoverer` seam + `_finalize_chunks`),

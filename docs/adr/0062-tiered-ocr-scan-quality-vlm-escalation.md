@@ -1,7 +1,8 @@
 # ADR-0062: Tiered OCR — fast engine, scan-quality gate, VLM escalation, PARTIAL fallback
 
-Status: Accepted (2026-08-20)
-Date: 2026-08-20
+**Status:** accepted · **Date:** 2026-08-20 · **Amended by:** ADR-0070, ADR-0075, ADR-0124 · ADR-0070 and ADR-0073 keep
+a born-digital page off the VLM, ADR-0075 escalates only the degraded pages, and ADR-0124 (ING-4c) made the product
+LLM the VISION_OCR default.
 Component: the parsing seam (`capabilities/parsing.py` — `TieredOCRParser`), the scan-quality gate
 (`capabilities/scan_quality.py`), the VLM-OCR capability (`capabilities/vlm_ocr.py` + `ModelRole.VISION_OCR`),
 the document-bytes chokepoint (`corpus/document_parser.py` — `parse_document_bytes` / `aparse_document_bytes`),

@@ -122,8 +122,9 @@ class TieredOCRParser:
 
     Benchmark (docs/eval/ocr_benchmark.md): fast OCR is perfect on readable scans and worthless on a heavily
     degraded one (char_sim ~0.01); a VLM reads the degraded-but-readable scan (Gemma-4 0.991). So: run the cheap
-    fast parse, and ONLY when a page's OCR is untrustworthy re-parse via the VLM (whole-document escalation --
-    the VLM reads good pages fine too, so this is safe and keeps the common readable case at zero VLM cost).
+    fast parse, and re-parse ONLY the pages whose OCR is untrustworthy via the VLM (per-page escalation, ADR-0075:
+    the good pages keep their fast parse and the pieces are joined in page order; the common readable case costs
+    zero VLM calls).
     `fast` and `vlm` are `Parser`s (injectable); the last run's `report` is exposed for PARTIAL reporting."""
 
     def __init__(self, *, fast: Parser | None = None, vlm: Parser | None = None) -> None:
@@ -157,7 +158,7 @@ class TieredOCRParser:
         vlm = self._vlm if self._vlm is not None else (_default_vlm_parser() if _vlm_available() else None)
         if vlm is None:  # GRACEFUL DEGRADE: no VLM configured -> cannot escalate; flag PARTIAL, keep the fast doc
             self.report = TieredOCRReport(escalated_pages=[], unreadable_pages=degraded, blank_pages=blank)
-            _log_unreadable(source, degraded, "no VLM configured (set OPENROUTER_API_KEY)")
+            _log_unreadable(source, degraded, "no VLM configured (configure the VISION_OCR role's model and its credentials)")
             return fast_doc
         try:
             # PARSE-3: escalate ONLY the degraded pages to the VLM (per-page), then concatenate with the

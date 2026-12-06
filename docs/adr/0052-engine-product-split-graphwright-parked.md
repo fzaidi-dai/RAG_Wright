@@ -1,8 +1,7 @@
 # ADR-0052: Engine / Product split (open-core); GraphWright parked
 
-Status: Accepted (foundational; reshapes the project boundary)
-Date: 2026-08-12
-Supersedes/updates: the three-piece "two-halves" framing (RAG_Wright capability half / GraphWright compiler
+**Status:** accepted · **Date:** 2026-08-12 · **Amended by:** ADR-0139, ADR-0150 · Foundational; reshapes the
+project boundary. Supersedes/updates: the three-piece "two-halves" framing (RAG_Wright capability half / GraphWright compiler
 half / ARD registry). Updates CLAUDE.md (§0 Spec row + the boundary callout + a new Product section),
 `docs/playbook.md`, and the `rag-wright-graphwright-two-halves` memory.
 Related: ADR-0049 (generic-customer lens), ADR-0051 (living ontology), the product roadmap

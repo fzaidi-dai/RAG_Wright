@@ -1,7 +1,6 @@
 # ADR-0053: Answer-generation output hygiene — internal annotations never leak into user-facing prose
 
-Status: Accepted
-Date: 2026-08-18
+**Status:** accepted · **Date:** 2026-08-18 · **Amended by:** ADR-0055, ADR-0064, ADR-0137 ·
 Component: `generation` skill / `capabilities/answer_generator.py`
 Related: FR-C.9 / FR-Q.6 (grounded, cited generation), ADR-0028 (grounding judge), ADR-0045 (client-side tag
 parsing). Raised by: RuleWright (product), engine issue 0001.

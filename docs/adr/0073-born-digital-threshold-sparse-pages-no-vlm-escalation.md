@@ -1,7 +1,6 @@
 # ADR-0073: Lower the born-digital text-layer threshold so a sparse real page is not VLM-escalated
 
-Date: 2026-09-04
-Status: Accepted (implemented; PARSE-2, bulk-ingestion wall reported by RuleWright)
+**Status:** accepted · **Date:** 2026-09-04 · Implemented; PARSE-2, bulk-ingestion wall reported by RuleWright.
 
 Refines ADR-0070 (text-layer-first parsing): the threshold that decides "this page has an authoritative text
 layer" was set too high, so sparse-but-real born-digital pages were treated as scans.

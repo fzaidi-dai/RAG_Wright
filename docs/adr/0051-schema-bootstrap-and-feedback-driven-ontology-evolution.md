@@ -1,7 +1,6 @@
 # ADR-0051: Schema bootstrap + feedback-driven ontology evolution (the living ontology)
 
-Status: Proposed (design/strategy; forward-looking, product-gated)
-Date: 2026-08-12
+**Status:** proposed · **Date:** 2026-08-12 · Design/strategy; forward-looking, product-gated.
 Related: ADR-0049 (generic-customer lens), ADR-0048 (nondestructive reclassify), ADR-0050 (async/lossless ingestion), ADR-0040 (neuro-symbolic judge), ADR-0033 (unified contract KG design)
 
 ## Context

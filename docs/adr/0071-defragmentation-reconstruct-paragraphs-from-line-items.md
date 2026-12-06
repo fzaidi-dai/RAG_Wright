@@ -1,7 +1,6 @@
 # ADR-0071: De-fragmentation — reconstruct paragraphs from docling's per-line items
 
-Date: 2026-09-04
-Status: Accepted (implemented; DEFRAG-1, bulk-ingestion wall reported by RuleWright)
+**Status:** accepted · **Date:** 2026-09-04 · **Amended by:** ADR-0124 · Implemented; DEFRAG-1, bulk-ingestion wall reported by RuleWright. ADR-0124 (ING-2) runs the rejoin only for line-oriented sources (PDF, scanned image, or no recorded origin).
 
 Refines the reading-order content view (ADR-0069, `content_items`): a clause must not be shattered into per-line
 fragments before segmentation.

@@ -1,7 +1,6 @@
 # ADR-0070: Text-layer-first parsing — a born-digital page is authoritative and is never OCR-escalated
 
-Date: 2026-09-04
-Status: Accepted (implemented; PARSE-1, bulk-ingestion wall reported by RuleWright)
+**Status:** accepted · **Date:** 2026-09-04 · **Amended by:** ADR-0073, ADR-0075 · Implemented; PARSE-1, bulk-ingestion wall reported by RuleWright. ADR-0073 lowered the text-layer threshold from 200 to 30 characters; ADR-0075 escalates only the degraded pages, not the whole document.
 
 Refines the tiered OCR parser (0009-WIRE / `TieredOCRParser`): the scan-quality gate must not second-guess a page
 that already carries a usable native text layer.

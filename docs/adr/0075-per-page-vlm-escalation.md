@@ -1,7 +1,6 @@
 # ADR-0075: Per-page VLM escalation — VLM only the degraded pages, not the whole document
 
-Date: 2026-09-04
-Status: Accepted (implemented; PARSE-3, bulk-ingestion wall reported by RuleWright)
+**Status:** accepted · **Date:** 2026-09-04 · Implemented; PARSE-3, bulk-ingestion wall reported by RuleWright.
 
 Completes the tiered-OCR hardening (ADR-0070/0073). Those fixes stopped born-digital pages from being
 VLM-escalated; this one bounds the cost of escalating a *genuine* image-only page.

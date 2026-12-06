@@ -43,7 +43,8 @@ class EntityResolver(Protocol):
 
 
 class RegistryRecord(BaseModel):
-    """One registered entity: its canonical id, conformed name, ticker, and known aliases."""
+    """One registered entity: its canonical id, conformed name, an optional short identifier (`ticker`: a stock
+    ticker, or any domain's code or symbol; indexed like an alias, ADR-0154), and known aliases."""
 
     entity_id: EntityId
     canonical_name: str

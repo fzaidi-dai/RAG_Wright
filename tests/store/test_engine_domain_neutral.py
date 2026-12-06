@@ -33,8 +33,8 @@ def test_engine_storage_and_resolver_are_sec_free() -> None:
         f"plug-in layer). Re-coupled references: {offenders}")
 
 
-# ADR-0117 DD-1b/DD-1c: all domain writes + jurisdiction canonicalization moved to the capability-layer store
-# extensions (ContractKGStore / ComplianceStore). The engine store may import ONLY the generic engine contracts
+# ADR-0117 DD-1b/DD-1c: all domain writes + jurisdiction canonicalization moved to a pack's own store extensions
+# (the contract pack's left the engine, ADR-0150). The engine store may import ONLY the generic engine contracts
 # (the retrieval-index chunk/span records + the provenance tag) -- any DOMAIN contract import re-couples it.
 _GENERIC_ENGINE_CONTRACTS = {"chunk", "provenance", "span"}
 

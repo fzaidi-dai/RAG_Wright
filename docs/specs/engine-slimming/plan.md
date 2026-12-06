@@ -1,6 +1,6 @@
 # Plan: the reference pack leaves the engine, then every record is grounded
 
-Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. Part A (RX-0 to RX-6) done; checkpoint A met. GR-0 to GR-2 done ([`grounding-ledger.md`](grounding-ledger.md)). Next: GR-3.
+Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. Part A (RX-0 to RX-6) done; checkpoint A met. GR-0 to GR-3 done ([`grounding-ledger.md`](grounding-ledger.md)). Next: GR-1a and GR-3a (code), then GR-4.
 
 ## Why
 
@@ -84,6 +84,8 @@ no engine doc names the moved pack.
 | **GR-1** | ADRs 0001-0025 | each ADR: its status, links and index entry; ADRs only about the contract domain marked Moved and copied to the new folder |
 | **GR-2** | ADRs 0026-0050 | as GR-1 |
 | **GR-3** | ADRs 0051-0075 | as GR-1 |
+| **GR-1a** | **Entity keys keep non-ASCII names.** Found in GR-1: `normalize_entity_name` turns every character outside a-z and 0-9 into a space, so "Société Générale" keys as `soci t g n rale` and "Nestlé S.A." as `nestl`. Fold to ASCII (NFKD, drop combining marks) before keying. | Done when accented names key as their unaccented spelling and ASCII keys are unchanged. Verify: a failing test from such names first; the entity and registry suites; ADR-0151 updated for N5. |
+| **GR-3a** | **Unreadable OCR pages reach the ingest report.** Found in GR-3: `build_ingestion` never reads `SourceDocument.ocr_unreadable_pages`, so a page nothing could read is only a log warning (ADR-0062 says it is a reported failure). `DocumentReport` gains the pages. | Done when a document with unreadable pages reports them and a clean one reports none. Verify: a failing test first; a live parse of a degraded scan. |
 | **GR-4** | ADRs 0076-0100 | as GR-1 |
 | **GR-5** | ADRs 0101-0125 | as GR-1 |
 | **GR-6** | ADRs 0126-0150, and a cross-check of the whole index: no two Accepted ADRs contradict each other | as GR-1 |

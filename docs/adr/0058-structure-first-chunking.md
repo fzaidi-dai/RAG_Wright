@@ -1,7 +1,7 @@
 # ADR-0058: Structure-first chunking (deterministic default, tag-parse model fallback, dynamic-agent seam)
 
-Status: Accepted (2026-08-19; approved in principle — the Tier-1 default switch is gated on the CHUNK-5 A/B)
-Date: 2026-08-19
+**Status:** accepted · **Date:** 2026-08-19 · **Amended by:** ADR-0059 · Approved in principle — the Tier-1
+default switch is gated on the CHUNK-5 A/B.
 Component: the chunking capability — `capabilities/rlm_chunking.py` (the `BoundaryDiscoverer` seam),
 `capabilities/parsing.py` / `corpus/document_parser.py` (the docling structure), the contract-ingestion chunk
 stage, and `models/tag_structured.py`. Raised by: RuleWright (product), engine issue 0004.

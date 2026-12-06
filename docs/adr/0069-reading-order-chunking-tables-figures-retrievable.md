@@ -1,7 +1,6 @@
 # ADR-0069: The chunker consumes the reading-order body (text + tables + figures), so tabular/figure content is retrievable — not only `document.texts`
 
-Date: 2026-09-03
-Status: Accepted (implemented; engine issue 0014, filed by RuleWright)
+**Status:** accepted · **Date:** 2026-09-03 · **Amended by:** ADR-0124, ADR-0141 · Implemented; engine issue 0014, filed by RuleWright. ADR-0124 (ING-2) made the default segmenter cut a table into one span per row (the unit grouper keeps the table together for extraction); ADR-0141 splits an over-cap table between lines with its header repeated.
 
 Builds on **ADR-0058** (structure-first chunking from docling labels) and **ADR-0025/0029** (operative-span
 segmentation + citation offsets). Extends the PROD-3 / ADR-0050 no-silent-loss invariant from the failure

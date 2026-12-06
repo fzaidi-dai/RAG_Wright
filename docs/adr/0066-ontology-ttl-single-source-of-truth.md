@@ -1,7 +1,9 @@
-# ADR-0066 (DRAFT / PROPOSED): The ontology `.ttl` is the single runtime source of truth for domain knowledge
+# ADR-0066: The ontology `.ttl` is the single runtime source of truth for domain knowledge
 
-Date: 2026-08-31
-Status: **Accepted** (design approved 2026-08-31; implementation phased, each phase gated)
+**Status:** accepted · **Date:** 2026-08-31 · **Amended by:** ADR-0067, ADR-0124, ADR-0150 · Design approved 2026-08-31;
+implementation phased, each phase gated. Rules 1-3 stand engine-wide. ADR-0067 carried the plan to the KG schema and
+entity resolution, ADR-0124 (ING-3b) put the segmentation vocabulary in the pack `.ttl`, and the contract and
+compliance `.ttl`s, generators and SHACL shapes its phases built left with the reference pack (ADR-0150).
 
 Extends and corrects the *knowledge-location* posture of ADR-0037 (hand-maintained clause template), ADR-0040
 (the validation cascade with its rules in Python "for no ttl drift"), and ADR-0065 (the DEON query-side gates,

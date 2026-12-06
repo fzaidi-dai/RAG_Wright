@@ -102,7 +102,7 @@ The canonical `entity_id` for a known surface form, or `None` (closed-world).
 
 ### `RegistryRecord(*, entity_id: rag_wright.contracts.identifiers.EntityId, canonical_name: str, ticker: Optional[str] = None, aliases: list[str] = []) -> None`
 
-One registered entity: its canonical id, conformed name, ticker, and known aliases.
+One registered entity: its canonical id, conformed name, an optional short identifier (`ticker`: a stock ticker, or any domain's code or symbol; indexed like an alias, ADR-0154), and known aliases.
 
 ### `GraphWriter(store: 'Store', *, checkpoint_dir: 'Path') -> 'None'`
 
@@ -134,7 +134,7 @@ One document to ingest: its canonical `source_doc_id` (HYG-1), its already-parse
 
 0009-WIRE: fast OCR -> scan-quality gate -> VLM escalation for degraded pages -> PARTIAL for what the VLM still cannot read. A `Parser`, so it drops into `parse(..., parser=TieredOCRParser())` unchanged.
 
-Benchmark (docs/eval/ocr_benchmark.md): fast OCR is perfect on readable scans and worthless on a heavily degraded one (char_sim ~0.01); a VLM reads the degraded-but-readable scan (Gemma-4 0.991). So: run the cheap fast parse, and ONLY when a page's OCR is untrustworthy re-parse via the VLM (whole-document escalation -- the VLM reads good pages fine too, so this is safe and keeps the common readable case at zero VLM cost). `fast` and `vlm` are `Parser`s (injectable); the last run's `report` is exposed for PARTIAL reporting.
+Benchmark (docs/eval/ocr_benchmark.md): fast OCR is perfect on readable scans and worthless on a heavily degraded one (char_sim ~0.01); a VLM reads the degraded-but-readable scan (Gemma-4 0.991). So: run the cheap fast parse, and re-parse ONLY the pages whose OCR is untrustworthy via the VLM (per-page escalation, ADR-0075: the good pages keep their fast parse and the pieces are joined in page order; the common readable case costs zero VLM calls). `fast` and `vlm` are `Parser`s (injectable); the last run's `report` is exposed for PARTIAL reporting.
 
 #### `TieredOCRParser.convert(self, source: 'Path') -> 'DoclingDocument'`
 

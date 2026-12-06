@@ -1,7 +1,7 @@
 # ADR-0064: Typed properties travel out-of-band on EvidenceItem (not in the evidence text)
 
-Status: Accepted (2026-08-30)
-Date: 2026-08-30
+**Status:** accepted · **Date:** 2026-08-30 · **Amended by:** ADR-0150 · The engine keeps `EvidenceItem.properties`
+out of the prompt; the contract producer that filled it (`intra_document_qa`) left with the reference pack.
 Component: `subgraphs/intra_document_qa.py` (`_clause_to_evidence`, new `_humanize_properties`),
 `capabilities/answer_generator.py` (`EvidenceItem.properties`). Raised by: RuleWright (product), engine issue 0011.
 Related: ADR-0054 (function label removed from evidence — the same move, one field over), ADR-0055 (confidence

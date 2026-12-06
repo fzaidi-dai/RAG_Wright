@@ -266,31 +266,31 @@ Generated from each ADR's status line; do not edit by hand.
 | 0048 | INGEST-LLM-CLASSIFIER — LLM clause classification (multi-label + confidence) as a non-destructive, upsert-style reclassify pass | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-09 |
 | [0049](0049-generic-customer-lens-for-ingestion.md) | The generic-customer lens — evaluate every ingestion/KG move by what a new customer inherits | accepted, amended by ADR-0052, amended by ADR-0150 | 2026-08-10 |
 | [0050](0050-async-langgraph-ingestion.md) | Async, LangGraph-based ingestion (job submit + status, not a blocking run) | accepted, amended by ADR-0124, amended by ADR-0152 | 2026-08-10 |
-| [0051](0051-schema-bootstrap-and-feedback-driven-ontology-evolution.md) | Schema bootstrap + feedback-driven ontology evolution (the living ontology) | not yet grounded |  |
-| [0052](0052-engine-product-split-graphwright-parked.md) | Engine / Product split (open-core); GraphWright parked | not yet grounded |  |
-| [0053](0053-answer-prose-output-hygiene.md) | Answer-generation output hygiene — internal annotations never leak into user-facing prose | not yet grounded |  |
-| [0054](0054-remove-auto-tag-from-generator-evidence.md) | Remove the KG function label (`[auto-tag: TYPE]`) from generator evidence | not yet grounded |  |
-| [0055](0055-confidence-out-of-band.md) | Confidence delivered out-of-band as a hedging directive, not an inline evidence marker | not yet grounded |  |
-| [0056](0056-bound-structured-retry-wall-clock.md) | Bound the structured-call retry to one layer (no stacked retry budgets) | not yet grounded |  |
-| [0057](0057-async-engine-architecture.md) | Async engine architecture (true wall-clock cancellation, no sync pipeline) | not yet grounded |  |
-| [0058](0058-structure-first-chunking.md) | Structure-first chunking (deterministic default, tag-parse model fallback, dynamic-agent seam) | not yet grounded |  |
-| [0059](0059-recall-decoupled-from-classification-and-visible-partial-loss.md) | Retrieval recall is decoupled from classification; structure survives ingest; a partial loss is never silent | not yet grounded |  |
-| [0060](0060-scope-compliance-check-to-named-policy-sources.md) | Scope a compliance check to named policy sources (a database-side `sources` filter) | not yet grounded |  |
-| [0061](0061-subject-document-compliance-per-section.md) | Check a subject DOCUMENT for compliance, segmented per section | not yet grounded |  |
-| [0062](0062-tiered-ocr-scan-quality-vlm-escalation.md) | Tiered OCR — fast engine, scan-quality gate, VLM escalation, PARTIAL fallback | not yet grounded |  |
-| [0063](0063-per-sentence-compliance-subject-facts.md) | Per-sentence compliance subject facts (the `facts_fn` seam; sentence segmentation as the default) | not yet grounded |  |
-| [0064](0064-typed-properties-out-of-band-on-evidence.md) | Typed properties travel out-of-band on EvidenceItem (not in the evidence text) | not yet grounded |  |
-| [0065](0065-deontic-applicability-gates-query-side.md) | Deontic type + actor as the primary applicability gates (query-side compliance), FTC tables demoted to curated overrides | not yet grounded |  |
-| [0066](0066-ontology-ttl-single-source-of-truth.md) | (DRAFT / PROPOSED): The ontology `.ttl` is the single runtime source of truth for domain knowledge | not yet grounded |  |
-| [0067](0067-domain-pack-retargeting.md) | (DRAFT / PROPOSED): Domain-pack retargeting — decouple the KG schema + entity resolution from contracts/CUAD/EDGAR | not yet grounded |  |
-| [0068](0068-recall-first-actor-gate-ontology-role-disjointness.md) | The compliance actor gate is recall-first — compatible unless the ontology declares roles disjoint; skipped pairs are reported | not yet grounded |  |
-| [0069](0069-reading-order-chunking-tables-figures-retrievable.md) | The chunker consumes the reading-order body (text + tables + figures), so tabular/figure content is retrievable — not only `document.texts` | not yet grounded |  |
-| [0070](0070-text-layer-first-parsing-no-false-vlm-escalation.md) | Text-layer-first parsing — a born-digital page is authoritative and is never OCR-escalated | not yet grounded |  |
-| [0071](0071-defragmentation-reconstruct-paragraphs-from-line-items.md) | De-fragmentation — reconstruct paragraphs from docling's per-line items | not yet grounded |  |
-| [0072](0072-extract-guard-furniture-and-deterministic-failure.md) | Clause-extraction guard — skip furniture, don't retry a deterministic failure | not yet grounded |  |
-| [0073](0073-born-digital-threshold-sparse-pages-no-vlm-escalation.md) | Lower the born-digital text-layer threshold so a sparse real page is not VLM-escalated | not yet grounded |  |
-| [0074](0074-retry-transient-extraction-failures.md) | Retry a docling ExtractionFailed — it captures transient errors, not only deterministic ones | not yet grounded |  |
-| [0075](0075-per-page-vlm-escalation.md) | Per-page VLM escalation — VLM only the degraded pages, not the whole document | not yet grounded |  |
+| [0051](0051-schema-bootstrap-and-feedback-driven-ontology-evolution.md) | Schema bootstrap + feedback-driven ontology evolution (the living ontology) | proposed | 2026-08-12 |
+| [0052](0052-engine-product-split-graphwright-parked.md) | Engine / Product split (open-core); GraphWright parked | accepted, amended by ADR-0139, amended by ADR-0150 | 2026-08-12 |
+| [0053](0053-answer-prose-output-hygiene.md) | Answer-generation output hygiene — internal annotations never leak into user-facing prose | accepted, amended by ADR-0055, amended by ADR-0064, amended by ADR-0137 | 2026-08-18 |
+| 0054 | Remove the KG function label (`[auto-tag: TYPE]`) from generator evidence | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-18 |
+| [0055](0055-confidence-out-of-band.md) | Confidence delivered out-of-band as a hedging directive, not an inline evidence marker | accepted | 2026-08-18 |
+| [0056](0056-bound-structured-retry-wall-clock.md) | Bound the structured-call retry to one layer (no stacked retry budgets) | accepted, amended by ADR-0057 | 2026-08-18 |
+| [0057](0057-async-engine-architecture.md) | Async engine architecture (true wall-clock cancellation, no sync pipeline) | accepted, amended by ADR-0133, amended by ADR-0135, amended by ADR-0150, amended by ADR-0153 | 2026-08-18 |
+| [0058](0058-structure-first-chunking.md) | Structure-first chunking (deterministic default, tag-parse model fallback, dynamic-agent seam) | accepted, amended by ADR-0059 | 2026-08-19 |
+| [0059](0059-recall-decoupled-from-classification-and-visible-partial-loss.md) | Retrieval recall is decoupled from classification; structure survives ingest; a partial loss is never silent | accepted, amended by ADR-0124, amended by ADR-0150 | 2026-08-19 |
+| 0060 | Scope a compliance check to named policy sources (a database-side `sources` filter) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-20 |
+| 0061 | Check a subject DOCUMENT for compliance, segmented per section | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-20 |
+| [0062](0062-tiered-ocr-scan-quality-vlm-escalation.md) | Tiered OCR — fast engine, scan-quality gate, VLM escalation, PARTIAL fallback | accepted, amended by ADR-0070, amended by ADR-0075, amended by ADR-0124 | 2026-08-20 |
+| 0063 | Per-sentence compliance subject facts (the `facts_fn` seam; sentence segmentation as the default) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-30 |
+| [0064](0064-typed-properties-out-of-band-on-evidence.md) | Typed properties travel out-of-band on EvidenceItem (not in the evidence text) | accepted, amended by ADR-0150 | 2026-08-30 |
+| 0065 | Deontic type + actor as the primary applicability gates (query-side compliance), FTC tables demoted to curated overrides | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-31 |
+| [0066](0066-ontology-ttl-single-source-of-truth.md) | The ontology `.ttl` is the single runtime source of truth for domain knowledge | accepted, amended by ADR-0067, amended by ADR-0124, amended by ADR-0150 | 2026-08-31 |
+| [0067](0067-domain-pack-retargeting.md) | Domain-pack retargeting — decouple the KG schema + entity resolution from contracts/CUAD/EDGAR | accepted, amended by ADR-0124, amended by ADR-0150, amended by ADR-0154 | 2026-09-01 |
+| 0068 | The compliance actor gate is recall-first — compatible unless the ontology declares roles disjoint; skipped pairs are reported | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-01 |
+| [0069](0069-reading-order-chunking-tables-figures-retrievable.md) | The chunker consumes the reading-order body (text + tables + figures), so tabular/figure content is retrievable — not only `document.texts` | accepted, amended by ADR-0124, amended by ADR-0141 | 2026-09-03 |
+| [0070](0070-text-layer-first-parsing-no-false-vlm-escalation.md) | Text-layer-first parsing — a born-digital page is authoritative and is never OCR-escalated | accepted, amended by ADR-0073, amended by ADR-0075 | 2026-09-04 |
+| [0071](0071-defragmentation-reconstruct-paragraphs-from-line-items.md) | De-fragmentation — reconstruct paragraphs from docling's per-line items | accepted, amended by ADR-0124 | 2026-09-04 |
+| 0072 | Clause-extraction guard — skip furniture, don't retry a deterministic failure | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-04 |
+| [0073](0073-born-digital-threshold-sparse-pages-no-vlm-escalation.md) | Lower the born-digital text-layer threshold so a sparse real page is not VLM-escalated | accepted | 2026-09-04 |
+| 0074 | Retry a docling ExtractionFailed — it captures transient errors, not only deterministic ones | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-04 |
+| [0075](0075-per-page-vlm-escalation.md) | Per-page VLM escalation — VLM only the degraded pages, not the whole document | accepted | 2026-09-04 |
 | [0076](0076-thread-safe-shared-embedder-reranker.md) | The shared BGE model (embedder + reranker) is serialized across threads | not yet grounded |  |
 | [0077](0077-concurrent-function-classification-across-chunks.md) | Function classification runs concurrently across chunks, bounded by one shared semaphore | not yet grounded |  |
 | [0078](0078-dedicated-extraction-executor.md) | A dedicated, env-sized executor for network-bound extraction (not the CPU-derived default) | not yet grounded |  |
@@ -368,4 +368,6 @@ Generated from each ADR's status line; do not edit by hand.
 | [0150](0150-the-reference-pack-leaves-the-engine.md) | The contract and compliance reference pack leaves the engine | accepted | 2026-12-06 |
 | [0151](0151-entity-disambiguation-rules-as-built.md) | Entity disambiguation keeps the rules it was built with | accepted | 2026-12-06 |
 | [0152](0152-ingestion-jobs-are-a-products.md) | An ingestion job's record, status tools and cancel belong to the product | accepted | 2026-12-06 |
+| [0153](0153-sync-conveniences-over-the-async-core.md) | A few synchronous conveniences stay over the async core | accepted | 2026-12-06 |
+| [0154](0154-registry-ticker-is-a-generic-identifier.md) | The entity registry's `ticker` is a generic optional identifier | accepted | 2026-12-06 |
 <!-- adr-index:end -->
