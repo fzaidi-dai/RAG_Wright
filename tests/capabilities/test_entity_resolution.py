@@ -19,7 +19,7 @@ from rag_wright.capabilities.entity_resolution import (
 )
 from rag_wright.capabilities.registry import CapabilityRegistry
 from rag_wright.contracts.identifiers import ChunkId, EntityId
-from rag_wright.packs.contracts.schemas.ontology import RelationshipFact
+from rag_wright.contracts.graph import RelationshipFact
 from rag_wright.contracts.provenance import ConfidenceTag, Provenance
 from rag_wright.ontology.registry import EntityRegistry, EntityResolver, RegistryRecord
 
@@ -164,18 +164,6 @@ def test_resolve_entities_uses_any_injected_resolver_not_just_the_registry():
     by_key = {e.key: e for e in result.entities}
     assert by_key["gamma"].entity_id == "gamma-ltd"  # resolved by the injected strategy
     assert by_key["delta"].entity_id is None  # unknown -> closed-world None
-
-
-def test_sec_corpus_resolves_via_the_injected_cik_resolver():
-    # acceptance: the SEC pack's EDGAR-CIK resolver (build_edgar_registry) is injected unchanged
-    from rag_wright.packs.contracts.corpus.edgar import build_edgar_registry
-
-    sec = build_edgar_registry([{"cik_str": 320193, "title": "Apple Inc.", "ticker": "AAPL"}])
-    clusters = _disambig(_cluster("apple inc", "Apple Inc."))
-
-    result = resolve_entities(clusters, [], resolver=sec)
-
-    assert result.entities[0].entity_id == "0000320193"  # the EDGAR CIK (format owned by the SEC pack)
 
 
 def test_non_sec_doc_resolves_via_the_surface_form_default():

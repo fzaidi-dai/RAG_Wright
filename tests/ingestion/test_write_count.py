@@ -5,8 +5,7 @@ from __future__ import annotations
 import asyncio
 
 from rag_wright.api import KgNode, UnitExtraction
-from rag_wright.pack_sdk import IngestionStages
-from rag_wright.packs.contracts.subgraphs.contract_ingestion_pipeline import SourceDocument
+from rag_wright.pack_sdk import IngestionStages, SourceDocument
 
 _DOC = SourceDocument(source_doc_id="D1", text="text of D1")
 _EXTRACTIONS = [UnitExtraction(nodes=[KgNode("Rec", "k", {"k": f"r{i}"})]) for i in range(3)]

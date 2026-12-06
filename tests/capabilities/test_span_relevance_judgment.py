@@ -167,9 +167,3 @@ async def test_the_judge_prompt_carries_the_domain_guidance():
                                       structured_factory=_stub_factory(RelevanceVerdict(verdict="relevant"), sink))
     await judge("span", [], Condition(category="fabric strength"))
     assert "DOMAIN-HINT-42" in sink["prompt"] and "category: fabric strength" in sink["prompt"]
-
-
-def test_the_reference_pack_supplies_its_contract_guidance():
-    from rag_wright.packs.contracts.skills.guidance import contract_guidance
-
-    assert "clause type" in contract_guidance("relevance") and "carve-outs" in contract_guidance("generation")

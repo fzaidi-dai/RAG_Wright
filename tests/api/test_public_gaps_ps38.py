@@ -2,13 +2,10 @@
 
 A product publishes its own capabilities' ARD manifests, fills a manifest's typed-interface and skill-runtime fields,
 registers its own decision-model and chat-model profiles, and its pack reaches the workspace's embedder and config,
-all through `rag_wright.api` / `rag_wright.pack_sdk`. The reference pack, the worked example products copy, reads no
-private workspace attribute."""
+all through `rag_wright.api` / `rag_wright.pack_sdk`."""
 from __future__ import annotations
 
-import ast
 import json
-from pathlib import Path
 
 import pytest
 
@@ -65,13 +62,3 @@ def test_a_pack_reaches_the_workspace_embedder_and_config(monkeypatch):
     with pytest.raises(AttributeError):
         ws.config = config  # read-only
 
-
-def test_the_reference_pack_reads_no_private_workspace_attribute():
-    root = Path(api.__file__).resolve().parent.parent / "packs"
-    offenders = []
-    for path in root.rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
-            if (isinstance(node, ast.Attribute) and node.attr in {"_store", "_embedder", "_config", "_corpus"}
-                    and isinstance(node.value, ast.Name) and node.value.id in {"resources", "ws", "handle"}):
-                offenders.append(f"{path.relative_to(root)}:{node.lineno} {node.value.id}.{node.attr}")
-    assert offenders == []

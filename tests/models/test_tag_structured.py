@@ -166,22 +166,33 @@ def test_nested_and_flat_coexist():
     assert len(out.rows) == 1 and out.rows[0].label == "r1"
 
 
-def test_real_ingestion_contracts_are_now_tag_parseable():
-    # the actual reason for 1a: Clause (nested bounded_by/caps/governed_by + list excepts) and ContractParties
-    # (parties: list[Party]) must emit + round-trip through tags without NotImplementedError.
-    from rag_wright.packs.contracts.capabilities.dg_extraction import ContractParties
+class _Member(BaseModel):
+    """The shape of an ingestion extraction contract's list item: one required name."""
 
-    instr = tag_instructions(ContractParties)  # must not raise
-    assert "<parties>" in instr and "<item>" in instr and "<name>" in instr
+    name: str = Field(description="Exact name of an organization that is a member of the group")
+
+
+class _Roster(BaseModel):
+    """The shape of an ingestion extraction contract: a titled record holding a `list[BaseModel]` (here, members)."""
+
+    title: str = Field(description="The record's title")
+    members: list[_Member] = Field(default_factory=list, description="The organizations that are its members")
+
+
+def test_real_ingestion_contracts_are_now_tag_parseable():
+    # the actual reason for 1a: an ingestion extraction contract with a `list[BaseModel]` field (a title plus a list of
+    # named members) must emit + round-trip through tags without NotImplementedError.
+    instr = tag_instructions(_Roster)  # must not raise
+    assert "<members>" in instr and "<item>" in instr and "<name>" in instr
     parsed = parse_tagged(
-        "<title>Mutual NDA</title><parties>"
+        "<title>Mutual NDA</title><members>"
         "<item><name>Northwind Robotics, Inc.</name></item>"
         "<item><name>Cascade Analytics LLC</name></item>"
-        "</parties>",
-        ContractParties,
+        "</members>",
+        _Roster,
     )
     assert parsed.title == "Mutual NDA"
-    assert [p.name for p in parsed.parties] == ["Northwind Robotics, Inc.", "Cascade Analytics LLC"]
+    assert [p.name for p in parsed.members] == ["Northwind Robotics, Inc.", "Cascade Analytics LLC"]
 
 
 # --- lenient degrade (TAGPARSE-INGEST-1a): omit-to-default AFTER the re-ask ---------------------------------

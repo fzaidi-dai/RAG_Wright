@@ -18,9 +18,27 @@ os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")  # litellm's bundl
 # import, so it is set here; a live run that must download a model first sets HF_HUB_OFFLINE=0.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
-from rag_wright.capabilities.manifests import load_reference_pack  # noqa: E402 - after the litellm env default
+if os.environ.get("RAG_TEST_WITHOUT_PACK") == "1":
+    # RX-2 (ADR-0150): rehearse the engine without its reference pack. Any import of `rag_wright.packs` fails as it
+    # will once the pack has moved out, and only the engine's own capabilities are registered.
+    import sys
+    from importlib.abc import MetaPathFinder
 
-load_reference_pack()
+    class _PackGone(MetaPathFinder):
+        def find_spec(self, name, path=None, target=None):
+            if name == "rag_wright.packs" or name.startswith("rag_wright.packs."):
+                raise ModuleNotFoundError(f"No module named {name!r} (RAG_TEST_WITHOUT_PACK)", name=name)
+            return None
+
+    sys.meta_path.insert(0, _PackGone())
+    from rag_wright.capabilities.manifests import engine_capabilities, register_capability  # noqa: E402
+
+    for _manifest in engine_capabilities():
+        register_capability(_manifest)
+else:
+    from rag_wright.capabilities.manifests import load_reference_pack  # noqa: E402 - after the litellm env default
+
+    load_reference_pack()
 
 _LIVE_MARKERS = {"model", "store", "parse", "embed", "rerank", "ner", "fleet"}
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0", ""}

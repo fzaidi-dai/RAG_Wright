@@ -32,11 +32,3 @@ def test_no_public_constant_names_gemma():
 def test_gemma_stays_selectable_through_config():
     assert profile_for("google/gemma-4-31b-it").model_id == "google/gemma-4-31b-it"
     assert "google/gemma-4-31b-it" in profiles.PROFILES
-
-
-def test_the_legacy_extractor_runs_no_second_model_unless_one_is_named():
-    from rag_wright.packs.contracts.spans.tag_clause_extractor import list_model_for
-
-    assert list_model_for(None) is None
-    assert list_model_for("google/gemma-4-31b-it") == "google/gemma-4-31b-it"
-    assert list_model_for("off") is None

@@ -130,3 +130,46 @@ RuleWright gets them today only because the engine declares them. TexWright decl
   - `scripts/verify_wheel_install.sh` (its `.ttl` check is already broken today);
   - `scripts/publish_manifests.py`;
   - regenerating `docs/api/`.
+
+## RX-2 results (2026-12-06)
+
+The generic tests no longer depend on the pack. [`rx2_test_map.tsv`](rx2_test_map.tsv) maps each of the 508
+original tests in the 52 affected files:
+- 289 unchanged;
+- 95 rewritten onto neutral data;
+- 124 moved verbatim into 29 new `tests/**/*_reference_pack.py` files, which are listed in the inventory as `move`.
+
+The review added a 30th pack file, `test_authoring_contract_reference_pack.py`. The engine's authoring-contract
+checks now cover a catalog the test builds itself, so this copy keeps the same checks over the pack's own catalog.
+The review also made the two moved source scans find the pack wherever it is installed, and fail on an empty scan.
+
+Three tests were added so that nothing is lost:
+- a scan of the pack's source for `ws._store`, split from a guard that no longer scans it;
+- one half of a mixed test, split into its own pack test;
+- a verbatim copy of one test whose pack assertion was dropped from the engine's version.
+
+A fourth addition: `test_every_spec_authors_and_publishes_a_valid_manifest` now runs over the engine's own
+capabilities, so the pack's 28 manifests are checked in `tests/capabilities/test_manifests_reference_pack.py`.
+
+**Proof.** [`without_pack.py`](without_pack.py) runs the kept tests with every `rag_wright.packs` import blocked,
+and only the engine's own capabilities registered (the `RAG_TEST_WITHOUT_PACK=1` mode in `tests/conftest.py`):
+2,159 passed, 76 skipped, 1 failed. The failure is `test_doc_references`, because 15 engine docs and the
+`authoring-a-capability` skill still name the pack; RX-4 fixes them before the pack goes. With the pack: 3,117
+passed, 131 skipped.
+
+A comparison of collected test ids shows no test function lost (2,943 before, 2,946 after). The 24 fewer collected
+items are the manifest parametrisation above, now checked in the pack file.
+
+Two kept files still name the pack, and both change in RX-4:
+- `tests/conftest.py`, the switch itself;
+- `tests/api/test_capability_reexports.py`, which pins `load_reference_pack` on the API until RX-4 removes it.
+
+**Findings, each with an owner (the engine) and an action:**
+
+| Finding | Action |
+|---|---|
+| Engine docstrings and messages name pack paths: `api/config.py:58`, `api/documents.py:16,28`, `capabilities/manifests.py:140,251`, `capabilities/registry.py:64`, `capabilities/rlm_chunking.py:837`, `capabilities/remote_encoders.py:4`, `contracts/identifiers.py:121,139,148`, `store/arcadedb.py:588-597` | RX-2b |
+| `tests/conftest.py:96-98` loads `.env` into `os.environ` for every later test, so results depend on test order. It hid that `test_vlm_ocr` needed `VLLM_API_KEY` (fixed in RX-2) | RX-4, which rewrites the conftest: load `.env` only for live-marked tests |
+| `tests/arch/test_import_contracts.py`'s two violation proofs failed when run alone (they relied on an earlier test registering contract types) | fixed in RX-2: they lint a temporary config through the public `lint_imports`, and raise on a configuration error |
+| The pack's async job store and runner (`JobStore`, `run_job`, `submit_ingestion`) are domain-free but leave with it, and with them their 16 tests | none: RX-0 decided not to promote them, because the engine's resumable ingestion (LGI) covers the need |
+| The local `quickstart_demo` database has `Span` fields from before ING-8d | none: the quickstart recreates it on every run |

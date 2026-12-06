@@ -29,13 +29,29 @@ _BASELINE = Path(__file__).with_name("domain_vocabulary_baseline.json")
 _SKILL_ALLOW: dict[str, str] = {}
 
 
-def _pattern() -> re.Pattern:
-    from rag_wright.packs.contracts.schemas.function import FUNCTION_LABELS
+# The reference contracts pack's clause-type labels (its `FUNCTION_LABELS`, packs/contracts/schemas/function.py),
+# copied literally on 2026-12-06 (RX-2) so this guard keeps its strength once the pack leaves the engine.
+# Do not trim it: it is the vocabulary the generic engine must not carry.
+_FUNCTION_LABELS: tuple[str, ...] = (
+    "Document Name", "Parties", "Agreement Date", "Effective Date", "Expiration Date", "Renewal Term",
+    "Notice Period To Terminate Renewal", "Governing Law", "Most Favored Nation", "Non-Compete", "Exclusivity",
+    "No-Solicit Of Customers", "Competitive Restriction Exception", "No-Solicit Of Employees", "Non-Disparagement",
+    "Termination For Convenience", "Rofr/Rofo/Rofn", "Change Of Control", "Anti-Assignment", "Revenue/Profit Sharing",
+    "Price Restrictions", "Minimum Commitment", "Volume Restriction", "IP Ownership Assignment", "Joint IP Ownership",
+    "License Grant", "Non-Transferable License", "Affiliate License-Licensor", "Affiliate License-Licensee",
+    "Unlimited/All-You-Can-Eat-License", "Irrevocable Or Perpetual License", "Source Code Escrow",
+    "Post-Termination Services", "Audit Rights", "Uncapped Liability", "Cap On Liability", "Liquidated Damages",
+    "Warranty Duration", "Insurance", "Covenant Not To Sue", "Third Party Beneficiary", "Indemnification",
+    "Indirect/Consequential Damages Waiver", "Warranty Disclaimer", "Confidentiality", "Royalties", "Payment Terms",
+    "Dispute Resolution", "Record Retention", "Security Interest", "Condition Precedent", "Force Majeure",
+)
 
+
+def _pattern() -> re.Pattern:
     terms = [r"\bclauses?\b", r"\bliabilit", r"\blawyers?\b", r"\blegal\b", r"\bindemnif", r"\bcarve-?outs?\b",
              r"\bcuad\b", r"\bacord\b", r"\bcounterpart(y|ies)\b",
              r"\bcontracts? (clause|text|evidence|page|chunk|part(y|ies)|terms?|documents?)\b"]
-    labels = [re.escape(label) for label in FUNCTION_LABELS if len(label) > 6]
+    labels = [re.escape(label) for label in _FUNCTION_LABELS if len(label) > 6]
     return re.compile("|".join(terms + labels), re.IGNORECASE)
 
 

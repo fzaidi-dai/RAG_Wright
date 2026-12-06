@@ -1,5 +1,4 @@
-"""PS-R5b: the RLM chunking prompts are domain-neutral; a domain adds its own wording with `guidance=`, which the
-reference contracts pack does (so its chunking keeps the contract framing)."""
+"""PS-R5b: the RLM chunking prompts are domain-neutral; a domain adds its own wording with `guidance=`."""
 from __future__ import annotations
 
 import re
@@ -49,9 +48,3 @@ def test_the_summarizer_prompt_carries_the_domain_guidance(monkeypatch):
     monkeypatch.setattr(rc, "build_structured", lambda *_a, **_k: _R())
     assert rc.SeamSummarizer("m", guidance="DOMAIN-HINT-5").summarize("text") == "s"
     assert "DOMAIN-HINT-5" in seen["prompt"] and seen["prompt"].endswith("text")
-
-
-def test_the_reference_pack_chunks_with_its_contract_guidance():
-    from rag_wright.packs.contracts.skills.guidance import contract_guidance
-
-    assert "clause" in contract_guidance("chunking")

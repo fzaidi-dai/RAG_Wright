@@ -9,6 +9,7 @@ graph).
 import pytest
 
 from rag_wright.corpus.canonicalize import (
+    EntityRules,
     cluster_entities,
     is_entity,
     normalize_entity_name,
@@ -40,16 +41,16 @@ def test_rejects_non_entities(noise):
 # --- PS-R5b: domain role words and phrases are the DOMAIN's (declared in its pack), not the engine's ---------------
 
 
-def _contract_rules():
-    from rag_wright.packs.contracts.ontology.loader import load_entity_rules
+def _domain_rules():
+    # a neutral domain's role vocabulary (what its pack would declare): role words and role-description phrases
+    return EntityRules(role_terms=frozenset({"reporter", "the operator", "assignee", "operators", "the operators"}),
+                       role_phrases=("together with", "collectively", "the operator and"))
 
-    return load_entity_rules()
 
-
-@pytest.mark.parametrize("phrase", ['(collectively the "Company").', "the Company and together with Buyer the Buyer Entities",
-                                    "together with Seller", "Buyer", "Licensee", "the Parties"])
+@pytest.mark.parametrize("phrase", ['(collectively the "Operator").', "the Operator and together with Reporter the Field Team",
+                                    "together with Assignee", "Reporter", "Assignee", "the Operators"])
 def test_a_domains_role_words_and_phrases_are_rejected_with_its_rules(phrase):
-    assert not is_entity(phrase, rules=_contract_rules())  # the contracts pack's rules reject them
+    assert not is_entity(phrase, rules=_domain_rules())  # the domain's rules reject them
 
 
 def test_the_engine_rules_know_no_domain_roles():

@@ -1,11 +1,8 @@
 """EP-API-2 (ADR-0117): the capability invoker (an ARD client over the metadata catalog). Hermetic tests cover the
 light index, name/kind validation, the drift guard (every wired adapter is in the ARD catalog with a matching kind),
-and that the invoker opens usage accounting around the call. The live tests invoke a real capability through the
-engine API -- the local LegalBERT model, and (store-gated) a real subgraph over a workspace."""
+and that the invoker opens usage accounting around the call. The tests register their own neutral capabilities
+(`neutral_subgraph`, `neutral_model`, `neutral_model_b`) into a copy of the catalog, so no domain pack is needed."""
 from __future__ import annotations
-
-import os
-from pathlib import Path
 
 import pytest
 
@@ -22,8 +19,41 @@ from rag_wright.api import (
     invoke_model,
 )
 from rag_wright.api import invoke as _invoke
+from rag_wright.capabilities import manifests as m
+from rag_wright.capabilities.manifests import CapabilityManifest, register_capability
 from rag_wright.models.usage import usage_capturing
-from rag_wright.models.weights import models_dir
+
+
+async def _neutral_subgraph(resources, inputs):
+    return {"echo": inputs}
+
+
+def _neutral_model(resources, inputs):
+    return [{"dimension": "d", "value": "v", "confidence": "EXTRACTED"}]
+
+
+_NEUTRAL_CAPS = (
+    CapabilityManifest(slug="neutral_subgraph", kind="subgraph", display_name="Neutral subgraph",
+                       description="A test subgraph capability that echoes its inputs.",
+                       representative_queries=("echo the inputs", "run a test subgraph"),
+                       impl_ref="tests.api.test_invoke:_neutral_subgraph"),
+    CapabilityManifest(slug="neutral_model", kind="model", display_name="Neutral model",
+                       description="A test model capability that returns one fixed soft tag.",
+                       representative_queries=("tag a text", "run a test model"),
+                       impl_ref="tests.api.test_invoke:_neutral_model"),
+    CapabilityManifest(slug="neutral_model_b", kind="model", display_name="Neutral model B",
+                       description="A second test model capability.",
+                       representative_queries=("tag another text", "run a second test model"),
+                       impl_ref="tests.api.test_invoke:_neutral_model"),
+)
+
+
+@pytest.fixture(autouse=True)
+def _neutral_catalog(monkeypatch):
+    # register into a COPY of the runtime catalog so the global one is untouched
+    monkeypatch.setattr(m, "MANIFEST_SPECS", dict(m.MANIFEST_SPECS))
+    for cap in _NEUTRAL_CAPS:
+        register_capability(cap)
 
 
 def _handle():
@@ -34,10 +64,10 @@ def _handle():
 
 def test_capability_index_is_built_from_the_ard_specs():
     idx = capability_index()
-    assert idx["typed_property_retrieval"]["kind"] == "subgraph"
-    assert idx["clause_function_classification"]["kind"] == "model"
-    assert idx["clause_property_classification"]["kind"] == "model"  # EP-RT-1: the 29-dim fleet as a model capability
-    assert idx["typed_property_retrieval"]["description"]  # the 'card' carries a description
+    assert idx["neutral_subgraph"]["kind"] == "subgraph"
+    assert idx["neutral_model"]["kind"] == "model"
+    assert idx["neutral_model_b"]["kind"] == "model"  # a second model capability, also indexed by kind
+    assert idx["neutral_subgraph"]["description"]  # the 'card' carries a description
 
 
 def test_every_wired_adapter_is_in_the_catalog_with_matching_kind():
@@ -52,7 +82,7 @@ async def test_ainvoke_subgraph_rejects_unknown_name_and_wrong_kind():
     with pytest.raises(KeyError):
         await ainvoke_subgraph("not_a_capability", {}, resources=_handle())
     with pytest.raises(ValueError):  # a model capability invoked via the subgraph invoker
-        await ainvoke_subgraph("clause_function_classification", {}, resources=_handle())
+        await ainvoke_subgraph("neutral_model", {}, resources=_handle())
 
 
 def test_invoke_model_rejects_a_de_registered_or_unknown_capability():
@@ -70,9 +100,9 @@ async def test_ainvoke_subgraph_dispatches_the_inputs(monkeypatch):
         return {"ok": True}
 
     # EP-CORE-2: the invoker resolves the impl via `capability_impl` (no central adapter dict) -> stub it.
-    # 'relational_qa' is a real subgraph slug in the catalog (validated), so _validate passes.
+    # 'neutral_subgraph' is a registered subgraph slug in the catalog (validated), so _validate passes.
     monkeypatch.setattr(_invoke, "capability_impl", lambda name: _stub)
-    out = await ainvoke_subgraph("relational_qa", {"q": 1}, resources=_handle())
+    out = await ainvoke_subgraph("neutral_subgraph", {"q": 1}, resources=_handle())
     assert out == {"ok": True} and seen["inputs"] == {"q": 1}
     # usage is the CALLER's concern now (EP-API-5): the invoker opens no scope of its own
     assert not usage_capturing()
@@ -86,12 +116,12 @@ def test_invoke_model_dispatches_through_the_single_model_binding(monkeypatch):
 
     def _stub(resources, inputs):
         seen["inputs"] = inputs
-        return [{"dimension": "liability_cap_basis", "value": "FEES_PAID", "confidence": "EXTRACTED"}]
+        return [{"dimension": "severity_basis", "value": "CUSTOMER_IMPACT", "confidence": "EXTRACTED"}]
 
     monkeypatch.setattr(_invoke, "capability_impl", lambda name: _stub)
-    out = invoke_model("clause_property_classification", {"text": "liability cap", "functions": ("Cap",)},
+    out = invoke_model("neutral_model_b", {"text": "liability cap", "functions": ("Cap",)},
                        resources=_handle())
-    assert out[0]["dimension"] == "liability_cap_basis"
+    assert out[0]["dimension"] == "severity_basis"
     assert seen["inputs"] == {"text": "liability cap", "functions": ("Cap",)}
 
 
@@ -110,7 +140,7 @@ async def test_ainvoke_model_runs_a_sync_impl_off_the_event_loop(monkeypatch):
         return [{"dimension": "x", "value": "y", "confidence": "EXTRACTED"}]
 
     monkeypatch.setattr(_invoke, "capability_impl", lambda name: _sync_impl)
-    out = await ainvoke_model("clause_property_classification", {"text": "t", "functions": ()}, resources=_handle())
+    out = await ainvoke_model("neutral_model_b", {"text": "t", "functions": ()}, resources=_handle())
     assert out[0]["dimension"] == "x" and seen["inputs"] == {"text": "t", "functions": ()}
     assert seen["thread"] != loop_thread  # ran in a worker thread, not on the event loop
 
@@ -126,7 +156,7 @@ async def test_ainvoke_model_awaits_an_async_impl_directly(monkeypatch):
         return {"answer": inputs["q"]}
 
     monkeypatch.setattr(_invoke, "capability_impl", lambda name: _async_impl)
-    out = await ainvoke_model("clause_function_classification", {"q": 42}, resources=_handle())
+    out = await ainvoke_model("neutral_model", {"q": 42}, resources=_handle())
     assert out == {"answer": 42}
     assert seen["thread"] == loop_thread  # awaited on the loop, not off-loaded to a thread
 
@@ -148,7 +178,7 @@ async def test_ainvoke_model_bounds_fan_out_with_a_semaphore(monkeypatch):
     monkeypatch.setattr(_invoke, "capability_impl", lambda name: _async_impl)
     sem = asyncio.Semaphore(2)
     outs = await asyncio.gather(*(
-        ainvoke_model("clause_function_classification", {"i": i}, resources=_handle(), sem=sem) for i in range(6)))
+        ainvoke_model("neutral_model", {"i": i}, resources=_handle(), sem=sem) for i in range(6)))
     assert outs == [0, 1, 2, 3, 4, 5]  # order preserved by gather
     assert peak <= 2  # the semaphore held the ceiling
 
@@ -157,7 +187,7 @@ async def test_ainvoke_model_rejects_unknown_name_and_wrong_kind():
     with pytest.raises(KeyError):
         await ainvoke_model("not_a_capability", {}, resources=_handle())
     with pytest.raises(ValueError):  # a subgraph capability invoked via the model invoker
-        await ainvoke_model("typed_property_retrieval", {}, resources=_handle())
+        await ainvoke_model("neutral_subgraph", {}, resources=_handle())
 
 
 def test_invoke_model_rejects_an_async_impl(monkeypatch):
@@ -168,7 +198,7 @@ def test_invoke_model_rejects_an_async_impl(monkeypatch):
 
     monkeypatch.setattr(_invoke, "capability_impl", lambda name: _async_impl)
     with pytest.raises(TypeError, match="ainvoke_model"):
-        invoke_model("clause_function_classification", {}, resources=_handle())
+        invoke_model("neutral_model", {}, resources=_handle())
 
 
 def test_source_document_builds_a_text_doc():
@@ -177,136 +207,3 @@ def test_source_document_builds_a_text_doc():
     sd = source_document("ACME_MSA", text="Section 8. Limitation of Liability.")
     assert sd.source_doc_id == "ACME_MSA" and "Limitation of Liability" in sd.text
 
-
-# --- live: a local model capability through the engine API ---
-
-_SETFIT_ROOT = Path(os.getenv("RAG_SETFIT_CLAUSE_DIR") or models_dir() / "setfit_clause")
-_HAVE_SETFIT = (_SETFIT_ROOT / "cap128b_legalbert" / "model_head.pkl").exists()
-
-
-@pytest.mark.fleet  # loads a LOCAL model (multi-GB RSS) -> opt-in, out of the default run
-@pytest.mark.skipif(not _HAVE_SETFIT, reason="SetFit clause checkpoints not present (gitignored / local-only)")
-def test_invoke_model_runs_the_real_clause_function_classifier():
-    out = invoke_model("clause_function_classification",
-                       {"chunk_text": "Section 8. Limitation of Liability.",
-                        "span_texts": ["In no event shall either party's aggregate liability exceed the fees paid."]},
-                       resources=_handle())
-    assert isinstance(out, list) and len(out) == 1          # one result row per span
-    assert isinstance(out[0], list)                          # soft tags (FunctionScore list) for the span
-
-
-# --- live: the 29-dim property-classifier fleet as a model capability through the engine API ---
-
-def _fleet_present() -> bool:
-    """True only when every model dir the fleet references has been fetched (gitignored / local-only)."""
-    import json
-
-    cfg_path = Path("src/rag_wright/packs/contracts/spans/dim_fleet.json")
-    root = models_dir()
-    try:
-        cfg = json.loads(cfg_path.read_text())
-    except OSError:
-        return False
-    for spec in cfg.values():
-        sub = "laya" if spec["framework"] == "laya" else "setfit"
-        if not (root / sub / spec["model"]).exists():
-            return False
-    return True
-
-
-@pytest.mark.fleet  # loads the LOCAL 20-model property fleet (~4.6GB RSS) -> opt-in, out of the default run
-@pytest.mark.skipif(not _fleet_present(), reason="29-dim fleet checkpoints not present (gitignored / local-only)")
-def test_invoke_model_runs_the_real_clause_property_classifier():
-    """EP-RT-1: the classifier lane, invoked as a `model` capability through the engine API, returns real soft tags
-    for a provision. A dispute-resolution clause (soft-scoped to its function) must fire dispute_method non-abstain."""
-    out = invoke_model(
-        "clause_property_classification",
-        {"text": ("Any dispute, controversy or claim arising out of or relating to this Agreement shall be finally "
-                  "settled by binding arbitration administered by the American Arbitration Association under its "
-                  "Commercial Arbitration Rules."),
-         "functions": ("Dispute Resolution",)},
-        resources=_handle())
-    assert isinstance(out, list) and out, "the fleet emitted no soft tags for a dispute-resolution clause"
-    assert all(set(t) == {"dimension", "value", "confidence"} for t in out)
-    dispute = [t for t in out if t["dimension"] == "dispute_method"]
-    assert dispute and all(str(t["value"]).lower() != "none" for t in dispute), (
-        f"dispute_method did not fire (got {dispute}); emitted={[(t['dimension'], t['value']) for t in out]}")
-
-
-@pytest.mark.fleet  # loads the LOCAL 20-model property fleet (~4.6GB RSS) -> opt-in, out of the default run
-@pytest.mark.skipif(not _fleet_present(), reason="29-dim fleet checkpoints not present (gitignored / local-only)")
-def test_ainvoke_model_runs_the_real_fleet_off_loop_with_fan_out():
-    """EP-API-7 live: the real 29-dim fleet (a SYNC model impl) invoked through the ASYNC API surface
-    `ainvoke_model` -- run off the event loop and fanned out over two provisions under a shared semaphore. Proves
-    the async model surface works end-to-end on a real model cap with real backpressure."""
-    clauses = [
-        ("Any dispute arising out of this Agreement shall be finally settled by binding arbitration administered by "
-         "the American Arbitration Association.", "Dispute Resolution", "dispute_method"),
-        ("In no event shall either party's aggregate liability exceed the total fees paid in the prior twelve months.",
-         "Cap On Liability", "cap_basis"),
-    ]
-
-    async def _drive():
-        sem = asyncio.Semaphore(2)
-        return await asyncio.gather(*(
-            ainvoke_model("clause_property_classification", {"text": txt, "functions": (fn,)},
-                          resources=_handle(), sem=sem)
-            for txt, fn, _dim in clauses))
-
-    outs = asyncio.run(_drive())
-    assert len(outs) == 2 and all(isinstance(o, list) and o for o in outs)  # both provisions produced soft tags
-    for (txt, fn, dim), tags in zip(clauses, outs):
-        fired = [t for t in tags if t["dimension"] == dim and str(t["value"]).lower() != "none"]
-        assert fired, f"{dim} did not fire for function {fn!r} (emitted={[(t['dimension'], t['value']) for t in tags]})"
-
-
-# --- live: a real subgraph over a workspace (needs ArcadeDB + the model backend) ---
-
-@pytest.mark.store
-def test_ainvoke_subgraph_runs_typed_property_retrieval_live():
-    cfg = EngineConfig(store=StoreConfig(
-        host=os.environ["ARCADEDB_HOST"], port=os.environ["ARCADEDB_PORT"],
-        user=os.environ["ARCADEDB_USER"], password=os.environ["ARCADEDB_PASSWORD"],
-        protocol=os.getenv("ARCADEDB_PROTOCOL", "http")))
-    from rag_wright.api import open_workspace
-
-    ws = open_workspace(cfg, corpus="ragwright_invoke_live", reset=True)
-    import asyncio
-
-    out = asyncio.run(ainvoke_subgraph("typed_property_retrieval", {"query": "liability cap"}, resources=ws))
-    assert out is not None and "retrieval" in out  # the leg ran end-to-end through the engine API (empty KG -> no spans)
-
-
-@pytest.mark.store
-def test_ainvoke_intra_document_qa_live():
-    """intra_document_qa over an empty workspace: serve finds no clauses -> generate abstains (no model call needed),
-    proving the adapter wires the leg end-to-end through the API."""
-    import asyncio
-
-    from rag_wright.api import open_workspace
-
-    cfg = EngineConfig(store=StoreConfig(
-        host=os.environ["ARCADEDB_HOST"], port=os.environ["ARCADEDB_PORT"],
-        user=os.environ["ARCADEDB_USER"], password=os.environ["ARCADEDB_PASSWORD"],
-        protocol=os.getenv("ARCADEDB_PROTOCOL", "http")))
-    ws = open_workspace(cfg, corpus="ragwright_invoke_idqa_live", reset=True)
-    out = asyncio.run(ainvoke_subgraph(
-        "intra_document_qa", {"contract_id": "no-such-doc", "question": "What is the liability cap?"}, resources=ws))
-    assert out is not None  # the leg ran; empty KG -> an honest abstain
-
-
-@pytest.mark.store
-def test_ainvoke_relational_qa_live():
-    import asyncio
-
-    from rag_wright.api import open_workspace
-
-    cfg = EngineConfig(store=StoreConfig(
-        host=os.environ["ARCADEDB_HOST"], port=os.environ["ARCADEDB_PORT"],
-        user=os.environ["ARCADEDB_USER"], password=os.environ["ARCADEDB_PASSWORD"],
-        protocol=os.getenv("ARCADEDB_PROTOCOL", "http")))
-    ws = open_workspace(cfg, corpus="ragwright_invoke_relqa_live", reset=True)
-    out = asyncio.run(ainvoke_subgraph(
-        "relational_qa", {"query": "who does Acme contract with?", "start_entity_id": "none", "max_hops": 1},
-        resources=ws))
-    assert out is not None  # empty graph -> empty traversal -> abstain; the leg ran through the API

@@ -42,14 +42,6 @@ def test_a_configured_pack_adds_only_its_own_types():
     assert "CREATE INDEX ON Incident (incident_id) UNIQUE" in cmds
 
 
-def test_the_reference_contract_schema_is_created_on_request():
-    from rag_wright.packs.contracts.capabilities.contract_kg_store import ContractKGStore
-
-    store, cmds = _recording()
-    ContractKGStore(store)  # the reference pack ensures its declared schema + its own typed property edges
-    assert _CONTRACT_TYPES <= _created(cmds) and not _created(cmds) & _ENGINE_TYPES
-
-
 def test_known_document_ids_are_the_ingested_document_nodes():
     store = ArcadeDBStore.__new__(ArcadeDBStore)
     store.type_names = lambda: {"Document"}
@@ -59,21 +51,8 @@ def test_known_document_ids_are_the_ingested_document_nodes():
     assert store.known_document_ids() == set()
 
 
-def test_the_reference_pack_ensures_its_own_schema_once_per_store():
-    from rag_wright.packs.contracts.capabilities.contract_kg_store import ContractKGStore
-
-    store, cmds = _recording()
-    ContractKGStore(store)
-    first = len(cmds)
-    ContractKGStore(store)  # a second wrapper over the same store: no repeated DDL
-    assert first and len(cmds) == first and "Clause" in _created(cmds)
-    ContractKGStore(object())  # a store without packs (a test fake) is left alone
-
-
 def test_property_encoding_follows_the_packs_the_store_has():
-    from rag_wright.packs.contracts.ontology.loader import reference_pack_ttl
-
     store, _ = _recording()
-    assert store._property_types("Clause") == {}  # neutral: no contract types to encode by
-    store.ensure_pack_schema(reference_pack_ttl())
-    assert store._property_types("Clause")  # the reference pack, once ensured, encodes its own types
+    assert store._property_types("Incident") == {}  # neutral: no pack types to encode by
+    store.ensure_pack_schema(_INCIDENTS)
+    assert store._property_types("Incident")  # the pack, once ensured, encodes its own types

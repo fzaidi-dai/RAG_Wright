@@ -45,6 +45,16 @@ class _Client:
 
 
 @pytest.fixture
+def _jev_registered(monkeypatch):
+    """Register the engine's `jev_decision` manifest into a COPY of the runtime catalog (it ships empty), so the
+    by-name invokers resolve it without relying on what another test or the conftest registered."""
+    from rag_wright.capabilities import manifests as m
+
+    monkeypatch.setattr(m, "MANIFEST_SPECS", dict(m.MANIFEST_SPECS))
+    m.register_capability(next(s for s in m.engine_capabilities() if s.slug == "jev_decision"))
+
+
+@pytest.fixture
 def _stub_http(monkeypatch):
     import httpx
     monkeypatch.setattr(httpx, "AsyncClient", _Client)
@@ -62,7 +72,7 @@ async def test_jev_decision_builds_request_and_parses(_stub_http):
     assert _Client.captured["headers"]["Authorization"] == "Bearer test-key"
 
 
-async def test_jev_decision_invocable_by_name_via_ainvoke_model(_stub_http):
+async def test_jev_decision_invocable_by_name_via_ainvoke_model(_stub_http, _jev_registered):
     out = await ainvoke_model("jev_decision",
                               {"state": "x", "questions": {"q": {"type": "noul", "instructions": "?",
                                                                  "criteria": {"true": "a", "false": "b"}}}},
@@ -70,7 +80,7 @@ async def test_jev_decision_invocable_by_name_via_ainvoke_model(_stub_http):
     assert out["answers"]["operative"]["noul"] == 0.93  # routed through the impl_ref to the stubbed client
 
 
-def test_sync_invoke_model_refuses_the_async_jev_cap():
+def test_sync_invoke_model_refuses_the_async_jev_cap(_jev_registered):
     # jev_decision is an async impl; the sync invoker must redirect to ainvoke_model (EP-API-7 guard).
     with pytest.raises(TypeError, match="ainvoke_model"):
         invoke_model("jev_decision", {"state": "x", "questions": {}}, resources=_handle())

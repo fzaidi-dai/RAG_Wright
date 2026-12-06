@@ -4,11 +4,13 @@ real workspace."""
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
 from rag_wright.api import decode_bbox, document_of, kg_read, kg_write, span_positions
-from rag_wright.packs.compliance.capabilities.compliance_store import ComplianceStore
+
+_PACK = str(Path(__file__).parents[1] / "journey" / "incidents_pack.ttl")
 
 
 class _FakeStore:
@@ -74,15 +76,12 @@ def test_kg_access_and_span_positions_live():
     cfg = EngineConfig(store=StoreConfig(
         host=os.environ["ARCADEDB_HOST"], port=os.environ["ARCADEDB_PORT"],
         user=os.environ["ARCADEDB_USER"], password=os.environ["ARCADEDB_PASSWORD"],
-        protocol=os.getenv("ARCADEDB_PROTOCOL", "http")))
-    ws = open_workspace(cfg, corpus="ragwright_epapi3_live", reset=True)
-    ComplianceStore(ws._store).ensure_compliance_schema()
+        protocol=os.getenv("ARCADEDB_PROTOCOL", "http")), pack=_PACK)
+    ws = open_workspace(cfg, corpus="ragwright_epapi3_live", reset=True)  # the neutral pack declares the schema
 
-    kg_write(ws, [KgNode("Requirement", "requirement_id", {
-        "requirement_id": "FTC:255.1:h", "source": "FTC", "citation": "c", "deontic_type": "obligation",
-        "actor": "a", "requirement_text": "t", "evidence_standard": "", "severity": "", "applicability_json": [],
-        "confidence": "EXTRACTED", "pages": [1], "bbox": None})])
-    rows = kg_read(ws, "Requirement", fields=["requirement_id", "source"], where={"source": "FTC"})
-    assert rows and rows[0]["requirement_id"] == "FTC:255.1:h"
-    assert ComplianceStore.policy_of_requirement(rows[0]["requirement_id"]) == "FTC"  # the pack's id parser
+    kg_write(ws, [KgNode("Incident", "incident_id", {
+        "incident_id": "OPS:255.1:h", "title": "t", "severity": "OPS"})])
+    rows = kg_read(ws, "Incident", fields=["incident_id", "severity"], where={"severity": "OPS"})
+    assert rows and rows[0]["incident_id"] == "OPS:255.1:h"
+    assert document_of(rows[0]["incident_id"]) == "OPS"  # the engine's id parser over the stored id
     assert span_positions(ws, "no-such-doc") == []  # no spans ingested -> empty, but the path ran end-to-end

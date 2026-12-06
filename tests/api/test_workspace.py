@@ -6,12 +6,14 @@ opaqueness; the live test proves a real ArcadeDB round-trip + caching through th
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
 from rag_wright.api import EngineConfig, StoreConfig, WorkspaceHandle, open_workspace
 from rag_wright.models.profiles import ModelRole, model_for
-from rag_wright.packs.compliance.capabilities.compliance_store import ComplianceStore
+
+_PACK = str(Path(__file__).parents[1] / "journey" / "incidents_pack.ttl")
 
 
 def _cfg(**over):
@@ -70,16 +72,12 @@ def test_open_workspace_resolves_live_store_roundtrips_and_caches():
     cfg = EngineConfig(store=StoreConfig(
         host=os.environ["ARCADEDB_HOST"], port=os.environ["ARCADEDB_PORT"],
         user=os.environ["ARCADEDB_USER"], password=os.environ["ARCADEDB_PASSWORD"],
-        protocol=os.getenv("ARCADEDB_PROTOCOL", "http")))
+        protocol=os.getenv("ARCADEDB_PROTOCOL", "http")), pack=_PACK)
 
-    ws = open_workspace(cfg, corpus=_TEST_CORPUS, reset=True)
+    ws = open_workspace(cfg, corpus=_TEST_CORPUS, reset=True)  # the neutral pack declares the schema
     assert not hasattr(ws, "store")                      # opaque; engine-internal access is via _store
-    ComplianceStore(ws._store).ensure_compliance_schema()
-    ws._store.kg_write([KgNode("Requirement", "requirement_id", {
-        "requirement_id": "r1", "source": "S", "citation": "c", "deontic_type": "obligation", "actor": "a",
-        "requirement_text": "t", "evidence_standard": "", "severity": "", "applicability_json": [],
-        "confidence": "EXTRACTED", "pages": [1], "bbox": None})])
-    assert ws._store.kg_read("Requirement", fields=["requirement_id"], where={"requirement_id": "r1"})
+    ws._store.kg_write([KgNode("Incident", "incident_id", {"incident_id": "r1", "title": "t", "severity": "S"})])
+    assert ws._store.kg_read("Incident", fields=["incident_id"], where={"incident_id": "r1"})
 
     ws2 = open_workspace(cfg, corpus=_TEST_CORPUS)         # same (host,port,corpus) -> cached handle
     assert ws2 is ws

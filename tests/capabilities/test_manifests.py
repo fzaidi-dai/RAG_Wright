@@ -20,7 +20,28 @@ from rag_wright.capabilities.ard import (
     RegistryEntry,
     SkillRuntime,
 )
-from rag_wright.capabilities.manifests import MANIFEST_SPECS, author, publish
+from rag_wright.capabilities import manifests as m
+from rag_wright.capabilities import registry as r
+from rag_wright.capabilities.manifests import CapabilityManifest, author, engine_capabilities, publish
+
+# The catalog these tests author from: the engine's own capabilities plus one neutral `function` a product registers
+# (the engine has no function-kind capability of its own). Registered into a COPY of the runtime catalog, with its slug
+# added to a copy of the canonical whitelist, so the tests neither depend on nor change what the conftest registered.
+_INCIDENT_LOOKUP = CapabilityManifest(
+    slug="incident_lookup", kind="function", display_name="Incident lookup",
+    description="Look up the incidents recorded against a system.",
+    representative_queries=("which incidents affected the billing system", "list the open incidents for a system"),
+    tags=("incident", "lookup"),
+)
+_CATALOG = (*engine_capabilities(), _INCIDENT_LOOKUP)
+
+
+@pytest.fixture(autouse=True)
+def _catalog(monkeypatch):
+    monkeypatch.setattr(m, "MANIFEST_SPECS", {})
+    monkeypatch.setattr(r, "_canonical_slugs", set(r.ENGINE_CAPABILITY_SLUGS) | {_INCIDENT_LOOKUP.slug})
+    for manifest in _CATALOG:
+        m.register_capability(manifest)
 
 
 # --- skill_runtime: the agent_skill intrinsic-runtime block (mirrored per ADR-0003) --------------
@@ -54,7 +75,7 @@ def test_granted_subagents_matches_the_names_the_skill_actually_declares():
 
 
 def test_function_manifests_have_no_skill_runtime():
-    for slug in ("clause_disambiguation", "vision_to_text", "requirement_adaptation"):
+    for slug in ("incident_lookup", "vision_to_text", "jev_decision"):
         assert author(slug).skill_runtime is None
 
 
@@ -74,54 +95,6 @@ def test_generation_is_a_loaded_skill_without_runtime_or_bounds():
     entry = author("generation")
     assert entry.skill_runtime is None  # a plain LLM skill: no interpreter / RLM machinery
     assert entry.response_bounds is None  # agent_skill is loaded, not called -> carries no bounds
-
-
-def test_reclassified_models_and_subgraph_stay_callable_with_bounds():
-    for slug in ("clause_function_classification", "clause_property_classification"):
-        assert author(slug).response_bounds is not None  # model kinds are callable
-
-
-# --- CAP-REG-2: register the built contract-KG capabilities -----------------------------------
-
-_CAP_REG_2_KINDS = {
-    "extraction_grounding_judge": "function",
-    "intra_document_scoped_query": "function",
-    "clause_disambiguation": "function",
-    "typed_value_normalization": "function",
-    "clause_function_classification": "model",
-    "query_function_classification": "agent_skill",
-}
-
-
-@pytest.mark.parametrize("slug,kind", sorted(_CAP_REG_2_KINDS.items()))
-def test_cap_reg_2_capabilities_author_with_the_right_kind(slug, kind):
-    entry = author(slug)
-    assert entry.kind == kind
-    # callable kinds (function/model) carry bounds; the agent_skill does not
-    assert (entry.response_bounds is not None) == (kind != "agent_skill")
-
-
-def test_cap_reg_2_register_functions_register_the_right_kind():
-    from rag_wright.packs.contracts.capabilities.contract_kg_serve import (
-        register_clause_disambiguation,
-        register_intra_document_scoped_query,
-    )
-    from rag_wright.packs.contracts.capabilities.query_function_classifier import register_query_function_classification
-    from rag_wright.capabilities.registry import CapabilityRegistry
-    from rag_wright.packs.contracts.schemas.value_match import register_typed_value_normalization
-    from rag_wright.packs.contracts.spans.legalbert_classifier import register_clause_function_classification
-    from rag_wright.packs.contracts.spans.property_grounding import register_extraction_grounding_judge
-
-    reg = CapabilityRegistry()
-    register_typed_value_normalization(reg)
-    register_extraction_grounding_judge(reg)
-    register_intra_document_scoped_query(reg)
-    register_clause_disambiguation(reg)
-    register_clause_function_classification(reg)
-    register_query_function_classification(reg)
-    assert len(reg) == 6  # operative_span_segmentation de-registered (EP-CORE-1a)
-    for slug, kind in _CAP_REG_2_KINDS.items():
-        assert reg.get(slug).kind == kind
 
 
 # (EP-CORE-1a: test_semantic_chunking_is_a_deterministic_subgraph removed — semantic_chunking is de-registered
@@ -145,7 +118,7 @@ def test_requires_dynamic_dispatch_implies_interpreter():
 
 
 def test_skill_runtime_is_rejected_on_a_non_agent_skill():
-    data = author("clause_disambiguation").model_dump(by_alias=True)  # a function entry
+    data = author("incident_lookup").model_dump(by_alias=True)  # a function entry
     data["skillRuntime"] = SkillRuntime(needs_interpreter=True).model_dump(by_alias=True)
     with pytest.raises(ValidationError):  # skill_runtime is agent_skill only (like requires)
         RegistryEntry.model_validate(data)
@@ -248,7 +221,7 @@ def test_capability_interface_round_trips_through_registry_entry(tmp_path):
         assert reloaded.capability_interface == author(slug).capability_interface
 
 
-@pytest.mark.parametrize("slug", sorted(MANIFEST_SPECS))
+@pytest.mark.parametrize("slug", sorted(s.slug for s in _CATALOG))
 def test_every_spec_authors_and_publishes_a_valid_manifest(slug, tmp_path):
     entry = author(slug)
     assert entry.envelope.identifier == f"urn:air:dreamai.io:rag_wright:{slug}"
@@ -261,8 +234,8 @@ def test_every_spec_authors_and_publishes_a_valid_manifest(slug, tmp_path):
 
 
 def test_rlm_method_manifest_is_specified_as_an_agent_skill():
-    assert "rlm_method" in MANIFEST_SPECS
-    spec = MANIFEST_SPECS["rlm_method"]
+    assert "rlm_method" in m.MANIFEST_SPECS
+    spec = m.MANIFEST_SPECS["rlm_method"]
     assert spec.kind == "agent_skill"
     assert spec.requires == ()  # the base skill requires nothing; the RLM capabilities require IT
 

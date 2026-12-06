@@ -84,15 +84,6 @@ def test_span_rejects_end_before_start():
         Span(span_id=f"{CHUNK}#0", parent_chunk_id=CHUNK, span_index=0, start=5, end=2, text="")
 
 
-def test_the_reference_segmenter_meets_the_contract():
-    """The reference pack's legal segmenter is one implementation of the hook; its output passes the same check."""
-    from rag_wright.packs.contracts.spans.segment import OperativeSpan, segment_clause
-
-    assert OperativeSpan is Span  # one span contract, not a legal-only twin
-    body = '12.1 Limitation. (a) Neither party [except "Licensor"] shall; (b) the cap is $1.5M.\n13. Term.'
-    check_tiling(CHUNK, body, segment_clause(CHUNK, body))
-
-
 # --- layout: the domain-neutral view of the parse a segmenter / grouper may consult ---
 
 def test_layout_item_kind_is_a_closed_set():
@@ -189,13 +180,6 @@ def test_extraction_rejects_an_unknown_confidence():
     unit = _unit()
     with pytest.raises(IngestionContractError, match="confidence"):
         check_extraction(unit, UnitExtraction(nodes=[_node(span_id=unit.anchor.span_id, confidence="SURE")]))
-
-
-def test_the_boundary_decider_contract_is_shared():
-    from rag_wright.api import BoundaryDecider
-    from rag_wright.packs.contracts.spans import boundary
-
-    assert boundary.BoundaryDecider is BoundaryDecider
 
 
 def test_span_kind_is_optional_and_closed():

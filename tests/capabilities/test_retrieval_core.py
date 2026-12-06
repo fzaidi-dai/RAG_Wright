@@ -16,7 +16,22 @@ from rag_wright.capabilities.retrieval_core import (
     dense_rank_tiebreak,
     typed_constraint_match_rank,
 )
-from rag_wright.packs.contracts.schemas.value_match import constraint_match_count  # the DOMAIN matcher, injected (EP-CORE-1b)
+
+# A domain's (dimension, value) matcher, injected (EP-CORE-1b). This toy one canonicalizes a value (aliases) and rolls a
+# more specific value up to the broader one it satisfies (subsumption), the two things a real domain matcher does.
+_CANON = {"england and wales": "england"}
+_ROLLUP = {"primary_on_call": "on_call"}  # a more specific value satisfies the broader one
+
+
+def _satisfied(dim: str, value: str) -> set[tuple[str, str]]:
+    v = _CANON.get(value.lower(), value.lower())
+    return {(dim, v)} | ({(dim, _ROLLUP[v])} if v in _ROLLUP else set())
+
+
+def constraint_match_count(query_constraints: set, props: set) -> int:
+    have = set().union(*(_satisfied(d, v) for d, v in props)) if props else set()
+    return sum(1 for d, v in query_constraints if (d, v.lower()) in have)
+
 
 # --- candidate_routing: the union combiner + pool lookup -------------------------------------------------
 
@@ -53,10 +68,10 @@ def test_candidate_routing_empty_predictions_yields_empty_pool_without_store_cal
 # --- typed_constraint_match_rank: graded, recall-safe, subsumption-aware ---------------------------------
 
 def test_match_rank_grades_by_constraint_count_with_canonicalization_and_keeps_zero_match():
-    query = {("cap_scope", "mutual"), ("jurisdiction", "england")}
+    query = {("severity", "high"), ("region", "england")}
     candidates = [
-        ("c1", {("cap_scope", "mutual")}),                                    # 1 match
-        ("c2", {("cap_scope", "mutual"), ("jurisdiction", "England and Wales")}),  # 2 (jurisdiction canon.)
+        ("c1", {("severity", "high")}),                                       # 1 match
+        ("c2", {("severity", "high"), ("region", "England and Wales")}),      # 2 (region canon.)
         ("c3", set()),                                                        # 0 -- kept, not dropped
     ]
 
@@ -67,8 +82,8 @@ def test_match_rank_grades_by_constraint_count_with_canonicalization_and_keeps_z
 
 
 def test_match_rank_honors_subsumption_rollup():
-    query = {("covered_parties", "affiliates")}
-    candidates = [("c1", {("covered_parties", "licensor_affiliates")})]  # more specific satisfies broader
+    query = {("responder", "on_call")}
+    candidates = [("c1", {("responder", "primary_on_call")})]  # more specific satisfies broader
 
     out = typed_constraint_match_rank(query, candidates, match_count_fn=constraint_match_count)
 
@@ -104,10 +119,14 @@ def test_dense_rank_zero_norm_is_zero_not_error():
 
 def test_retrieval_core_is_domain_neutral_no_contract_imports():
     """EP-CORE-1b/ADR-0118: retrieval_core is a GENERIC primitive module -- it must import no domain vocab (the
-    (dim,value) matcher is injected via `match_count_fn`)."""
+    (dim,value) matcher is injected via `match_count_fn`): no domain pack, and no contract schema."""
+    import ast
     import inspect
 
     from rag_wright.capabilities import retrieval_core as mod
 
     src = inspect.getsource(mod)
     assert "from rag_wright.contracts" not in src and "import rag_wright.contracts" not in src
+    imported = [n.module or "" for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)]
+    imported += [a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names]
+    assert not [m for m in imported if m.split(".")[:2] == ["rag_wright", "packs"]], imported  # no domain pack

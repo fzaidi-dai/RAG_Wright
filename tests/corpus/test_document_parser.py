@@ -93,8 +93,6 @@ class _ListItem:
 def test_content_items_reconstructs_the_enumerated_section_marker():
     # issue 0039: docling puts '1.1.' in `marker`, not `text`; content_items must reconstruct it so the section
     # number reaches the provision detector (else 0038 grouping degrades to chunk-level).
-    from rag_wright.packs.contracts.spans.segment import starts_new_provision
-
     doc = _FakeDoc([
         _ListItem("\"API\" shall have the meaning given in the preamble.", marker="1.1."),
         _ListItem("The price shall be as set out on Exhibit C.", marker="4.1."),
@@ -102,7 +100,7 @@ def test_content_items_reconstructs_the_enumerated_section_marker():
     items = content_items(doc)
     texts = [it.text for it in items]
     assert texts[0].startswith("1.1. ") and texts[1].startswith("4.1. ")   # marker restored
-    assert all(starts_new_provision(t) for t in texts)                      # detector now fires on each
+    # the pack's provision detector firing on these is asserted in test_document_parser_reference_pack.py
 
 
 def test_content_items_does_not_double_prepend_or_touch_plain_text():

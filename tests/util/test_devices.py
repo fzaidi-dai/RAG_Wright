@@ -132,12 +132,3 @@ def test_docling_device_is_honoured(metal_host, monkeypatch):
 
     monkeypatch.setenv("DOCLING_DEVICE", "mps")
     assert set(_docling_devices(_new_converter()).values()) == {"mps"}
-
-
-def test_the_pack_classifiers_stay_off_metal(metal_host, monkeypatch):
-    from rag_wright.packs.contracts.spans.dim_classifier import auto_device
-
-    assert auto_device(None) == "cpu"
-    assert auto_device("mps") == "mps"
-    monkeypatch.setenv("RAG_SETFIT_DEVICE", "mps")
-    assert auto_device(None) == "mps"

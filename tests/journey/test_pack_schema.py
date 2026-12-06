@@ -12,10 +12,11 @@ from pathlib import Path
 import pytest
 
 from rag_wright.api import EngineConfig, StoreConfig, kg_read, kg_write, open_workspace
-from rag_wright.packs.contracts.ontology.loader import load_kg_schema
+from rag_wright.ontology.pack_schema import load_kg_schema
 from rag_wright.store.seam import KgEdge, KgNode
 
 _PACK = str(Path(__file__).with_name("incidents_pack.ttl"))
+_OTHER_PACK = str(Path(__file__).parents[2] / "examples" / "quickstart_data" / "pack.ttl")
 
 
 # --- hermetic: the loader reads an arbitrary (non-contract) pack ttl ----------------------------
@@ -34,9 +35,9 @@ def test_load_kg_schema_reads_an_arbitrary_pack_ttl():
     assert dict(by_name["Incident"].properties)["severity"] == "STRING"
     assert by_name["Incident"].unique_index == "incident_id"
     assert "AFFECTS" in edges
-    # the default (contract) pack is a DIFFERENT, disjoint set -- the loader is not hardcoded to it
-    contract_vertices = {v.name for v in load_kg_schema()[0]}
-    assert "Clause" in contract_vertices and "Incident" not in contract_vertices
+    # another pack is a DIFFERENT, disjoint set -- the loader is not hardcoded to one pack
+    other_vertices = {v.name for v in load_kg_schema(_OTHER_PACK)[0]}
+    assert "ReportSection" in other_vertices and "Incident" not in other_vertices
 
 
 # --- live ArcadeDB (opt-in): the domain schema is created from config + .ttl, no engine edit ----

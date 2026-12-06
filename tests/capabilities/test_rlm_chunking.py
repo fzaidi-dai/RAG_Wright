@@ -10,7 +10,6 @@ Recursion is available-when-warranted, not required of chunking, so nothing here
 from __future__ import annotations
 
 import asyncio
-import glob
 import json
 import threading
 import time
@@ -426,17 +425,53 @@ def test_validate_rejects_near_empty_chunk_but_allows_a_lone_short_chunk():
     _validate_boundaries([lone_short], DEFAULT_TOKEN_CAP)  # a short single-chunk doc is allowed
 
 
-def test_asiandragon_real_parse_no_longer_fragments_over_spans():
-    files = glob.glob("data/gate2_cache/parsed/ASIANDRAGON*.json")
-    if not files:
-        pytest.skip("ASIANDRAGON cached parse not present (run the GATE-2 harness to produce it)")
-    doc = DoclingDocument.load_from_json(files[0])
+_MANUAL_WORDS = ("the operator shall inspect each pump valve and control panel record the reading against the service "
+                 "limit and report any fault to the shift supervisor before the unit is returned to service").split()
+_BODY_LENGTHS = (6, 160, 420, 90, 1093, 35, 240, 11, 610, 150, 4, 300)
+
+
+def _manual_words(n_chars: int, seed: int) -> str:
+    out, i = [], seed
+    while len("\xa0".join(out)) < n_chars:
+        out.append(_MANUAL_WORDS[i % len(_MANUAL_WORDS)])
+        i += 1
+    return "\xa0".join(out)[:n_chars].strip("\xa0") or "Note"
+
+
+def _dense_heading_document() -> DoclingDocument:
+    """A real `DoclingDocument` in the shape of a dense-header parse that used to fragment (the ASIANDRAGON regression):
+    112 level-1 section headers, runs of heading-only sections, bodies from a few characters to ~1,100, list items, page
+    headers and captions, words joined by no-break spaces as Docling emits them. Synthetic and domain-neutral."""
+    doc = DoclingDocument(name="dense-heading-manual")
+    doc.add_text(label="page_header", text="Plant\xa0Manual\xa0A")
+    k = 0
+    for i in range(112):
+        if i in (30, 60, 85):
+            doc.add_text(label="page_header", text="Plant\xa0Manual\xa0A")
+        doc.add_heading(text=f"{i // 10 + 1}.{i % 10} " + _manual_words(5 + (i * 7) % 50, i), level=1)
+        for _ in range(0 if i % 6 == 0 else 1 + i % 3):  # every sixth section is heading-only
+            doc.add_text(label="text", text=_manual_words(_BODY_LENGTHS[k % len(_BODY_LENGTHS)], k))
+            k += 1
+        if i in (14, 40, 41, 77):
+            group = doc.add_list_group()
+            doc.add_list_item(text=_manual_words(14 + 30 * (i % 4), i), parent=group)
+            doc.add_list_item(text=_manual_words(60, i + 1), parent=group)
+        if i in (70, 71):
+            doc.add_text(label="caption", text=_manual_words(7 + 40 * (i % 2), i))
+    return doc
+
+
+def test_a_dense_heading_parse_no_longer_fragments_over_spans(tmp_path):
+    cached = tmp_path / "dense-heading-manual.json"
+    _dense_heading_document().save_as_json(cached)  # a parse cache, reloaded as the chunker reads one
+    doc = DoclingDocument.load_from_json(cached)
     texts = _finalize_chunks(doc, _one_span_per_item(len(doc.texts)), token_cap=500)
     lens = sorted(len(t) for t in texts)
 
-    assert len(texts) < 60  # was 113
-    assert lens[0] >= _MIN_NONEMPTY_CHARS  # was 10 near-empty chunks
-    print(f"\nASIANDRAGON real spans->finalize: {len(texts)} chunks (was 113); "
+    assert len(doc.texts) == 330  # one span per item: 330 candidate fragments
+    assert len(texts) < 60  # the real ASIANDRAGON parse was 113
+    assert lens[0] >= _MIN_NONEMPTY_CHARS  # no near-empty chunk (the real parse had 10)
+    print(f"\ndense-heading spans->finalize: {len(texts)} chunks from {len(doc.texts)} items; "
           f"char min={lens[0]} median={lens[len(lens) // 2]} max={lens[-1]}")
 
 

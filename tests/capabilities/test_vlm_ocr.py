@@ -77,7 +77,8 @@ def test_vlm_availability_follows_the_role_profile_not_a_hardcoded_provider(monk
     monkeypatch.delenv("VLLM_BASE_URL", raising=False)
     assert _vlm_available() is False                       # no server configured -> graceful degrade
     monkeypatch.setenv("VLLM_BASE_URL", "https://example.modal.run/v1")
-    assert _vlm_available() is True                        # usable without any OpenRouter key
+    monkeypatch.setenv("VLLM_API_KEY", "vk")  # the server's key (PS-21: no default); not read from a leaked .env
+    assert _vlm_available() is True                       # usable without any OpenRouter key
     monkeypatch.setenv("RAG_MODEL_VISION_OCR", "qwen3.8-27b-modal-or")
     assert _vlm_available() is False                       # an OpenRouter profile still needs its key
 

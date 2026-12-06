@@ -1,7 +1,7 @@
 """Capability discovery (`rag_wright.api.discover`): embedding-ranked selection over the live ARD catalog.
 
 Hermetic tests use a fake keyword-embedder (deterministic one-hot vectors) + a temp catalog, so ranking is
-predictable with no model/network. One opt-in `-m embed` test checks real BGE-M3 ranking over the reference pack.
+predictable with no model/network. One opt-in `-m embed` test checks real BGE-M3 ranking over a neutral catalog.
 """
 from __future__ import annotations
 
@@ -74,19 +74,35 @@ def test_no_embedder_raises_actionable_error(catalog):
         discover("retrieve", resources=_ws(None))
 
 
+_NEUTRAL_CATALOG = (
+    ("passage_retrieval", "subgraph", ["find passages relevant to a question", "search the corpus for matching text",
+                                       "retrieve the spans that answer a query"]),
+    ("document_qa", "subgraph", ["answer a question about one document", "what does this report say about X"]),
+    ("incident_ingestion", "subgraph", ["ingest incident reports into the graph", "load new reports"]),
+    ("invoice_classification", "model", ["classify an invoice line by category", "label an expense"]),
+    ("report_summarization", "agent_skill", ["summarize a long report", "write an executive summary"]),
+    ("supplier_resolution", "function", ["merge duplicate supplier names", "resolve an organisation to its id"]),
+    ("unit_conversion", "function", ["convert metres to feet", "normalise a measurement unit"]),
+)
+
+
 @pytest.mark.embed
-def test_live_embedding_ranks_a_retrieval_capability_for_a_retrieval_query():
-    """Opt-in: real BGE-M3 over the reference pack — a retrieval-shaped query surfaces a retrieval capability."""
+def test_live_embedding_ranks_a_retrieval_capability_for_a_retrieval_query(catalog):
+    """Opt-in: real BGE-M3 over a neutral catalog (the engine's own capabilities plus a mixed set of domain-free
+    ones) — a retrieval-shaped query surfaces a retrieval capability."""
     import os
 
-    from rag_wright.api import EngineConfig, StoreConfig, load_reference_pack, open_workspace
+    from rag_wright.api import EngineConfig, StoreConfig, open_workspace
 
-    load_reference_pack()
+    for manifest in m.engine_capabilities():
+        catalog.register_capability(manifest)
+    for slug, kind, queries in _NEUTRAL_CATALOG:
+        _register(catalog, slug, kind, queries)
     cfg = EngineConfig(store=StoreConfig(
         host=os.environ.get("ARCADEDB_HOST", "localhost"), port=os.environ.get("ARCADEDB_PORT", "2480"),
         user=os.environ.get("ARCADEDB_USER", "root"), password=os.environ["ARCADEDB_PASSWORD"],
         protocol=os.environ.get("ARCADEDB_PROTOCOL", "http")))
-    ws = open_workspace(cfg, corpus="quickstart_demo")
+    ws = open_workspace(cfg, corpus="ragwright_discover_live", reset=True)  # own database, not a shared demo one
     out = discover("find and retrieve relevant passages from a document", resources=ws, k=5)
     assert out, "discovery returned nothing"
     assert any("retrieval" in d.slug or "qa" in d.slug for d in out[:5]), [d.slug for d in out]

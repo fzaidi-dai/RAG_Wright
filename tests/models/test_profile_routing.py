@@ -64,14 +64,3 @@ def test_build_model_uses_the_resolved_connection(monkeypatch):
     seam.build_model("qwen3.8-27b-modal")
     assert captured["model"] == "Qwen/Qwen3.8-27B"  # served id, not our string
     assert captured["base_url"] == "https://myqwen.modal.run/v1" and captured["api_key"] == "rw-vllm-key"
-
-
-def test_default_extraction_model_routes_via_profile():
-    from rag_wright.packs.contracts.capabilities.dg_extraction import default_extraction_model
-
-    m = default_extraction_model("clause-extract", "qwen3.8-27b-modal")
-    assert m.provider == "hosted_vllm" and m.model == "Qwen/Qwen3.8-27B"
-    assert m.base_url == "https://myqwen.modal.run/v1"
-    # and the OpenRouter-pinned variant of the SAME model routes to OpenRouter (mix per stage)
-    m2 = default_extraction_model("claim-extract", "qwen3.8-27b-or")
-    assert m2.provider == "openrouter" and m2.model == "qwen/qwen3.8-27b"

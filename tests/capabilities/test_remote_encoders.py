@@ -7,10 +7,6 @@ from rag_wright.capabilities.remote_encoders import (
     query_embedder,
     stack_url,
 )
-from rag_wright.packs.contracts.spans.legalbert_classifier import (  # the reference pack's query-side classifier (ING-8b)
-    RemoteLegalBertClassifier,
-    query_classifier,
-)
 
 _URL = "https://stack.modal.run"
 
@@ -42,27 +38,10 @@ def test_embedder_encode_dense_and_sparse_single():
     assert all(payload == {"text": "x"} for _, payload in calls)
 
 
-def test_classifier_classify_and_topk():
-    post, calls = _recorder({"labels": ["Governing Law"], "topk": [["Governing Law", "Cap On Liability"]]})
-    clf = RemoteLegalBertClassifier(_URL, post=post)
-    assert clf.classify(["q"]) == ["Governing Law"]
-    assert clf.classify_topk(["q"], k=2) == [["Governing Law", "Cap On Liability"]]
-    assert calls[0] == (_URL + "/classify", {"texts": ["q"]})
-    assert calls[1] == (_URL + "/classify", {"texts": ["q"], "k": 2})
-
-
-def test_classifier_empty_input_is_empty_output_no_call():
-    post, calls = _recorder({})
-    clf = RemoteLegalBertClassifier(_URL, post=post)
-    assert clf.classify([]) == [] and clf.classify_topk([]) == []
-    assert calls == []  # no network for empty input
-
-
 def test_query_seams_select_remote_when_stack_url_set(monkeypatch):
     monkeypatch.setenv("STACK_URL", _URL)
     assert stack_url() == _URL
     assert isinstance(query_embedder(), RemoteBGEEmbedder)
-    assert isinstance(query_classifier(), RemoteLegalBertClassifier)
 
 
 def test_stack_url_none_when_unset(monkeypatch):

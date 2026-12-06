@@ -4,15 +4,49 @@ These invariants are exactly what `.claude/skills/authoring-a-capability/SKILL.m
 silently drift from the code: a canonical slug is either ARD-published (has a `CapabilityManifest`) or reserved/
 internal (no manifest); no manifest exists for a non-canonical slug; every manifest kind is a real ARD kind; and
 every wired invoker adapter is a canonical slug whose manifest declares the matching kind (the authoring-level
-counterpart of the invoker's own drift guard)."""
+counterpart of the invoker's own drift guard).
+
+The catalog checked is the engine's own capabilities plus two a product registers (a neutral `model` with an
+`impl_ref` and a neutral `function`), each with its slug added to the canonical whitelist the way a pack's `register()`
+adds it; both go into copies of the runtime catalog and the whitelist, so the checks do not depend on what the conftest
+registered."""
 from __future__ import annotations
 
+import pytest
+
 from rag_wright.api import invoke as _invoke
+from rag_wright.capabilities import manifests as m
+from rag_wright.capabilities import registry as r
 from rag_wright.capabilities.ard import MEDIA_TYPE_BY_KIND
-from rag_wright.capabilities.manifests import MANIFEST_SPECS
+from rag_wright.capabilities.manifests import CapabilityManifest, engine_capabilities
 from rag_wright.capabilities.registry import canonical_capability_slugs
 
-CANONICAL_CAPABILITY_SLUGS = canonical_capability_slugs()  # engine + the reference pack (loaded by conftest)
+
+def incident_triage(resources, inputs):
+    """The neutral model capability's implementation (what its `impl_ref` points at)."""
+    return {"severity": "high"}
+
+
+_PRODUCT_CAPABILITIES = (
+    CapabilityManifest(
+        slug="incident_triage", kind="model", display_name="Incident triage",
+        description="Grade an incident report's severity.",
+        representative_queries=("how severe is this incident", "triage an incident report"),
+        impl_ref="tests.capabilities.test_authoring_contract:incident_triage"),
+    CapabilityManifest(
+        slug="incident_lookup", kind="function", display_name="Incident lookup",
+        description="Look up the incidents recorded against a system.",
+        representative_queries=("which incidents affected the billing system", "list the open incidents for a system")),
+)
+
+
+@pytest.fixture(autouse=True)
+def _catalog(monkeypatch):
+    monkeypatch.setattr(m, "MANIFEST_SPECS", {})
+    monkeypatch.setattr(r, "_canonical_slugs", set(r.ENGINE_CAPABILITY_SLUGS))
+    r.register_canonical_slugs(c.slug for c in _PRODUCT_CAPABILITIES)  # what a pack's register() does
+    for manifest in (*engine_capabilities(), *_PRODUCT_CAPABILITIES):
+        m.register_capability(manifest)
 
 # Canonical slugs that are deliberately NOT ARD-published (reserved / internal-only; no CapabilityManifest).
 # `ontology_registry_derivation` is an FR "foundation derivation" slug -- a reserved name with no standalone
@@ -29,14 +63,14 @@ _RESERVED_WITHOUT_MANIFEST = {
 
 
 def test_no_manifest_authored_for_a_non_canonical_slug():
-    assert set(MANIFEST_SPECS) <= set(CANONICAL_CAPABILITY_SLUGS), (
-        f"manifest(s) authored under non-canonical slug(s): {sorted(set(MANIFEST_SPECS) - set(CANONICAL_CAPABILITY_SLUGS))}")
+    assert set(m.MANIFEST_SPECS) <= set(canonical_capability_slugs()), (
+        f"manifest(s) authored under non-canonical slug(s): {sorted(set(m.MANIFEST_SPECS) - set(canonical_capability_slugs()))}")
 
 
 def test_reserved_without_manifest_is_the_known_allowlist():
     """A canonical slug is ARD-published (manifest) OR reserved/internal (no manifest) -- and the reserved set is
     fixed, so a newly-added slug without its manifest surfaces here."""
-    unpublished = set(CANONICAL_CAPABILITY_SLUGS) - set(MANIFEST_SPECS)
+    unpublished = set(canonical_capability_slugs()) - set(m.MANIFEST_SPECS)
     assert unpublished == _RESERVED_WITHOUT_MANIFEST, (
         f"unexpected unpublished slug(s) {sorted(unpublished - _RESERVED_WITHOUT_MANIFEST)} "
         f"(author a manifest, or add to the reserved allowlist); "
@@ -44,7 +78,7 @@ def test_reserved_without_manifest_is_the_known_allowlist():
 
 
 def test_every_manifest_declares_a_real_ard_kind():
-    for slug, spec in MANIFEST_SPECS.items():
+    for slug, spec in m.MANIFEST_SPECS.items():
         assert spec.kind in MEDIA_TYPE_BY_KIND, f"{slug}: kind {spec.kind!r} is not an ARD kind"
 
 
@@ -52,10 +86,10 @@ def test_every_invoker_adapter_is_a_canonical_slug_with_matching_manifest_kind()
     """Authoring-level drift guard: an adapter wired in the invoker must name a published capability whose manifest
     kind matches the invoker that dispatches it."""
     for name, kind in _invoke._invocable_names().items():
-        assert name in CANONICAL_CAPABILITY_SLUGS, f"adapter {name!r} is not a canonical slug"
-        assert name in MANIFEST_SPECS, f"adapter {name!r} has no ARD manifest"
-        assert MANIFEST_SPECS[name].kind == kind, (
-            f"adapter {name!r} dispatched as {kind!r} but its manifest declares {MANIFEST_SPECS[name].kind!r}")
+        assert name in canonical_capability_slugs(), f"adapter {name!r} is not a canonical slug"
+        assert name in m.MANIFEST_SPECS, f"adapter {name!r} has no ARD manifest"
+        assert m.MANIFEST_SPECS[name].kind == kind, (
+            f"adapter {name!r} dispatched as {kind!r} but its manifest declares {m.MANIFEST_SPECS[name].kind!r}")
 
 
 def test_every_registered_impl_ref_resolves_to_a_callable():
@@ -64,7 +98,7 @@ def test_every_registered_impl_ref_resolves_to_a_callable():
     from rag_wright.capabilities.invoke import capability_impl
 
     broken = []
-    for slug, manifest in MANIFEST_SPECS.items():
+    for slug, manifest in m.MANIFEST_SPECS.items():
         if not manifest.impl_ref:
             continue
         try:

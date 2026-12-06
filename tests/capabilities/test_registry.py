@@ -36,7 +36,7 @@ from rag_wright.capabilities.registry import (
 )
 from rag_wright.contracts.chunk import ChunkRecord
 
-CANONICAL_CAPABILITY_SLUGS = canonical_capability_slugs()  # engine + the reference pack (loaded by conftest)
+CANONICAL_CAPABILITY_SLUGS = canonical_capability_slugs()  # the engine's + any pack the conftest loaded
 
 
 # --- internal registration (RAC-6) ----------------------------------------------------------
@@ -285,14 +285,21 @@ def test_write_manifest_rejects_a_foreign_publisher():
         write_manifest(foreign)
 
 
-def test_the_engine_knows_only_its_own_slugs_and_a_pack_adds_its_own():
-    # ING-8b: the engine's whitelist is its generic capabilities; the reference pack's slugs arrive when it loads
+def test_the_engine_knows_only_its_own_slugs_and_a_pack_adds_its_own(tmp_path):
+    # ING-8b: the engine's whitelist is its generic capabilities; a pack's slugs arrive when it loads. The pack here is
+    # a neutral one written for the test, loaded the way any product's pack is (`load_pack(module)`).
+    import os
     import subprocess
     import sys
 
+    (tmp_path / "incident_pack.py").write_text(
+        "from rag_wright.capabilities.registry import register_canonical_slugs\n"
+        "def register():\n"
+        "    register_canonical_slugs({'incident_triage'})\n")
     code = ("from rag_wright.capabilities.registry import canonical_capability_slugs, ENGINE_CAPABILITY_SLUGS as E\n"
-            "from rag_wright.capabilities.manifests import load_reference_pack\n"
-            "assert canonical_capability_slugs() == E and 'contract_ingestion_pipeline' not in E\n"
-            "load_reference_pack()\n"
-            "assert 'contract_ingestion_pipeline' in canonical_capability_slugs()\n")
-    assert subprocess.run([sys.executable, "-c", code], capture_output=True).returncode == 0
+            "from rag_wright.capabilities.manifests import load_pack\n"
+            "assert canonical_capability_slugs() == E and 'incident_triage' not in E\n"
+            "load_pack('incident_pack')\n"
+            "assert 'incident_triage' in canonical_capability_slugs()\n")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(tmp_path), os.environ.get("PYTHONPATH")]))}
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, env=env).returncode == 0

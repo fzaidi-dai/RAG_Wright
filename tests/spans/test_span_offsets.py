@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 from rag_wright.contracts.chunk import BGE_M3_DENSE_DIM
-from rag_wright.packs.contracts.spans.segment import segment_clause, to_span_record
+from rag_wright.pack_sdk import segment_layout, to_span_record
 
 
 def _dense() -> list[float]:
     return [0.0] * BGE_M3_DENSE_DIM
+
+
+def segment_clause(chunk_id: str, text: str):
+    """The engine's default segmenter over a chunk with no layout (prose): it tiles the chunk into sentence spans."""
+    return segment_layout(chunk_id, text, [])
 
 
 def test_to_span_record_carries_topk_tags():
