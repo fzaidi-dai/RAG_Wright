@@ -1,0 +1,49 @@
+# Migrating past the engine slimming (ADR-0150)
+
+The contract and compliance reference pack left the engine. It lives on as the separate project
+"RuleWright reference implementation" (package `rulewright_reference`). This page lists every change a product
+built on the engine can notice, and what to do about each. All of it is on `main`; it ships in the next release,
+which is a breaking one.
+
+## Removed
+
+| What | Use instead |
+|---|---|
+| `rag_wright.packs` (`packs.contracts`, `packs.compliance`, `packs.reference_seam`) | your own pack. The contract and compliance packs are `rulewright_reference.contracts` / `.compliance` in the reference project |
+| `rag_wright.api.load_reference_pack()` | `load_pack("<your pack module>")`; the engine's own capabilities: `for m in engine_capabilities(): register_capability(m)` |
+| `rag_wright.api.reference_pack()` (and the same names on `rag_wright.capabilities.manifests`) | `engine_capabilities()` plus your pack's own manifests |
+| `retrieval_core.candidate_routing`, `CandidatePool`, `dense_rank_tiebreak`, `DenseScoredClause`, `DenseRanking` | nothing called them. For tie-breaking, `pack_sdk.cosine` |
+| the `fleet` pytest marker | none in the engine; the reference project keeps it |
+
+## Renamed
+
+| Before | After | Compatibility |
+|---|---|---|
+| `retrieval_core.RankedClause` (`clause_id`) | `RankedCandidate` (`candidate_id`) | `.clause_id` still reads, as a property; `model_dump()` carries `candidate_id` only |
+| `ArcadeDBStore.add_affiliation_edges` | `ArcadeDBStore.add_graph_edges_if_absent` | same behaviour: entity nodes and relationship edges, each created only if absent |
+
+## Dependencies
+
+- **No longer installed by the engine:** `docling-graph`, `google-cloud-storage`, `laya`, `pyshacl` and
+  `scikit-learn`. If your code imports any of them, declare it in your own `pyproject.toml`.
+- **Now declared by the engine:** `rdflib`, which it imports. You may have had it only through `pyshacl`.
+- **Bounded:** `openai>=2.26,<3`. langchain-openai 1.8 accepts openai 3, whose HTTP layer the engine's per-loop
+  client does not fit yet; until that port, a fresh resolve stays on openai 2.
+- **No longer installed through the engine:** spaCy, which `docling-graph` pulled in. Named entity recognition
+  (`util/spacy_model.py`) has always been the optional extra: `uv add 'rag-wright[ner]'`.
+
+## Behaviour
+
+- **The answer clean-up now strips any bracketed framing marked `(inferred)`** (an INFERRED fact, FR-S.4), not
+  only the contract pack's `[Exception ...]`. A framing such as `[Exception to the liability cap (inferred)]` is still
+  removed from answer prose. A bracket without `(inferred)`, such as a quoted `[Exception List]`, now survives.
+- **The reasoned generation strategy's analysis step speaks of inferred items**, not of carve-outs. A domain that
+  wants carve-out wording passes it as `guidance=`.
+- **The `jev_decision` capability's discovery text no longer names compliance decisions.**
+
+## Docs and examples
+
+- The quickstart (`examples/quickstart.py`, `docs/quickstart.md`) runs on a small neutral example of its own.
+- `docs/reference-pack.md`, the contract pipeline explainers and the domain evaluation records moved to the
+  reference project.
+- Docs and shipped skills describe the contract domain in prose where it was the example.

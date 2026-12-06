@@ -1,6 +1,6 @@
 # Plan: the reference pack leaves the engine, then every record is grounded
 
-Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. RX-1 to RX-5 done. Next: RX-6.
+Status: **approved 2026-12-06**, with the open questions answered (below). RX-0 done ([`inventory.md`](inventory.md)); RX-2b added from its findings. Part A (RX-0 to RX-6) done; checkpoint A met. Next: GR-0.
 
 ## Why
 
