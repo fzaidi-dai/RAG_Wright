@@ -14,10 +14,10 @@ Project memory and working rules for Claude Code. Read this in full at the start
 | Spec | `SPEC.md` (the capability spec), v0.1 | The single source of truth for the ENGINE. This repo is the reusable **engine/platform** (the open-core candidate): the FR-C / FR-I / FR-Q capabilities, the ingestion and query pipelines, the MCP servers, ARD, the store and model-profile seams, and the ontology machinery, all as ordinary tested software. The user-facing **product** (contract management + compliance app) is a SEPARATE repo that depends on this engine; it is not built here (ADR-0052). GraphWright (the orchestration compiler) is PARKED (ADR-0052): there is no compiler step; the product hand-builds orchestration for now. |
 | Stack | Python with uv, pytest, and Pydantic | The environment rule, test runner, and contract tooling |
 | Index tool | Graphify | The code-and-docs index the agent must consult |
-| Core libs | `docling`, `docling-core`, the ArcadeDB Python client, `FlagEmbedding` (BGE-M3 and BGE-reranker) or the chosen embedding and reranker clients, the OpenRouter client (an OpenAI-compatible client or the LangChain OpenRouter chat model), the MCP server framework, and the NER/OpenIE extraction libraries | The framework graph and the grounding rule |
+| Core libs | `docling`, `docling-core`, the ArcadeDB Python client, `FlagEmbedding` (BGE-M3) and `sentence-transformers` (the BGE reranker), the OpenRouter client (an OpenAI-compatible client or the LangChain OpenRouter chat model), the MCP server framework, and spaCy (the optional NER extra) | The framework graph and the grounding rule |
 | Arch rules | See "Standing architecture rules" below, each with its spec reference. | The standing architecture rules |
 | Model access | Served through OpenRouter by default (a Gemma 4 class model for reasoning, generation, vision-to-text, and RLM; a smaller model for chunking and summarization; a larger model for quality-sensitive extraction), with a local open-model deployment as a supported mode. Structured-output calls go through the model-profile seam, never a hardcoded provider flag (assumption 2, section 4). | The model rule |
-| Spec coords | Project structure in section 10 (finalized at Phase 0); requirements numbered FR-S (shared store and identifiers), FR-C (capability catalog), FR-I (ingestion-side), FR-Q (query-side). | How tasks and steps cite the spec |
+| Spec coords | Project structure in section 10; requirements numbered FR-S (shared store and identifiers), FR-C (capability catalog), FR-I (ingestion-side), FR-Q (query-side). | How tasks and steps cite the spec |
 | Data artifacts | The ArcadeDB data directory, MinIO or object-store artifacts, the parsed-document cache, embedding caches, the golden evaluation set outputs, and any model caches | The gitignore |
 | Contract use | The Pydantic contracts (the ontology, the extraction contracts, the shared identifiers `chunk_id` and `entity_id`) double as the registered capability contracts each capability is registered under. | The contracts phase |
 
@@ -50,111 +50,27 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 ## Source of truth
 
 - `SPEC.md` is the single source of truth for what to build and why. Do not invent requirements. If something is unspecified or ambiguous, ask, do not assume.
-- The build playbook describes the build approach (skills, phases, indexing). Follow it.
+- Each workstream's plan under `docs/specs/<name>/` describes its build approach; the working rules are this file. Follow them.
 - This file governs how you work with us. The human-in-the-loop rules below are not optional.
 
 ## Start of every session
 
-> **CURRENT STATE (2026-12-04): `rag-wright` 0.21.0 is RELEASED** (PR #30; PS-74 to PS-98, TexWright's harness
-> requests held unreleased from 2026-11-22: repeats and stalled replies, a run budget and per-tier spend, a worker on
-> its own model, grading by the decision model (PS-79, PS-95), the orchestrator plans and never executes, large results
-> held by reference, two calls asking the same question; a new shipped `decision-model` skill; guide
-> `docs/specs/public-surface/migration-0.21.0.md`, with the breaking changes). Next: EV-7, PS-30, PS-33. Before it,
-> **`rag-wright` 0.20.1 is RELEASED** (PR #29; PS-73, TexWright's request: the
-> chat-manager answers an identical repeat from the run's record, as the orchestrator and workers do; opt-in per tool
-> via `AgentDefinition.repeatable`). Next: EV-7, PS-30, PS-33. Before it, **`rag-wright` 0.20.0 is RELEASED** (PR #28; PS-72, TexWright's query: rules and
-> grading on every tier, the chat-manager included: `build_chat_agent(..., grading=Grading(on_evaluation=...))`
-> records and grades each tier with a rule; `Tier` gains `chat-manager`; `Grading`, `broken`, `instructions_for`
-> public). Next: EV-7, PS-30, PS-33. Before it, **`rag-wright` 0.19.1 is RELEASED** (PR #27; docs only: PS-69 the harness guide for a
-> product consuming the tier, with `examples/harness_quickstart.py` run by the tests; PS-70 the consumer playbook's
-> agent paragraph; PS-71 TexWright's note before T-6, `docs/specs/public-surface/texwright-building-on-the-harness.md`).
-> Next: EV-7, PS-30, PS-33. Before it, **`rag-wright` 0.19.0 is RELEASED** (PR #26; the harness-decisions workstream HD-1..10,
-> `docs/specs/harness-decisions/plan.md`, ADR-0146: the harness routes D1 (the chat-manager's turn), B1 (a verbatim
-> brief) and D2 (the orchestrator's workers) with its own decision model, Jev, at configurable `RoutingThresholds`;
-> `routing=None` turns it off; `ModelProfile.forced_tool_choice`; guide
-> `docs/specs/public-surface/rulewright-migration-0.19.0.md`). Next: EV-7, PS-30, PS-33; later, tuning the `delegate`
-> option's wording. Before it, **`rag-wright` 0.18.0 is RELEASED** (PR #25; PS-48: the
-> harness's substrate tests run in the engine on the fabric product; new `harness.recording`, `harness.faults`,
-> `harness.preflight`; `__all__` 77 names with a guard; BREAKING `guessed_identifiers`, `worker_names` removed;
-> ADR-0139 amended a-i; guide `docs/specs/public-surface/rulewright-migration-0.18.0.md`; TexWright needs nothing until it builds on the
-> harness, T-6.2). Next: EV-7, PS-30, PS-33. Before it, **`rag-wright` 0.17.3 is RELEASED** (PR #24; PS-67 and PS-68, TexWright: ArcadeDB
-> 26.11.1, so a vector index is not rebuilt on every start, with `warm_vector_indexes` / `rebuild_vector_indexes`
-> (ADR-0145); every KG filter field is quoted, so `text` is not a function module on 26.11.1). Next: PS-48, EV-7,
-> PS-30, PS-33. Before it, **`rag-wright` 0.17.2 is RELEASED** (PR #23; PS-64 and PS-65, TexWright: a float is written and compared as a
-> double, ADR-0143; one loaded BGE model per process with its one lock, ADR-0144). Next: PS-48, EV-7, PS-30, PS-33. Before it,
-> **`rag-wright` 0.17.1 is RELEASED** (PR #22; PS-63, TexWright's G8 request: the default record writer keeps one
-> edge per type and endpoints, `kg_write(..., ensure_edges=True)`, ADR-0142). Next: PS-48, EV-7, PS-30, PS-33. Before it,
-> **`rag-wright` 0.17.0 is RELEASED** (PR #21; TexWright's request: PS-60 a table over
-> the chunk cap is split between lines with its header repeated, so every row keeps its span and `TableRow` (ADR-0141);
-> PS-61 the default segmenter `segment_layout` is on `pack_sdk`; PS-62 a record table's rows that reach no unit are
-> reported, `DocumentReport.unreached_table_rows`). Next: PS-48, EV-7, PS-30, PS-33. Before it,
-> **`rag-wright` 0.16.1 is RELEASED** (PR #20; RuleWright's two requests and a finding
-> from them: PS-57 a retried contracts-pack write no longer loses a document's clauses, the ArcadeDB conflict budget is
-> configurable (default 20 attempts / 2 s cap) and a racing UPSERT's duplicate key is retried; PS-58 a `RecordWriter`
-> returns the count that landed; PS-59 the store's client keeps keep-alive connections, one session per thread). Next:
-> PS-48, EV-7, PS-30, PS-33. Before it, **`rag-wright` 0.16.0 is RELEASED** (PR #19; TexWright's requests: PS-54 a `Contains`
-> substring `where` value, PS-55 only the BGE models on Metal under one process lock (ADR-0140); PS-56 the BGE reranker
-> scores again on transformers 5). Before it, **`rag-wright` 0.15.0 is RELEASED** (PR #18; PS-51 the frontend skill draws the shell and
-> ships its scaffold, RuleWright's request; PS-52 one workspace embedder under concurrent first use and PS-53 KG calls refuse
-> a name that is not an identifier, TexWright's requests). Before it, **`rag-wright` 0.14.1 is RELEASED** (PR #17; TexWright's two requests: PS-49 a retried
-> ArcadeDB write conflict no longer prints as an error, PS-50 `ensure_pack_schema` declares a property a pack gains on an
-> existing type). Before it, **(2026-10-17): the LangGraph ingestion workstream is RELEASED as `rag-wright` 0.14.0** (PR #16; LGI-1..5,
-> `docs/specs/langgraph-ingestion/plan.md`, ADR-0124 amended): `build_ingestion` is a LangGraph graph
-> (`IngestionPipeline.graph`, per-document `document_graph`), `aingest(..., checkpointer=, run_id=)` resumes an
-> interrupted run (built-in state, strict msgpack safe), `IngestionReport.from_dict`; live old-vs-new parity identical;
-> guide `rulewright-migration-0.14.0.md`. Next: PS-48 (harness tests onto the fabric fixture,
-> proposed, not started), EV-7, PS-30, PS-33. Before it,
-> **(2026-10-15): `rag-wright` 0.13.0 is RELEASED** (PR #15): PS-35 `migrate_span_fields` on the API,
-> PS-44 `Range` KG filters (TexWright ER-1), PS-45 `span_search` (G24), PS-46 blank PDF pages never sent to the VLM
-> (TexWright's report; ADR-0062 amended), PS-47 `find_blank_pages_with_text` (audit of pre-fix parse caches); guide
-> `rulewright-migration-0.13.0.md`. Open: harness behaviour tests onto the fabric fixture, EV-7, PS-30, PS-33. Before it,
-> **`rag-wright` 0.11.0 is RELEASED** (PR #13: PS-40 the product-building skills ship,
-> PS-41 the skills audit, PS-42 by-slug registration; RuleWright's guide `docs/specs/public-surface/rulewright-migration-0.11.0.md`).
-> **PS-43 RELEASED as 0.12.0 (2026-10-15, PR #14)**: `worker_spec(definition=)`, `docs/harness.md` (tables generated by
-> `scripts/build_harness_doc.py`), the harness source cleared of RuleWright's vocabulary with a guard; guide
-> `rulewright-migration-0.12.0.md`. Before it,
-> **(2026-10-14): PS-32 done: the agent harness is the engine's third public tier `rag_wright.harness`**
-> (ADR-0139 handover; with PS-39 `ws.embedder` / `api.query_embedder`; RuleWright's guide
-> `docs/specs/public-surface/rulewright-migration-0.10.0.md`; RELEASED as `rag-wright` 0.10.0 on 2026-10-14: PyPI + GitHub release `0.10.0`, PR #12). Before it,
-> **(2026-10-13): `rag-wright` 0.9.0 is RELEASED** (PS-36 `agent_chat_model`, PS-37 drop/temporary
-> workspaces, PS-38 the public gaps a new product hits; the product-starter templates and shipped skills reviewed for
-> TexWright; RuleWright's guide `docs/specs/public-surface/rulewright-migration-0.9.0.md`). Harness: ADR-0139, PS-32
-> waits on RuleWright's separation. Before it,
-> **(2026-10-12) the evals workstream is COMPLETE and RELEASED as `rag-wright` 0.8.0** (PyPI + GitHub release `0.8.0`; ledger
-> `docs/specs/evals/plan.md`, EV-0..EV-6; EV-7 optional): gold sets from experts' files, a scorer per capability kind,
-> the runner `arun_eval` with an optional Langfuse backend, `EvalReport`, `aevaluate_ingestion`; the reference is
-> `docs/evals.md`. With it in 0.8.0: PS-24 (async calls on every event loop, ADR-0135), PS-25 (the release PR bumps
-> `uv.lock`), PS-26 (spreadsheet tables glued across blank rows, ADR-0136), PS-27 (a missing database created
-> visibly, or refused with `create=False`), PS-28 (answers state their support; "none" abstains, ADR-0137), PS-29 and
-> PS-31 (one PDF parse at a time and one locked door to pdfium, `pdf_page_count`; RuleWright issue 0052, ADR-0138).
-> RuleWright's guide: `docs/specs/public-surface/rulewright-migration-0.8.0.md`. Open: PS-30 (a process-pool parse,
-> later). Before it:
-> **The public-surface workstream is COMPLETE and released as `rag-wright` 0.7.0** (ledger
-> `docs/specs/public-surface/plan.md`, ADR-0128: two public tiers, `rag_wright.api` for a product's seam and
-> `rag_wright.pack_sdk` for a pack's code, enforced by import contracts and a domain-vocabulary guard). Next:
-> RuleWright moves from `docs/specs/public-surface/rulewright-migration-0.3.0.md` then `rulewright-migration-0.4.0.md`, `-0.5.0.md`, `-0.6.0.md` and `-0.7.0.md`; PS-R4 (the unit-labelling eval) is done, unreleased. 0.7.0 adds PS-20 (the model server cold-starts from a GPU snapshot, ADR-0132) and PS-22 (the model-call deadline follows the timeout; a token cap on thinking models' structured calls, ADR-0133). Before it,
-> the **ingestion-hooks** workstream (ADR-0124) is
-> COMPLETE and released as **`rag-wright` 0.2.0** (PyPI + GitHub tag/release `0.2.0`; release process
-> `docs/releasing.md`): the generic `build_ingestion` with hooks and domain-neutral defaults, the neutral default
-> schema, the reference pack behind an import boundary (it left the engine in ADR-0150), generic span
-> fields, and the pack-authoring helpers on `rag_wright.api`. Its plan + ledger is
-> **`docs/specs/ingestion-hooks/plan.md`** (`ING-*`, all done); every breaking change is in
-> `docs/specs/ingestion-hooks/ing8-breaking-changes.md`. **Next (user gates):** the RuleWright migration, done in the
-> RuleWright repo from `docs/specs/ingestion-hooks/rulewright-migration-0.2.0.md` (never edited from here), and the
-> TexWright build. Open engine follow-ups: `docs/domain-adaptation/_engine-gaps.md`. A new engine workstream gets its
-> own plan + ledger under `docs/specs/<name>/`; until one is agreed, read `tasks.md`'s top block for the resume point.
-> Earlier workstreams, all complete: engine-prep (`docs/specs/engine-prep/plan.md`, `PREP-*`) and the
-> **engine-platform boundary** (engine API layer + capability runtime + de-domaining, ADR-0117/0052/0066/0067;
-> `docs/specs/engine-platform/SPEC.md` + `TASKS.md`, the reference for that surface). The root
-> `SPEC.md`/`plan.md`/`tasks.md` carry orientation banners (ADR-0052: engine/product split, GraphWright parked);
-> historical/superseded docs are under `docs/archive/`, and the ADR index is `docs/adr/README.md`.
+> **CURRENT STATE (2026-12-06).** `rag-wright` 0.21.0 is the last release (2026-12-04, PR #30); release only when we
+> ask (`docs/releasing.md`). The last workstream, **engine slimming**, is COMPLETE
+> (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
+> (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
+> the doc set, the user guides, the skills and this file). No workstream is active; agree the next one first. `tasks.md` is the short live ledger: where the work is and the open items (EV-7, PS-30,
+> PS-33, openai 3 support, the planned `ontology_registry_derivation`, the ADR-0015 re-check). Each workstream keeps its
+> plan and ledger under `docs/specs/<name>/`; `plan.md` lists them. The release history is `CHANGELOG.md` and each
+> release's migration guide under `docs/specs/public-surface/`; the task history before 2026-12 is
+> `docs/archive/misc/tasks-ledger-2026-07-to-2026-12.md`.
 >
-> **The consolidated doc set** (engine-prep WS2/WS4, audited in ING-5): `docs/concepts.md`, `docs/architecture.md`,
-> `docs/installation.md`, `docs/configuration.md`, `docs/workspaces.md`, `docs/quickstart.md` (+ `examples/quickstart.py`),
-> the generated `docs/api/`, and the domain-adaptation guide
-> `docs/domain-adaptation/` (ontology authoring, KG construction, entity resolution, authoring capabilities,
-> classification & decision models) + `_engine-gaps.md`. The product-starter templates are
-> `docs/templates/product-starter/`. `tests/arch/test_doc_references.py` keeps these docs naming only what exists.
+> **The doc set:** `docs/concepts.md`, `docs/architecture.md`, `docs/installation.md`, `docs/configuration.md`,
+> `docs/workspaces.md`, `docs/quickstart.md` (+ `examples/quickstart.py`), `docs/evals.md`, `docs/harness.md`,
+> `docs/observability.md`, the generated `docs/api/`, and the domain-adaptation guide `docs/domain-adaptation/`
+> (+ `_engine-gaps.md`, the open engine gaps). The product-starter templates are `docs/templates/product-starter/`.
+> Every ADR, with its status, is in `docs/adr/README.md`. `tests/arch/test_doc_references.py` keeps these docs naming
+> only what exists.
 
 Before doing anything else:
 
@@ -226,7 +142,7 @@ Commits are how the memory above becomes durable. Git history is the parallel re
 
 ## Standing architecture rules (from `SPEC.md`)
 
-- One store: ArcadeDB holds both the hybrid retrieval index and the knowledge graph; there is no cross-store join to keep consistent (FR-S.1, tech stack). LanceDB is not a default; it is only the eval-gated Phase 1 fallback for the retrieval leg, behind the query-skill seam (FR-S.5, Phase 1).
+- One store: ArcadeDB holds both the hybrid retrieval index and the knowledge graph; there is no cross-store join to keep consistent (FR-S.1, tech stack). A separate fallback store for the retrieval leg (LanceDB) was planned as eval-gated and never needed; it is not built (FR-S.5).
 - Identifiers are load-bearing and fixed before building: `chunk_id` is source-document id plus chunk index plus content hash; `entity_id` is the canonical registry id. Changing either scheme breaks the link between chunks and graph nodes, so it is an ask-first change (FR-S.2, FR-S.3).
 - Provenance and confidence on everything: source document and chunk for text; `EXTRACTED`, `INFERRED`, or `AMBIGUOUS` on graph-derived facts (FR-S.4). No claim without a citation (FR-Q.6).
 - Deterministic capabilities are testably deterministic: the RLM chunking capability uses temperature zero or structured output, boundary validation, and a content-hash gate; expensive ingestion stages are content-hash gated (FR-I.1, FR-I.5).

@@ -69,7 +69,7 @@ every reference to it still resolve.
 | GR-10 | the user guides grounded and rewritten short | done |
 | GR-10a | public exports for `build_capability_mcp` and the harness `report`; task ids out of docstrings | done |
 | GR-11 | the 14 shipped skills grounded | done |
-| GR-12 | CLAUDE.md and memory (see `plan.md`) | todo |
+| GR-12 | CLAUDE.md and memory | done |
 
 ## Ledger
 
@@ -417,3 +417,6 @@ every reference to it still resolve.
 | 340 | skills: building-a-product-backend, building-a-product-frontend, specifying-a-product-on-the-engine | stale | three shipped skills missing from the inputs; `adeploy_model_server` described as Qwen-only; invocation by name stated without ADR-0156's limit | engine | GR-11: corrected |
 | 341 | skills: building-an-ingestion-capability, creating-evals, using-the-rag-wright-engine | stale | OCR verdicts and `page_judge` missing (ADR-0155); contract ADRs (0011, 0040, 0114, 0122) cited as the engine's; install floor 0.10.0; jobs not shown as the product's (ADR-0152) | engine | GR-11: corrected; the ingestion example passes live (parse, store, embed) |
 | 342 | skills: decision-model, setfit, classifier-opportunity-analysis | moved-domain | a setting that no longer exists (`RAG_SEMANTIC_JUDGE`); `ModelRole` placed on pack_sdk (it is on api); a contracts-versus-compliance precedent table presented as the engine's | RuleWright | GR-11: corrected; the table moved verbatim to RuleWright-reference/docs/moved-from-engine-skills/classifier-opportunity-analysis.md |
+| 343 | CLAUDE.md (the CURRENT STATE banner) | stale | 95 lines of release history from 0.2.0 to 0.21.0, naming `guessed_identifiers` as removed (it is a harness rule today) and a two-tier surface | engine | GR-12: a short current state (last release, the active workstream, where the open items and history live) and the current doc set; release history is CHANGELOG.md |
+| 344 | CLAUDE.md (source of truth, parameters, store rule) | stale | 'the build playbook' (archived in GR-9); LanceDB as an eval-gated fallback (never built); FlagEmbedding as the reranker (sentence-transformers since PS-56); NER/OpenIE libraries (spaCy is an optional extra); 'finalized at Phase 0' | engine | GR-12: corrected; the Gemma model-access wording left as the user decided earlier; the working rules untouched |
+| 345 | memory: resume-point, engine-primitives-vs-domain-graphs, older path references | stale | the resume point was 106 lines of release history; the primitives note said the contract graphs live in this repo; about 30 paths in older notes moved or were retired | engine | GR-12: resume point rewritten to the current state; primitives note corrected; a note on where older paths went |
