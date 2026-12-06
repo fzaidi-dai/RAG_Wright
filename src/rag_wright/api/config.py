@@ -55,7 +55,8 @@ class IngestOptions:
 @dataclass(frozen=True)
 class EngineOptions:
     """The engine's options catalog: the generic ingest knobs, plus `packs` -- each domain pack's own options
-    object keyed by the pack's name (ING-8d), e.g. `packs={"contracts": ContractIngestOptions(...)}`. The engine
+    object keyed by the pack's name (ING-8d), e.g. `packs={"incidents": IncidentOptions(...)}` for a pack named
+    `incidents`. The engine
     passes `packs` through untouched; a pack reads its entry and falls back to its defaults when absent."""
 
     ingest: IngestOptions = field(default_factory=IngestOptions)

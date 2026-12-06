@@ -9,11 +9,8 @@ Hermetic: no store, no LLM, no embedding model -- the store pool lookup is an in
 from __future__ import annotations
 
 from rag_wright.capabilities.retrieval_core import (
-    CandidatePool,
-    DenseRanking,
     MatchRanking,
-    candidate_routing,
-    dense_rank_tiebreak,
+    cosine,
     typed_constraint_match_rank,
 )
 
@@ -32,37 +29,6 @@ def constraint_match_count(query_constraints: set, props: set) -> int:
     have = set().union(*(_satisfied(d, v) for d, v in props)) if props else set()
     return sum(1 for d, v in query_constraints if (d, v.lower()) in have)
 
-
-# --- candidate_routing: the union combiner + pool lookup -------------------------------------------------
-
-def test_candidate_routing_unions_predictions_first_wins_then_pools():
-    calls = []
-
-    def pool_fn(functions):
-        calls.append(list(functions))
-        return ["c1", "c2"]
-
-    # two routers (e.g. LLM + classifier); union is first-wins, order-preserving, NONE/empty dropped
-    out = candidate_routing([["Cap On Liability", "NONE"], ["Indemnity", "Cap On Liability"]], pool_fn=pool_fn)
-
-    assert isinstance(out, CandidatePool)
-    assert out.functions == ["Cap On Liability", "Indemnity"]  # unioned, deduped, NONE dropped, order kept
-    assert calls == [["Cap On Liability", "Indemnity"]]  # pool fetched once for the union
-    assert out.candidate_ids == ["c1", "c2"]
-
-
-def test_candidate_routing_empty_predictions_yields_empty_pool_without_store_call():
-    called = False
-
-    def pool_fn(functions):
-        nonlocal called
-        called = True
-        return ["x"]
-
-    out = candidate_routing([[], ["NONE"]], pool_fn=pool_fn)
-
-    assert out.functions == [] and out.candidate_ids == []
-    assert called is False  # no functions -> no store lookup
 
 
 # --- typed_constraint_match_rank: graded, recall-safe, subsumption-aware ---------------------------------
@@ -97,24 +63,19 @@ def test_match_rank_is_stable_within_a_tie():
     assert [r.clause_id for r in out.ranked] == ["a", "b", "c"]
 
 
-# --- dense_rank_tiebreak: cosine order -------------------------------------------------------------------
+# --- cosine: the tiebreak similarity -------------------------------------------------------------------
 
-def test_dense_rank_orders_by_descending_cosine_and_handles_zero_vectors():
-    out = dense_rank_tiebreak([1.0, 0.0], [("c1", [1.0, 0.0]), ("c2", [0.0, 1.0]), ("c3", [1.0, 1.0])])
-
-    assert isinstance(out, DenseRanking)
-    ids = [r.clause_id for r in out.ranked]
-    assert ids == ["c1", "c3", "c2"]  # cos = 1.0, ~0.707, 0.0
-    assert out.ranked[0].cosine == 1.0
+def test_cosine_orders_identical_diagonal_and_orthogonal_vectors():
+    query = [1.0, 0.0]
+    scores = {cid: cosine(query, v) for cid, v in (("c1", [1.0, 0.0]), ("c2", [0.0, 1.0]), ("c3", [1.0, 1.0]))}
+    assert sorted(scores, key=lambda c: -scores[c]) == ["c1", "c3", "c2"]  # cos = 1.0, ~0.707, 0.0
+    assert scores["c1"] == 1.0
 
 
-def test_dense_rank_zero_norm_is_zero_not_error():
-    out = dense_rank_tiebreak([0.0, 0.0], [("c1", [1.0, 2.0])])
-    assert out.ranked[0].cosine == 0.0
+def test_cosine_of_a_zero_norm_vector_is_zero_not_error():
+    assert cosine([0.0, 0.0], [1.0, 2.0]) == 0.0
 
-
-# (EP-CORE-1b/ADR-0118: the three retrieval functions are de-registered from ARD -- generic primitives,
-# composed by direct import; their registration test was removed.)
+# (EP-CORE-1b/ADR-0118: the ranking is a generic primitive composed by direct import, not an ARD capability.)
 
 
 def test_retrieval_core_is_domain_neutral_no_contract_imports():
@@ -130,3 +91,14 @@ def test_retrieval_core_is_domain_neutral_no_contract_imports():
     imported = [n.module or "" for n in ast.walk(ast.parse(src)) if isinstance(n, ast.ImportFrom)]
     imported += [a.name for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Import) for a in n.names]
     assert not [m for m in imported if m.split(".")[:2] == ["rag_wright", "packs"]], imported  # no domain pack
+
+
+# --- RX-2b (ADR-0150): the ranking speaks of candidates, and a consumer's `.clause_id` read keeps working --------
+
+
+def test_a_ranked_candidate_carries_a_candidate_id():
+    out = typed_constraint_match_rank({("severity", "high")}, [("r1", {("severity", "high")})],
+                                      match_count_fn=constraint_match_count)
+    assert out.ranked[0].candidate_id == "r1"
+    assert out.ranked[0].clause_id == "r1"  # RuleWright and TexWright read this name; it stays readable
+    assert "clause_id" not in out.ranked[0].model_dump()  # the data itself carries the neutral name only

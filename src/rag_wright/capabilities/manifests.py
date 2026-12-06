@@ -136,9 +136,9 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
             success_criterion="split a parsed document into semantically coherent, capped, summarized chunks with stable ids",
         ),
     ),
-    # EP-CORE-1b-iii (ADR-0118): graph_extraction / entity_disambiguation / entity_resolution are INTERNAL steps of
-    # `contract_ingestion_pipeline` (composed by direct import, no impl_ref, never invoked by ARD name), not
-    # agent/product-facing standalone caps -- so they are NOT published to the reference pack. They remain canonical
+    # EP-CORE-1b-iii (ADR-0118): graph_extraction / entity_disambiguation / entity_resolution are INTERNAL steps a
+    # pack's ingestion composes by direct import (no impl_ref, never invoked by ARD name), not agent/product-facing
+    # standalone caps -- so no manifest publishes them. They remain canonical
     # FR-C slugs (`canonical_capability_slugs()`) and reserved-without-manifest, like `ontology_registry_derivation`.
     # DD-3/4/5 first removed their domain-vocab coupling (EntityId/EntityResolver seam; the entity/edge taxonomy).
     CapabilityManifest(
@@ -248,8 +248,7 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
         description=(
             "A calibrated TYPED-DECISION model (ADR-0119): given a `state` and typed `questions` -- a yes/no "
             "(`noul`), a `choice` from a set, or a `score` -- it returns calibrated typed answers with no text in "
-            "~70-500 ms. Used for the compliance closed-set decisions (operative-rule gate zero-shot ~0.92; "
-            "claim_types / actor few-shot ~0.85/0.90) and for any domain's routing / tagging / screening. "
+            "~70-500 ms. Used for a domain's closed-set decisions, routing, tagging and screening. "
             "I/O-bound -> ASYNC: invoke via `ainvoke_model`. Laya is the open-weight / on-prem fallback."
         ),
         representative_queries=(

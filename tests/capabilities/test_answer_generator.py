@@ -558,3 +558,30 @@ def test_the_instructions_require_the_support_tag_and_say_what_none_covers():
 
     assert "<support>" in _TAG_INSTRUCTIONS and "none" in _TAG_INSTRUCTIONS
     assert "no such provision" in _TAG_INSTRUCTIONS
+
+
+# --- RX-2b (ADR-0150): an inferred framing is scrubbed by the engine's own provenance concept, not a domain word ---
+
+
+def test_a_bracketed_framing_marked_inferred_is_scrubbed_whatever_its_domain():
+    from rag_wright.capabilities.answer_generator import _scrub_prose
+
+    ev = [EvidenceItem(chunk_id="c1", text="x")]
+    assert _scrub_prose("Escalated to the on-call lead [Escalation of the outage (inferred)].", ev) == \
+        "Escalated to the on-call lead."
+    # a consumer's framing keeps being scrubbed (RuleWright's product relies on the engine for it)
+    assert _scrub_prose("Capped at fees [Exception to the liability cap (inferred)] paid.", ev) == "Capped at fees paid."
+
+
+def test_a_quoted_bracket_that_is_not_an_annotation_survives():
+    from rag_wright.capabilities.answer_generator import _scrub_prose
+
+    ev = [EvidenceItem(chunk_id="c1", text="x")]
+    assert _scrub_prose("See [Exception List] in Schedule 2.", ev) == "See [Exception List] in Schedule 2."
+
+
+def test_the_reasoning_step_speaks_of_inferred_items_not_a_domain():
+    from rag_wright.capabilities.answer_generator import _REASON_HEADER
+
+    assert "inferred" in _REASON_HEADER
+    assert "carve" not in _REASON_HEADER.lower() and "exception" not in _REASON_HEADER.lower()

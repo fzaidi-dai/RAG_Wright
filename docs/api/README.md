@@ -14,7 +14,7 @@ How to reach the KG/retrieval store. `backend` selects the implementation (only 
 
 ### `EngineOptions(ingest: 'IngestOptions' = <factory>, packs: 'Mapping[str, Any]' = <factory>) -> None`
 
-The engine's options catalog: the generic ingest knobs, plus `packs` -- each domain pack's own options object keyed by the pack's name (ING-8d), e.g. `packs={"contracts": ContractIngestOptions(...)}`. The engine passes `packs` through untouched; a pack reads its entry and falls back to its defaults when absent.
+The engine's options catalog: the generic ingest knobs, plus `packs` -- each domain pack's own options object keyed by the pack's name (ING-8d), e.g. `packs={"incidents": IncidentOptions(...)}` for a pack named `incidents`. The engine passes `packs` through untouched; a pack reads its entry and falls back to its defaults when absent.
 
 ### `IngestOptions(tuning: 'Optional[IngestionTuning]' = None) -> None`
 
@@ -488,11 +488,11 @@ Decode the engine's best-effort bounding box (stored as a JSON `[l,t,r,b]` strin
 
 ### `source_document(document_id: 'str', *, text: 'str') -> 'Any'`
 
-A text-only `SourceDocument` (`source_doc_id`, `text`) to pass as the `document` input of an ingestion capability that takes one (the reference pack's `contract_ingestion_pipeline`). `build_ingestion` reads files itself and does not take a `SourceDocument`. The id should be a canonical, delimiter-safe source-doc id.
+A text-only `SourceDocument` (`source_doc_id`, `text`) to pass as the `document` input of an ingestion capability that takes one (a pack's own ingestion subgraph). `build_ingestion` reads files itself and does not take a `SourceDocument`. The id should be a canonical, delimiter-safe source-doc id.
 
 ### `parse_document(document_id: 'str', path: 'Any', *, cache_dir: 'Any', metadata: 'dict | None' = None, include_hidden_sheets: 'bool' = True, tuning: 'Any' = None) -> 'Any'`
 
-Docling-parse the file at `path` ONCE (content-hash gated + cached under `cache_dir`) into a structure-bearing `SourceDocument` -- `.parsed` carries the `DoclingDocument` so the chunker's structural pass fires on real headings, and `.text` holds the flattened text. Pass the result as the `document` input of an ingestion capability that takes one (the reference pack's `contract_ingestion_pipeline`), or to `table_rows`; `build_ingestion` parses its source paths itself through the same cached parse. The docling parse blocks; use `aparse_document` on an event loop. A spreadsheet's hidden sheets are ingested unless `include_hidden_sheets=False` (then listed in `.skipped_hidden_sheets`). Files embedded in an Office package are extracted as `.embedded` children linked to their records (`tuning.identifier` sets the identifier rule).
+Docling-parse the file at `path` ONCE (content-hash gated + cached under `cache_dir`) into a structure-bearing `SourceDocument` -- `.parsed` carries the `DoclingDocument` so the chunker's structural pass fires on real headings, and `.text` holds the flattened text. Pass the result as the `document` input of an ingestion capability that takes one (a pack's own ingestion subgraph), or to `table_rows`; `build_ingestion` parses its source paths itself through the same cached parse. The docling parse blocks; use `aparse_document` on an event loop. A spreadsheet's hidden sheets are ingested unless `include_hidden_sheets=False` (then listed in `.skipped_hidden_sheets`). Files embedded in an Office package are extracted as `.embedded` children linked to their records (`tuning.identifier` sets the identifier rule).
 
 ### `aparse_document(document_id: 'str', path: 'Any', *, cache_dir: 'Any', metadata: 'dict | None' = None, include_hidden_sheets: 'bool' = True, tuning: 'Any' = None) -> 'Any'`
 

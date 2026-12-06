@@ -1,4 +1,4 @@
-"""issue 0027 backfill: `add_affiliation_edges` is ADDITIVE and IDEMPOTENT -- create a node only if absent (never
+"""issue 0027 backfill (named neutrally in RX-2b): `add_graph_edges_if_absent` is ADDITIVE and IDEMPOTENT -- create a node only if absent (never
 clobber an existing entity), create an edge only if absent. Hermetic -- `_query`/`_command` stubbed, no live DB."""
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ _EDGES = [GraphEdge(source_key="UNLINKED:acme holdings", target_key="UNLINKED:ac
 def test_creates_absent_node_and_edge_but_not_existing_ones():
     # 'acme' already a node (a party from another doc); 'acme holdings' absent; edge absent
     store, commands = _bare_store(node_exists={"UNLINKED:acme"}, edge_exists=False)
-    added = store.add_affiliation_edges(_NODES, _EDGES)
+    added = store.add_graph_edges_if_absent(_NODES, _EDGES)
     assert added == 1
     inserts = [c for c in commands if c.startswith("INSERT INTO Entity")]
     assert len(inserts) == 1 and "acme holdings" in inserts[0] and "Acme Corp" not in inserts[0]  # only the absent node
@@ -48,5 +48,5 @@ def test_creates_absent_node_and_edge_but_not_existing_ones():
 def test_idempotent_when_node_and_edge_already_exist():
     # both nodes exist and the edge exists -> nothing created (a safe re-run)
     store, commands = _bare_store(node_exists={"UNLINKED:acme holdings", "UNLINKED:acme"}, edge_exists=True)
-    added = store.add_affiliation_edges(_NODES, _EDGES)
+    added = store.add_graph_edges_if_absent(_NODES, _EDGES)
     assert added == 0 and commands == []  # no INSERT, no CREATE EDGE

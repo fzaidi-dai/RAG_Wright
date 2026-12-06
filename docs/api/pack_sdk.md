@@ -14,7 +14,7 @@ Scheme: source-document identifier, chunk index, and a content hash of the chunk
 
 The canonical entity identifier (FR-S.3): an opaque canonical-registry id string.
 
-The engine is domain-agnostic (DD-4, ADR-0067/0117), so the FORMAT of a canonical id is owned by the resolver / domain pack, NOT by this contract. The SEC pack resolves to a 10-digit zero-padded EDGAR Central Index Key (CIK), e.g. ``"0000320193"`` (shaped in ``packs/contracts/corpus/edgar.normalize_cik``); a generic pack uses an exact-normalized surface-form key; another domain uses its own scheme. This contract's only invariant is therefore the domain-neutral one: a non-empty string. That is still a real invariant -- every downstream holder of an `EntityId` can trust it is a present, non-blank id -- while the format check lives at the one boundary that knows the domain (the resolver/loader), where the world's mess actually arrives, per the "normalize at the boundary" rule.
+The engine is domain-agnostic (DD-4, ADR-0067/0117), so the FORMAT of a canonical id is owned by the resolver / domain pack, NOT by this contract. A pack over SEC filings might resolve to a 10-digit zero-padded EDGAR Central Index Key (CIK), e.g. ``"0000320193"``, shaped by its own resolver; a generic pack uses an exact-normalized surface-form key; another domain uses its own scheme. This contract's only invariant is therefore the domain-neutral one: a non-empty string. That is still a real invariant -- every downstream holder of an `EntityId` can trust it is a present, non-blank id -- while the format check lives at the one boundary that knows the domain (the resolver/loader), where the world's mess actually arrives, per the "normalize at the boundary" rule.
 
 ### `ConfidenceTag(*values)`
 
@@ -428,11 +428,11 @@ The ingest-side SPAN embedder for `profile` (default BGE-M3; `encode_batch`). Ra
 
 ### `typed_constraint_match_rank(query_constraints: 'set', candidate_props: 'Sequence[tuple[str, set]]', *, match_count_fn: 'MatchCountFn') -> 'MatchRanking'`
 
-Grade each candidate by how many of the query's (dimension, value) constraints its grounded typed props satisfy -- the match semantics are the INJECTED `match_count_fn` (the contract pack supplies KG-5a canonicalization + subsumption via `constraint_match_count`; this mechanism stays domain-free). Returns descending graded order. Recall-safe: the sort is stable, so a zero-match candidate keeps its input position.
+Grade each candidate by how many of the query's (dimension, value) constraints its grounded typed props satisfy -- the match semantics are the INJECTED `match_count_fn` (a domain supplies its own canonicalization and subsumption; this mechanism stays domain-free). Returns descending graded order. Recall-safe: the sort is stable, so a zero-match candidate keeps its input position.
 
 ### `cosine(a: 'Sequence[float]', b: 'Sequence[float]') -> 'float'`
 
-Cosine similarity; 0.0 when either vector has zero norm (mirrors eval/kg_primary.cosine).
+Cosine similarity; 0.0 when either vector has zero norm.
 
 ### `post_json(url: 'str', payload: 'dict', timeout: 'int' = 120) -> 'dict'`
 

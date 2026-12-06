@@ -834,7 +834,7 @@ def chunk_texts(document: Any, *, discoverer: Optional[BoundaryDiscoverer] = Non
     items).
 
     SEG-5: the default discoverer is `StructuralModelFallbackDiscoverer` -- the SAME discoverer PRODUCTION
-    INGESTION uses (`contract_ingestion_pipeline` passes exactly this). Structural boundaries first (deterministic,
+    INGESTION uses (`build_ingestion`'s default). Structural boundaries first (deterministic,
     cut at every heading, ZERO model calls for a structured doc); only an over-cap section gets a BOUNDED
     per-section model refinement, run concurrently, seeing one section at a time -- so cost never scales with
     document length (no size bottleneck), NO subject-specific large-doc code. RLM (`SeamBoundaryDiscoverer`) is a

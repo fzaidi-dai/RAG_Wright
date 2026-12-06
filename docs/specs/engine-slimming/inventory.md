@@ -173,3 +173,17 @@ Two kept files still name the pack, and both change in RX-4:
 | `tests/arch/test_import_contracts.py`'s two violation proofs failed when run alone (they relied on an earlier test registering contract types) | fixed in RX-2: they lint a temporary config through the public `lint_imports`, and raise on a configuration error |
 | The pack's async job store and runner (`JobStore`, `run_job`, `submit_ingestion`) are domain-free but leave with it, and with them their 16 tests | none: RX-0 decided not to promote them, because the engine's resumable ingestion (LGI) covers the need |
 | The local `quickstart_demo` database has `Span` fields from before ING-8d | none: the quickstart recreates it on every run |
+
+## RX-2b results (2026-12-06)
+
+| Finding (RX-0) | What was done |
+|---|---|
+| `answer_generator` scrubbed the contracts pack's `[Exception ...]` framing, and its reasoning step spoke of carve-outs | The scrub now strips any bracketed framing marked `(inferred)`, the engine's own provenance concept (FR-S.4). RuleWright's `[Exception to the liability cap (inferred)]` stays covered, because its product relies on the engine for it, and a quoted `[Exception List]` now survives. The reasoning step says to weigh an inferred item as inferred; the carve-out wording already lives in the pack's own generation guidance. Live: the reasoned strategy on an `(inferred)` item answered `partial`, cited both items, and no framing reached the prose. |
+| `retrieval_core` was clause-shaped | `RankedClause` became `RankedCandidate` with `candidate_id`. A read-only `clause_id` property keeps RuleWright's and TexWright's reads working. You decided to delete `candidate_routing` and `dense_rank_tiebreak` (with `CandidatePool`, `DenseScoredClause` and `DenseRanking`): nothing anywhere called them. Their two `cosine` tests stay, as `cosine` tests. |
+| `ArcadeDBStore.add_affiliation_edges` | On reading, it is a generic idempotent backfill (entity nodes and relationship edges, each created only if absent). It was **renamed** `add_graph_edges_if_absent` and kept, not moved. Its test became `tests/store/test_add_graph_edges_if_absent.py`. |
+| Docstrings and messages naming pack paths or moved scripts | Reworded in `api/config.py`, `api/documents.py`, `capabilities/manifests.py` (two places; `jev_decision`'s discovery text no longer names compliance), `capabilities/registry.py`, `capabilities/rlm_chunking.py`, `capabilities/remote_encoders.py` (it named a script MD-8 retired), `contracts/identifiers.py` (three), `store/arcadedb.py`, `models/weights.py` and `corpus/http.py`. `docs/api/` regenerated. |
+| `ModelRole.FUNCTION_CLASSIFY` | Kept: RuleWright's pipeline calls it. |
+
+The domain-vocabulary ratchet was lowered from 66 lines to 47 across the generic engine. Some of that drop records
+earlier clean-ups the baseline had not caught up with. The lines left in the files RX-2b touched are SQL `clauses`
+variables, provenance notes and the consumer example named on purpose.

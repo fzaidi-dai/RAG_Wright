@@ -6,7 +6,7 @@ one-second window (not a per-call sleep, so a burst never exceeds the cap) and (
 durable on-disk cache, so a URL fetched in one run is never re-fetched in a later run.
 
 The transport (the actual GET) is injected, so the throttle and cache logic are testable without
-network. The CLI (`scripts/acquire_edgar.py`) supplies a real `requests`-backed transport.
+network. A caller supplies a real transport (for example one backed by `requests`).
 """
 
 from __future__ import annotations

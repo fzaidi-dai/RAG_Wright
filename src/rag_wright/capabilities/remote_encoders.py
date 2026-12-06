@@ -1,11 +1,10 @@
-"""MS1-6 (MODAL-STACK-1, ADR-0039): HTTP-client adapters that route the query-side encoders to the co-located
-A100 GPU-services stack (`scripts/modal_stack_a100.py`).
+"""MS1-6 (MODAL-STACK-1, ADR-0039): an HTTP-client adapter that routes the query-side encoder to a remote
+GPU-services stack.
 
-The LLM surfaces route to vLLM-Granite via the model seam (`RAG_SERVING`, MS1-1/3); BGE-M3 embed + LegalBERT
-classify are DIRECT classes, not through the seam, so they get their own remote adapters here. Each matches
-the local interface it replaces (`embedding.Embedder` / `LegalBertFunctionClassifier`), so it drops into the
-same query seam -- the product then runs the query's non-LLM GPU work (embed + classify) on the SAME A100 as
-vLLM, the whole point of D2. Selected by the `STACK_URL` env (mirroring the LLM's `RAG_SERVING` switch); unset
+The LLM surfaces route through the model seam (`RAG_SERVING`, MS1-1/3); BGE-M3 embedding is a DIRECT class, not
+through the seam, so it gets its own remote adapter here. It matches the local interface it replaces
+(`embedding.Embedder`), so it drops into the same query seam -- a product can then run the query's non-LLM GPU
+work on the same GPU as its model server. A pack adds its own remote adapters with `post_json` and `stack_url`. Selected by the `STACK_URL` env (mirroring the LLM's `RAG_SERVING` switch); unset
 -> the local in-process encoders. `post` is injected so the adapters are hermetically testable (no network).
 """
 

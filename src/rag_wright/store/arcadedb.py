@@ -593,8 +593,7 @@ class ArcadeDBStore:
         property whose declared type differs from the pack's is logged as a warning and left as it is, a property the
         pack no longer declares stays, and a non-STRING property declared over values stored before it is logged
         (those values are not converted; a re-ingest rewrites them, and fails the write of one that does not convert). Called by `ensure_schema` for a configured pack,
-        and by a pack on use (the reference contract pack does, then adds its own typed property edges via
-        `ensure_edge_types`)."""
+        and by a pack on use (a pack may then add edge types its `.ttl` does not declare with `ensure_edge_types`)."""
         vertex_types, structural_edges = load_kg_schema(pack_ttl)
         self._ensured_packs = [*getattr(self, "_ensured_packs", []), pack_ttl]
         self._prop_types_cache = None  # re-derive the property encodings with this pack included
@@ -1229,12 +1228,12 @@ class ArcadeDBStore:
             f" AND chunk_id = {_sql_str(chunk_id)}")
         return bool(rows) and (rows[0].get("c") or 0) > 0
 
-    def add_affiliation_edges(self, nodes: list[GraphNode], edges: list[GraphEdge]) -> int:
-        """issue 0027 BACKFILL (edge-only): add `AFFILIATE_OF` edges to an ALREADY-INGESTED KG without re-writing
-        it. Creates an entity node ONLY IF ABSENT (never overwrites an existing node's name/id -- unlike
+    def add_graph_edges_if_absent(self, nodes: list[GraphNode], edges: list[GraphEdge]) -> int:
+        """issue 0027 BACKFILL (edge-only): add relationship edges to an ALREADY-INGESTED entity graph without
+        re-writing it (named neutrally in RX-2b; its first use added `AFFILIATE_OF` edges). Creates an entity node ONLY IF ABSENT (never overwrites an existing node's name/id -- unlike
         `write_graph`'s UPSERT, so a party node keeps its resolved identity), and creates each edge ONLY IF ABSENT.
-        Idempotent -- re-running adds nothing. Returns the number of edges created. Used by
-        `scripts/backfill_affiliations.py`; the live ingest path uses `write_graph` unchanged."""
+        Idempotent -- re-running adds nothing. Returns the number of edges created. The live ingest path uses
+        `write_graph` unchanged."""
         for node in nodes:
             if self._query(f"SELECT entity_id FROM {ENTITY_TYPE} WHERE entity_id = {_sql_str(node.node_key)} LIMIT 1"):
                 continue  # keep the existing node exactly as it is

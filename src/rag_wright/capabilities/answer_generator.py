@@ -287,9 +287,10 @@ def _abstain(text: str = _ABSTENTION) -> GeneratedAnswer:
 #
 # The evidence block feeds the model machine-internal markers -- inline citation ids [id:idx:hash], the
 # [auto-tag: TYPE] classification (the engine's own sometimes-wrong guess), the [confidence: ...] tag, the
-# [dimension=value; ...] typed-property string, and the [Exception ... (inferred)] carve-out framing. These are
-# INPUTS to the model's judgement; a reader must never see them (a narrated auto-tag asserts a possibly-wrong
-# clause type in the engine's voice, and a raw id looks broken). Citation ids belong in `citations` only. The
+# [dimension=value; ...] typed-property string, and a bracketed framing a domain marks `(inferred)` (an INFERRED
+# fact, FR-S.4; e.g. a pack's "[Exception to the liability cap (inferred)]"). These are INPUTS to the model's
+# judgement; a reader must never see them (a narrated auto-tag asserts a possibly-wrong type in the engine's voice,
+# and a raw id looks broken). Citation ids belong in `citations` only. The
 # SKILL now tells the model not to narrate them; this code is the hard guarantee for the bracketed forms it may
 # still echo. TARGETED, not a blanket bracket strip: only the known annotation formats and the exact evidence
 # chunk_ids are removed, so a legitimately quoted bracket (a defined term like "[Party A]") survives.
@@ -298,10 +299,10 @@ _PROSE_ANNOTATION_RES = [
     re.compile(r"\[[^\[\]]+:\d+:[0-9a-fA-F]{8,}\]"),   # a bracketed citation id (incl. a fabricated one)
     re.compile(r"\[auto-tag:[^\[\]]*\]", re.IGNORECASE),
     re.compile(r"\[confidence:[^\[\]]*\]", re.IGNORECASE),
-    re.compile(r"\[Exception[^\[\]]*\]", re.IGNORECASE),  # the inferred carve-out framing
+    re.compile(r"\[[^\[\]]*\(inferred\)[^\[\]]*\]", re.IGNORECASE),  # a framing a domain marks (inferred) (RX-2b)
     re.compile(r"\[[^\[\]]*=[^\[\]]*\]"),                 # a typed-property fact group [dim=value; ...]
     # engine issue 0002: a literal schema FIELD NAME written where a citation would go (not an id) -- engine
-    # vocabulary, never legitimate in a contract answer.
+    # vocabulary, never legitimate in an answer.
     re.compile(r"\[(?:chunk_id|clause_id|source_doc_id|span_id|answer_kind)\]", re.IGNORECASE),
     # engine issue 0026: the ONE non-bracketed marker. `<partial/>` is read (parse_tagged_answer) to set
     # answer_kind, then must be stripped from the prose. The bracket-shape assumption above is exactly what let it
@@ -389,7 +390,8 @@ async def agenerate_answer(
 _REASON_HEADER = (
     "STEP 1 — ANALYSIS (not the final answer). Work through ONLY the evidence below: does it support an "
     "answer to the question? Name the specific [chunk_id] items that support each part of a would-be answer; "
-    "if an item is framed as an inferred exception/carve-out, note the rule together with its exception. If "
+    "if an item is framed as inferred (marked \"(inferred)\"), weigh it as inferred, not stated, and say what it "
+    "qualifies. If "
     "the evidence genuinely does not support an answer, say so and why. Do NOT write the final answer yet."
 )
 

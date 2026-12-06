@@ -1,7 +1,7 @@
 """issue 0031 / ADR-0094: a workspace `documents` scope on corpus retrieval, applied IN THE STORE.
 
 `span_hybrid_search` filters `document_id IN [...]`; `graph_neighbors` filters `source_doc_id IN [...]` on
-EVERY edge of a path; `write_graph`/`add_affiliation_edges` stamp `source_doc_id` on each Relationship edge
+EVERY edge of a path; `write_graph`/`add_graph_edges_if_absent` stamp `source_doc_id` on each Relationship edge
 (derived from its provenance chunk_id); `known_document_ids` is the union used for unknown-document
 validation. Hermetic -- `_query`/`_db` stubbed, no live DB.
 """
@@ -112,7 +112,7 @@ def test_edge_chunk_id_and_source_doc_id_are_a_consistent_pair():
     assert "source_doc_id = 'weird.doc-1'" in frag
 
 
-def test_add_affiliation_edges_stamps_source_doc_id():
+def test_add_graph_edges_if_absent_stamps_source_doc_id():
     commands: list[str] = []
     store = object.__new__(ArcadeDBStore)
     store._query = lambda sql: [{"c": 0}] if "count(*)" in sql else []
@@ -123,7 +123,7 @@ def test_add_affiliation_edges_stamps_source_doc_id():
                        confidence="EXTRACTED", chunk_id="docZ:3:hh")]
     edges = [GraphEdge(source_key="UNLINKED:a", target_key="UNLINKED:b", relationship_type="Affiliate Of",
                        confidence="EXTRACTED", chunk_id="docZ:3:hh")]
-    assert store.add_affiliation_edges(nodes, edges) == 1
+    assert store.add_graph_edges_if_absent(nodes, edges) == 1
     rel = [c for c in commands if c.startswith("CREATE EDGE Relationship")]
     assert len(rel) == 1 and "source_doc_id = 'docZ'" in rel[0]
 

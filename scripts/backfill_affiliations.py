@@ -7,7 +7,7 @@ This script adds them edge-only -- it reuses the ingestion cache_dir and, per co
   1. reconstructs the parsed text from the parse manifest (the same text ingestion saw),
   2. extracts corporate affiliations (LEXICALLY PRE-FILTERED -> most contracts cost no LLM call),
   3. resolves the org names through the SAME resolution path ingestion uses,
-  4. writes ONLY the AFFILIATE_OF edges + any MISSING affiliate node (`store.add_affiliation_edges`),
+  4. writes ONLY the AFFILIATE_OF edges + any MISSING affiliate node (`store.add_graph_edges_if_absent`),
      never re-writing or clobbering existing nodes/edges.
 
 Idempotent: a contract already recorded in the affiliation cache (`<cache_dir>/graph_affiliations/`) is skipped,
@@ -83,7 +83,7 @@ async def _run(cache_dir: str, database: str, vset_path: str | None) -> None:
             extraction = affiliations_to_extraction(ChunkId.of(doc_id, 0, text), pairs)
             nodes, edges = to_graph(resolve_entities(disambiguate([extraction], entity_rules=load_entity_rules()), [extraction],
                                                     resolver=registry, entity_rules=load_entity_rules()))
-            added = store.add_affiliation_edges(nodes, edges)
+            added = store.add_graph_edges_if_absent(nodes, edges)
             affil_cache.write_text(json.dumps(pairs), encoding="utf-8")  # mark processed AFTER a successful write
             edges_added += added
             with_affil += 1
