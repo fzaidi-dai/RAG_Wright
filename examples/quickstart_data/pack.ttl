@@ -1,0 +1,8 @@
+@prefix eng: <https://ragwright.local/ontology/engine#> .
+@prefix qa:  <https://example.org/quality-reports#> .
+
+# The quickstart's domain pack: one record type, a section of a quality report, each record citing the span it
+# came from. A pack declares its graph in the engine's pack vocabulary (`eng:`); the workspace creates the types.
+qa:ReportSectionNode a eng:KgVertexType ; eng:vertexName "ReportSection" ;
+    eng:kgProperty "section_id:STRING", "title:STRING", "span_id:STRING", "confidence:STRING" ;
+    eng:uniqueIndexOn "section_id" .

@@ -1,16 +1,18 @@
-"""RAG_Wright quickstart — open a workspace, ingest a document, ask a cited question.
+"""RAG_Wright quickstart: open a workspace, ingest two documents, ask a question, get an answer with citations.
 
-Everything goes through `rag_wright.api`; nothing reaches the store, embedder, or a model id.
+A product brings three things, and the engine runs the rest:
+  - a pack: the record types of its domain, in Turtle (`quickstart_data/pack.ttl`);
+  - an extractor: one function from a unit of a document to the records it holds, each citing a span;
+  - its documents (`quickstart_data/*.md`; PDF, Word, spreadsheets and the rest go the same way).
+Everything is imported from `rag_wright.api`; nothing reaches the store, the embedder or a model id.
 
-Prerequisites (see docs/installation.md):
-  - ArcadeDB running locally, with ARCADEDB_* set in a .env at the repo root.
-  - A model provider: OPENROUTER_API_KEY in .env (default), or RAG_SERVING=vllm + VLLM_BASE_URL/VLLM_API_KEY.
+Prerequisites (docs/installation.md):
+  - ArcadeDB running, with ARCADEDB_* in a .env at the repo root;
+  - a model provider: OPENROUTER_API_KEY in .env (the default), or RAG_SERVING=vllm with VLLM_BASE_URL and
+    VLLM_API_KEY.
 
 Run from the repo root:
     uv run python examples/quickstart.py
-
-This ingests through the reference contract pipeline. A non-contract domain calls `build_ingestion(extractor)` and
-`.aingest(ws, paths, cache_dir=...)` instead (docs/concepts.md, docs/domain-adaptation/kg-construction.md).
 """
 
 from __future__ import annotations
@@ -18,44 +20,45 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
+from pathlib import Path
 
 from dotenv import load_dotenv
 
 from rag_wright.api import (
     EngineConfig,
+    EvidenceItem,
+    IngestSource,
+    KgNode,
     StoreConfig,
-    ainvoke_subgraph,
+    UnitExtraction,
+    agenerate_answer,
+    aspan_search,
+    build_ingestion,
     kg_read,
-    load_reference_pack,
     measure_usage,
     open_workspace,
-    source_document,
 )
 
-# The engine ships an EMPTY capability catalog; opt into the contract/compliance reference pack so its
-# ingestion/retrieval subgraphs are registered. (A real product registers its own domain capabilities instead.)
-load_reference_pack()
-
-CONTRACT = (
-    "Section 3. Fees. Customer shall pay the fees set forth in each Order Form within thirty (30) days of the "
-    "invoice date.\n\n"
-    "Section 7. Confidentiality. Each party shall protect the other party's Confidential Information using no less "
-    "than reasonable care and shall not disclose it to any third party without prior written consent.\n\n"
-    "Section 8. Limitation of Liability. Except for breaches of confidentiality or a party's indemnification "
-    "obligations, in no event shall either party's aggregate liability arising out of or relating to this Agreement "
-    "exceed the total fees paid by Customer to Provider in the twelve (12) months preceding the event giving rise to "
-    "the claim. In no event shall either party be liable for any indirect, incidental, or consequential damages.\n\n"
-    "Section 10. Term and Termination. This Agreement commences on the Effective Date and continues for an initial "
-    "term of two (2) years. Either party may terminate for material breach upon thirty (30) days' written notice if "
-    "the breach remains uncured.\n\n"
-    "Section 12. Governing Law. This Agreement shall be governed by the laws of the State of New York, without "
-    "regard to its conflict-of-laws principles."
-)
+DATA = Path(__file__).resolve().parent / "quickstart_data"
+PACK_TTL = DATA / "pack.ttl"
+REPORTS = [DATA / "spring_quality_report.md", DATA / "summer_quality_report.md"]
+RECORD_TYPE = "ReportSection"
+QUESTION = "Which batch failed its tensile test, and what happens to it now?"
 
 
-async def main() -> None:
-    load_dotenv()  # ARCADEDB_* + the provider key from .env
+async def extract(unit, *, source_doc_id):
+    """One unit of a document (a section, here) -> its records, each citing the span it came from."""
+    title = unit.text.strip().splitlines()[0].lstrip("#").strip()[:200]
+    return UnitExtraction(nodes=[KgNode(RECORD_TYPE, "section_id", {
+        "section_id": f"{source_doc_id}:{unit.index}",
+        "title": title,
+        "span_id": unit.anchor.span_id,
+        "confidence": "EXTRACTED",
+    })])
 
+
+async def main(corpus: str = "quickstart_demo"):
+    load_dotenv()  # ARCADEDB_* and the provider key
     config = EngineConfig(
         store=StoreConfig(
             host=os.environ.get("ARCADEDB_HOST", "localhost"),
@@ -63,39 +66,34 @@ async def main() -> None:
             user=os.environ.get("ARCADEDB_USER", "root"),
             password=os.environ["ARCADEDB_PASSWORD"],
             protocol=os.environ.get("ARCADEDB_PROTOCOL", "http"),
-        )
+        ),
+        pack=str(PACK_TTL),  # the workspace creates the pack's record types next to the engine's own
     )
-    # fresh demo DB each run; it starts with the neutral engine schema, and the contract pipeline creates its own
-    # types (Clause, Contract, the typed property edges) on first use.
-    ws = open_workspace(config, corpus="quickstart_demo", reset=True)
+    ws = open_workspace(config, corpus=corpus, reset=True)  # a fresh database on every run
 
-    # The usage below includes decision-model (Jev) calls: with OPENROUTER_API_KEY set and the reference pack loaded,
-    # the pipeline uses Jev for uncertain provision boundaries, the extraction judge and the numeric/open property
-    # values (no per-provision LLM call).
     with measure_usage() as usage:
-        # 1) Ingest: chunk -> segment -> classify -> extract -> embed -> write the typed clause KG.
-        doc = source_document("ACME_MSA", text=CONTRACT)
+        # 1) Ingest: parse -> chunk -> segment -> group into units -> extract records -> embed -> write.
+        pipeline = build_ingestion(extract)
         with tempfile.TemporaryDirectory() as cache:
-            await ainvoke_subgraph(
-                "contract_ingestion_pipeline", {"document": doc, "cache_dir": cache}, resources=ws
-            )
+            report = await pipeline.aingest(ws, [IngestSource(path=str(p)) for p in REPORTS], cache_dir=cache)
+        print(f"ingested {report.succeeded} document(s), {report.failed} failed")
 
-        # 2) The KG is populated: one typed clause per provision, each carrying its operative-span anchor.
-        clauses = kg_read(ws, "Clause", fields=["clause_id", "function"])
-        print(f"ingested {len(clauses)} provision clause(s): {[c['function'] for c in clauses]}")
+        # 2) The graph holds your records, each citing its span.
+        records = kg_read(ws, RECORD_TYPE, fields=["section_id", "title", "span_id"])
+        print(f"{len(records)} {RECORD_TYPE} record(s):", sorted(r["title"] for r in records))
 
-        # 3) Ask a question scoped to that document -> a grounded, CITED answer (or an abstention).
-        out = await ainvoke_subgraph(
-            "intra_document_qa",
-            {"contract_id": "ACME_MSA", "question": "What is the liability cap?"},
-            resources=ws,
-        )
+        # 3) Ask: hybrid search over every ingested span, then an answer that cites the spans it used.
+        hits = await aspan_search(ws, QUESTION, k=6)
+        evidence = [EvidenceItem(chunk_id=h.span_id, text=h.text) for h in hits]
+        answer = await agenerate_answer(QUESTION, evidence, ws=ws)
 
-    answer = out["answer"]
     print("\n=== ANSWER ===")
     print(answer.answer)
-    print("cited clauses:", answer.citations)
+    cited = {h.span_id: h for h in hits}
+    for span_id in answer.citations:
+        print(f"  cites {span_id} in {cited[span_id].document_id}: {cited[span_id].text[:80]!r}")
     print(f"\n=== USAGE === {usage.calls} model call(s), ${usage.cost_usd:.4f}")
+    return report, records, hits, answer, ws
 
 
 if __name__ == "__main__":
