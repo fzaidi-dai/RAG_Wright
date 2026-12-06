@@ -89,6 +89,11 @@ provider flag.
 - **Blank PDF pages** are never sent to `VISION_OCR`. A parse cached by an older engine may hold invented text for
   such pages: `find_blank_pages_with_text(cache_dir, sources)` lists them; delete each finding's `cache_files` and
   re-ingest.
+- **PDF parses in worker processes:** `IngestionTuning(parse_processes=N)` (default 0) parses PDFs in N spawned
+  processes, so they parse side by side and a native pdfium crash ends one document, not the ingest (ADR-0158).
+  Each worker costs about 1 to 2 GB and a few seconds to load. A script that runs the ingest must guard it with
+  `if __name__ == "__main__":` (a spawned worker imports the main module), and a `page_judge` must be a
+  module-level function.
 - **Decision models** (such as Jev) use a `DecisionModelProfile` (default `jev-1.14`; `RAG_DECISION_MODEL` picks
   another). A product registers the `jev_decision` capability from `engine_capabilities()`. See the
   `decision-model` skill.

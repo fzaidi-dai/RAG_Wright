@@ -162,7 +162,7 @@ What an extractor returns for one unit: typed KG nodes/edges in the pack's schem
 
 A hook's output broke the ingestion contract (tiling, unit integrity, or record provenance).
 
-### `IngestionTuning(*, max_unit_chars: int = 6000, min_fragment_alnum: int = 2, record_table: rag_wright.contracts.ingestion.RecordTableRule = RecordTableRule(min_header_cols=3, distinct_ratio=0.8, serial_ratio=0.8, min_cols=8), identifier: rag_wright.contracts.ingestion.IdentifierRule = IdentifierRule(max_rows=3, max_files=3), extract_concurrency: int = 8, document_concurrency: int = 2, page_judge: Optional[Callable[[int, str, str], bool]] = None) -> None`
+### `IngestionTuning(*, max_unit_chars: int = 6000, min_fragment_alnum: int = 2, record_table: rag_wright.contracts.ingestion.RecordTableRule = RecordTableRule(min_header_cols=3, distinct_ratio=0.8, serial_ratio=0.8, min_cols=8), identifier: rag_wright.contracts.ingestion.IdentifierRule = IdentifierRule(max_rows=3, max_files=3), extract_concurrency: int = 8, document_concurrency: int = 2, page_judge: Optional[Callable[[int, str, str], bool]] = None, parse_processes: Annotated[int, Ge(ge=0)] = 0) -> None`
 
 Every structural threshold of the default ingestion hooks, in one place (defaults = the evaluated values). Mechanism tuning, not domain knowledge (ADR-0066): set it from `evaluate_ingestion` runs on your own samples.
 

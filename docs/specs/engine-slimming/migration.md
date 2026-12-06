@@ -61,6 +61,9 @@ which is a breaking one.
   endpoint's clustering key); the graph writer uses them for unlinked endpoints. A custom `Store` implementing
   `entities_by_name` takes the new keyword `rules=`.
 
+- **PDF parses in worker processes (PS-30, ADR-0158).** New, optional: `IngestionTuning(parse_processes=N)`; the
+  default 0 keeps the in-process parse. With workers, guard your ingest script with `if __name__ == "__main__":`.
+
 ## Docs and examples
 
 - The quickstart (`examples/quickstart.py`, `docs/quickstart.md`) runs on a small neutral example of its own.

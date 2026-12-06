@@ -19,7 +19,6 @@ this file lists where the work is now and what is still open. The full task hist
 | Id | What | Owner | Where it is tracked |
 |---|---|---|---|
 | EV-7 | Human labels from a Langfuse annotation queue into a gold set, with an agreement report (optional) | engine | `docs/specs/evals/plan.md` |
-| PS-30 | Parse in worker processes: a process pool for the PDF parse step only (later, optional) | engine | `docs/specs/public-surface/plan.md` |
 | PS-33 | An `agent` capability kind for a harness compiled to a graph (its own workstream when agreed; ADR-0156) | engine | `docs/specs/public-surface/plan.md` |
 | openai 3 | Support openai 3: port the loop-local async HTTP client to its httpx (bounded `<3` today, RX-3a) | engine | `docs/specs/engine-slimming/plan.md`, "Found along the way" |
 | `ontology_registry_derivation` | Derive an ontology for a domain that has none ready-made, from its corpus, database schemas and more (roadmap; SPEC FR-C.8) | engine | `SPEC.md` section 16 |
@@ -31,6 +30,7 @@ These rows were still marked `todo` in the old ledgers; none is open work for th
 
 | Id | Why it is closed |
 |---|---|
+| PS-30 (parse in worker processes) | Done 2026-12-06: `IngestionTuning.parse_processes` (ADR-0158) |
 | T30 (prefix and result caching) | Not built; it is open question 3 in `SPEC.md` |
 | T31 (MCP skill surface) | Built differently: the generic capability-to-MCP adapter (ADR-0117) |
 | T32 (end-to-end scenarios and per-source ablation) | Domain evaluation; it belongs to a product's evaluation set (ADR-0150) |

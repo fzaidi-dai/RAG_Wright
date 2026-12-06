@@ -17,8 +17,10 @@ import functools
 import hashlib
 import mimetypes
 import operator
+import pickle
 import re
 import warnings
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Awaitable, Callable, Optional, Sequence, TypedDict, Union
@@ -44,6 +46,7 @@ from rag_wright.contracts.ingestion import (
 from rag_wright.store.seam import KgEdge, KgNode
 
 _DOC_ID = re.compile(r"[^A-Za-z0-9._-]+")
+_PARSE_POOL: ContextVar[Any] = ContextVar("rag_wright_parse_pool", default=None)  # PS-30: this run's PDF workers
 _MAX_CHILD_DEPTH = 2  # an embedded file inside an embedded file is ingested; deeper nesting is reported, not walked
 
 
@@ -354,8 +357,22 @@ class IngestionPipeline:
 
         if (checkpointer is None) != (run_id is None):
             raise ValueError("resuming needs both a checkpointer and a run_id (or neither)")
-        with use_workspace_models(ws):
-            return await self._aingest(ws, sources, cache_dir=cache_dir, checkpointer=checkpointer, run_id=run_id)
+        tuning = self._tuning or getattr(ws._config.options.ingest, "tuning", None) or IngestionTuning()
+        _check_parse_processes(tuning)
+        processes = tuning.parse_processes
+        pool = None
+        if processes:
+            from rag_wright.capabilities.parse_pool import ParsePool
+
+            pool = ParsePool(processes)
+        token = _PARSE_POOL.set(pool)
+        try:
+            with use_workspace_models(ws):
+                return await self._aingest(ws, sources, cache_dir=cache_dir, checkpointer=checkpointer, run_id=run_id)
+        finally:
+            _PARSE_POOL.reset(token)
+            if pool is not None:
+                pool.close()
 
     async def _aingest(self, ws: Any, sources: Sequence[Union[str, Path, IngestSource]], *,
                        cache_dir: Union[str, Path], checkpointer: Any, run_id: Optional[str]) -> IngestionReport:
@@ -491,9 +508,15 @@ class IngestionPipeline:
         async def parse(state: _DocumentState) -> dict:
             src = _load(IngestSource, state["source"])
             data = src.read_bytes()
-            parsed = await aparse_document_bytes(state["doc_id"], src.display_name, data,
-                                                 cache_dir=stages.cache / "parsed",
-                                                 include_hidden_sheets=src.include_hidden_sheets, tuning=stages.tuning)
+            pool = _PARSE_POOL.get()
+            if pool is not None and src.display_name.lower().endswith(".pdf"):  # PS-30: a PDF goes to a worker
+                parsed = await pool.parse(state["doc_id"], src.display_name, data, cache_dir=stages.cache / "parsed",
+                                          include_hidden_sheets=src.include_hidden_sheets, tuning=stages.tuning)
+            else:
+                parsed = await aparse_document_bytes(state["doc_id"], src.display_name, data,
+                                                     cache_dir=stages.cache / "parsed",
+                                                     include_hidden_sheets=src.include_hidden_sheets,
+                                                     tuning=stages.tuning)
             return {"document": _dump(SourceDocument, parsed), "sha256": hashlib.sha256(data).hexdigest()}
 
         async def chunk(state: _DocumentState) -> dict:
@@ -804,10 +827,21 @@ def build_ingestion(extractor: Extractor, *, segmenter: Optional[Segmenter] = No
     t = tuning or IngestionTuning()
     if t.extract_concurrency < 1 or t.document_concurrency < 1:
         raise ValueError("extract_concurrency and document_concurrency must be >= 1")
+    _check_parse_processes(t)
     return IngestionPipeline(extractor, segmenter=segmenter, span_tagger=span_tagger, unit_grouper=unit_grouper,
                              boundary_decider=boundary_decider, writer=writer, tuning=tuning, embedder=embedder,
                              chunk_model=chunk_model, progress=progress, document_hook=document_hook,
                              unit_representative=unit_representative, chunk_discoverer=chunk_discoverer)
+
+
+def _check_parse_processes(tuning: IngestionTuning) -> None:
+    """PS-30: a worker process receives `page_judge` by name, so with workers it must be a module-level function."""
+    if tuning.parse_processes and tuning.page_judge is not None:
+        try:
+            pickle.dumps(tuning.page_judge)
+        except Exception as exc:  # noqa: BLE001 - any pickling failure means a worker cannot receive it
+            raise ValueError("with parse_processes, IngestionTuning.page_judge must be a module-level function (a "
+                             "worker process receives it by name; a lambda or a closure cannot be sent)") from exc
 
 
 def default_chunk_discoverer(chunk_model: Optional[str] = None, *, guidance: Optional[str] = None) -> Any:

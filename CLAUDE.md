@@ -59,7 +59,7 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 > ask (`docs/releasing.md`). The last workstream, **engine slimming**, is COMPLETE
 > (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
 > (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
-> the doc set, the user guides, the skills and this file). No workstream is active; agree the next one first. `tasks.md` is the short live ledger: where the work is and the open items (EV-7, PS-30,
+> the doc set, the user guides, the skills and this file). No workstream is active; agree the next one first. `tasks.md` is the short live ledger: where the work is and the open items (EV-7,
 > PS-33, openai 3 support, the planned `ontology_registry_derivation`, the ADR-0015 re-check). Each workstream keeps its
 > plan and ledger under `docs/specs/<name>/`; `plan.md` lists them. The release history is `CHANGELOG.md` and each
 > release's migration guide under `docs/specs/public-surface/`; the task history before 2026-12 is

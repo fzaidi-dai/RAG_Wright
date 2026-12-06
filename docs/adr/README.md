@@ -175,7 +175,7 @@ Generated from each ADR's status line; do not edit by hand.
 | [0135](0135-the-seam-gives-each-event-loop-its-own-async-http-client.md) | The model seam gives each event loop its own async HTTP client | accepted | 2026-10-12 |
 | [0136](0136-spreadsheet-tables-are-glued-back-across-blank-rows.md) | A spreadsheet table cut at its blank rows is glued back together after the parse | accepted | 2026-10-12 |
 | [0137](0137-generated-answers-state-their-support-and-none-is-an-abstention.md) | A generated answer states the evidence's support every time, and "none" is an abstention | accepted | 2026-10-12 |
-| [0138](0138-the-engine-reaches-pdfium-through-one-locked-door.md) | PDF parses run one at a time, and the engine reaches pdfium through one locked door | accepted | 2026-10-12 |
+| [0138](0138-the-engine-reaches-pdfium-through-one-locked-door.md) | PDF parses run one at a time, and the engine reaches pdfium through one locked door | accepted, amended by ADR-0158 | 2026-10-12 |
 | [0139](0139-the-agent-harness-substrate-is-engine-scope.md) | The agent harness substrate is engine scope | accepted, amended by ADR-0146, amended by ADR-0148 | 2026-10-12 |
 | [0140](0140-one-model-family-on-metal.md) | One model family on Metal, under one process lock | accepted, amended by ADR-0144, amended by ADR-0150 | 2026-10-29 |
 | [0141](0141-the-hard-split-cuts-between-lines-and-repeats-a-tables-header.md) | The cap's hard split cuts between lines and repeats a table's header | accepted | 2026-11-05 |
@@ -195,4 +195,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0155](0155-ocr-verdicts-reach-the-report.md) | Unreadable OCR pages reach the ingest report, and only OCR'd pages are judged | accepted, amended by ADR-0157 | 2026-12-06 |
 | [0156](0156-invokers-as-built.md) | The capability invokers are the ones built; the others wait for a first use | accepted | 2026-12-06 |
 | [0157](0157-unreadable-page-text-kept-without-a-judge.md) | Without a product's judge, an unreadable page's vision text is kept and flagged | accepted | 2026-12-06 |
+| [0158](0158-pdf-parses-in-worker-processes.md) | PDF parses can run in worker processes | accepted | 2026-12-06 |
 <!-- adr-index:end -->

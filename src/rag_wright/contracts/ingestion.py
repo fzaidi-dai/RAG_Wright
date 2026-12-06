@@ -327,6 +327,11 @@ class IngestionTuning(BaseModel):
     # it rejects loses its vision text (ADR-0157). Without a judge that text is kept and the page flagged.
     # The verdict is cached with the parse: clear the parse cache after changing the judge.
     page_judge: Optional[Callable[[int, str, str], bool]] = None
+    # PS-30 (ADR-0158): parse PDFs in this many spawned worker processes (0: in this process, one PDF at a time). A
+    # worker owns its pdfium and docling models (about 1-2 GB and a few seconds to load), so PDFs parse side by side
+    # and a native crash ends one document, not the ingest. With workers, `page_judge` must be a module-level function,
+    # and a script that runs the ingest must guard it with `if __name__ == "__main__":` (a spawned worker imports it).
+    parse_processes: int = Field(default=0, ge=0)
 
 
 class IngestSource(BaseModel):

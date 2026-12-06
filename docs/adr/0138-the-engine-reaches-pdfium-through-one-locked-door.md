@@ -1,6 +1,6 @@
 # ADR-0138: PDF parses run one at a time, and the engine reaches pdfium through one locked door
 
-**Status:** accepted · **Date:** 2026-10-12 · **Related:** RuleWright engine issue 0052, PS-29, ADR-0124
+**Status:** accepted · **Date:** 2026-10-12 · **Amended by:** ADR-0158 · **Related:** RuleWright engine issue 0052, PS-29, ADR-0124
 (ING-6 embedded files), PARSE-1/3 (the text-layer probe and page renders)
 
 ## Context
