@@ -13,13 +13,14 @@ The DoclingDocument API is grounded (framework graph + installed `inspect`): `ex
 page furniture, not a section boundary)."""
 from __future__ import annotations
 
+import itertools
 import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from docling_core.types.doc.labels import DocItemLabel
+from docling_core.types.doc.labels import DocItemLabel, GroupLabel
 
 # Labels that START a new section (a real heading), vs PAGE_HEADER which is running page furniture (ignored).
 _HEADING_LABELS = frozenset({DocItemLabel.SECTION_HEADER, DocItemLabel.TITLE, DocItemLabel.FIELD_HEADING})
@@ -270,10 +271,36 @@ def _node_text(node: Any) -> str:
 def _line_oriented(doc: Any) -> bool:
     """ING-2: whether the parse's text items are visual LINES (so DEFRAG-1 must rejoin wrapped ones): a PDF or a
     scanned image, or a document with no recorded origin (the engine's one-item-per-line text fallback). A
-    markdown/DOCX/HTML/spreadsheet parse already yields whole paragraphs and form fields -- merging those would glue
-    separate fields ('Spec No.: ...', 'Customer: ...') into one paragraph."""
+    markdown/DOCX/HTML/spreadsheet parse yields whole paragraphs and form fields (a paragraph Docling splits into an
+    inline group is rejoined by `content_items`, RX-1b) -- merging those would glue separate fields
+    ('Spec No.: ...', 'Customer: ...') into one paragraph."""
     mimetype = getattr(getattr(doc, "origin", None), "mimetype", None)
     return mimetype is None or mimetype == "application/pdf" or mimetype.startswith("image/")
+
+
+_NO_SPACE_BEFORE = tuple(".,;:!?)]}%")
+_NO_SPACE_AFTER = tuple("([{")
+
+
+def _join_runs(texts: list[str]) -> str:
+    """RX-1b: the runs of one inline group -> one paragraph. Docling strips each run, so the space between runs is
+    restored, except before closing punctuation and after an opening bracket ('a link (in brackets).')."""
+    out = ""
+    for text in (t.strip() for t in texts):
+        if not text:
+            continue
+        if out and not text.startswith(_NO_SPACE_BEFORE) and not out.endswith(_NO_SPACE_AFTER):
+            out += " "
+        out += text
+    return out
+
+
+def _inline_group(node: Any, doc: Any) -> Any:
+    """The INLINE group `node` belongs to, or None. Docling's Markdown, Word and HTML readers put a paragraph with a
+    soft line break or a formatted run (bold, italic, a link) into an inline group, one text item per run."""
+    parent = getattr(node, "parent", None)
+    group = parent.resolve(doc) if parent is not None else None
+    return group if getattr(group, "label", None) == GroupLabel.INLINE else None
 
 
 def content_items(doc: Any) -> list[ContentItem]:
@@ -296,11 +323,7 @@ def content_items(doc: Any) -> list[ContentItem]:
     if not hasattr(doc, "iterate_items"):  # a plain `.texts`-bearing view (a `_SubDocument` slice / test stub):
         return [_text_item(t) for t in getattr(doc, "texts", None) or []]  # no reading-order body, no tables
 
-    layers = {ContentLayer.BODY, ContentLayer.FURNITURE}
-    items: list[ContentItem] = []
-    seen: set[int] = set()
-    for node, _level in doc.iterate_items(included_content_layers=layers):
-        seen.add(id(node))
+    def _item(node: Any) -> ContentItem:
         label = getattr(node, "label", None)
         if label == DocItemLabel.TABLE and hasattr(node, "export_to_markdown"):
             text = _table_content_text(node, doc)
@@ -309,8 +332,41 @@ def content_items(doc: Any) -> list[ContentItem]:
         else:
             text = _node_text(node)  # issue 0039: an enumerated list item keeps its section-number marker
         page, bbox = _prov_page_bbox(node)
-        items.append(ContentItem(label=label, level=getattr(node, "level", None), text=text,
-                                 page=page, bbox=bbox))
+        return ContentItem(label=label, level=getattr(node, "level", None), text=text, page=page, bbox=bbox)
+
+    def _group_key(node: Any) -> Optional[int]:
+        """RX-1b: consecutive runs of one inline group share a key; any other item has none."""
+        if getattr(node, "label", None) in (DocItemLabel.TABLE, DocItemLabel.PICTURE):
+            return None
+        group = _inline_group(node, doc)
+        return id(group) if group is not None else None
+
+    layers = {ContentLayer.BODY, ContentLayer.FURNITURE}
+    items: list[ContentItem] = []
+    seen: set[int] = set()
+    last_node: Any = None  # the node the last item came from
+    walk = (node for node, _level in doc.iterate_items(included_content_layers=layers))
+    for key, group in itertools.groupby(walk, key=_group_key):
+        nodes = list(group)
+        seen.update(id(n) for n in nodes)
+        if key is None:
+            items.extend(_item(n) for n in nodes)
+            last_node = nodes[-1]
+            continue
+        # RX-1b: an inline group's runs are one paragraph (a soft line break or a formatted run split them)
+        text = _join_runs([_node_text(n) for n in nodes])
+        page, bbox = _prov_page_bbox(nodes[0])
+        owner_ref = getattr(_inline_group(nodes[0], doc), "parent", None)
+        owner = owner_ref.resolve(doc) if owner_ref is not None else None
+        if owner is last_node and getattr(owner, "label", None) == DocItemLabel.LIST_ITEM and items:
+            marker = items.pop()  # the list item the group is the content of: one item, keeping its marker
+            text = f"{marker.text.strip()} {text}".strip()
+            items.append(ContentItem(label=marker.label, level=marker.level, text=text,
+                                     page=marker.page if marker.page is not None else page, bbox=None))
+        else:
+            items.append(ContentItem(label=getattr(nodes[0], "label", None), level=getattr(nodes[0], "level", None),
+                                     text=text, page=page, bbox=bbox if len(nodes) == 1 else None))
+        last_node = nodes[-1]
     if _line_oriented(doc):  # ING-2: only a LINE-oriented source has wrapped lines to rejoin
         items = _merge_wrapped_lines(items)  # DEFRAG-1: rejoin per-line items into whole-clause paragraphs
     for text_item in getattr(doc, "texts", None) or []:  # coverage backstop: never drop a `.texts` item

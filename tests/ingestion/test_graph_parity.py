@@ -4,6 +4,10 @@ graph replaced it (`RAG_RECORD_PARITY=1 uv run pytest tests/ingestion/test_graph
 reproduce it: the `IngestionReport`, the store's spans, nodes and edges, the document hook's calls and the
 progress lines.
 
+RX-1b re-recorded the four scenarios that ingest `textile_spec_sheet.md`: its soft-wrapped Construction paragraph is
+now one paragraph (`...lycra plated. The fabric...`), so that one span's text and every later hash and offset moved;
+nothing else changed.
+
 Hermetic: a fake store and embedder, synthetic fixtures, a deterministic extractor."""
 from __future__ import annotations
 
