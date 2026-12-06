@@ -30,6 +30,8 @@ framing that still appears in older ADRs and the root `SPEC.md`/`plan.md`.
 
 - GraphWright compiler + the RLM-as-interpreter / dynamic-sub-agent runtime + the OKF experiment → **parked by
   ADR-0052**; ARD registration reframed by **ADR-0117 / ADR-0118**.
+- ADR-0052 decision 4 (the reference domain pack stays in the engine) and ADR-0124's ING-8c addendum → superseded
+  by **ADR-0150** (the reference pack leaves the engine)
 - ADR-0006 → superseded by **ADR-0045** · ADR-0032 → superseded by **ADR-0045**
 - ADR-0036 → retired by **ADR-0091** (lookup restored by ADR-0093)
 - ADR-0040 → revised by **ADR-0082** (symbolic gate made function-independent)
