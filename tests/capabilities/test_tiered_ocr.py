@@ -118,14 +118,24 @@ def test_degraded_page_escalates_to_vlm_and_the_vlm_reads_it():
     assert p.report.escalated_pages == [1] and p.report.unreadable_pages == []
 
 
-def test_unreadable_after_vlm_is_flagged_partial_and_what_the_vlm_wrote_for_it_is_dropped():
-    """GR-3a: what a VLM writes for a page it could not read is invented (live: a regulation not on the page), so the
-    page is reported and none of that text is ingested."""
+def test_unreadable_after_vlm_is_flagged_and_its_text_kept_without_a_judge():
+    """GR-3b: with no product judge the engine cannot tell a correct read of a garbled scan from an invented page (both
+    are a garbage first read and fluent vision text), so it loses nothing: the page is flagged and its text kept."""
     fast = _FakeParser(_real_doc({1: _GARBAGE}))
-    vlm = _FakeParser(_real_doc({1: _INVENTED}))                      # VLM ALSO fails -> genuine info loss
+    vlm = _FakeParser(_real_doc({1: _INVENTED}))
     p = TieredOCRParser(fast=fast, vlm=vlm)
     doc = p.convert(Path("x.pdf"))
     assert p.report.escalated_pages == [1] and p.report.unreadable_pages == [1]
+    assert [item.text for item, _ in doc.iterate_items()] == [_INVENTED]
+
+
+def test_a_page_the_judge_rejects_is_flagged_and_its_text_dropped():
+    """GR-3a with GR-3b: a product's judge is what says a page is invented, and then none of it is ingested."""
+    fast = _FakeParser(_real_doc({1: _GARBAGE}))
+    vlm = _FakeParser(_real_doc({1: _INVENTED}))
+    p = TieredOCRParser(fast=fast, vlm=vlm, judge=lambda page, ocr_text, vlm_text: False)
+    doc = p.convert(Path("x.pdf"))
+    assert p.report.unreadable_pages == [1]
     assert [item.text for item, _ in doc.iterate_items()] == []
 
 
@@ -146,7 +156,7 @@ def test_only_the_unreadable_page_loses_its_vlm_text(monkeypatch):
     monkeypatch.setattr(parsing, "_page_count", lambda source: 2)
     fast = _RangeParser({1: _GARBAGE, 2: _GARBAGE})
     vlm = _RangeParser({1: _REAL, 2: _INVENTED})                      # page 1 recovered, page 2 invented
-    p = TieredOCRParser(fast=fast, vlm=vlm)
+    p = TieredOCRParser(fast=fast, vlm=vlm, judge=lambda page, ocr_text, vlm_text: vlm_text == _REAL)
     doc = p.convert(Path("x.pdf"))
     assert p.report.unreadable_pages == [2]
     assert [(item.prov[0].page_no, item.text) for item, _ in doc.iterate_items()] == [(1, _REAL)]

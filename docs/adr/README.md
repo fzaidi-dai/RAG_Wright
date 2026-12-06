@@ -192,6 +192,7 @@ Generated from each ADR's status line; do not edit by hand.
 | [0152](0152-ingestion-jobs-are-a-products.md) | An ingestion job's record, status tools and cancel belong to the product | accepted | 2026-12-06 |
 | [0153](0153-sync-conveniences-over-the-async-core.md) | A few synchronous conveniences stay over the async core | accepted | 2026-12-06 |
 | [0154](0154-registry-ticker-is-a-generic-identifier.md) | The entity registry's `ticker` is a generic optional identifier | accepted | 2026-12-06 |
-| [0155](0155-ocr-verdicts-reach-the-report.md) | Unreadable OCR pages reach the ingest report, and only OCR'd pages are judged | accepted | 2026-12-06 |
+| [0155](0155-ocr-verdicts-reach-the-report.md) | Unreadable OCR pages reach the ingest report, and only OCR'd pages are judged | accepted, amended by ADR-0157 | 2026-12-06 |
 | [0156](0156-invokers-as-built.md) | The capability invokers are the ones built; the others wait for a first use | accepted | 2026-12-06 |
+| [0157](0157-unreadable-page-text-kept-without-a-judge.md) | Without a product's judge, an unreadable page's vision text is kept and flagged | accepted | 2026-12-06 |
 <!-- adr-index:end -->

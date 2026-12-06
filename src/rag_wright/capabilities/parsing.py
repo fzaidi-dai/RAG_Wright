@@ -188,7 +188,10 @@ class TieredOCRParser:
                                 if vlm_assessed.get(pg) is None or vlm_assessed[pg].quality is not ScanQuality.READABLE)
         self.report = TieredOCRReport(escalated_pages=degraded, unreadable_pages=unreadable, blank_pages=blank)
         if unreadable:  # even the VLM could not read these -> surface, never silently ingest gibberish
-            _drop_pages(vlm_doc, unreadable)  # GR-3a: what the VLM wrote for a page it could not read is invented
+            if self._judge is not None:  # the product's judge says these are invented: none of it is ingested
+                _drop_pages(vlm_doc, unreadable)
+            # GR-3b: without a judge a correct read of a garbled scan and an invented page look alike, so the text is
+            # kept and the page flagged; nothing is lost silently
             _log_unreadable(source, unreadable, "unreadable even after VLM escalation")
         return vlm_doc
 

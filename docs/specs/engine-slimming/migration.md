@@ -42,7 +42,8 @@ which is a breaking one.
 - **The `jev_decision` capability's discovery text no longer names compliance decisions.**
 - **OCR verdicts reach the report (GR-3a, ADR-0155).** `DocumentReport.ocr_unreadable_pages` lists the pages to
   rescan. A DOCX, spreadsheet, HTML or markdown file is never judged by the OCR gate; a scanned page whose vision
-  re-read agrees with the OCR is readable; what the vision model wrote for a page still unreadable is not ingested.
+  re-read agrees with the OCR is readable; a page still unreadable keeps its vision text and is flagged, and its text
+  is dropped only when your `page_judge` rejects it (ADR-0157).
   New, optional: `IngestionTuning(page_judge=fn)`, where `fn(page, ocr_text, vlm_text) -> bool` is your rule for an
   escalated page (reject invented text, accept a data sheet); it replaces the engine's verdict. The verdict is
   cached with the parse, so clear the parse cache after changing the judge. Parse caches written before this keep

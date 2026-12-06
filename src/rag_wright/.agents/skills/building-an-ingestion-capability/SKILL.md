@@ -159,8 +159,8 @@ category.
   delete each finding's `cache_files` and re-ingest that document (its blank pages may hold invented text).
 
 - **Unreadable scanned pages.** A page that neither the OCR nor the vision model reads is listed in
-  `DocumentReport.ocr_unreadable_pages` (rescan it); what the vision model wrote for it is dropped and the rest of the
-  document lands. Only a parse that came through OCR (a PDF or an image) is judged. What an invented page looks like
+  `DocumentReport.ocr_unreadable_pages` (check or rescan it); the vision model's text for it is kept, flagged, and the
+  rest of the document lands; a `page_judge` that rejects the page drops that text (ADR-0157). Only a parse that came through OCR (a PDF or an image) is judged. What an invented page looks like
   is domain knowledge: set `IngestionTuning(page_judge=...)` when the engine's verdict (the two reads agree, else a
   common-word rate) passes fluent invented text on your scans (ADR-0155).
 - **Hidden sheets** are ingested by default; `IngestSource(include_hidden_sheets=False)` skips them (listed in

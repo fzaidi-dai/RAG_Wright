@@ -89,8 +89,8 @@ Inside a running event loop (a web backend) use `aevaluate_ingestion`, which tak
 `aingest` returns an `IngestionReport` (`succeeded`, `failed`, `documents`). Each `DocumentReport` has the counts
 (`chunks`, `spans`, `units`, `records`), `extraction_failures`, `span_failures`, `dead_letter`,
 `skipped_hidden_sheets`, `embedded_skipped`, `children`, `links`, `unmapped_links`, `unreached_table_rows` (record
-table rows that produced no record) and `ocr_unreadable_pages` (pages to rescan; their invented text is not
-ingested). Nothing is skipped silently.
+table rows that produced no record) and `ocr_unreadable_pages` (pages whose text the scan gate still distrusts;
+their vision text is kept unless your `page_judge` rejects it). Nothing is skipped silently.
 
 ## Identifiers and provenance
 

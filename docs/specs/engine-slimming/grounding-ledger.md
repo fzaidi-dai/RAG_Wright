@@ -60,6 +60,7 @@ every reference to it still resolve.
 | GR-1a | Entity keys keep non-ASCII names (ledger row on `normalize_entity_name`) | done |
 | GR-1b | A product declares its own company forms (`EntityRules`) | done |
 | GR-3a | Unreadable OCR pages reach the ingest report (ADR-0062; ADR-0155) | done |
+| GR-3b | Without a judge an unreadable page's text is kept and flagged (ADR-0157) | done |
 | GR-4 | ADRs 0076-0100 | done |
 | GR-5 | ADRs 0101-0125 | done |
 | GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | done |
@@ -420,3 +421,4 @@ every reference to it still resolve.
 | 343 | CLAUDE.md (the CURRENT STATE banner) | stale | 95 lines of release history from 0.2.0 to 0.21.0, naming `guessed_identifiers` as removed (it is a harness rule today) and a two-tier surface | engine | GR-12: a short current state (last release, the active workstream, where the open items and history live) and the current doc set; release history is CHANGELOG.md |
 | 344 | CLAUDE.md (source of truth, parameters, store rule) | stale | 'the build playbook' (archived in GR-9); LanceDB as an eval-gated fallback (never built); FlagEmbedding as the reranker (sentence-transformers since PS-56); NER/OpenIE libraries (spaCy is an optional extra); 'finalized at Phase 0' | engine | GR-12: corrected; the Gemma model-access wording left as the user decided earlier; the working rules untouched |
 | 345 | memory: resume-point, engine-primitives-vs-domain-graphs, older path references | stale | the resume point was 106 lines of release history; the primitives note said the contract graphs live in this repo; about 30 paths in older notes moved or were retired | engine | GR-12: resume point rewritten to the current state; primitives note corrected; a note on where older paths went |
+| 346 | ADR-0155 decision 4 (GR-3a) | defect | dropped the vision text of a page still unreadable after escalation; without domain knowledge a correct read of a garbled scan and an invented page look alike, so a correct read could be lost silently. Raised as a TexWright break; measured live, TexWright's degraded lab page agrees with its first read (3 of 3 runs) and keeps every value, so TexWright was not broken (the claim was wrong) | engine | GR-3b (user's choice a): without a `page_judge` the text is kept and the page flagged; a judge that rejects a page drops its text (ADR-0157); live: a garbled scan kept and flagged, dropped under a rejecting judge, TexWright's page kept |

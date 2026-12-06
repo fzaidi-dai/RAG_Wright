@@ -1,6 +1,6 @@
 # ADR-0155: Unreadable OCR pages reach the ingest report, and only OCR'd pages are judged
 
-**Status:** accepted · **Date:** 2026-12-06 · **Related:** ADR-0062 and ADR-0075 (the tiered OCR this amends), GR-3a
+**Status:** accepted · **Date:** 2026-12-06 · **Amended by:** ADR-0157 · **Related:** ADR-0062 and ADR-0075 (the tiered OCR this amends), GR-3a
 (`docs/specs/engine-slimming/plan.md`)
 
 ## Context
