@@ -1,5 +1,7 @@
 # ADR-0012: EntityMention carries confidence; the spaCy path emits mentions, never proximity edges
 
+**Status:** accepted · **Date:** 2026-07-13 · **Amended by:** ADR-0035, ADR-0121 · ADR-0035 retired the spaCy
+extractor path; the mention-confidence and no-proximity-edge rules stand.
 > **Partial update (ADR-0121):** point 4 below — pinning `en_core_web_sm` as a `[tool.uv.sources]` wheel-URL
 > dependency — is **superseded**. spaCy is now an optional extra (`rag-wright[ner]`) and its model is a runtime
 > download (never a declared/direct-URL dependency), loaded via `rag_wright.util.spacy_model.load_spacy_model`. The

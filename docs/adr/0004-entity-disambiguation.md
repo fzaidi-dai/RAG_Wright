@@ -1,6 +1,6 @@
 # ADR-0004: Entity disambiguation and canonicalization
 
-Status: Accepted. Splits FR-C.7 into two stages (`entity_disambiguation` then `entity_resolution`)
+**Status:** accepted · **Date:** 2026-07-07 · **Amended by:** ADR-0067, ADR-0151 · Splits FR-C.7 into two stages (`entity_disambiguation` then `entity_resolution`)
 and supersedes the earlier implicit assumption that clean mentions arrive at resolution.
 
 ## Context

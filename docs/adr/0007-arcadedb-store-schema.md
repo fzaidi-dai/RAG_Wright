@@ -1,6 +1,6 @@
 # ADR-0007: The ArcadeDB store seam and hybrid schema
 
-Date: 2026-07-07. Status: Accepted. Records the store seam and the ArcadeDB schema/indexes built at
+**Status:** accepted · **Date:** 2026-07-07 · **Amended by:** ADR-0025, ADR-0124, ADR-0145 · Records the store seam and the ArcadeDB schema/indexes built at
 T13, and the empirical findings from standing up ArcadeDB 26.7.1 that shaped them (risk 2, the v0.x
 client and version behavior).
 

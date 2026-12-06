@@ -1,6 +1,6 @@
 # ADR-0008: Unified framework index — LLM-extracted docs alongside Python AST
 
-Date: 2026-07-07. Status: Accepted. Establishes how a framework surface that the Python source tree
+**Status:** accepted · **Date:** 2026-07-07 · Establishes how a framework surface that the Python source tree
 does not cover — and that has no MCP server — is grounded: by LLM-extracting its vendor docs into the
 same single Graphify framework index. First applied to the ArcadeDB SQL vector functions.
 

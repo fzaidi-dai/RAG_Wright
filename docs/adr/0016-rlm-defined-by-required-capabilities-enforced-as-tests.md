@@ -1,7 +1,7 @@
 # ADR-0016: RLM is defined by required capabilities, enforced as tests
 
-> **Status: PARKED (ADR-0052).** A GraphWright / RLM-era decision, parked for now as part of the engine/product split; the referenced capability may still exist in code but is not treated as part of the current supported surface. Revisit or revive if a future need arises.
-
+**Status:** accepted · **Date:** 2026-07-15 · Formerly bannered as parked by ADR-0052; the four required
+capabilities are enforced by tests in the engine (`tests/capabilities/test_rlm_method.py`).
 
 Date: 2026-07-15. Status: Accepted. Defines RLM by what an implementation must DO, enforced as
 fail-if-absent tests, so the rebuild cannot drift the way the first implementation did. This ADR is the

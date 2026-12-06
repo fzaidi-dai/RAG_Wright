@@ -37,7 +37,7 @@ dependencies = [
     "langchain-core>=1.6.3",
     "langchain-mcp-adapters>=0.3.2",
     "langchain-openai>=1.3.3",
-    "langchain-quickjs>=0.3.2", # floor, not a hard pin (no-== rule); MIT (quickjs-rs); used by the RLM interpreter agent (parked surface, ADR-0015/0052)
+    "langchain-quickjs>=0.3.2", # floor, not a hard pin (no-== rule); MIT (quickjs-rs); used by the RLM interpreter agent (ADR-0015)
     "langfuse>=4.15.1",
     "langgraph>=1.2.11",
     "mcp>=1.28.1",

@@ -12,8 +12,9 @@ Two named sub-agents, dispatched by name (ADR-0015):
   - `rlm_slice_worker` — handles one leaf slice; per-slice tool use and per-slice skills live here.
 
 The recursion is driven by the interpreter, **not** by an agent dispatching itself: a self-referential
-sub-agent is not constructible on the pinned `deepagents==0.6.12` (its `SubAgentMiddleware.__init__`
-compiles its roster eagerly, so a config whose roster contains itself recurses at construction). See
+sub-agent was not constructible on `deepagents` 0.6.12, where this was grounded (its
+`SubAgentMiddleware.__init__` compiles its roster eagerly, so a config whose roster contains itself recurses at
+construction; the engine now requires `deepagents>=0.7.15`, where this was not re-checked). See
 ADR-0015 (Q2, corrected — design B') for the grounded reason and why interpreter-driven recursion is the
 faithful realization, not a workaround.
 

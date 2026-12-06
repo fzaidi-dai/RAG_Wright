@@ -1,5 +1,7 @@
 # ADR-0013: Entity resolution matching strategy — exact normalized, closed-world
 
+**Status:** accepted · **Date:** 2026-07-13 · **Amended by:** ADR-0067 · The matching strategy is now an injected
+`EntityResolver`; exact-normalized, closed-world is the generic default.
 Date: 2026-07-13. Status: Accepted. Records the §16.3 matching-strategy decision for `entity_resolution`
 (T24): exact normalized-surface-form match against the registry, closed-world, no fuzzy/embedding/LLM.
 

@@ -1,7 +1,6 @@
 # ADR-0025: ACORD recall is expert-graded and method-invariant — pivot to function-classify → property-graph → rerank
 
-Status: accepted
-Date: 2026-07-23
+**Status:** accepted · **Date:** 2026-07-23 · **Amended by:** ADR-0047, ADR-0103
 
 ## Context
 

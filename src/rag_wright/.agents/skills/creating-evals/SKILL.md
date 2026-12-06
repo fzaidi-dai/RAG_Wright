@@ -248,6 +248,9 @@ print("at 0.9 precision:", rescore_eval(saved, gold, [stricter]).passed)
 ## Anti-patterns (seen, do not repeat)
 - **Overall accuracy** instead of a per-class floor — hides dead classes.
 - **Testing on teacher/generated data as if it were gold** — measures mimicry, not accuracy; keep the test real + adjudicated.
+- **Retrieval queries generated from the answers** — a model that writes a question while seeing the passage copies
+  its vocabulary, so retrieval is easy by construction and the score measures the generator, not the retriever.
+  Use independently written queries; if none exist, ask before generating any (the contract domain's ADR-0011).
 - **Gating on a diagnostic** (e.g. nDCG) — report it, don't threshold it.
 - **No reliability check on a subjective gold** — you can't read a number off a gold whose own labels disagree.
 - **Eval not isolated** to the capability (measures the whole pipeline) — you can't attribute a regression.

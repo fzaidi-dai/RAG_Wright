@@ -1,9 +1,7 @@
 # ADR-0001: Stack and core library choices
 
-- Status: Accepted
-- Date: 2026-07-04
-- Deciders: farhan.zaidi@dreamai.io, Claude Code
-- Phase: 0 (setup)
+**Status:** accepted · **Date:** 2026-07-04 · **Amended by:** ADR-0008, ADR-0121 · Deciders:
+farhan.zaidi@dreamai.io, Claude Code. Phase: 0 (setup).
 
 ## Context
 

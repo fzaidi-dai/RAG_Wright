@@ -1,5 +1,7 @@
 # ADR-0010: transformers pinned below 5 for the FlagEmbedding reranker
 
+**Status:** superseded · **Date:** 2026-07-11 · **Superseded by:** ADR-0114 · ADR-0114 moved the tree to
+transformers 5 (`sentence-transformers` 6.1.0); PS-56 then moved the reranker to `sentence_transformers.CrossEncoder`.
 Date: 2026-07-11. Status: Accepted. Records why `transformers` is capped at `>=4.44.2,<5` in
 `pyproject.toml`, so a future dependency upgrade does not silently re-break the reranking capability.
 

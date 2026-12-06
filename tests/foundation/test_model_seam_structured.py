@@ -1,11 +1,11 @@
 """A-T2 (T12): forced structured output on the structured-reasoning models, live via the seam.
 
 Proves the risky seam before extraction (T23) depends on it (plan A-T2, risk 3): a forced-schema
-call returns a valid contract instance *through the model-profile seam*, for both prioritized
-structured-reasoning models. DeepSeek V4 Pro (primary) honors the forced tool call while reasoning;
-Qwen 3.7 Plus (secondary) only succeeds because its profile disables thinking on the forced
-structured call alone (it otherwise returns "<400> ... tool_choice ... in thinking mode"). The
-working profiles are recorded in ADR-0006.
+call returns a valid contract instance *through the model-profile seam*, for the models the two
+structured-reasoning roles resolve to (`model_for`; both default to the product model since ADR-0100,
+and `RAG_MODEL_STRUCTURED_REASONING[_SECONDARY]` picks others). A model that rejects a forced tool call
+while thinking succeeds only through a profile that disables thinking on the forced structured call
+alone (ADR-0006, ADR-0032).
 
 Opt-in and live: marked `model`, so it is skipped unless run with `-m model` (needs OpenRouter
 credentials in `.env`). See `conftest.py`.

@@ -1,10 +1,6 @@
 # ADR-0024: OKF reader parallelism lives in a Python PTC tool, not sub-agent dispatch
 
-> **Status: SUPERSEDED / RETIRED (ADR-0025, ADR-0046).** The FR-K embedding-free OKF navigation experiment was shelved by the retrieval pivot (ADR-0025) and retired when ACORD folded into one production KG (ADR-0046).
-
-
-Status: accepted
-Date: 2026-07-22
+**Status:** retired · **Date:** 2026-07-22 · **Related:** ADR-0020, ADR-0025, ADR-0046, ADR-0127 · The FR-K embedding-free OKF navigation experiment was shelved by the retrieval pivot (ADR-0025) and retired when ACORD folded into one production KG (ADR-0046); ADR-0127 deleted the OKF code, `judgeBodies` with it.
 
 ## Context
 

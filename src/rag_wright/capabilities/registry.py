@@ -58,8 +58,8 @@ _DEFAULT_OWNER = "dreamai.io"
 # `fr-c-3`), so it survives spec renumbering. SPEC.md is authoritative; this frozenset mirrors it so
 # registration rejects a name that is not a canonical capability (a typo, a requirement id, or an
 # invented name) — the same shared-vocabulary discipline as the ARD schema mirror. Adding a
-# capability updates both. FR-C.9 is a single slug (`generation`): reasoning, generation, and
-# vision-to-text are one capability, bound at whichever node needs them.
+# capability updates both. FR-C.9 is two slugs (ADR-0014): `generation` (reasoning and generation) and
+# `vision_to_text` (a page image to text at ingestion).
 # ING-8b: the ENGINE's canonical capability slugs (its generic capabilities). A PACK adds its own with
 # `register_canonical_slugs` when it loads (in its own `register()`), so
 # the whitelist keeps rejecting typos and invented names without the engine knowing any domain's capabilities.
