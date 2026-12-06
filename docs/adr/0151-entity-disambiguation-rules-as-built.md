@@ -30,6 +30,11 @@ The code is the decision. These four rules of ADR-0004 are replaced:
    template placeholder, a bare over-broad token, or one of the domain's role words or phrases (`EntityRules`,
    ADR-0067). There is no length floor.
 
+5. **Company forms are partly the product's (GR-1b).** The built-in list covers common English and European
+   forms. A product declares the rest as `EntityRules.company_suffixes` and `company_prefixes`, applied wherever
+   a key is made: clustering, resolution (each relationship endpoint carries its key to the graph) and
+   `entities_by_name(..., rules=)`.
+
 ## Consequences
 
 ADR-0004 now carries **Amended by: ADR-0151**. If a corpus shows the missing rules are needed (encoding variants that

@@ -89,7 +89,7 @@ class _InMemoryStore:
         return {"entities": len(getattr(self, "_nodes", {})),
                 "relationships": len(getattr(self, "_edges", []))}
 
-    def entities_by_name(self, name: str) -> list:  # issue 0030: name -> entity seam surface
+    def entities_by_name(self, name: str, *, rules=None) -> list:  # issue 0030: name -> entity seam surface
         from rag_wright.corpus.canonicalize import normalize_entity_name
 
         target = normalize_entity_name(name)

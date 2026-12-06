@@ -49,6 +49,10 @@ is generic; a domain's canonical ids and their normalization are the domain's co
    pack and pass them as `EntityRules(role_terms=..., role_phrases=...)` (`rag_wright.pack_sdk`) to both
    `disambiguate` and `resolve_entities`. Keep the words in your `.ttl` and read them into `EntityRules`, so the
    ontology stays their source (ADR-0066).
+   The same rules carry your markets' **company forms**. The engine strips common English and European forms
+   ("Inc", "Ltd", "GmbH", "S.A."); declare the others as `company_suffixes` (after the name, "A/S", "Oy") and
+   `company_prefixes` (before it, "ПАО", "PT"), so "Ørsted A/S" and "Orsted" are one entity. Pass the same rules
+   to `entities_by_name(ws, name, rules=my_rules)`, so a lookup keys the name as the ingest did.
 4. **Run it in a `document_hook`**: pass your resolver and rules to `resolve_entities`. The clustering/dedup stays
    the engine's generic disambiguation; only the lookup and the rules are yours.
 
@@ -64,7 +68,8 @@ from rag_wright.pack_sdk import (
 )
 
 graph = build_graph_extraction(my_entity_extractors)   # required: your stack of graph extractors
-my_rules = EntityRules(role_terms=frozenset({"the applicant", "the supplier"}), role_phrases=("together with",))
+my_rules = EntityRules(role_terms=frozenset({"the applicant", "the supplier"}), role_phrases=("together with",),
+                       company_suffixes=("A/S",), company_prefixes=("ПАО",))
 cache_dir = Path("cache")                              # GraphWriter keeps its content-hash checkpoints here
 
 async def entity_graph_hook(ws, sd, chunks):

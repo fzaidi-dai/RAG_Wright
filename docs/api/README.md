@@ -462,9 +462,9 @@ Delete the matching vertices (with their edges) or edges of `type_name`; all of 
 
 Set fields on the matching vertices or edges of `type_name`, changing only rows where a set field differs; returns the number changed (see `Store.kg_update`).
 
-### `entities_by_name(ws: 'WorkspaceHandle', name: 'str') -> 'list[dict]'`
+### `entities_by_name(ws: 'WorkspaceHandle', name: 'str', *, rules: "Optional['EntityRules']" = None) -> 'list[dict]'`
 
-Resolve an entity NAME to every entity node it matches: `[{entity_id, name, entity_type}]` (the engine owns the surface-form normalization, so variants collapse to one id). One name can match several nodes (a resolved node + an unlinked ref sharing a clustering key) -- all are returned. `entity_id` is exactly the `start_entity_id` a graph traversal takes. The engine's generic entity-lookup primitive on the API.
+Resolve an entity NAME to every entity node it matches: `[{entity_id, name, entity_type}]` (the engine owns the surface-form normalization, so variants collapse to one id). One name can match several nodes (a resolved node + an unlinked ref sharing a clustering key) -- all are returned. `entity_id` is exactly the `start_entity_id` a graph traversal takes. The engine's generic entity-lookup primitive on the API. Pass the `EntityRules` your ingest clustered with (`rules=`), so the name is keyed the same way (its company forms, GR-1b).
 
 ### `span_positions(ws: 'WorkspaceHandle', document: 'str') -> 'list[dict]'`
 

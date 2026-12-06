@@ -12,9 +12,12 @@ ArcadeDB's SQL dialect. Write-side and query-side methods are added by the tasks
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Optional, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Iterable, Optional, Protocol, runtime_checkable
 
 from rag_wright.contracts.chunk import ChunkRecord, MetadataValue
+
+if TYPE_CHECKING:
+    from rag_wright.corpus.canonicalize import EntityRules
 
 
 class _NotNull:
@@ -195,7 +198,7 @@ class Store(Protocol):
     def graph_counts(self) -> dict[str, int]:
         """Counts for introspection/tests: `{'entities': n, 'relationships': m}`."""
 
-    def entities_by_name(self, name: str) -> list[dict]:
+    def entities_by_name(self, name: str, *, rules: Optional["EntityRules"] = None) -> list[dict]:
         """Resolve a party NAME to its graph entities (issue 0030): the first step before
         `graph_neighbors`/`graph_query`, which take a `start_entity_id` (an exact node key) and cannot be
         reached from a name otherwise. Returns `[{entity_id, name, entity_type}]` for every stored entity

@@ -114,7 +114,7 @@ def disambiguate(
             if not is_entity(mention.text, entity_rules):
                 rejected.append(mention.text)
                 continue
-            key = normalize_entity_name(mention.text)
+            key = normalize_entity_name(mention.text, entity_rules)
             group = groups.setdefault(
                 (key, mention.entity_type),
                 {"variants": [], "confidences": [], "chunk_ids": set()},

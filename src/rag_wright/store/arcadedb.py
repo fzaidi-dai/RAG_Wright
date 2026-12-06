@@ -25,7 +25,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, replace
-from typing import Any, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Iterable, Optional
 
 import requests
 from arcadedb_python import DatabaseDao, SyncClient
@@ -35,6 +35,9 @@ from rag_wright.corpus.canonicalize import normalize_entity_name  # issue 0030: 
 from rag_wright.ontology.pack_schema import load_kg_schema  # ADR-0067 P5b: a pack's declared KG schema (generic)
 from rag_wright.contracts.span import SpanRecord
 from rag_wright.store.seam import NOT_NULL, Contains, GraphEdge, GraphNode, Range
+
+if TYPE_CHECKING:
+    from rag_wright.corpus.canonicalize import EntityRules
 
 _log = logging.getLogger(__name__)
 
@@ -1272,7 +1275,7 @@ class ArcadeDBStore:
             return set()
         return {r["doc_id"] for r in self._query(f"SELECT doc_id FROM {DOCUMENT_TYPE}") if r.get("doc_id")}
 
-    def entities_by_name(self, name: str) -> list[dict]:
+    def entities_by_name(self, name: str, *, rules: Optional["EntityRules"] = None) -> list[dict]:
         """Resolve a party NAME to its graph entities (issue 0030 / ADR-0093): the first step before
         `graph_neighbors`/`graph_query`, which take an exact `start_entity_id` and cannot be reached from a
         name otherwise. Returns `[{entity_id, name, entity_type}]` for every stored entity whose name
@@ -1285,14 +1288,14 @@ class ArcadeDBStore:
         (issue 0030 replaces the retired `all_entities`, which was removed with the KG-7 PartyTo capability but
         was the only name->entity route; this puts the capability on the Store seam and owns the normalization
         rather than forcing every caller to re-implement it against an engine internal.)"""
-        target = normalize_entity_name(name)
+        target = normalize_entity_name(name, rules)  # GR-1b: the product's `EntityRules`, as the ingest clustered
         if not target:  # empty / whitespace / non-entity: no lookup key
             return []
         rows = self._query(f"SELECT entity_id, name, entity_type FROM {ENTITY_TYPE}")
         return [
             {"entity_id": r["entity_id"], "name": r["name"], "entity_type": r["entity_type"]}
             for r in rows
-            if normalize_entity_name(r.get("name") or "") == target
+            if normalize_entity_name(r.get("name") or "", rules) == target
         ]
 
     def graph_counts(self) -> dict[str, int]:

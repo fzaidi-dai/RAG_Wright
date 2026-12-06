@@ -14,6 +14,7 @@ normalize/reject/cluster rules harden into the T23b capability -- keep them.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Optional
 
 from pydantic import BaseModel
@@ -60,29 +61,49 @@ def _strip_alias_clause(name: str) -> str:
     return name[: match.start()].strip(" ,;(") if match else name
 
 
-def normalize_entity_name(name: str) -> str:
-    """Clustering key: case-folded, accents folded ('Nestlé' -> 'nestle'; other scripts keep their letters, GR-1a),
-    surrounding quotes/parens and company-form suffixes stripped, every run of other characters one space. Merges
-    `Bank of America`, `Bank of America, N.A.`, `Bank of America, N. A`."""
-    text = fold_accents(_strip_alias_clause(name).strip().strip("\"'()[]"))
-    text = _APOSTROPHE.sub("", text)  # possessive: "stremick's" -> "stremicks"
-    prev = None
-    while prev != text:  # strip stacked suffixes ("co., ltd.")
-        prev = text
-        text = _LEGAL_SUFFIX.sub("", text).strip(" ,.")
-    return default_surface_key(text)
-
-
 class EntityRules(BaseModel):
-    """PS-R5b: a domain's own non-entity vocabulary, declared in its pack (ADR-0066) and passed to `is_entity` /
-    `disambiguate` / `resolve_entities`. `role_terms`: names that are a role, not an entity, once normalized (a
-    role such as "the applicant" or "the supplier"); `role_phrases`: phrases that mark a mention as a role description
-    rather than a name (e.g. "together with", "collectively")."""
+    """PS-R5b: a domain's own entity vocabulary, declared in its pack (ADR-0066) and passed to `is_entity` /
+    `disambiguate` / `resolve_entities` / `entities_by_name`. `role_terms`: names that are a role, not an entity,
+    once normalized (a role such as "the applicant" or "the supplier"); `role_phrases`: phrases that mark a mention as
+    a role description rather than a name (e.g. "together with", "collectively"). `company_suffixes` /
+    `company_prefixes` (GR-1b): the company forms of the product's markets, after or before the name ("A/S", "ПАО"),
+    stripped from the key like the built-in English and European ones; matched ignoring case and accents."""
 
     model_config = {"frozen": True}
 
     role_terms: frozenset[str] = frozenset()
     role_phrases: tuple[str, ...] = ()
+    company_suffixes: tuple[str, ...] = ()
+    company_prefixes: tuple[str, ...] = ()
+
+
+@lru_cache(maxsize=64)
+def _company_forms(suffixes: tuple[str, ...], prefixes: tuple[str, ...]) -> tuple[Optional[re.Pattern], ...]:
+    """The product's forms as one suffix and one prefix pattern over folded text (None when none are declared)."""
+    def alternation(forms: tuple[str, ...]) -> str:
+        return "|".join(re.escape(fold_accents(f)) for f in sorted(forms, key=len, reverse=True))
+
+    return (re.compile(rf"(?:^|[,.\s]+)(?<!\w)(?:{alternation(suffixes)})\.?$") if suffixes else None,
+            re.compile(rf"^(?:{alternation(prefixes)})(?!\w)(?:[,.\s]+|$)") if prefixes else None)
+
+
+def normalize_entity_name(name: str, rules: Optional[EntityRules] = None) -> str:
+    """Clustering key: case-folded, accents folded ('Nestlé' -> 'nestle'; other scripts keep their letters, GR-1a),
+    surrounding quotes/parens and company forms stripped (the built-in suffixes, plus `rules`' own suffixes and
+    prefixes, GR-1b), every run of other characters one space. Merges `Bank of America`, `Bank of America, N.A.`,
+    `Bank of America, N. A`."""
+    suffix, prefix = _company_forms(rules.company_suffixes, rules.company_prefixes) if rules else (None, None)
+    text = fold_accents(_strip_alias_clause(name).strip().strip("\"'()[]"))
+    text = _APOSTROPHE.sub("", text)  # possessive: "stremick's" -> "stremicks"
+    prev = None
+    while prev != text:  # strip stacked forms ("co., ltd.")
+        prev = text
+        text = _LEGAL_SUFFIX.sub("", text).strip(" ,.")
+        if suffix:
+            text = suffix.sub("", text).strip(" ,.")
+        if prefix:
+            text = prefix.sub("", text).strip(" ,.")
+    return default_surface_key(text)
 
 
 def is_entity(name: str, rules: Optional[EntityRules] = None) -> bool:
@@ -94,7 +115,7 @@ def is_entity(name: str, rules: Optional[EntityRules] = None) -> bool:
     if rules is not None and rules.role_phrases and re.search(
             r"\b(" + "|".join(re.escape(p) for p in rules.role_phrases) + r")\b", name, re.IGNORECASE):
         return False
-    key = normalize_entity_name(name)
+    key = normalize_entity_name(name, rules)
     return bool(key) and key not in _OVERBROAD and (rules is None or key not in rules.role_terms)
 
 
@@ -113,7 +134,7 @@ def cluster_entities(names: list[str], rules: Optional[EntityRules] = None) -> l
     for name in names:
         if not is_entity(name, rules):
             continue
-        key = normalize_entity_name(name)
+        key = normalize_entity_name(name, rules)
         groups.setdefault(key, [])
         if name not in groups[key]:
             groups[key].append(name)

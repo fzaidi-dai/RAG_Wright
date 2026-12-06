@@ -58,6 +58,7 @@ every reference to it still resolve.
 | GR-2 | ADRs 0026-0050 | done |
 | GR-3 | ADRs 0051-0075 | done |
 | GR-1a | Entity keys keep non-ASCII names (ledger row on `normalize_entity_name`) | done |
+| GR-1b | A product declares its own company forms (`EntityRules`) | done |
 | GR-3a | Unreadable OCR pages reach the ingest report (ADR-0062; ADR-0155) | done |
 | GR-4 | ADRs 0076-0100 | todo |
 | GR-5 | ADRs 0101-0125 | todo |

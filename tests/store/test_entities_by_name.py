@@ -58,3 +58,14 @@ def test_empty_or_whitespace_name_returns_empty():
     store = _bare_store()
     assert store.entities_by_name("") == []
     assert store.entities_by_name("   ") == []
+
+
+def test_a_products_company_forms_apply_to_the_lookup():
+    """GR-1b: the lookup keys the name with the same rules the ingest clustered with."""
+    from rag_wright.corpus.canonicalize import EntityRules
+
+    store = object.__new__(ArcadeDBStore)
+    store._query = lambda sql: [{"entity_id": "UNLINKED:газпром", "name": "Газпром", "entity_type": "Organization"}]
+    rules = EntityRules(company_prefixes=("ПАО",))
+    assert [h["entity_id"] for h in store.entities_by_name("ПАО Газпром", rules=rules)] == ["UNLINKED:газпром"]
+    assert store.entities_by_name("ПАО Газпром") == []

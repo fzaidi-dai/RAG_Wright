@@ -140,3 +140,64 @@ def test_marks_that_carry_meaning_in_other_scripts_are_kept():
     """GR-1a: only accents on Latin letters fold; a Japanese voicing mark or a Hindi vowel sign is part of the word."""
     assert normalize_entity_name("ガス") != normalize_entity_name("カス")
     assert normalize_entity_name("भारत पेट्रोलियम") == "भारत पेट्रोलियम"
+
+
+def test_a_products_company_forms_are_stripped_like_the_built_in_ones():
+    """GR-1b: company forms are local knowledge; a product declares its own, before or after the name."""
+    from rag_wright.corpus.canonicalize import EntityRules
+
+    rules = EntityRules(company_suffixes=("A/S",), company_prefixes=("ПАО", "ooo"))
+    assert normalize_entity_name("Ørsted A/S", rules) == normalize_entity_name("Orsted", rules) == "orsted"
+    assert normalize_entity_name("ПАО Газпром", rules) == "газпром"
+    assert normalize_entity_name("ООО «Ромашка»", rules) == "ооо ромашка"  # a form is matched as written: 'ooo' is Latin
+    assert normalize_entity_name("Ørsted A/S") == "orsted a s"  # without rules, as before
+    assert normalize_entity_name("Paolo Rossi SpA", rules) == "paolo rossi"
+    assert normalize_entity_name("ПАО", rules) == ""  # only a form: no name left
+
+
+def test_clusters_and_the_graph_use_the_products_forms():
+    from rag_wright.capabilities.disambiguation import disambiguate
+    from rag_wright.capabilities.entity_resolution import resolve_entities
+    from rag_wright.capabilities.graph_storage import to_graph
+    from rag_wright.contracts.extraction import EntityMention, ExtractionResult
+    from rag_wright.contracts.graph import RelationshipFact
+    from rag_wright.contracts.identifiers import ChunkId
+    from rag_wright.contracts.provenance import ConfidenceTag, Provenance
+    from rag_wright.corpus.canonicalize import EntityRules
+    from rag_wright.ontology.registry import EntityRegistry
+
+    rules = EntityRules(company_prefixes=("ПАО",))
+    chunk = ChunkId.of("doc", 0, "t")
+    x = ConfidenceTag.EXTRACTED
+    result = ExtractionResult(
+        chunk_id=chunk,
+        entity_mentions=[EntityMention(text=t, entity_type="Organization", confidence=x)
+                         for t in ("ПАО Газпром", "Газпром", "Acme")],
+        relationship_facts=[RelationshipFact(source_ref="ПАО Газпром", target_ref="Acme", relationship_type="Supplies",
+                                             confidence=x, provenance=Provenance(source_doc_id="doc", chunk_id=chunk))])
+    clusters = disambiguate([result], entity_rules=rules)
+    assert sorted(c.key for c in clusters.clusters) == ["acme", "газпром"]
+    nodes, edges = to_graph(resolve_entities(clusters, [result], resolver=EntityRegistry(), entity_rules=rules))
+    assert sorted(n.node_key for n in nodes) == ["UNLINKED:acme", "UNLINKED:газпром"]  # the edge lands on the cluster
+    assert [(e.source_key, e.target_key) for e in edges] == [("UNLINKED:газпром", "UNLINKED:acme")]
+
+
+def test_a_relationship_between_two_spellings_of_one_unlinked_entity_is_a_self_loop():
+    """GR-1b review: 'Acme AS' -> 'Acme' keys both ends 'acme'; like a resolved self-loop, it is dropped."""
+    from rag_wright.capabilities.disambiguation import disambiguate
+    from rag_wright.capabilities.entity_resolution import resolve_entities
+    from rag_wright.contracts.extraction import EntityMention, ExtractionResult
+    from rag_wright.contracts.graph import RelationshipFact
+    from rag_wright.contracts.identifiers import ChunkId
+    from rag_wright.contracts.provenance import ConfidenceTag, Provenance
+    from rag_wright.corpus.canonicalize import EntityRules
+    from rag_wright.ontology.registry import EntityRegistry
+
+    rules, chunk, x = EntityRules(company_suffixes=("AS",)), ChunkId.of("doc", 0, "t"), ConfidenceTag.EXTRACTED
+    result = ExtractionResult(
+        chunk_id=chunk, entity_mentions=[EntityMention(text="Acme AS", entity_type="Organization", confidence=x)],
+        relationship_facts=[RelationshipFact(source_ref="Acme AS", target_ref="Acme", relationship_type="Owns",
+                                             confidence=x, provenance=Provenance(source_doc_id="doc", chunk_id=chunk))])
+    resolution = resolve_entities(disambiguate([result], entity_rules=rules), [result], resolver=EntityRegistry(),
+                                  entity_rules=rules)
+    assert resolution.relationships == []

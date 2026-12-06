@@ -80,9 +80,9 @@ A retryable extraction blip. Custom (not in LangGraph's default no-retry list) -
 
 The capability's output: resolved entities and relationships (self-loops removed).
 
-### `EntityRules(*, role_terms: frozenset[str] = frozenset(), role_phrases: tuple[str, ...] = ()) -> None`
+### `EntityRules(*, role_terms: frozenset[str] = frozenset(), role_phrases: tuple[str, ...] = (), company_suffixes: tuple[str, ...] = (), company_prefixes: tuple[str, ...] = ()) -> None`
 
-PS-R5b: a domain's own non-entity vocabulary, declared in its pack (ADR-0066) and passed to `is_entity` / `disambiguate` / `resolve_entities`. `role_terms`: names that are a role, not an entity, once normalized (a role such as "the applicant" or "the supplier"); `role_phrases`: phrases that mark a mention as a role description rather than a name (e.g. "together with", "collectively").
+PS-R5b: a domain's own entity vocabulary, declared in its pack (ADR-0066) and passed to `is_entity` / `disambiguate` / `resolve_entities` / `entities_by_name`. `role_terms`: names that are a role, not an entity, once normalized (a role such as "the applicant" or "the supplier"); `role_phrases`: phrases that mark a mention as a role description rather than a name (e.g. "together with", "collectively"). `company_suffixes` / `company_prefixes` (GR-1b): the company forms of the product's markets, after or before the name ("A/S", "ПАО"), stripped from the key like the built-in English and European ones; matched ignoring case and accents.
 
 ### `EntityRegistry(*, normalize: 'Optional[Callable[[str], str]]' = None) -> 'None'`
 

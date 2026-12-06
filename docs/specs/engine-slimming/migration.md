@@ -54,6 +54,12 @@ which is a breaking one.
   built before this, an UNLINKED entity with a non-ASCII name sits under its old key (`UNLINKED:nestl`); a
   re-ingest writes it under the new one, and `entities_by_name` finds both, so re-ingest to merge them.
 
+- **A product declares its own company forms (GR-1b).** New, optional: `EntityRules(company_suffixes=("A/S",),
+  company_prefixes=("ПАО",))`, passed to `disambiguate`, `resolve_entities` and `entities_by_name(ws, name,
+  rules=)`. Without them keys are unchanged. `ResolvedRelationship` gains `source_key` / `target_key` (each
+  endpoint's clustering key); the graph writer uses them for unlinked endpoints. A custom `Store` implementing
+  `entities_by_name` takes the new keyword `rules=`.
+
 ## Docs and examples
 
 - The quickstart (`examples/quickstart.py`, `docs/quickstart.md`) runs on a small neutral example of its own.

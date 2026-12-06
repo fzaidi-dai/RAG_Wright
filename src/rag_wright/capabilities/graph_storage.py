@@ -52,8 +52,8 @@ def to_graph(resolution: ResolutionResult) -> tuple[list[GraphNode], list[GraphE
 
     edges: list[GraphEdge] = []
     for rel in resolution.relationships:
-        source_key = _node_key(rel.source_id, normalize_entity_name(rel.source_ref))
-        target_key = _node_key(rel.target_id, normalize_entity_name(rel.target_ref))
+        source_key = _node_key(rel.source_id, rel.source_key if rel.source_key is not None else normalize_entity_name(rel.source_ref))
+        target_key = _node_key(rel.target_id, rel.target_key if rel.target_key is not None else normalize_entity_name(rel.target_ref))
         for key, resolved_id, ref in (
             (source_key, rel.source_id, rel.source_ref),
             (target_key, rel.target_id, rel.target_ref),

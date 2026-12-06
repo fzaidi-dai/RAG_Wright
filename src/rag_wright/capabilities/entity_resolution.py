@@ -53,6 +53,10 @@ class ResolvedRelationship(BaseModel):
     relationship_type: str  # opaque domain edge type (DD-5); carried through from the fact
     confidence: ConfidenceTag
     chunk_id: str
+    # GR-1b: each endpoint's clustering key, made with the resolution's `EntityRules`, so the graph's node key for
+    # an unlinked endpoint is its cluster's (None when built without one: the graph keys the ref itself)
+    source_key: Optional[str] = None
+    target_key: Optional[str] = None
 
 
 class ResolutionResult(BaseModel):
@@ -104,7 +108,7 @@ def resolve_entities(
     def _resolve_ref(ref: str) -> Optional[str]:
         if not is_entity(ref, entity_rules):
             return None
-        key = normalize_entity_name(ref)
+        key = normalize_entity_name(ref, entity_rules)
         if key in key_to_id:  # same entity as a standalone mention -> its id (even if None)
             return key_to_id[key]
         resolved = resolver.resolve(ref)
@@ -116,12 +120,17 @@ def resolve_entities(
         for fact in result.relationship_facts:
             source_id = _resolve_ref(fact.source_ref)
             target_id = _resolve_ref(fact.target_ref)
+            source_key = normalize_entity_name(fact.source_ref, entity_rules)
+            target_key = normalize_entity_name(fact.target_ref, entity_rules)
             if source_id is not None and source_id == target_id:
                 continue  # post-resolution self-loop: two distinct mentions, one entity -> dropped
+            if source_id is None and target_id is None and source_key and source_key == target_key:
+                continue  # GR-1b: two spellings of one unlinked entity ('Acme AS' -> 'Acme') -> the same self-loop
             relationships.append(
                 ResolvedRelationship(
                     source_ref=fact.source_ref, target_ref=fact.target_ref,
                     source_id=source_id, target_id=target_id,
+                    source_key=source_key, target_key=target_key,
                     relationship_type=fact.relationship_type, confidence=fact.confidence,
                     chunk_id=chunk_id,
                 )

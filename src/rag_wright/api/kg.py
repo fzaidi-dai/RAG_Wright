@@ -15,9 +15,12 @@ unknown field matches no rows rather than raising. A product that exposes a fiel
 fields it means to offer."""
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from rag_wright.api.workspace import WorkspaceHandle
+
+if TYPE_CHECKING:
+    from rag_wright.corpus.canonicalize import EntityRules
 
 # the span-position fields a citation needs (NOT the dense vector) -- offsets + page/bbox provenance
 _SPAN_POSITION_FIELDS = [
@@ -82,12 +85,13 @@ def kg_edges(ws: WorkspaceHandle, from_type: Optional[str] = None, *, where: Opt
                               edge_type=edge_type, edge_where=edge_where, target_where=target_where, select=select)
 
 
-def entities_by_name(ws: WorkspaceHandle, name: str) -> list[dict]:
+def entities_by_name(ws: WorkspaceHandle, name: str, *, rules: Optional["EntityRules"] = None) -> list[dict]:
     """Resolve an entity NAME to every entity node it matches: `[{entity_id, name, entity_type}]` (the engine owns
     the surface-form normalization, so variants collapse to one id). One name can match several nodes (a resolved
     node + an unlinked ref sharing a clustering key) -- all are returned. `entity_id` is exactly the
-    `start_entity_id` a graph traversal takes. The engine's generic entity-lookup primitive on the API."""
-    return ws._store.entities_by_name(name)
+    `start_entity_id` a graph traversal takes. The engine's generic entity-lookup primitive on the API. Pass the
+    `EntityRules` your ingest clustered with (`rules=`), so the name is keyed the same way (its company forms, GR-1b)."""
+    return ws._store.entities_by_name(name, rules=rules)
 
 
 def span_positions(ws: WorkspaceHandle, document: str) -> list[dict]:
