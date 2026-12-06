@@ -110,3 +110,33 @@ def test_alias_only_mention_is_rejected():
     # a mention that is only an alias clause has no name before the marker -> empty -> rejected
     assert not is_entity("formerly known as Tradeum, Inc. which d/b/a VerticalNet Solutions")
     assert normalize_entity_name("formerly known as Tradeum, Inc.") == ""
+
+
+@pytest.mark.parametrize("name, key", [
+    ("Société Générale", "societe generale"),
+    ("Nestlé S.A.", "nestle"),
+    ("Ørsted A/S", "orsted a s"),
+    ("Straße GmbH", "strasse"),
+    ("Informåtica", "informatica"),
+])
+def test_an_accented_latin_name_keys_as_its_plain_spelling(name, key):
+    """GR-1a: a non-ASCII letter used to split the word ('Nestlé S.A.' keyed as 'nestl')."""
+    assert normalize_entity_name(name) == key
+
+
+@pytest.mark.parametrize("name, key", [("Газпром", "газпром"), ("三菱商事株式会社", "三菱商事株式会社")])
+def test_a_name_in_another_script_keeps_its_letters_and_is_an_entity(name, key):
+    """GR-1a: a name with no Latin letters used to key as '' and be rejected as a non-entity."""
+    assert normalize_entity_name(name) == key and is_entity(name)
+
+
+def test_an_ascii_key_is_unchanged():
+    assert normalize_entity_name("Bank of America, N.A.") == "bank of america"
+    assert normalize_entity_name("Acme Inc. d/b/a Brand") == "acme"
+    assert normalize_entity_name("Stremick's Heritage Foods, LLC") == "stremicks heritage foods"
+
+
+def test_marks_that_carry_meaning_in_other_scripts_are_kept():
+    """GR-1a: only accents on Latin letters fold; a Japanese voicing mark or a Hindi vowel sign is part of the word."""
+    assert normalize_entity_name("ガス") != normalize_entity_name("カス")
+    assert normalize_entity_name("भारत पेट्रोलियम") == "भारत पेट्रोलियम"

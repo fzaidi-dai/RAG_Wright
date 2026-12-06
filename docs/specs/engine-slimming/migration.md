@@ -48,6 +48,12 @@ which is a breaking one.
   cached with the parse, so clear the parse cache after changing the judge. Parse caches written before this keep
   their old verdict until re-parsed.
 
+- **Entity keys keep non-ASCII names (GR-1a, ADR-0151 N5).** Accents on Latin letters fold ('Nestlé S.A.' keys as
+  `nestle`, not `nestl`) and other scripts keep their letters ('Газпром' was rejected as a non-entity; it is now an
+  entity). The same holds for the registry's `default_surface_key`. ASCII names key exactly as before. In a graph
+  built before this, an UNLINKED entity with a non-ASCII name sits under its old key (`UNLINKED:nestl`); a
+  re-ingest writes it under the new one, and `entities_by_name` finds both, so re-ingest to merge them.
+
 ## Docs and examples
 
 - The quickstart (`examples/quickstart.py`, `docs/quickstart.md`) runs on a small neutral example of its own.

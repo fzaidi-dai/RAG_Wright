@@ -14,10 +14,14 @@ flagged for a human, never merged.
 
 The code is the decision. These four rules of ADR-0004 are replaced:
 
-1. **N5 (NFKC normalization): not applied.** The key is lowercased, has surrounding quotes and brackets, apostrophes
-   and stacked company-form suffixes stripped, and every run of characters outside `a-z` and `0-9` turned into one
-   space. A non-ASCII letter therefore splits a word ("Informåtica" keys as `inform tica`, "Informatica" as
-   `informatica`), and the two stay separate clusters.
+1. **N5 (Unicode normalization): accents folded, every script kept (GR-1a).** The key is case-folded, has the
+   accents of Latin letters dropped ('Nestlé' keys as `nestle`, 'Ørsted' as `orsted`, 'Straße' as `strasse`), has
+   surrounding quotes and brackets, apostrophes and stacked company-form suffixes stripped, and turns every run of
+   characters that are not a letter, digit or mark of any script into one space. A name in another script keeps its
+   letters ('Газпром' keys as `газпром`), and a mark that is part of a word there (a Japanese voicing mark, a Hindi
+   vowel sign) stays. The registry's default surface key (`default_surface_key`) folds the same way. Before GR-1a a
+   non-ASCII letter split the word ('Nestlé S.A.' keyed as `nestl`) and a name with no Latin letters keyed as empty
+   and was rejected.
 2. **C2 (similarity merges): replaced by exact keys.** Mentions cluster only when their normalized keys are equal.
    Similarity is used only to flag near-duplicates for a human (C4); it never merges.
 3. **R4 (aliases): the name BEFORE the alias marker is kept.** "Acme Inc. d/b/a Brand" normalizes to "acme". A

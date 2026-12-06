@@ -12,19 +12,33 @@ registry is the closed set T24 resolves against, plus an exact normalized-surfac
 
 from __future__ import annotations
 
-import re
+import unicodedata
 from typing import Callable, Optional, Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
 from rag_wright.contracts.identifiers import EntityId
 
-_NON_ALNUM = re.compile(r"[^a-z0-9]+")
+_UNDECOMPOSED = str.maketrans({"ø": "o", "æ": "ae", "œ": "oe", "ł": "l", "đ": "d", "ð": "d", "þ": "th", "ı": "i"})
+
+
+def fold_accents(text: str) -> str:
+    """Case-fold and drop the accents of Latin letters ('Nestlé' -> 'nestle', and 'ø', 'æ' NFKD does not split). A
+    mark on a letter of another script (a Japanese voicing mark, a Hindi vowel sign) is part of the word and stays
+    (GR-1a)."""
+    out: list[str] = []
+    for c in unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", text).casefold()):  # case after expansion
+        if unicodedata.combining(c) and out and out[-1] < "\u0250":  # a mark on a Latin (or ASCII) letter
+            continue
+        out.append(c)
+    return unicodedata.normalize("NFC", "".join(out)).translate(_UNDECOMPOSED)
 
 
 def default_surface_key(name: str) -> str:
-    """The default DOMAIN-NEUTRAL surface-form key: lowercase, non-alphanumeric runs folded to a single space."""
-    return _NON_ALNUM.sub(" ", (name or "").lower()).strip()
+    """The default DOMAIN-NEUTRAL surface-form key: accents folded (`fold_accents`), and every run of characters that
+    are not a letter, digit or mark of any script one space."""
+    return " ".join("".join(c if c.isalnum() or unicodedata.category(c).startswith("M") else " "
+                            for c in fold_accents(name or "")).split())
 
 
 @runtime_checkable

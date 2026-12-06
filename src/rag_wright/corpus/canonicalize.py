@@ -18,6 +18,8 @@ from typing import Optional
 
 from pydantic import BaseModel
 
+from rag_wright.ontology.registry import default_surface_key, fold_accents
+
 # Company-form suffixes stripped for the clustering key, so "Bank of America" and "Bank of America,
 # N.A." collapse to one key. Applied repeatedly (a name may carry several, e.g. "Co., Ltd.").
 _LEGAL_SUFFIX = re.compile(
@@ -27,7 +29,6 @@ _LEGAL_SUFFIX = re.compile(
     r")\b\.?$",
     re.IGNORECASE,
 )
-_NON_ALNUM = re.compile(r"[^a-z0-9]+")
 _APOSTROPHE = re.compile(r"['’‘`]")  # so "Stremick's" == "Stremicks"
 _PLACEHOLDER = re.compile(r"<<|>>|_{2,}|\bxxx+\b|\benter\b|company name|\[\s*\]", re.IGNORECASE)
 # Alias markers: everything from the marker on is an alias, not part of the registered name, so
@@ -60,15 +61,16 @@ def _strip_alias_clause(name: str) -> str:
 
 
 def normalize_entity_name(name: str) -> str:
-    """Clustering key: lowercase, surrounding quotes/parens and company-form suffixes stripped, whitespace
-    collapsed. Merges `Bank of America`, `Bank of America, N.A.`, `Bank of America, N. A`."""
-    text = _strip_alias_clause(name).strip().strip("\"'()[]").lower()
+    """Clustering key: case-folded, accents folded ('Nestlé' -> 'nestle'; other scripts keep their letters, GR-1a),
+    surrounding quotes/parens and company-form suffixes stripped, every run of other characters one space. Merges
+    `Bank of America`, `Bank of America, N.A.`, `Bank of America, N. A`."""
+    text = fold_accents(_strip_alias_clause(name).strip().strip("\"'()[]"))
     text = _APOSTROPHE.sub("", text)  # possessive: "stremick's" -> "stremicks"
     prev = None
     while prev != text:  # strip stacked suffixes ("co., ltd.")
         prev = text
         text = _LEGAL_SUFFIX.sub("", text).strip(" ,.")
-    return _NON_ALNUM.sub(" ", text).strip()
+    return default_surface_key(text)
 
 
 class EntityRules(BaseModel):

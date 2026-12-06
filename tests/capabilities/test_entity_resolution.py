@@ -175,3 +175,23 @@ def test_non_sec_doc_resolves_via_the_surface_form_default():
     result = resolve_entities(clusters, [], resolver=reg)
 
     assert result.entities[0].entity_id == "acme-holdings-ltd"  # generic surface-form id, no CIK shape
+
+
+def test_the_registry_resolves_accented_and_non_latin_names():
+    """GR-1a: the default surface key folded 'Nestlé' to 'nestl' and keyed 'Газпром' as '', so it was never indexed."""
+    reg = EntityRegistry()
+    reg.add(RegistryRecord(entity_id=EntityId.of("0000000101"), canonical_name="Nestlé S.A."))
+    reg.add(RegistryRecord(entity_id=EntityId.of("0000000102"), canonical_name="Газпром"))
+    assert reg.resolve("NESTLE S.A.") == EntityId.of("0000000101")
+    assert reg.resolve("газпром") == EntityId.of("0000000102")
+    assert reg.resolve("Рогнеда") is None
+
+
+def test_the_default_surface_key_is_stable_and_lowercase():
+    """GR-1a review: NFKD expands '™' to uppercase 'TM' after case-folding, so the key changed on a second pass."""
+    from rag_wright.ontology.registry import default_surface_key
+
+    for name in ("Acme™", "ＡＢＣ Ｉｎｃ", "Nestlé S.A.", "Газпром"):
+        key = default_surface_key(name)
+        assert key == key.casefold() == default_surface_key(key)
+    assert default_surface_key("Acme™") == "acmetm"

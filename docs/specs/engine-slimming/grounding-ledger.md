@@ -57,7 +57,7 @@ every reference to it still resolve.
 | GR-1 | ADRs 0001-0025 | done |
 | GR-2 | ADRs 0026-0050 | done |
 | GR-3 | ADRs 0051-0075 | done |
-| GR-1a | Entity keys keep non-ASCII names (ledger row on `normalize_entity_name`) | todo (code) |
+| GR-1a | Entity keys keep non-ASCII names (ledger row on `normalize_entity_name`) | done |
 | GR-3a | Unreadable OCR pages reach the ingest report (ADR-0062; ADR-0155) | done |
 | GR-4 | ADRs 0076-0100 | todo |
 | GR-5 | ADRs 0101-0125 | todo |
@@ -80,7 +80,7 @@ every reference to it still resolve.
 | 10 | ADR-0003 | superseded | "generation (FR-C.9) is a single slug" vs vision_to_text slug registry.py:77, manifests.py:199 (ADR-0014) | engine | GR-1: Amended by ADR-0014 |
 | 11 | ADR-0003 | stale | the old banner said "SUPERSEDED - framing (ADR-0117/0118)" while the code keeps the decision; replaced by accepted+Amended, banner text kept as context | engine | GR-1: status line set |
 | 12 | ADR-0003 | stale | GraphWright RegistryStore as consumer is parked (ADR-0052), ARD retained standalone (ADR-0052) | engine | GR-1: context kept, no edit |
-| 13 | ADR-0004 | contradicts-code | N5 (NFKC unicode normalization) is not implemented; normalize_entity_name canonicalize.py:62-71 has no unicodedata step | engine | GR-1: record finding, owner engine (implement or note) |
+| 13 | ADR-0004 | contradicts-code | N5 (NFKC unicode normalization) is not implemented; normalize_entity_name canonicalize.py:62-71 has no unicodedata step | engine | GR-1: record finding, owner engine (implement or note); GR-1a: fixed (accents fold, every script kept; the registry key too; ADR-0151 N5) |
 | 14 | ADR-0004 | contradicts-code | C2 "similarity within blocks (token-set or edit-distance) above a threshold merges"; cluster_entities canonicalize.py:107-122 groups by exact normalized key only, similarity only flags (disambiguation.py:79,147) | engine | GR-1: record finding, owner engine |
 | 15 | ADR-0004 | contradicts-code | R4 "recover the trailing specific name"; _strip_alias_clause canonicalize.py:56-59 keeps the name BEFORE the alias marker, drops the trailing alias | engine | GR-1: record finding, owner engine |
 | 16 | ADR-0004 | contradicts-code | R5 minimum length not implemented (only empty key rejected, canonicalize.py:86-96) | engine | GR-1: record finding |
@@ -148,7 +148,7 @@ every reference to it still resolve.
 | 78 | tests/foundation/test_model_seam_structured.py docstring | stale | said it tests DeepSeek V4 Pro and Qwen 3.7 Plus; the roles resolve to the product model since ADR-0100 | engine | GR-1: docstring corrected |
 | 79 | docs/adr/README.md curated sections | contradicts-record | list ADR-0009, 0014-0020 as parked by ADR-0052; ADR-0052 never mentions RLM | engine | GR-6: rewrite the curated sections |
 | 80 | ADR-0004 | contradicts-code | four rules (N5, C2, R4, R5) never built as written | engine | GR-1: ADR-0151 records the rules as built (the user chose this over changing the code); ADR-0004 Amended by ADR-0151 |
-| 81 | src/rag_wright/corpus/canonicalize.py `normalize_entity_name` | defect | every character outside a-z and 0-9 becomes a space, so a non-ASCII letter splits a name: "Société Générale" keys as `soci t g n rale`; entity matching is unreliable for non-English names | engine | proposed fix, its own task: fold to ASCII (NFKD, drop combining marks) before keying, with tests from such names; not changed in GR-1 |
+| 81 | src/rag_wright/corpus/canonicalize.py `normalize_entity_name` | defect | every character outside a-z and 0-9 becomes a space, so a non-ASCII letter splits a name: "Société Générale" keys as `soci t g n rale`; entity matching is unreliable for non-English names | engine | proposed fix, its own task: fold to ASCII (NFKD, drop combining marks) before keying, with tests from such names; not changed in GR-1; GR-1a: fixed (accents fold, every script kept; the registry key too; ADR-0151 N5) |
 | 82 | ADR-0026 | moved-domain | decision is only the contract property schema (6+13 PropertyDimensions, closed vocab) and the 44-class CUAD+3 function taxonomy + FOLIO alignment; contracts/property.py and contracts/function.py left src in 923a640 (ING-8c) and now live at RuleWright-reference src/rulewright_reference/contracts/schemas/property.py; graphify has no PropertyAssertion / ClausePropertyRecord / FUNCTION_LABELS node | engine | GR-2: MOVE to the reference repo docs/adr + docs/adr/moved.tsv row |
 | 83 | ADR-0026 | superseded | the function taxonomy as a retrieval gate was retired by ADR-0047; extraction later made function-independent (ADR-0081, ADR-0115) | engine | GR-2: note in the moved row status (amended in the reference repo) |
 | 84 | ADR-0026 | dead-reference | tests/contracts/test_function.py, tests/contracts/test_property.py not in the engine | engine | GR-2: resolves on move |
