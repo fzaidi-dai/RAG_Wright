@@ -63,7 +63,8 @@ every reference to it still resolve.
 | GR-4 | ADRs 0076-0100 | done |
 | GR-5 | ADRs 0101-0125 | done |
 | GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | done |
-| GR-7 to GR-12 | SPEC.md, tasks.md and plan.md, the doc set, the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
+| GR-7 | `SPEC.md` rewritten to the engine as it stands | done |
+| GR-8 to GR-12 | tasks.md and plan.md, the doc set, the user guides, the skills, CLAUDE.md (see `plan.md`) | todo |
 
 ## Ledger
 
@@ -380,3 +381,10 @@ every reference to it still resolve.
 | 309 | ADR-0007 | contradicts-record | ADR-0008 replaces ADR-0007's interim doc-fetch grounding of the ArcadeDB SQL functions; ADR-0007 did not name it (cross-check) | engine | GR-6: Amended by ADR-0008 |
 | 310 | docs/adr/README.md curated sections | contradicts-record | named moved ADRs (0033, 0103, 0114-0116) as the engine's spine, listed the RLM ADRs as parked, and kept a hand list of 'current' ADRs that had drifted (rows 29, 42, 46, 48, 51, 79, 152, 189) | engine | GR-6: rewritten as a short spine of current engine ADRs plus a key to the statuses; every status is in the generated table |
 | 311 | Index cross-check (GR-6) | holds | every later ADR that supersedes, replaces, amends or retires an earlier engine ADR is named in that ADR's status line (one gap, ADR-0007, fixed); `_NOT_YET_GROUNDED` is empty, so every ADR follows the status model | engine | GR-6: done |
+| 312 | SPEC.md (header, sections 1, 3) | superseded | framed the engine as the 'capability half' of a GraphWright compiler with a companion Orchestration Spec (ADR-0052 parked it), and pointed to a completed child spec as the active plan | engine | GR-7: rewritten to the engine as it stands; FR numbering kept, each requirement with its status |
+| 313 | SPEC.md FR-S, FR-C, FR-I, FR-Q | stale | requirements grounded one by one: FR-S.1/2/4, FR-C.7, FR-C.9, FR-C.10, FR-I.5, FR-Q.3, FR-Q.6 built; parsing, embedding, search, reranking, graph query and fusion are core functions, not slugs (ADR-0118); the index holds spans (ADR-0124); FR-Q.4/5 internal; FR-I.6 background mode not built | engine | GR-7: each requirement states what the engine does today |
+| 314 | SPEC.md FR-K | retired | the OKF path and its slugs `okf_compile`, `okf_navigate` (ADR-0025, ADR-0127) | engine | GR-7: listed as retired |
+| 315 | SPEC.md sections 2, 12, 13, 17 | moved-domain | CUAD, EDGAR and ACORD as the engine's corpus, ontology and registry; the CUAD phases; domain portability through T8 derivation (ADR-0150) | RuleWright | GR-7: replaced by the pack model (ADR-0066, ADR-0067, ADR-0124, ADR-0150) and the evals toolkit |
+| 316 | SPEC.md sections 9, 10 | stale | Phase 0 placeholders for commands and project structure | engine | GR-7: the real commands and package layout |
+| 317 | SPEC.md section 16 | stale | ten open questions; six resolved by ADRs, five FR-K ones retired | engine | GR-7: resolved ones point to their ADRs; six remain open |
+| 318 | `ontology_registry_derivation` slug | contradicts-code | a canonical slug with no implementation of that name and no manifest; the pack's `.ttl` loading does its job | engine | GR-7 (user's decision): kept as a reserved name for a planned capability, deriving an ontology for a domain that has none ready-made (from its corpus, database schemas and more, with a model or otherwise); SPEC FR-C.8 and open question 7 say so |

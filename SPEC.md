@@ -1,267 +1,292 @@
-# Spec: Hybrid RAG, Capability Spec
+# Spec: RAG_Wright, the engine
 
-> **⚠ Orientation (2026-10-05, ADR-0052).** This repo is the open-core **engine**; the product is a separate repo
-> (dependency is one-way, Product → Engine). The "capability half", "Orchestration Spec", and "GraphWright
-> compiler" framing in this document is **superseded**: GraphWright is **parked**, and the engine builds its own
-> ingestion and query graphs as ordinary tested software. This spec is retained as the historical FR-C/FR-S source
-> of truth; for the current architecture read `docs/ARCHITECTURE_OVERVIEW.md` and the engine-platform child spec
-> noted below, and for the decision history see `docs/adr/` (grouped index added under engine-prep).
+Version 0.2 (rewritten 2026-12-06 against the code, engine-slimming GR-7). This is the requirement set of the
+RAG_Wright **engine**: what it holds, what it does and the identifiers it guarantees. Every requirement keeps its
+original number (FR-S, FR-C, FR-I, FR-Q) and states what the engine does today, with a status:
 
-Version 0.1. This is the capability half of the Hybrid Retrieval-Augmented Generation (RAG) specification: the objective, the shared store and identifiers, and the capabilities the system is built from. It is what a coding agent builds through ordinary spec-driven development (plan, break into tasks, implement, test, register each capability). Its companion is the Orchestration Spec, which holds the two graph briefs dispatched to the compiler. The two documents share one vocabulary: the capability names defined here (the FR-C set) are what the orchestration briefs expect to bind, and what the built capabilities are registered under. This document defines and builds capabilities; it does not describe orchestration.
+- **Built**: the requirement holds as written.
+- **Built differently**: the need is met, by a different design; the ADR says why.
+- **Internal**: built, but not on a public tier.
+- **Retired** or **superseded**: no longer a requirement; the ADR says what replaced it.
 
-> **Active child spec (2026-10-02):** the engine-platform boundary workstream — publishing a stable engine API layer +
-> capability runtime over a de-domained core (ADR-0117, extending ADR-0052/0066/0067) — is specced separately in
-> **`docs/specs/engine-platform/SPEC.md`** with its own ledger **`docs/specs/engine-platform/TASKS.md`**. That child
-> spec + tasks are the current active plan; this parent spec remains the overall source of truth for the FR-C/FR-S set.
+The decision history is `docs/adr/` (every ADR with its status in `docs/adr/README.md`). The architecture is
+`docs/architecture.md`; the public surface is the generated `docs/api/`.
 
 ## 1. Objective
 
-We are building a generic hybrid RAG system: the documents knowledge layer that answers questions about an unstructured corpus (policies, standard operating procedures, supplier contracts, menus, recipes, manuals) and holds the relationship graph over that corpus. It is domain-neutral and model-neutral: realized by default through OpenRouter (the same model-serving path the orchestration engine uses), and deployable fully locally on open models (a Gemma 4 class model) where a client requires it, without changing the design. Local deployment is a supported mode, not the premise, which keeps the system reusable across engagements.
+A domain-neutral retrieval engine: it turns a product's documents into a cited, searchable index and a knowledge
+graph in one store, and answers questions over them with citations, abstaining when the evidence does not support an
+answer. It is model-neutral: every model call goes through a profile (OpenRouter, a self-hosted vLLM server, or a
+local model), never a hard-coded provider.
 
-The user is the agentic layer, not a person directly. The component is exposed as a set of governed skills over a Model Context Protocol (MCP) interface; agents call it, they do not own it. It answers document and relationship questions; composing it with a structured-analytics path into a unified system is the job of a higher-level orchestration, not this component.
+The engine is the open-core half of a product (ADR-0052). A **product** is a separate repository that depends on the
+engine, one way only, and owns its domain: the ontology `.ttl`, the extractor, the registry of real entities, the
+UI, the jobs and the evaluation set (ADR-0066, ADR-0067, ADR-0150, ADR-0152). The engine carries no domain; its
+worked example is the neutral quickstart (`examples/quickstart.py`). RuleWright (contracts and compliance) and
+TexWright (textiles) are products built on it. GraphWright, the orchestration compiler, is parked (ADR-0052): there
+is no compiler step, and a product builds its own orchestration, usually on the engine's agent harness.
 
-Success looks like correct, cited, abstention-willing answers across the range of question shapes, with end-to-end provenance and confidence, on a corpus that updates incrementally and cheaply after the first bulk load.
+Success is correct, cited, abstention-willing answers with provenance and confidence on every fact, over a corpus
+that updates incrementally and resumes after a failure.
 
-## 2. Assumptions (correct these in review)
+## 2. Assumptions
 
-1. The corpus is documents (text after parsing), not a live analytical database. Structured analytical data is out of scope here; the system only shares canonical entity identifiers with whatever external systems hold that data.
-2. Models are served by default through OpenRouter, and the system deploys fully locally on open models where a client requires it (the private-by-design mode). The model-serving path is a profile, not a premise.
-3. An enterprise Data Catalog (Nessie or equivalent) exists and can supply an ontology (entity and relationship types) and an entity registry (real entities with identifiers, names, and aliases). Where it does not, extraction degrades to the lightweight path plus an open-ended language model. For the validation corpus, the concrete source is the Contract Understanding Atticus Dataset (CUAD) plus U.S. Securities and Exchange Commission (SEC) Electronic Data Gathering, Analysis, and Retrieval (EDGAR) entity data (see the testing section, the Phase 0 foundation, and ADR-0002): CUAD's expert clause annotations supply the ontology, and EDGAR Central Index Key (CIK) identifiers populate the entity registry as canonical `entity_id`s.
-4. The reasoning, generation, and recursive-language-model (RLM) work runs on a Gemma 4 class model (served through OpenRouter or locally); ingestion tiers models down per task where quality allows.
-5. The embedding-free path (FR-K) assumes retrieval quality is limited by query representation, not evidence availability. This is corpus-specific and testable: the reachability spike (FR-K.8) measures the pattern per corpus before the path is enabled, so a corpus that does not show it gives FR-K no reason to outperform the hybrid path. Grounded, not assumed: T41 measured query-to-relevant cosine below the random-pair baseline alongside strong clause-clause structure.
+1. The corpus is documents (PDF, Office files, spreadsheets, scans, markdown), not a live analytical database.
+   Structured data stays in its own system and is referenced by the shared `entity_id` (FR-S.3).
+2. Every model call goes through the model-profile seam (ADR-0100): a model id carries its backend and access, and a
+   product picks its models by configuration. No model family is a default the engine assumes.
+3. A product supplies its domain: the pack's `.ttl` declares its record and entity types (ADR-0066), its extractor
+   produces records (ADR-0124), and its registry holds its real entities (ADR-0067). Where a product has no
+   registry, resolution leaves names unlinked; it never invents an id (closed-world, ADR-0013).
 
 ## 3. Scope
 
-### 3.1 In scope
+**In scope:** the single ArcadeDB store (retrieval index plus knowledge graph); the identifiers and provenance; the
+capabilities (parsing, chunking, embedding, hybrid search, reranking, graph extraction scaffolding, entity
+disambiguation and resolution, generation, vision-to-text, RLM, the decision model); the generic ingestion builder
+with domain hooks; the evaluation toolkit; the three public tiers (`rag_wright.api` for a product,
+`rag_wright.pack_sdk` for a pack, `rag_wright.harness` for its agent, ADR-0128, ADR-0139); ARD registration of
+capabilities (ADR-0003); and the skills shipped to product developers (ADR-0134).
 
-The single ArcadeDB store holding both the hybrid retrieval index and the knowledge graph; the shared identifier scheme and provenance; and the capabilities the graphs bind (parsing, chunking, embedding, hybrid search, reranking, graph extraction and storage, entity disambiguation and resolution, reasoning and synthesis, RLM); and the golden evaluation set by archetype.
-
-Multimodal note: multimodal here means vision-to-text at ingestion (a Gemma 4 class model turns images, scans, and diagrams into text), after which everything is text retrieval. True multimodal retrieval (a joint image-and-text embedding space, for example a CLIP-class embedder) is a property of the embedder, not the store, and is orthogonal to it; the store holds vectors of any modality. Adding a multimodal embedder is a deferred item that slots in at any time as an additional vector index in the same store.
-
-Experimental, gated: an embedding-free knowledge-navigation path (FR-K) that compiles the chunk corpus into an Open Knowledge Format (OKF) bundle and retrieves by programmatic traversal of its indexes, frontmatter, and links rather than by vector similarity. It is an alternative retrieval path and a registered capability, never a default; the hybrid path (FR-C.3, FR-C.4, FR-Q.1, FR-Q.2) stays primary. Per-corpus enablement is decided by the reachability spike (FR-K.8); graduation or removal of the path is decided by GATE-3 (section 13).
-
-### 3.2 Out of scope
-
-Multi-vector (ColBERT) embeddings; a typed-functional RLM runtime; a CLIP-class multimodal embedder (the addition that would give true multimodal retrieval); and materializing the canonical entity skeleton, until cross-domain traversal is a real need. A domain Low-Rank Adaptation (LoRA) on top of the grounding, decided from evaluation results.
-
-Note: this component may later serve as a durable memory backend for the orchestration engine. That is an engine-side integration (the engine adapts this component behind its own memory interface, and this component does not know it is being used as one, the same way a general-purpose database does not), and it is out of scope for this spec.
+**Out of scope:** a domain (any pack, its data, its evaluation set); a product's UI, jobs, tenancy and orchestration;
+multi-vector (ColBERT) embeddings; a joint image-and-text embedder; a materialized canonical entity skeleton, until
+cross-entity traversal needs one.
 
 ## 4. Tech stack
 
-Parsing: Docling. Single store: ArcadeDB (Apache 2.0, free high availability and clustering), holding both the hybrid retrieval index and the knowledge graph in one multi-model database. ArcadeDB provides dense vector search (the `LSM_VECTOR` Hierarchical Navigable Small World (HNSW) index), sparse and lexical retrieval (the `LSM_SPARSE_VECTOR` posting-list index, which targets Best Match 25 (BM25) style and BGE-M3 sparse vectors), and server-side hybrid fusion (`vector.fuse` by Reciprocal Rank Fusion (RRF)), plus metadata filtering by Structured Query Language (SQL). The chunk record and the graph nodes live in the same database, so a chunk and its extracted entities are connected in one transaction and there is no cross-store join to keep consistent. Embeddings: BGE-M3 (dense plus native sparse from one model). Reranker: a cross-encoder in the BGE-reranker family. The store is reached behind a query-skill seam, so Graphify can serve a prototype corpus and, as a fallback, a separate hybrid vector store (LanceDB) can be substituted for the retrieval leg if ArcadeDB hybrid retrieval underperforms on the Phase 1 evaluation (section 13). Graph extraction: a hybrid stack (docling-graph Pydantic-contract extraction for schema entities, a lightweight path of Named Entity Recognition (NER) plus dependency parsing and Open Information Extraction (OpenIE) for the bulk, an open-ended language model for hard cases). Reasoning, generation, vision-to-text, and RLM: a Gemma 4 class model, served through OpenRouter by default or locally (Apache 2.0, native function calling, long context). Serving runtime and Graphics Processing Unit (GPU) footprint for the local mode are an open question (section 16).
+Python with uv, pytest and Pydantic. Parsing: Docling, with tiered OCR and vision-model escalation for degraded scans
+(ADR-0062, ADR-0155). Store: ArcadeDB 26.11.1 (ADR-0007, ADR-0145), holding dense and sparse vector indexes with
+server-side fusion and the knowledge graph in one database. Embeddings: BGE-M3 (dense plus sparse from one model).
+Reranker: a BGE cross-encoder. Orchestration inside the engine: LangGraph (ingestion, ADR-0124) and Deep Agents (the
+harness and the RLM agent). Structured output: client-side tag parsing (ADR-0045). Decision model: Jev, through the
+Decisions API (ADR-0119, ADR-0147). Releases: release-please to PyPI (ADR-0123).
 
-## 5. Shared store, identifiers, and the capability catalog
+## 5. Shared store, identifiers and the capability catalog
 
 ### FR-S. Shared store and identifiers
 
-- **FR-S.1** One ArcadeDB store holds the corpus: the hybrid retrieval index (one record per chunk, carrying the dense summary vector, the sparse full-text vector, keywords, entities, and metadata) and the knowledge graph (entities and relationships), in the same multi-model database. Both resolve to the same `chunk_id`, and because they share a database, a chunk record and its graph nodes are connected directly rather than joined across stores.
-- **FR-S.2** `chunk_id` is the stable identifier for a chunk. Scheme: source-document identifier, plus chunk index, plus content hash. It is fixed before building, because a re-chunk that changes it breaks the link between a chunk and its extracted graph nodes.
-- **FR-S.3** `entity_id` is the canonical entity identifier, sourced from the entity registry, shared between graph nodes and any external system that references the same entities (for example a structured data lake or warehouse). This spec does not assume any particular external system; it only guarantees the identifier is canonical and shareable.
-- **FR-S.4** Every stored unit carries provenance: source document and chunk for text, and for graph-derived facts a confidence tag of `EXTRACTED`, `INFERRED`, or `AMBIGUOUS`.
-- **FR-S.5** The component is reached only through governed skills over MCP. Retrieval and the graph are reached through a query-skill interface, so the store implementation is swappable behind it (Graphify for a prototype graph, and a separate hybrid vector store as the eval-gated fallback for the retrieval leg) with nothing else changing.
+- **FR-S.1 One store. Built.** One ArcadeDB database holds the retrieval index and the knowledge graph; a span and the
+  records that cite it are written to the same database, so there is no cross-store join. `build_ingestion` indexes
+  **spans** (each with its dense and sparse vectors and citation fields), not one record per chunk (ADR-0124).
+- **FR-S.2 `chunk_id`. Built.** Source-document id, chunk index and a hash of the chunk's content
+  (`contracts/identifiers.py`). Fixed: changing the scheme breaks the link between chunks and graph nodes, so it is an
+  ask-first change.
+- **FR-S.3 `entity_id`. Built differently.** The canonical id from the product's registry (`EntityRegistry`,
+  closed-world), shared with any external system that names the same entity. The engine assumes no particular source
+  (ADR-0067, ADR-0154).
+- **FR-S.4 Provenance and confidence. Built.** Text carries its document and span; every graph fact carries
+  `EXTRACTED`, `INFERRED` or `AMBIGUOUS` (`ConfidenceTag`) and the span it came from. No claim without a citation
+  (FR-Q.6).
+- **FR-S.5 Reached through governed interfaces. Built differently.** A product reaches the engine through the
+  Python tiers; a workspace (`open_workspace`) binds the store, models and schema, so a caller never builds a store
+  (ADR-0117). The `Store` protocol is the seam; ArcadeDB is its implementation. Any catalogued subgraph or model
+  capability can be exposed as an MCP tool (`build_capability_mcp`), and no tool takes a tenant from the model
+  (ADR-0099, guarded). The fallback retrieval store (LanceDB) and a Graphify store were never needed and are not built.
 
-### FR-C. Capability catalog (the authoritative capability names; each is built and registered)
+### FR-C. Capability catalog
 
-This is the shared vocabulary. Every capability an orchestration brief expects to bind is one of these, and the coding agent builds and registers each one. The list is the expected backlog; the authoritative, contract-level detail for each is finalized as it is built.
+A capability is a registered unit with a kind (ADR-0117). The engine's catalog (`capabilities/registry.py`) holds
+eleven canonical slugs; seven have an ARD manifest and are published with `engine_capabilities()`. The runtime
+catalog starts empty: a product registers what it uses (`register_capability`, `load_pack`, ADR-0118). Only subgraph
+and model capabilities are invokable by name (ADR-0156). URNs embed the slug (`urn:air:dreamai.io:rag_wright:<slug>`).
+Core functions that every product calls directly (parsing, embedding, search, reranking, graph reads) are public API
+functions, not slugs (ADR-0118).
 
-- **FR-C.1 Parsing (Docling).** Turns source documents (Portable Document Format (PDF), Office files, scans) into a clean structured representation (reading order, headings, sections, tables, Optical Character Recognition (OCR)), parsed once and reused by chunking, embedding, and extraction.
-- **FR-C.2 Embedding (BGE-M3).** Produces dense vectors over summaries and native sparse vectors over full chunk text, from one model.
-- **FR-C.3 Hybrid search (ArcadeDB).** Fuses dense-over-summary and sparse-over-full-text results server-side by RRF into one ranked candidate list, honoring metadata filters.
-- **FR-C.4 Reranking (BGE-reranker).** A cross-encoder that reranks candidates, the precision gate before any expensive synthesis.
-- **FR-C.5 Graph query (ArcadeDB).** Answers relational and multi-hop questions via graph query, returning an answer with cited `chunk_id`s, `entity_id`s, and confidence tags, from the same store as the retrieval index.
-- **FR-C.6 Graph extraction.** A hybrid stack: docling-graph Pydantic-contract extraction for schema entities, a lightweight NER-plus-dependency-plus-OpenIE path for the bulk, and an open-ended language-model escalation for hard cases, all conforming to one ontology.
-- **FR-C.7 Entity disambiguation, canonicalization, and resolution.** Two stages, so the graph does not fragment across surface-form variants. First, mention disambiguation and canonicalization (the `entity_disambiguation` capability): normalize surface forms (legal-suffix and whitespace or punctuation variants), reject non-entities (template placeholders, role artifacts, over-broad or degenerate matches such as a bare "Bank"), and cluster the mentions that denote one real-world entity into canonical clusters, shaped as proposals for human verification, not auto-committed merges. Second, closed-world linking (the `entity_resolution` capability): resolve each canonical cluster to the registry's canonical `entity_id` against the known set. Recognition (FR-C.6) detects mentions, disambiguation canonicalizes them, resolution links them. Full coreference (pronouns, definite descriptions) is deferred behind a real seam. Human name-to-CIK verification verifies the proposed clusters, which keeps it scaling with entity count, not mention count.
-- **FR-C.8 Ontology and registry derivation.** Pulls the entity and relationship types (as Pydantic models) and the populated entity registry from the Data Catalog.
-- **FR-C.9 Reasoning, generation, and vision-to-text (Gemma 4).** Two capabilities on the same Gemma 4 class model, registered under two slugs so discovery ranks each on its own intents (ADR-0014): `generation` — the answer generator (grounded, cited, confidence-aware, abstention-willing) — and `vision_to_text` — the image-and-scan-to-text step at ingestion. They have different inputs (retrieved evidence vs. an image), different callers (the query path vs. ingestion), and different failure modes, so a single bundled slug diluted discovery for both. The reasoning model inside RLM is the same GENERAL-role model, bound at whichever node needs it (not a separate slug).
-- **FR-C.10 RLM skill.** An authored skill (a SKILL.md with instructions, built as ordinary software in Phase 1, not provided by any build tool) that teaches the divide-and-conquer method: load a working set into an interpreter, slice and dispatch the work in code, and synthesize the results. The method is applied by two registered capabilities: the RLM chunking capability (ingestion) and the RLM synthesis capability (query). The authored method may itself register as a shared skill that those two require (an `agent_skill` `requires` closure), so the method is loaded once and reused. It is a required capability wherever a graph binds it.
+- **FR-C.1 Parsing. Built differently** (a core API function, not a slug). Docling parses PDF, Office files,
+  spreadsheets and scans once, cached by content hash (`api.parse_document`, `aparse_document`). Hidden sheets,
+  embedded files and PDF attachments are handled; degraded scan pages are escalated to a vision model, and pages
+  still unreadable are reported (`DocumentReport.ocr_unreadable_pages`) with a product's own judge optional
+  (`IngestionTuning.page_judge`, ADR-0155).
+- **FR-C.2 Embedding. Built differently** (core, not a slug). BGE-M3 dense and sparse vectors from one model, loaded
+  once per process under one lock (ADR-0144); `api.query_embedder`, `pack_sdk.workspace_embedder`.
+- **FR-C.3 Hybrid search. Built differently** (core, not a slug). Store-side fusion of dense and sparse results with
+  metadata filters and a dense floor; the public form searches spans (`api.span_search`, `aspan_search`).
+- **FR-C.4 Reranking. Built differently** (core, not a slug). A BGE cross-encoder (`pack_sdk.BGEReranker`); the
+  caller composes it with search.
+- **FR-C.5 Graph query. Built differently** (core, not a slug). Traversal from an entity returns cited `chunk_id`s,
+  `entity_id`s and confidence as evidence (`pack_sdk.graph_query`); a product reads the graph with `api.kg_read`,
+  `kg_edges` and `entities_by_name`.
+- **FR-C.6 Graph extraction (`graph_extraction`). Built differently.** A generic parallel LangGraph fan-out over the
+  extractors a pack supplies (`build_graph_extraction`); the engine ships no extractor (ADR-0124, ADR-0150).
+- **FR-C.7 Entity disambiguation and resolution (`entity_disambiguation`, `entity_resolution`). Built.**
+  Disambiguation normalizes, rejects non-entities and clusters mentions into proposals; near-duplicates are flagged
+  for a human, never merged (ADR-0004, ADR-0151). Keys fold accents and keep every script; a product adds its role
+  words and company forms through `EntityRules`. Resolution links clusters and relationship endpoints to the
+  registry, closed-world (ADR-0013). Full coreference waits behind a seam.
+- **FR-C.8 Ontology and registry (`ontology_registry_derivation`). Built differently today; derivation planned.** A
+  pack that has an ontology declares its types in its `.ttl` (`load_kg_schema`, `ensure_pack_schema`, ADR-0066) and
+  builds its registry (ADR-0067). The slug is reserved for a planned capability on the engine's roadmap: deriving an
+  ontology for a domain that cannot provide a ready-made one, from its corpus, its database schemas and other
+  sources, with a model's help or otherwise. Until it is built the slug has no implementation and no manifest.
+- **FR-C.9 Generation and vision-to-text (`generation`, `vision_to_text`). Built.** Two capabilities (ADR-0014). The
+  answer generator writes grounded, cited answers that state their support, and "none" is an abstention
+  (`api.agenerate_answer`, ADR-0137). Vision-to-text transcribes page images at ingestion.
+- **FR-C.10 RLM (`rlm_method`, `rlm_chunking`, `rlm_synthesis`). Built.** The authored RLM method (an interpreter
+  plus dynamic sub-agents, ADR-0015, ADR-0120) is registered as a shared skill that the chunking and synthesis
+  capabilities require.
+- **Added since v0.1:** `span_relevance_judgment` (a per-span relevance verdict, `api.ajudge_spans`, ADR-0088) and
+  `jev_decision` (the decision model, ADR-0119).
+- **Retired:** FR-K, the embedding-free OKF navigation path, and its slugs `okf_compile` and `okf_navigate`
+  (ADR-0025 shelved it, ADR-0127 removed the code).
 
-### FR-C canonical slugs (the cross-spec join key)
+## 6. Ingestion requirements
 
-Each capability is registered under a canonical slug, and that slug is the join key: it is the name the built capability registers under, and the name an orchestration brief uses when it must bind a specific capability. The slug is the semantic capability name, not the requirement id (use `hybrid_search`, never `fr-c-3`), so it survives spec renumbering. The registered capabilities and their slugs:
+`build_ingestion` (ADR-0124) is the one ingestion pipeline: parse, chunk, segment into spans, tag, group into units,
+extract (the pack's hook), write records, index spans. It is a LangGraph graph; a product supplies the extractor and
+only the hooks it needs.
 
-`parsing` (FR-C.1), `embedding` (FR-C.2), `hybrid_search` (FR-C.3), `reranking` (FR-C.4), `graph_query` (FR-C.5), `graph_extraction` (FR-C.6), `entity_disambiguation` and `entity_resolution` (the two-stage canonicalize-then-link capabilities, FR-C.7), `ontology_registry_derivation` (FR-C.8), `generation` and `vision_to_text` (the answer generator and the scanned-image transcription, split from FR-C.9, ADR-0014), `fusion` (the union-and-deduplicate capability, FR-Q.4), `rlm_chunking` and `rlm_synthesis` (the two capabilities that apply the RLM skill, FR-C.10 with FR-I.1 and FR-Q.5). If the authored RLM method is registered as its own shared skill, its slug is `rlm_method`, required by `rlm_chunking` and `rlm_synthesis`.
+- **FR-I.1 Chunking. Built differently.** Chunks are coherent and capped; boundaries come from the document's
+  structure first, and a model is asked only for a section over the cap (ADR-0058). A split cuts between lines and
+  repeats a table's header (ADR-0141). Chunking is content-hash cached. Summaries are optional; the generic pipeline
+  writes none.
+- **FR-I.2 A small model for the bulk. Built differently.** Only an over-cap section reaches a model, so there is no
+  small-then-large rerun (ADR-0058).
+- **FR-I.3 The index record. Built differently.** The pipeline indexes spans with dense and sparse vectors and their
+  citation fields (pages, bounding boxes, document offsets), rather than per-chunk summary records.
+- **FR-I.4 Graph writing. Built differently.** The pack's extractor yields records that cite spans; the record writer
+  upserts nodes and keeps one edge per type and endpoints (ADR-0142). Disambiguation and resolution are available to
+  a pack's hook; they are not fixed stages.
+- **FR-I.5 Incremental, resumable, idempotent. Built.** Parsing and chunking are content-hash gated; writes are
+  upserts; a failed document is dead-lettered and the rest land; an interrupted run resumes by `run_id` with a
+  checkpointer. The job around a run (its record, status and cancel) is the product's (ADR-0152).
+- **FR-I.6 Tiered models and backpressure. Partly built.** Models are chosen per role (`ModelRole`), and concurrency is
+  bounded per stage (`IngestionTuning.document_concurrency`, `extract_concurrency`). A low-priority background mode
+  is not built.
 
-ARD-manifest scope (which slugs the GraphWright compiler discovers by query, so which author an ARD manifest). A canonical slug and an ARD manifest are not the same thing; the rule is not "is it a slug" but "is it discovered by query at compile time." Three categories:
+## 7. Query requirements
 
-1. **Query-discovered capabilities** — canonical slug **and** an ARD manifest. The compiler discovers them by representative query and binds them into the ingestion/query graphs. All FR-C / FR-Q capabilities above, including the split `generation` and `vision_to_text`.
-2. **Seam-bound pipeline nodes** — **no** canonical slug and **no** manifest. They bind the store seam and are wired into the ingestion graph by the compiler, not discovered by query: `chunk_write` (FR-I.3) and `graph_storage` (FR-I.4).
-3. **Foundation derivations** — a canonical slug (a real capability with a contract and an internal registry entry) but **no** manifest, because they run **before** compilation and their output is an input to the graph rather than a node the compiler binds: `ontology_registry_derivation` (FR-C.8). The compiler never searches for it, because by the time it runs the ontology already exists.
-
-The Orchestration Spec references most capabilities behaviorally (resolved by discovery against representative queries) and names only the must-bind capabilities explicitly; those explicit names must be exactly these slugs. Registration URNs embed the slug as the final segment (`urn:air:dreamai.io:rag_wright:<slug>`).
-
-### FR-K. Embedding-free knowledge navigation (experimental, gated by GATE-3)
-
-An alternative, embedding-free retrieval path, never a default: compile the chunk corpus into an Open Knowledge Format (OKF) bundle (Google's Apache 2.0 spec, a directory tree of markdown files with You Ain't Markup Language (YAML) frontmatter, one concept per file, cross-linked by standard markdown links, only a non-empty `type` field required) and retrieve by programmatic traversal of its indexes, frontmatter, and links instead of vector similarity. It is a general, corpus-neutral capability; whether it is enabled for a given corpus is decided per corpus by a cheap model-free reachability spike (FR-K.8, GATE-3a) before any traversal model call is spent. The Atticus Clause Retrieval Dataset (ACORD) is the first validation corpus, chosen because its measured query-representation gap (T41) is the condition this path bypasses and its gold is nearly free (pre-segmented clauses, graded query-clause pairs).
-
-- **FR-K.1 Bundle compile.** One OKF-conformant markdown file per chunk: non-empty `type` frontmatter, body from the chunk-text sidecar (FR-I.3), root stamped with `okf_version` and the compile-recipe version. No re-chunk; `chunk_id` identity is unchanged (FR-S.2). The bundle is a gitignored, rebuildable data artifact.
-- **FR-K.2 Signpost enrichment.** Populate the fields a traversal filters on without reading a body: `type`, `tags`, clause category, source document. The category signpost is manufactured by classifying each chunk into a **corpus-appropriate label set** through the model-profile seam (`graph_extraction`'s ontology where the corpus fits it, a corpus-supplied taxonomy otherwise), not assumed to ship with the corpus; index descriptions reuse the existing chunk summaries (FR-I.6). Category coverage and confidence are reported, since that quality is the retrieval ceiling and the control-arm mechanism. (ACORD finding, 2026-07-22: `graph_extraction`'s fixed 41 CUAD categories cover only 67% of ACORD's gold-clause mass, since Indemnification and Affirmative Covenants have no CUAD home, whereas a direct classifier into ACORD's own 9 attorney categories agrees with the qrels-induced labels 91.6%. The corpus-appropriate classifier, not the fixed CUAD ontology, is the signpost source; ADR-0022.)
-- **FR-K.3 Cross-linking.** Standard markdown links (absolute from the bundle root, not double-bracket wikilinks) between related concepts, derived from measured relationship structure, bounded in density. Navigation affordances for a model reading signposts, not a similarity-expansion mechanism.
-- **FR-K.4 Index and conformance.** `index.md` per directory (a real discriminating description per entry, drawn from the chunk summary), `log.md` for incremental recompiles, and a lint (parseable frontmatter, non-empty `type`, resolvable links) that reports orphan rate, description coverage, and broken-link ratio as numbers, not pass or fail alone. Index and description quality is the retrieval ceiling of the whole path.
-- **FR-K.5 Navigation primitives.** Deterministic, model-free reads over the bundle (enumerate, read index, parse frontmatter, filter by predicate, resolve link), exercised from interpreter code by Programmatic Tool Calling (PTC).
-- **FR-K.6 Traversal.** Progressive disclosure from the bundle root: filter subtrees by frontmatter and description, expand the frontier by links and index entries, dispatch one reader sub-agent per surviving body, deduplicate against a visited set, stop on convergence or the depth and frontier bounds. Returns a `chunk_id` shortlist plus the traversal trace; computes no query-to-chunk similarity anywhere. Each reader sub-agent receives its body and the query by enforcement, not orchestrator model choice (the FR-Q.5 lesson). The model binds through the existing model-profile seam; depth and frontier bounds and the PTC allowlist are run configuration, not a new seam. One interpreter session per traversal (ADR-0020).
-- **FR-K.7 Bundle lifecycle.** Incremental recompile, update, and delete, sharing the FR-I.5 content-hash gate so the bundle cannot drift from the store; deleting a chunk repairs or records the links that pointed at it.
-- **FR-K.8 Reachability analysis (evaluation-side, per-corpus spike).** Deterministic, model-free computation of whether a gold chunk is discoverable from the bundle root through signposts within the depth and frontier bounds, reporting connectivity reachability and signpost reachability separately and ablating one signpost channel at a time. It is both the compile-side ceiling (a scaffolding failure versus a policy failure) and the per-corpus enablement spike (GATE-3a): a ceiling below the grounded bar redirects the experiment for the cost of a compile and an analyzer, no traversal model call spent.
-- **FR-K.9 Strategy memory (post-graduation).** Store verified navigation strategies (parameterized, keyed on structural features not query embeddings) with their compile-recipe and run-parameter versions, and reuse them on later queries of similar shape; offline admission is gold-verified, production admission is judge-approved. Memory state (cold or warm) is declared for any measurement. Built only if FR-K graduates at GATE-3.
-
-Slugs and ARD scope (the section-5 three-category rule): `okf_compile` (FR-K.1 through FR-K.4, the compile pipeline as one capability) is **category 3** (foundation derivation, canonical slug and internal registration, no manifest, same shape as `ontology_registry_derivation`); `okf_navigate` (FR-K.6, the traversal) is **category 1** (query-discovered, canonical slug and an ARD manifest with representative queries). FR-K.5 registers nothing (the internal PTC surface `okf_navigate` uses); FR-K.8 and FR-K.9 are evaluation and infrastructure software and register nothing beyond `okf_navigate`.
-
-## 6. Ingestion-side capability requirements
-
-These detail the capabilities the ingestion graph binds. They describe capability behavior, not graph wiring.
-
-- **FR-I.1** The RLM chunking capability reads the whole parsed document through an interpreter (so it is not bounded by a context window), using the RLM skill (FR-C.10), and splits along topic, section, or chapter boundaries into semantically coherent chunks (variable size, capped at roughly 20,000 tokens), writing a summary per chunk, a manifest per source document, and stable `chunk_id`s. It is deterministic and reliable: temperature zero or structured output, boundary validation, and a content-hash gate so an unchanged document is not re-chunked.
-- **FR-I.2** A less reliable small chunking model handles the bulk for throughput; any document that fails boundary validation is re-run on a larger model.
-- **FR-I.3** The chunk record holds `chunk_id`, the summary, the dense summary vector (BGE-M3 over the summary), the sparse full-text vector (BGE-M3 over the full text), extracted keywords and entities, and source metadata.
-- **FR-I.4** Graph extraction (FR-C.6) runs over the parsed documents, canonicalizes and then resolves mentions to registry `entity_id`s (FR-C.7, disambiguation then linking), and writes nodes and edges that carry the originating `chunk_id` into the same store, conforming to one ontology, gated by content hash.
-- **FR-I.5** The store updates incrementally: chunk records upsert by `chunk_id`; graph extraction and RLM chunking are each content-hash gated; the pipeline is resumable and idempotent, with per-document and per-chunk checkpoints and a dead-letter queue for failed documents.
-- **FR-I.6** Ingestion tiers models per task (a smaller model for chunking and summarization, classical CPU methods for keyword and entity metadata, the BGE-M3 encoder for embeddings, the multimodal model only for the image and scan subset, a larger model for quality-sensitive extraction), decouples CPU interpreter loops from pooled GPU inference, and applies backpressure between stages. It runs in two modes over one pipeline: a bulk mode that takes the whole machine, and a low-priority background mode that yields to live serving.
-
-## 7. Query-side capability requirements
-
-These detail the capabilities the query graph binds.
-
-- **FR-Q.1** Hybrid search (FR-C.3) fuses dense-over-summary and sparse-over-full-text by RRF server-side in ArcadeDB into one ranked candidate list, honoring metadata filters.
-- **FR-Q.2** The reranker (FR-C.4) cuts the candidate list to a top set before any expensive work.
-- **FR-Q.3** The graph answer (FR-C.5) returns cited `chunk_id`s, `entity_id`s, and confidence tags, treated as evidence, not truth.
-- **FR-Q.4** A fusion capability unions and deduplicates on `chunk_id` between the reranked top set and the graph-cited chunks, capped, not a score fusion (the graph returns an answer, not a comparable ranked list).
-- **FR-Q.5** The RLM synthesis capability, using the RLM skill (FR-C.10), loads the candidate chunks into an interpreter as data, slices and filters in code, and recursively calls sub-models on the small focused portions, so it never attends over the full chunk volume.
-- **FR-Q.6** The answer generator (FR-C.9) produces grounded, cited answers (no citation, no claim), is confidence-aware, and abstains when the retrieved context does not support an answer.
+- **FR-Q.1 Hybrid search. Built differently.** As FR-C.3: spans, fused in the store, with filters and a dense floor.
+- **FR-Q.2 Reranking. Built differently.** Available to compose (FR-C.4); not wired into `span_search`.
+- **FR-Q.3 The graph answer is evidence. Built.** Cited ids and confidence, never treated as truth.
+- **FR-Q.4 Fusion. Internal.** A capped union and dedup on `chunk_id` of retrieved and graph-cited chunks, with no
+  score fusion (`capabilities/fusion.py`).
+- **FR-Q.5 RLM synthesis. Internal.** Recursive synthesis over candidate chunks in an interpreter
+  (`capabilities/rlm_synthesis.py`).
+- **FR-Q.6 Cited, abstaining answers. Built.** No claim without a citation; the answer states its support, and
+  abstains when the evidence does not support one (ADR-0137).
 
 ## 8. What the knowledge graph holds
 
-The graph is the relationship layer over the corpus. It earns its place on question shapes flat retrieval handles poorly: variable-depth or recursive traversal, pathfinding between entities, connection-shape pattern matching, and bridging document-derived relationships to canonical entities for multi-hop questions. What goes in the graph is document-derived relationships (the primary content) and, only if cross-entity traversal is needed, a thin canonical entity skeleton (entity nodes, identifiers, names, and types, no facts). Heavy structured data does not go in the graph; where it exists in an external system, it is referenced by the shared `entity_id`. Composing this graph with a structured-analytics path into a unified system is the job of a higher-level orchestration above this component, not a concern here.
+The graph is the relationship layer over the corpus: the records a pack extracts, the entities they name, and the
+relationships between them, each citing the span it came from. Heavy structured data stays in its own system,
+referenced by `entity_id`. The record and entity types are the pack's, declared in its `.ttl` (ADR-0066).
 
 ## 9. Commands
 
-To be finalized at Phase 0 with the environment. Placeholders: ingest a corpus, ingest or refresh a single document, run a query, build or refresh the ontology and registry, run the evaluation suite, and run the per-source ablation. Full executable commands with flags are recorded once the runtime is chosen.
+| Task | Command |
+|---|---|
+| Install in a product | `uv add rag-wright` (optional NER: `uv add 'rag-wright[ner]'`, then `uv run python -m spacy download en_core_web_sm`) |
+| Set up this repo | `uv sync` |
+| Tests (hermetic) | `uv run pytest` |
+| Live tests | `uv run pytest -m store` (also `model`, `parse`, `embed`, `rerank`, `ner`) |
+| Lint | `uv run ruff check .` |
+| The worked example | `uv run python examples/quickstart.py` (needs ArcadeDB and `.env`) |
+| Regenerate the API reference | `bash scripts/build_api_docs.sh` |
+| Regenerate the ADR index | `uv run python scripts/build_adr_index.py` |
+| Refresh the framework graph | `UV_NO_SYNC=1 HF_HUB_OFFLINE=1 scripts/refresh_framework_graph.sh` |
 
 ## 10. Project structure
 
-To be finalized at Phase 0. Expected shape: a package for the shared capabilities, the ontology and registry derivation, the evaluation suite and golden set, and the MCP skill surface. This application is a separate repository from the orchestration engine; it binds the engine, it is not part of it. The graph briefs live in the companion Orchestration Spec.
+| Package under `src/rag_wright/` | Role |
+|---|---|
+| `api` | The product tier: workspaces, ingestion, KG calls, span search, answers, evals, model servers, the MCP adapter |
+| `pack_sdk` | The pack-author tier: store access, extractors, the registry, the reranker, model builders |
+| `harness` | The agent-harness tier |
+| `capabilities` | Capability implementations and the catalog (registry, manifests, ARD, invokers) |
+| `ingestion` | `build_ingestion` and its default hooks |
+| `subgraphs` | The LangGraph scaffold, graph extraction, observability |
+| `store` | The `Store` seam and its ArcadeDB implementation |
+| `contracts` | Pydantic contracts: identifiers, chunks, spans, graph, provenance, extraction, ingestion, evals |
+| `ontology` | The pack `.ttl` schema loader and the generic `EntityRegistry` |
+| `models` | The model-profile seam, roles, tag-parsed structured output, decision-model profiles |
+| `skills` | Authored skill runtimes: generation, RLM, span relevance, vision-to-text |
+| `corpus` | Document parsing and canonicalization utilities |
+| `evals` | The evaluation toolkit (gold sets, scorers, `arun_eval`) |
+| `.agents/skills` | The skills shipped to product developers |
 
 ## 11. Code style
 
-Practitioner voice in prose and comments; Pydantic models for the ontology, the extraction contracts, and the shared identifiers; deterministic capabilities (chunking, extraction gates) written so their determinism is testable (temperature zero or structured output, explicit validation). House style in all written artifacts: expand each acronym on first use, no em dashes, plain phrasing. One real snippet per capability contract is added at Phase 0.
+Plain phrasing, acronyms expanded on first use, no em dashes. Pydantic contracts at every boundary; deterministic
+work written so its determinism is testable. The full working rules are in `CLAUDE.md`.
 
-## 12. Testing and evaluation strategy
+## 12. Testing and evaluation
 
-Validation corpus (ADR-0002): the Contract Understanding Atticus Dataset (CUAD), a subset of roughly 100 to 150 contracts (about 100MB, deliberately including some scanned filings so the Docling parse and vision-to-text path is exercised), together with the SEC EDGAR entity data the contracts come from. The golden set is built by archetype from this corpus: CUAD's expert clause annotations give ground truth for the exact and lexical archetype, the semantic archetype, and clause-finding answer-and-citation questions; the EDGAR party-and-entity graph is used to construct the relational and multi-hop questions, since CUAD alone is single-document clause extraction and under-tests the archetype the graph layer exists for. Known limitation: this is single-domain legal, so the generic-RAG generality claim needs validation on a second domain later.
+Every capability is a tested unit with its own contract. Hermetic tests never reach the network (`tests/conftest.py`
+fails any unmarked test that does); live tests are marked. Architecture guards keep the public tiers, the import
+contracts, the domain vocabulary, the docs and the ADR index honest (`tests/arch/`).
 
-Two levels. Capability tests: each capability (FR-C) is a tested unit with its own contract, built and verified in isolation. End-to-end evaluation: a golden question-and-answer set split by the four archetypes, measuring retrieval recall at k per archetype (each leg, text and graph, measured separately since recall is bounded by their union); the summary-miss failure mode specifically (a detail dropped from the summary that the sparse and graph legs also miss); chunk-boundary quality and summary fidelity (A/B the RLM chunker against a simpler baseline so it earns its cost); entity-resolution quality (do mentions resolve to the right `entity_id`, and how badly does the graph fragment when they do not); end-to-end answer quality, faithfulness, and citation correctness; latency and its tail (to set routing thresholds from data); and a per-source ablation (turn off text retrieval, then graph, then RLM synthesis, and see what the evaluation set loses by archetype).
+Evaluation is a toolkit, not a corpus (ADR-0150): a product builds its gold set from its experts' files, scores each
+capability by kind, and runs it with `arun_eval` (`docs/evals.md`). The engine's own corpus is the neutral
+quickstart's; the contract and compliance gold sets live in the RuleWright reference implementation.
 
-## 13. Phased build
+## 13. How work is planned
 
-Eval-justified, thin slice first, depth over breadth.
-
-Phase 0, foundation: assemble the corpus (the CUAD contract subset of roughly 100 to 150 contracts including some scanned filings, plus the SEC EDGAR entity data; confirm the Creative Commons Attribution 4.0 license at download), fix the chunk and identifier scheme, derive the ontology (the 41 CUAD clause categories plus party and entity types) and the entity registry (EDGAR CIK identifiers as canonical `entity_id`s), and build the archetype-split golden evaluation set (CUAD expert annotations for the exact, semantic, and clause-finding archetypes; multi-hop questions constructed from the EDGAR party-and-entity graph for the relational archetype). Everything after is measured against it. See ADR-0002.
-
-Phase 1, the strong baseline: build the parsing, RLM chunking (deterministic, gated), embedding, ArcadeDB hybrid index (dense summary vectors plus sparse full-text vectors, fused by RRF), and reranking capabilities. A/B the RLM chunker against a simpler chunker to confirm it earns its cost, and validate ArcadeDB hybrid retrieval against the archetype recall bar. If ArcadeDB hybrid retrieval underperforms the recall bar, substitute a separate hybrid vector store (LanceDB) for the retrieval leg behind the query-skill seam; this is the one eval-gated fallback, not a default.
-
-Phase 2, the graph layer: build the graph extraction, entity disambiguation and canonicalization, entity resolution, and graph query capabilities, in the same store (Graphify usable behind the query-skill seam for a prototype corpus), and re-measure where the relational and multi-hop archetype shows gaps.
-
-Phase 3, the RLM synthesis tier: build the RLM synthesis capability for the complex queries the cheaper paths miss, add prefix and result caching, and measure round-trip latency and its tail to inform routing thresholds.
-
-Phase 4, case-by-case extras: multi-vector embeddings, a typed-functional RLM runtime, a CLIP-class multimodal embedder (added as an additional vector index in the same store, since the embedder is orthogonal to storage), and the canonical skeleton, each added only when a use case and the evaluation set justify it.
-
-Phase 5, experimental retrieval recomposition: the T41 composition-experiment backlog (an LLM reranker, category label-retrieval, base-pool sizing) plus the embedding-free OKF path (FR-K), each measured against the corpus baseline as an add-or-remove-a-capability, recompile, new-number loop. The OKF path is built in two stages separated by a cheap model-free gate. **GATE-3a (reachability ceiling, per-corpus):** after the bundle compiles and the reachability analyzer and category-label control run, read the ceiling; if gold is not signpost-reachable within bounds, or the coarse-label control already captures the available lift, redirect for the cost of a compile and an analyzer with no traversal model call spent. **GATE-3 (graduate or remove):** after the traversal capability and the single-query trace-and-iterate loop run, adjudicate whether FR-K graduates from experimental, on evidence against the category-label control, not against the two-leg baseline alone.
-
-Note: the phases build capabilities. The graphs that orchestrate these capabilities are compiled separately from the Orchestration Spec, once the capabilities a graph binds are built and registered.
+The original phases (a CUAD foundation, then baseline, graph, RLM and OKF phases) are complete or retired. Work now
+runs as workstreams, each with its own plan and ledger under `docs/specs/<name>/`, and the resume point is the banner
+in `CLAUDE.md`.
 
 ## 14. Boundaries
 
-- Always: carry provenance and confidence on every answer; gate expensive ingestion stages by content hash; resolve entities against the registry; treat the graph's answer as evidence to be verified, not truth; keep retrieval and the graph behind the query-skill seam; register each built capability under its FR-C name; keep FR-K a registered alternative retrieval path, never the default; keep `chunk_id` identity unchanged across a bundle compile; stamp the compile-recipe version into the bundle root; run the reachability spike before enabling FR-K for a new corpus; keep the compiled bundle a gitignored, rebuildable data artifact.
-- Ask first: changing the `chunk_id` or `entity_id` scheme (it breaks the link between chunks and graph nodes); adding a model or a store; materializing the canonical entity skeleton; switching a client to local-only serving; making FR-K the default retrieval path for any deployment; adding a router that selects between retrieval paths; changing the signpost recipe for a corpus that already has a measured baseline.
-- Never: let a claim go out without a citation; re-chunk an unchanged document; assume a specific external analytics system exists inside this component; let the OKF bundle drift from the store (share the content-hash gate); read a reachability number without its compile-recipe version, or compare an FR-K number against a baseline measured at a different evidence-feed cap.
+- **Always:** carry provenance and confidence on every fact; gate expensive ingestion stages by content hash; treat
+  the graph's answer as evidence; route every model call through the profile seam; register each capability under its
+  canonical slug; keep the engine free of any domain.
+- **Ask first:** changing the `chunk_id` or `entity_id` scheme; changing this spec; adding a dependency; changing the
+  data model or schema; switching models.
+- **Never:** let a claim out without a citation; re-chunk an unchanged document; put heavy structured data in the
+  graph; hard-code a provider or model flag in code; import a product from the engine.
 
 ## 15. Success criteria
 
-The system answers correctly, with citations, and abstains when unsupported, across the four archetypes, at the evaluation bar set in Phase 0. Incremental updates are cheap: an unchanged corpus re-run does effectively no work, and a single changed document updates the store without a full rebuild. Ingestion saturates the available GPU in bulk mode and yields to serving in background mode. Every answer is auditable to specific chunks, and graph-derived facts carry their confidence. The system runs unchanged whether models are served through OpenRouter or locally, and supports a fully local deployment where a client requires it.
+Answers are correct, cited and abstain when unsupported, at the bar each product sets with its own evaluation set.
+An unchanged corpus re-run does effectively no work, a changed document updates without a rebuild, and an
+interrupted run resumes. Every answer is auditable to its spans, and graph facts carry their confidence. The engine
+runs unchanged on any model backend a profile names.
 
 ## 16. Open questions
 
-1. The chunking skill internals: boundary heuristics, the max-token policy, summary structure, and manifest representation.
-2. Ontology and registry derivation: resolved for the validation corpus (ADR-0002) — the ontology is the 41 CUAD clause categories plus party and entity types (as Pydantic models), and the entity registry is the set of EDGAR Central Index Key (CIK) identifiers used as canonical `entity_id`s. How the Pydantic models are generated from the clause categories, and how the CIK registry is pulled and refreshed, remain to be detailed at the ontology-derivation task.
-3. Entity disambiguation and resolution: mentions are canonicalized (normalize, reject, cluster into proposed clusters) before closed-world linking against the EDGAR CIK registry (ADR-0002). The clustering approach (blocking plus similarity), the linking matching strategy (exact, fuzzy, embedding, language-model-assisted), and whether the canonical skeleton is materialized remain open, decided at their tasks. Full coreference is deferred behind a seam.
-4. Store specifics: the ArcadeDB schema and indexes (the dense `LSM_VECTOR` and sparse `LSM_SPARSE_VECTOR` configurations, dimensions, and similarity), how chunk records and graph nodes and edges carry `chunk_id` and `entity_id`, the query-skill interface shape, and the fallback-store swap point.
-5. Retrieval parameters: top-k per stage, the RRF and sparse-index parameters inside ArcadeDB (including the sparse vocabulary cap and IDF weighting), the rerank cutoff, and the union cap.
-6. Routing thresholds between the cheap path and the RLM tier, set from latency data. (The routing itself is orchestration; the thresholds are a capability-tuning input.)
-7. The caching design (prefix and prompt caching of the code scaffold and interpreter state, memoizing sub-call and graph results).
-8. The ingestion pipeline build: batch sizes and worker counts, wave-based versus pipelined layout, per-task model-tier assignments, dead-letter handling, and the bulk-versus-background switch.
-9. Serving and infrastructure: the OpenRouter model ladder for the default path, and for the local mode the serving runtime (Ollama versus vLLM), model sizes, and GPU footprint; refresh cadence and triggers; and evaluation-set size and maintenance.
-10. Whether a domain LoRA is needed on top of the grounding, decided from evaluation results.
-11. (FR-K) Whether within-branch full-text search (ArcadeDB full-text, no vectors) counts as a signpost channel in the reachability model, or is a traversal-side capability. It raises the ceiling and stays embedding-free either way; the choice changes what the ceiling means. Decided at the reachability task and recorded.
-12. (FR-K) Whether the traversal depth and frontier bounds are fixed or swept in the first slice. Sweeping produces a reachability-versus-cost curve for a future router; fixed is cheaper for a go or no-go read.
-13. (FR-K) Whether the headline reachability metric is any-reachable or all-reachable per question, which matters once a question's gold set has more than one clause.
-14. (FR-K) Whether a concept layer (compiled synthesis above the chunk layer) is built at all, or the bundle stays one file per chunk with rich signposts. The chunk-only form is cheaper and lossless; the concept layer defeats chunk-boundary misses but is a lossy synthesis needing its own evidence first. The first slice builds the chunk-only form.
-15. (FR-K) How much of the path's quality is recipe tuning versus mechanism. The path has more tunable surface than vector retrieval because the model reasons about the query at run time; that headroom is the reason to expect improvement and the reason the held-out split and run-variance floor are load-bearing (an apparent gain can be selection on noise). Resolved empirically at GATE-3.
+Resolved since v0.1: chunking internals (ADR-0058, ADR-0069, ADR-0141); ontology and registry (ADR-0066, ADR-0067);
+disambiguation and resolution (ADR-0004, ADR-0013, ADR-0151); store specifics (ADR-0007, ADR-0145); the ingestion
+build (ADR-0124, ADR-0152); serving (ADR-0100, ADR-0110, ADR-0130, ADR-0132). The FR-K questions are retired with
+FR-K (ADR-0127). Still open:
 
-## 17. Domain portability (swapping the dataset)
+1. Retrieval parameters beyond the defaults: top-k per stage and the rerank cutoff.
+2. Whether a cheap path and an RLM path need routing thresholds, set from latency data.
+3. Caching of prompts, interpreter state and sub-call results.
+4. A low-priority background ingestion mode beside the bulk mode.
+5. Whether to materialize a canonical entity skeleton.
+6. Whether a domain LoRA is needed on top of the grounding.
+7. How `ontology_registry_derivation` derives an ontology when a domain has none ready-made: from which sources (the
+   corpus, database schemas, others), with which mix of a model and deterministic steps, and how a human reviews it.
 
-The domain lives in three artifacts, not in the pipeline. Swapping datasets away from CUAD and EDGAR is mostly swapping what those artifacts contain, which is why most of ingestion and retrieval does not move. This section is the procedure and the precondition to check.
+## 17. Domain portability
 
-### The three artifacts that carry the domain
+A domain is a pack in its product's repo, built only on the public tiers (ADR-0150). Retargeting the engine to a new
+domain is writing that pack, not editing the engine:
 
-- The ontology (entity and relationship types). Today: CUAD's 41 clause categories plus party and entity types.
-- The entity registry (the canonical `entity_id` set with names and aliases). Today: EDGAR CIK identifiers.
-- The golden evaluation set (the archetype-split ground truth). Today: CUAD expert annotations plus the EDGAR-derived relational set.
+- **The ontology:** the pack's `.ttl` declares its record and entity types and their vocabularies (ADR-0066).
+- **The extractor:** the one required hook of `build_ingestion`, plus any optional hooks (ADR-0124).
+- **The registry:** the pack's `EntityRegistry` of real entities; resolution is closed-world against it (ADR-0067).
+- **The entity rules:** role words, role phrases and company forms, through `EntityRules` (ADR-0151).
+- **The evaluation set:** built from the product's experts' files with the evals toolkit.
 
-Everything mechanical consumes these three through seams and does not know their source.
+The engine stays domain-blind: parsing, chunking, embedding, the store, search, generation, the harness and the
+catalog carry no domain, and `tests/arch/test_engine_domain_vocabulary.py` ratchets domain words down. A swap that
+forces a change in the engine is a defect in the engine.
 
-### What changes, and where (four touchpoints)
+The guide is `docs/domain-adaptation/`; the skills are `building-an-ingestion-capability` and
+`specifying-a-product-on-the-engine`.
 
-1. Ontology and registry derivation (FR-C.8, T8). The one real code-touch, deliberately isolated here. A new dataset supplies a different ontology and a different canonical id scheme, so T8's derivation logic changes. The blast radius is T8; everything downstream binds to the derived ontology and the `entity_id` interface, not to CUAD or EDGAR (open question 2).
-2. Entity resolution registry (FR-C.7, T24). Contents, not code. Linking stays closed-world against whatever registry T8 produced, and the matching strategy recorded in ADR-0005 is domain-general; only the target set changes.
-3. Disambiguation rules (FR-C.7, T23b). Additive. New domain noise (different placeholder conventions, non-US legal forms, personal names rather than company names) surfaces new misses, so append normalization and reject rules to ADR-0004 with their triggering case. The capability's shape does not change; its rule table grows. A personal-name domain may add one new normalization family, still behind the same capability.
-4. Graph extraction schema binding (FR-C.6, T23). Through the ontology seam. Extraction conforms to one ontology, and that ontology is now different, so the Pydantic contract it extracts against changes, because T8 handed it a different ontology, not because the extractor was rewritten. The hybrid extraction stack is domain-general.
+## 18. Glossary
 
-### What must stay domain-blind (a swap that forces a change here is a design bug, not a swap)
-
-- The ingestion spine: parsing (T16), RLM chunking (T17), embedding (T19), and chunk write (T20). Structure-level and text-level, no domain semantics.
-- The retrieval path end to end: hybrid search (T21), reranking (T22), graph query (T26), fusion (T27), RLM synthesis (T28), and answer generation (T29). They operate over embeddings, chunks, and `chunk_id` and `entity_id` references.
-- The store, the seams, and the ARD: ArcadeDB, the model-profile seam, the query-skill and store seams, the capability registry, and the ARD manifests (which describe capabilities, not data).
-
-If a domain assumption leaks into any of these, it is a bug to hunt down, not a place to edit for the new dataset.
-
-### The precondition to check before any swap (the one that can break the model)
-
-The registry is closed-world (open question 3). That premise holds only if the new dataset comes with an authoritative entity-id source, which EDGAR's CIKs are today. So the question to ask of any candidate dataset is not "is it contracts" but "does it carry an authoritative canonical id scheme."
-
-- If yes, the swap is as cheap as the four touchpoints above.
-- If no, T8 has nothing to derive a registry from and T24's closed-world premise breaks. The entity leg becomes open-world resolution, which is a real design change, not a swap. Decide this before committing to the dataset.
-
-### The work that is not cheap (do not under-scope it)
-
-The evaluation set is not a small aside; it is most of the actual work. A new domain needs its archetype-split golden set rebuilt, and if it is graph-heavy, a new human-verified entity set (the T10 exercise, again). Budget for that, not for pipeline changes.
-
-### One-line summary
-
-Domain equals ontology plus registry plus evaluation set. A dataset swap touches T8 (derivation, real code), T24 (registry contents), T23b (rule table, additive), and T23 (ontology binding). Parsing, chunking, embedding, and the entire retrieval path stay unchanged. Precondition: the new dataset must carry an authoritative id scheme, or the closed-world entity leg is a rebuild.
-
-## 18. Glossary of terms
-
-- **Abstention.** Returning "the context does not support an answer" rather than fabricating one.
-- **ArcadeDB.** The single multi-model store (Apache 2.0) holding both the hybrid retrieval index (dense and sparse vector indexes with server-side RRF fusion) and the knowledge graph, reached behind a query-skill seam.
-- **BGE-M3.** The embedding model producing dense and native sparse vectors from one model.
-- **BGE-reranker.** The cross-encoder that reranks candidates as a precision gate.
-- **BM25 (Best Match 25).** The lexical ranking approach; here carried by BGE-M3 sparse vectors over full chunk text in ArcadeDB's sparse index, for exact-term and rare-token recall.
-- **Capability catalog.** The authoritative FR-C list of capabilities built and registered; the shared vocabulary the Orchestration Spec references.
-- **chunk_id.** The stable identifier for a chunk: source-document identifier, chunk index, content hash. Shared by the chunk record and its graph nodes in the same store.
-- **Docling.** The parsing front-end that turns documents into a clean structured representation.
-- **entity_id.** The canonical entity identifier from the registry, shared between graph nodes and any external system referencing the same entities.
-- **Entity registry.** The populated list of real entities (identifiers, names, types, aliases) from the catalog; the resolution dictionary.
-- **Gemma 4.** The reasoning, generation, vision-to-text, and RLM model, served through OpenRouter or locally.
-- **Graphify.** A prototype graph implementation usable behind the query-skill seam for a modest corpus.
-- **LanceDB.** A separate hybrid vector store, retained only as the eval-gated Phase 1 fallback for the retrieval leg if ArcadeDB hybrid retrieval underperforms.
-- **OpenRouter.** The default model-serving path; the same seam supports local open-model serving for a private deployment.
-- **Ontology.** The entity and relationship types the graph holds, expressed as Pydantic models, derived from the Data Catalog.
-- **RLM (Recursive Language Model).** The divide-and-conquer pattern of loading a working set into an interpreter, dispatching slices in code, and synthesizing; here an authored skill used by the chunking and synthesis capabilities.
-- **RRF (Reciprocal Rank Fusion).** The server-side fusion of dense and sparse result lists inside ArcadeDB into one ranked list.
-- **Summary-miss.** The failure where a detail dropped from a chunk's summary, and absent from the sparse and graph legs, never reaches synthesis; the dense-over-summary plus sparse-over-full-text split is designed to prevent it.
-- **OKF (Open Knowledge Format).** Google's open specification (Apache 2.0) representing knowledge as a directory tree of markdown files with YAML frontmatter, one concept per file, cross-linked by standard markdown links; only a non-empty `type` field is required for conformance. Reserved filenames `index.md` and `log.md` carry directory listing and change history.
-- **Signpost.** Any navigational cue a traversal can act on without reading a body: an index entry, a frontmatter field, a link anchor, or a directory edge. In the embedding-free path, signpost quality is the retrieval ceiling.
-- **Progressive disclosure.** Reading a bundle root index first, then descending only into subtrees the signposts justify, so the traversal reads a small fraction of the corpus.
-- **Reachability.** Whether a gold chunk is discoverable from the bundle root through signposts within the bounds. The compile-side ceiling, measured without a model.
-- **Reached.** Whether the live traversal actually returned the gold chunk. Realized recall, set by the navigation policy.
-- **Reachability spike.** The per-corpus, model-free run of the reachability analyzer plus the category-label control (GATE-3a) that decides whether the OKF path is worth building or enabling for a corpus before any traversal model call is spent.
-- **PTC (Programmatic Tool Calling).** Calling tools from interpreter code, enabled by an explicit allowlist on the interpreter middleware; used here for the deterministic sift before any sub-agent is dispatched.
-- **ACORD (Atticus Clause Retrieval Dataset).** The clause-retrieval benchmark (CC-BY-4.0) with attorney-authored queries and graded query-clause pairs, the first corpus the FR-K path is validated against and the current retrieval baseline.
+- **Abstention.** Answering "the evidence does not support an answer" rather than inventing one.
+- **ARD (Agentic Resource Discovery).** The open standard (`urn:air`) the engine registers its capabilities under,
+  for discovery.
+- **Capability.** A registered unit with a kind (subgraph, model, function, agent skill, MCP tool) and a canonical
+  slug.
+- **`chunk_id`.** Source-document id, chunk index and content hash; the link between a chunk and its graph nodes.
+- **`entity_id`.** The canonical entity id from the product's registry.
+- **Pack.** A product's domain: its `.ttl`, extractor, registry, rules and evaluation set.
+- **RLM (Recursive Language Model).** Loading a working set into an interpreter, dispatching slices in code to
+  sub-agents, and synthesizing the results.
+- **Span.** The cited unit of text the index holds; records cite spans.
+- **Workspace.** The handle (`WorkspaceHandle`) that binds one corpus's store, models and schema.
