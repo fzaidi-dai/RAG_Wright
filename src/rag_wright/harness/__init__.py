@@ -35,7 +35,7 @@ from rag_wright.harness.faults import Fault, InjectFaults
 from rag_wright.harness.grading import GRADER_ERROR, GradeThisTier, Grading, Verdict, grading_middleware, rule_tools
 from rag_wright.harness.handover import aforget_held, forget_held
 from rag_wright.harness.liveness import InMemoryRuns, Live, RunRegistry, ValkeyRuns
-from rag_wright.harness.mcp import RUNNING, build_agent_mcp, envelope
+from rag_wright.harness.mcp import RUNNING, build_agent_mcp, build_operations_mcp, envelope
 from rag_wright.harness.memory import MemoryWithoutTenancy, scope_namespace_of, shared_namespace_of
 from rag_wright.harness.models import agent_chat_model
 from rag_wright.harness.preflight import (
@@ -91,7 +91,7 @@ __all__ = [
     "start_run", "resume_run", "stream_run", "stream_resume", "read_run", "RunResult", "RunOutcome", "outcome_of", "thread_for",
     "Pending",
     # one door over the agent, opened at a configured tier, and the same agent served over MCP
-    "AgentDoor", "ENTRIES", "NoSuchRun", "NotWaiting", "RunBusy", "build_agent_mcp", "envelope", "RUNNING",
+    "AgentDoor", "ENTRIES", "NoSuchRun", "NotWaiting", "RunBusy", "build_agent_mcp", "build_operations_mcp", "envelope", "RUNNING",
     # whether a run is still going, in one process or shared through Valkey
     "RunRegistry", "Live", "InMemoryRuns", "ValkeyRuns",
     "build_chat_agent", "build_orchestrator", "agent_chat_model", "accounted_run", "run_key", "harness_tracing_on",

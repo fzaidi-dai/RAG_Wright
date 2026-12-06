@@ -46,6 +46,13 @@ not an agent.
    AGPL from 8). Docket and `ValkeyRuns` speak the protocol through the MIT `redis` client, so either server works;
    the engine's docs and local setup use Valkey.
 
+7. **A product's operations are served as typed MCP tools from its own `ToolSurface` (MCP-4).**
+   `build_operations_mcp(surface, *, only, scope_for, resources_for, auth)` builds, per request, the same tools an
+   agent run builds for the caller's scope (a FastMCP provider), so each tool is typed from its signature, answers as
+   the agent's does, and takes no scope. `only` is required and checked against `exposed_names`: serving an operation
+   to other agents is a decision. It mounts beside the agent's server. `ToolSurface` is unchanged, so no product's
+   contract moves. The catalog's untyped `build_capability_mcp` stays for engine capabilities.
+
 ## Consequences
 
 - PS-33 stays separate: it registers a harness as a capability for the engine's own invokers. It can reuse this
@@ -54,4 +61,4 @@ not an agent.
   starts with fresh records. A served product passes a durable checkpointer.
 - Several server processes need three shared things: a durable checkpointer, `FASTMCP_DOCKET_URL` and a
   `ValkeyRuns`, on the same Valkey for the last two.
-- Still open in this workstream: the product's operations served as typed MCP tools (MCP-4).
+- The workstream is complete with MCP-4.

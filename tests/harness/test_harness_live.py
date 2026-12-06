@@ -160,3 +160,67 @@ async def test_LONG_RUNS_OVER_MCP_ON_A_REAL_MODEL_WITH_VALKEY(monkeypatch):
     assert started["outcome"] == "running" and followed["outcome"] == "complete", (started, followed)
     print(f"\nlive long runs: {len(progress)} progress notes; task: {tasked['answer']!r}; background: "
           f"{followed['answer']!r}; {usage.calls} calls, ${usage.cost_usd:.5f}")
+
+
+@pytest.mark.store
+async def test_OPERATIONS_OVER_MCP_REACH_EACH_CALLERS_OWN_WORKSPACE_BESIDE_A_LIVE_AGENT():
+    """MCP-4 live: over HTTP with bearer tokens, a product operation served as a typed MCP tool counts the entities in
+    the caller's own workspace (one ArcadeDB database per account), mounted beside the agent, which answers on a real
+    model."""
+    import os
+    from contextlib import ExitStack
+
+    from fastmcp import Client
+    from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
+    from fastmcp.utilities.tests import run_server_async
+    from langchain_core.tools import tool
+
+    from rag_wright.api import EngineConfig, KgNode, StoreConfig, kg_count, kg_write, temporary_workspace
+    from rag_wright.harness import AgentDoor, build_agent_mcp, build_operations_mcp
+    from tests.harness.fabric import FabricContext
+
+    config = EngineConfig(store=StoreConfig(
+        host=os.environ["ARCADEDB_HOST"], port=os.environ["ARCADEDB_PORT"], user=os.environ["ARCADEDB_USER"],
+        password=os.environ["ARCADEDB_PASSWORD"], protocol=os.getenv("ARCADEDB_PROTOCOL", "http")))
+
+    def count_entities(context, workspaces):
+        @tool
+        def count_entities() -> dict:
+            """How many entities the caller's workspace holds."""
+            return {"entities": kg_count(workspaces[context.account], "Entity")}
+        return count_entities
+
+    class Surface:
+        def build(self, context, resources, *, only=None):
+            return [count_entities(context, resources)] if only is None or "kg.count_entities" in only else []
+
+        @property
+        def exposed_names(self):
+            return {"kg.count_entities"}
+
+    with ExitStack() as stack:
+        workspaces = {account: stack.enter_context(temporary_workspace(config, prefix="ragwright_mcp4"))
+                      for account in ("acme", "bolt")}
+        kg_write(workspaces["acme"], [KgNode("Entity", "entity_id", {"entity_id": f"e{i}", "name": "x"})
+                                      for i in range(3)])
+        kg_write(workspaces["bolt"], [KgNode("Entity", "entity_id", {"entity_id": "e1", "name": "y"})])
+
+        auth = StaticTokenVerifier(tokens={"a": {"client_id": "acme", "scopes": []},
+                                           "b": {"client_id": "bolt", "scopes": []}})
+
+        def scope_for(token):
+            return FabricContext(account=token.client_id, season="ss26", collection="resort")
+
+        door = AgentDoor(definition=dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL),
+                         resources_for=lambda context: _resources(), settings=SimpleNamespace())
+        server = build_agent_mcp(door, scope_for=scope_for, auth=auth)
+        server.mount(build_operations_mcp(Surface(), only={"kg.count_entities"}, scope_for=scope_for,
+                                          resources_for=lambda context: workspaces, auth=auth), namespace="kg")
+        async with run_server_async(server) as url:
+            async with Client(url, auth="a") as a, Client(url, auth="b") as b:
+                mine = (await a.call_tool("kg_count_entities", {})).structured_content
+                theirs = (await b.call_tool("kg_count_entities", {})).structured_content
+                asked = (await a.call_tool("ask", {"message": "Say hello in five words. Do not call any tool."})).data
+    assert (mine, theirs) == ({"entities": 3}, {"entities": 1}), (mine, theirs)
+    assert asked["outcome"] == "complete", asked
+    print(f"\nlive operations over MCP: acme {mine}, bolt {theirs}; agent: {asked['answer']!r}")

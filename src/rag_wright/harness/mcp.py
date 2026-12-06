@@ -98,6 +98,21 @@ async def _asked_inline(door: AgentDoor, scope: Callable[[], RunScope], result: 
     return result
 
 
+def _scope_resolver(scope_for: Callable[[Any], RunScope], auth: Any) -> Callable[[], RunScope]:
+    """The call's scope, from its access token, for every tool of a server."""
+    from fastmcp.server.dependencies import get_access_token
+
+    def scope() -> RunScope:
+        token = get_access_token()
+        if auth is not None and token is None:
+            # **No token is no scope.** A transport without auth, or a task whose snapshot did not restore (FastMCP
+            # treats that as non-fatal), reaches here with `None`; resolving it would hand the call some default scope.
+            raise PermissionError("this server requires an authenticated caller, and the call carried no token")
+        return scope_for(token)
+
+    return scope
+
+
 def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], name: str = "agent",
                     instructions: str | None = None, auth: Any = None, ask_inline: bool = True,
                     tasks: bool = True) -> Any:
@@ -105,7 +120,6 @@ def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], na
     provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False`
     returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task."""
     from fastmcp import FastMCP
-    from fastmcp.server.dependencies import get_access_token
     from fastmcp.server.tasks import TaskConfig
 
     mcp = FastMCP(name=name, auth=auth, instructions=instructions or (
@@ -114,13 +128,7 @@ def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], na
         "`wait: false` (the outcome is then `running`) and followed with `status`."))
     as_task = TaskConfig(mode="optional") if tasks else None
 
-    def scope() -> RunScope:
-        token = get_access_token()
-        if auth is not None and token is None:
-            # **No token is no run.** A transport without auth, or a task whose snapshot did not restore (FastMCP
-            # treats that as non-fatal), reaches here with `None`; resolving it would hand the run some default scope.
-            raise PermissionError("this server requires an authenticated caller, and the call carried no token")
-        return scope_for(token)
+    scope = _scope_resolver(scope_for, auth)
 
     async def status_of(context: RunScope, run_id: str) -> dict:
         live = await door.live(context, run_id)
@@ -161,3 +169,88 @@ def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], na
         return await status_of(scope(), run_id)
 
     return mcp
+
+
+# --- a product's operations, served as typed tools ----------------------------------------------------------
+
+
+def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], RunScope],
+                         resources_for: Callable[[Any], Any], name: str = "operations", auth: Any = None) -> Any:
+    """The product's operations `only` (names on `surface.exposed_names`) as typed MCP tools, for a caller that wants
+    an operation itself rather than the agent.
+
+    **They are the agent's own tools.** Each request builds them with `surface.build(context, resources, only=only)`
+    for the caller's scope, as an agent run does, so a tool is typed from its own signature, answers exactly as the
+    agent's does, and is bound to the scope before the caller sees it: no tool has a scope parameter. `only` is
+    required, because serving an operation to other agents is a decision (an operation that writes, reached from
+    another agent, is a write no person of this product confirmed). Mount it beside the agent with
+    `agent_server.mount(operations_server, namespace=...)`.
+
+    Raises `ValueError` when `only` names an operation the surface does not expose.
+    """
+    from fastmcp import FastMCP
+
+    wanted = frozenset(only)
+    unknown = wanted - set(surface.exposed_names)
+    if unknown:
+        raise ValueError(f"not exposed by this tool surface: {sorted(unknown)}")
+    mcp = FastMCP(name=name, auth=auth)
+    mcp.add_provider(_SurfaceTools(surface, wanted, _scope_resolver(scope_for, auth), resources_for))
+    return mcp
+
+
+def _SurfaceTools(surface: Any, only: frozenset[str], scope: Callable[[], RunScope],
+                  resources_for: Callable[[Any], Any]) -> Any:
+    """A FastMCP provider whose tools are the surface's, built for the requesting caller's scope."""
+    from fastmcp.server.providers.base import Provider
+
+    class SurfaceTools(Provider):
+        def _bound(self) -> list[Any]:
+            context = scope()
+            return [_served(tool) for tool in surface.build(context, resources_for(context), only=only)]
+
+        async def _list_tools(self) -> list[Any]:
+            try:
+                return self._bound()
+            except PermissionError:
+                return []  # an unauthenticated caller is shown nothing
+
+        async def _get_tool(self, name: str, version: Any = None) -> Any:
+            try:
+                return next((tool for tool in self._bound() if tool.name == name), None)
+            except PermissionError as refused:
+                # Said as a refusal, not as an unknown tool: a provider's own error does not reach the caller.
+                return _refusing(name, refused)
+
+    return SurfaceTools()
+
+
+def _served(tool: Any) -> Any:
+    """A LangChain tool as a FastMCP tool: its name, description and argument schema, run through `ainvoke`."""
+    from fastmcp.tools import Tool
+    from fastmcp.tools.tool import ToolResult
+    from pydantic import PrivateAttr
+
+    class Served(Tool):
+        _tool: Any = PrivateAttr()
+
+        async def run(self, arguments: dict[str, Any]) -> ToolResult:
+            output = await self._tool.ainvoke(arguments)
+            structured = output if isinstance(output, dict) else {"result": output}
+            return ToolResult(structured_content=structured)
+
+    served = Served(name=tool.name, description=tool.description, parameters=tool.tool_call_schema.model_json_schema())
+    served._tool = tool
+    return served
+
+
+def _refusing(name: str, refused: PermissionError) -> Any:
+    """A tool that only refuses, for a caller whose scope could not be resolved."""
+    from fastmcp.tools import Tool
+    from fastmcp.tools.tool import ToolResult
+
+    class Refusing(Tool):
+        async def run(self, arguments: dict[str, Any]) -> ToolResult:
+            raise refused
+
+    return Refusing(name=name, description="", parameters={"type": "object", "properties": {}})

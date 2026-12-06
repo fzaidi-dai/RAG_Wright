@@ -301,6 +301,12 @@ omitting it:** one or two functions that take the authenticated principal, build
 expose no parameter through which a caller could supply a different one. Then guard it - nothing else may
 invoke an agent, and nothing outside the package may build one.
 
+**On the engine's tier, a surface drives the agent through `AgentDoor`.** Which tier opens a run (`entry`:
+`chat_manager`, or `orchestrator` for a caller that is itself an agent) is a setting, not code; a route, a job and an
+MCP server all depend on the door alone. `build_agent_mcp` serves the agent to other agents (questions asked inline
+or returned, long runs as progress, MCP tasks or `wait: false`), and `build_operations_mcp` serves chosen operations
+as typed tools beside it. The scope comes from the caller's token on every call. See `docs/harness.md` section 5.
+
 ## Tiers: three, and the direct surface is a requirement
 
 ```

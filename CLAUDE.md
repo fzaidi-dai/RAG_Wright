@@ -56,8 +56,8 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 ## Start of every session
 
 > **CURRENT STATE (2026-12-06).** `rag-wright` 0.22.0 is the last release (2026-12-07, PR #31); release only when we
-> ask (`docs/releasing.md`). The active workstream is **harness over MCP** (`docs/specs/harness-mcp/plan.md`, ADR-0159): MCP-1 to MCP-3
-> done, next MCP-4. The last workstream, **engine slimming**, is COMPLETE
+> ask (`docs/releasing.md`). The last workstream, **harness over MCP** (`docs/specs/harness-mcp/plan.md`, ADR-0159), is COMPLETE; no
+> workstream is active, so agree the next one first. Before it, **engine slimming** was COMPLETED
 > (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
 > (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
 > the doc set, the user guides, the skills and this file). `tasks.md` is the short live ledger: where the work is and the open items (EV-7,

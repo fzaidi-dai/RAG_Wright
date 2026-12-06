@@ -780,6 +780,14 @@ The run id stays the PUBLIC identity: it is what `usage_run.correlation_id` join
 
 An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False` returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task.
 
+### `build_operations_mcp(surface: 'Any', *, only: 'Any', scope_for: 'Callable[[Any], RunScope]', resources_for: 'Callable[[Any], Any]', name: 'str' = 'operations', auth: 'Any' = None) -> 'Any'`
+
+The product's operations `only` (names on `surface.exposed_names`) as typed MCP tools, for a caller that wants an operation itself rather than the agent.
+
+**They are the agent's own tools.** Each request builds them with `surface.build(context, resources, only=only)` for the caller's scope, as an agent run does, so a tool is typed from its own signature, answers exactly as the agent's does, and is bound to the scope before the caller sees it: no tool has a scope parameter. `only` is required, because serving an operation to other agents is a decision (an operation that writes, reached from another agent, is a write no person of this product confirmed). Mount it beside the agent with `agent_server.mount(operations_server, namespace=...)`.
+
+Raises `ValueError` when `only` names an operation the surface does not expose.
+
 ### `envelope(result: 'RunResult | None', *, run_id: 'str | None' = None, live: 'Live | None' = None) -> 'dict[str, Any]'`
 
 What a caller is told about a run: its outcome (`"running"` while a call works on it), the answer when there is one, what it waits on, the tool results a run cut off after real work had finished, and the error its last attempt ended with. `result` is `None` for a run with nothing stored yet.

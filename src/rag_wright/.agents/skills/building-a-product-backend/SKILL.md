@@ -113,6 +113,12 @@ route, the agent's tool) on fixed data and asserts identical results, and a seco
 writes is on the agent's tool surface unless the spec says so: a store write reached from chat is a write no person
 confirmed.
 
+**Other agents are a third caller.** Serve chosen operations over MCP with the harness tier's
+`build_operations_mcp(surface, only=..., scope_for=..., resources_for=..., auth=...)`: each request builds the
+agent's own tools for the caller's scope, so the MCP tool is typed from the operation's signature and answers exactly
+as the agent's does, with no scope parameter. `only` is required and is your placement decision, write or not; mount
+it beside the agent's server (`build_agent_mcp`). Your routes stay as they are, for the UI.
+
 ## The API is the product, so make the claim CHECKABLE
 
 Saying "the API is the product" changes nothing. Two ratchets do:

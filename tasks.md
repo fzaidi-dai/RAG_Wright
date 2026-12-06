@@ -9,10 +9,11 @@ this file lists where the work is now and what is still open. The full task hist
 ## Now
 
 - **Last release:** `rag-wright` 0.22.0 (2026-12-07, PR #31). Release only when asked (`docs/releasing.md`).
-- **Active workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`. MCP-1 (one door, entry tier by
-  configuration, the agent served over MCP; ADR-0159) MCP-2 (inline elicitation) and MCP-3 (long runs:
-  progress, MCP tasks, background runs, liveness on Valkey) are done; next is MCP-4.
-- **Last workstream:** engine slimming, `docs/specs/engine-slimming/plan.md`, COMPLETE 2026-12-06 (findings in its
+- **Last workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`, COMPLETE 2026-12-07 (ADR-0159): one door
+  with the entry tier by configuration, the agent served over MCP (questions inline or returned; long runs as
+  progress, MCP tasks or background runs with liveness on Valkey) and the product's operations as typed MCP tools.
+  No workstream is active; agree the next one first.
+- **Before it:** engine slimming, `docs/specs/engine-slimming/plan.md`, COMPLETE 2026-12-06 (findings in its
   `grounding-ledger.md`).
 
 ## Open items

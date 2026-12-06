@@ -10,7 +10,7 @@ The original phased build plan (Phase 0 to 5, July 2026) is complete or retired,
 
 | Workstream | Plan and ledger | State |
 |---|---|---|
-| Harness over MCP | `docs/specs/harness-mcp/plan.md` | active |
+| Harness over MCP | `docs/specs/harness-mcp/plan.md` | done |
 | Engine slimming | `docs/specs/engine-slimming/plan.md` | done |
 | Modal deployment | `docs/specs/modal-deployment/plan.md` | done |
 | Harness decisions | `docs/specs/harness-decisions/plan.md` | done |

@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-101 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+102 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -206,7 +206,21 @@ follows the run with `status`; the envelope's `error` says how a failed attempt 
 
 Serving from several processes needs the runs shared: a durable `checkpointer`, the task queue on Valkey
 (`FASTMCP_DOCKET_URL=redis://<valkey>:6379/0`) and `AgentDoor(runs=ValkeyRuns(url))`, whose running mark expires when
-the process that held it dies. Valkey is the BSD-licensed fork of Redis; the URL scheme stays `redis://`. `scope_for` turns the request's access token
+the process that held it dies. Valkey is the BSD-licensed fork of Redis; the URL scheme stays `redis://`.
+
+**Operations as typed tools, beside the agent.** A caller that wants one operation rather than the agent gets it from
+`build_operations_mcp`, mounted on the same server:
+
+```python
+from rag_wright.harness import build_operations_mcp
+
+server.mount(build_operations_mcp(SURFACE, only={"desk.list_open_tickets"}, scope_for=context_from,
+                                  resources_for=resources_for, auth=auth_provider), namespace="desk")
+```
+
+Each request builds the agent's own tools for the caller's scope (`SURFACE.build(context, resources, only=only)`), so
+a served tool is typed from its signature, answers as the agent's does, and has no scope parameter. `only` is
+required: which operations other agents may call is the product's decision. `scope_for` turns the request's access token
 (`None` without `auth`) into the run's scope on every call; no tool takes a scope (ADR-0159).
 
 ---
