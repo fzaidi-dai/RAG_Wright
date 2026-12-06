@@ -58,6 +58,30 @@ What a paused run is waiting on: one `question` to show, and the `needs` behind 
 
 `kind` says which pause: `ask_the_user` (the chat-manager asked), `confirm_view` (the view moved) or `batched_needs` (the workers' needs, batched by the orchestrator, or several questions pending at once). `needs` is never empty: a single question is its own one need, so a product renders fields from it alone.
 
+### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None) -> None`
+
+One product's agent, opened at the tier `entry` names, for any surface to drive.
+
+#### `AgentDoor.ask(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None) -> 'RunResult'`
+
+Start a run, or a further turn of `run_id`'s; what became of it, read back.
+
+#### `AgentDoor.answer(self, context: 'RunScope', run_id: 'str', answer: 'Any') -> 'RunResult'`
+
+Give a paused run its answer. Raises `NoSuchRun`, or `NotWaiting` when it asked nothing.
+
+#### `AgentDoor.read(self, context: 'RunScope', run_id: 'str') -> 'RunResult'`
+
+Where a run got to. Raises `NoSuchRun` for no run by that id in this scope.
+
+### `NoSuchRun`
+
+No run by that id in this scope (never started, or another scope's).
+
+### `NotWaiting`
+
+The run is not waiting on an answer, so there is nothing to resume.
+
 ### `MemoryWithoutTenancy`
 
 A memory operation reached the store with no run context.
@@ -556,6 +580,10 @@ A product's own context type satisfies this by having the two members; it keeps 
 
 ## Constants
 
+### `ENTRIES`
+
+dict() -> new empty dictionary dict(mapping) -> new dictionary initialized from a mapping object's (key, value) pairs dict(iterable) -> new dictionary initialized as if via: d = {} for k, v in iterable: d[k] = v dict(**kwargs) -> new dictionary initialized with the name=value pairs in the keyword argument list. For example: dict(one=1, two=2)
+
 ### `DISPATCHES_PER_RUN`
 
 int([x]) -> integer int(x, base=10) -> integer
@@ -669,6 +697,14 @@ The checkpointer thread a run lives in, **keyed by its scope**.
 So the scope is part of the key rather than a comparison somebody must remember afterwards. Another scope's run id does not resolve to a thread at all, which makes "not yours" and "no such run" the same non-answer **by construction** — the non-oracle property this codebase applies to documents, jobs, workspaces, sessions and checks, arrived at structurally for once instead of by a check.
 
 The run id stays the PUBLIC identity: it is what `usage_run.correlation_id` joins on and what a client keeps to reconnect. The thread id is ours and never leaves the process.
+
+### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None) -> 'Any'`
+
+An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server).
+
+### `envelope(result: 'RunResult') -> 'dict[str, Any]'`
+
+What a caller is told about a run: its outcome, the answer when there is one, what it waits on, and the tool results a run cut off after real work had finished.
 
 ### `build_chat_agent(context: 'RunScope', resources: 'Any', settings: 'Any', *, model: 'Any' = None, definition: 'Any', checkpointer: 'Any' = None, store: 'Any' = None, ledger: 'Any' = None, grading: 'Grading | None' = None, spent: 'WhatTheRunSpent | None' = None, seen: 'WhatTheRunCalled | None' = None) -> 'Any'`
 

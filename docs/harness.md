@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-88 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+94 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -171,6 +171,31 @@ Builders:
 
 **Import from `rag_wright.harness`, never from a submodule.** Everything a product's agent, evals and guards need is in
 its `__all__` ([API reference](api/harness.md)); a submodule may change without notice.
+
+### One door, with or without a chat-manager, and over MCP
+
+A surface (a route, a job, an MCP server) can drive the agent through `AgentDoor` instead of the builders and run
+calls. Which tier opens a run is the `entry` setting, so a product with no conversation to hold opens at the
+orchestrator by configuration and changes nothing else:
+
+```python
+from rag_wright.harness import AgentDoor, build_agent_mcp
+
+door = AgentDoor(definition=DEFINITION, resources_for=lambda context: resources_for(context), settings=settings,
+                 entry=settings.agent_entry,          # "chat_manager" or "orchestrator" (`ENTRIES`)
+                 checkpointer=checkpointer, store=store)
+run = await door.ask(context, "Which tickets are open?")          # `answer(context, run_id, answer)`, `read(context, run_id)`
+
+server = build_agent_mcp(door, scope_for=lambda token: context_from(token), auth=auth_provider)
+server.run(transport="http")
+```
+
+`AgentDoor` builds the agent per call and keeps a paused run's records (decisions, spend, calls) until it stops
+waiting, in its process; pass a durable `checkpointer` when served. The MCP server has three tools, `ask`, `answer`
+and `status`, and each returns `{run_id, outcome, answer, waiting_on, finished}`. A pause is returned as
+`waiting_on_a_person` with `waiting_on.question` (the chat-manager's question, or the workers' needs batched by the
+orchestrator), and the caller sends `answer` with the same `run_id`. `scope_for` turns the request's access token
+(`None` without `auth`) into the run's scope on every call; no tool takes a scope (ADR-0159).
 
 ---
 

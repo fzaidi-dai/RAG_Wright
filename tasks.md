@@ -9,10 +9,10 @@ this file lists where the work is now and what is still open. The full task hist
 ## Now
 
 - **Last release:** `rag-wright` 0.22.0 (2026-12-07, PR #31). Release only when asked (`docs/releasing.md`).
-- **Last workstream:** engine slimming, `docs/specs/engine-slimming/plan.md`, COMPLETE 2026-12-06. Part A (the reference pack leaves the
-  engine, ADR-0150) is done. Part B grounds every record against the code: every ADR (GR-1 to GR-6, with the code
-  fixes GR-1a, GR-1b, GR-3a) `SPEC.md` (GR-7) and this file (GR-8) and the doc set (GR-9) and the user guides (GR-10) are done; GR-10a and the skills (GR-11) are done; next is GR-12. Findings are in
-  `docs/specs/engine-slimming/grounding-ledger.md`.
+- **Active workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`. MCP-1 (one door, entry tier by
+  configuration, the agent served over MCP; ADR-0159) is done; next is MCP-2 (inline elicitation).
+- **Last workstream:** engine slimming, `docs/specs/engine-slimming/plan.md`, COMPLETE 2026-12-06 (findings in its
+  `grounding-ledger.md`).
 
 ## Open items
 

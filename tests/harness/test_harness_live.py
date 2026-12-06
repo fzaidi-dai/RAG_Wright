@@ -69,3 +69,28 @@ async def test_OPENROUTER_reports_a_REAL_cost_and_the_recorder_finds_it():
         "field moved"
     )
     print(f"\nlive cost read back: ${recorder.costs[0]:.6f}")
+
+
+@pytest.mark.parametrize("entry", ["orchestrator", "chat_manager"])
+async def test_AN_AGENT_OVER_MCP_IS_ASKED_BACK_AND_ANSWERS_ON_A_REAL_MODEL(entry):
+    """MCP-1 live: the agent served over MCP, opened at either tier by configuration, pauses on a question and
+    finishes on the caller's answer."""
+    from fastmcp import Client
+
+    from rag_wright.harness import AgentDoor, build_agent_mcp
+
+    door = AgentDoor(definition=dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL),
+                     resources_for=lambda context: _resources(), settings=SimpleNamespace(), entry=entry)
+    server = build_agent_mcp(door, scope_for=lambda token: _a_context())
+
+    with measure_usage() as usage:
+        async with Client(server) as client:
+            paused = (await client.call_tool("ask", {"message": (
+                "Before doing anything else, call ask_the_user to ask me which season I mean. "
+                "Do not call any other tool and do not answer yet.")})).data
+            assert paused["outcome"] == "waiting_on_a_person", paused
+            done = (await client.call_tool("answer", {"run_id": paused["run_id"], "answer": (
+                "Spring/summer 2026. Reply with one short sentence confirming it.")})).data
+    assert done["outcome"] == "complete" and done["answer"], done
+    print(f"\nlive MCP door ({entry}): asked {paused['waiting_on']['question']!r}; answered {done['answer']!r}; "
+          f"{usage.calls} calls, ${usage.cost_usd:.5f}")

@@ -196,4 +196,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0156](0156-invokers-as-built.md) | The capability invokers are the ones built; the others wait for a first use | accepted | 2026-12-06 |
 | [0157](0157-unreadable-page-text-kept-without-a-judge.md) | Without a product's judge, an unreadable page's vision text is kept and flagged | accepted | 2026-12-06 |
 | [0158](0158-pdf-parses-in-worker-processes.md) | PDF parses can run in worker processes | accepted | 2026-12-06 |
+| [0159](0159-the-harness-behind-one-door-and-over-mcp.md) | A product's agent behind one door, opened at a configured tier, and served over MCP | accepted | 2026-12-07 |
 <!-- adr-index:end -->

@@ -10,10 +10,11 @@ The original phased build plan (Phase 0 to 5, July 2026) is complete or retired,
 
 | Workstream | Plan and ledger | State |
 |---|---|---|
-| Engine slimming | `docs/specs/engine-slimming/plan.md` | active |
+| Harness over MCP | `docs/specs/harness-mcp/plan.md` | active |
+| Engine slimming | `docs/specs/engine-slimming/plan.md` | done |
 | Modal deployment | `docs/specs/modal-deployment/plan.md` | done |
 | Harness decisions | `docs/specs/harness-decisions/plan.md` | done |
-| Public surface | `docs/specs/public-surface/plan.md` | done; PS-30 and PS-33 open (later) |
+| Public surface | `docs/specs/public-surface/plan.md` | done; PS-33 open (later) |
 | Evals | `docs/specs/evals/plan.md` | done; EV-7 optional |
 | LangGraph ingestion | `docs/specs/langgraph-ingestion/plan.md` | done |
 | Ingestion hooks | `docs/specs/ingestion-hooks/plan.md` | done |
