@@ -322,6 +322,10 @@ class IngestionTuning(BaseModel):
     identifier: IdentifierRule = IdentifierRule()
     extract_concurrency: int = 8  # in-flight extractor calls per run (network-bound extractors)
     document_concurrency: int = 2  # documents ingested at once
+    # GR-3a (ADR-0155): the product's rule for an OCR'd page the vision model re-read: (page, ocr_text, vlm_text)
+    # -> readable? It has the last word on every escalated page (reject invented text, accept a data sheet).
+    # The verdict is cached with the parse: clear the parse cache after changing the judge.
+    page_judge: Optional[Callable[[int, str, str], bool]] = None
 
 
 class IngestSource(BaseModel):

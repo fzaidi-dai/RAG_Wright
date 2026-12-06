@@ -254,3 +254,35 @@ def test_the_stages_take_a_text_only_document(tmp_path):
 
     chunks, tagged, indexed = asyncio.run(run())
     assert chunks and tagged and indexed["span_count"] == len(tagged) and not indexed["span_failures"]
+
+
+def test_unreadable_ocr_pages_reach_the_report(tmp_path):
+    """GR-3a: pages the tiered OCR could not read are named in the document's report; a clean parse names none."""
+    source = str(FIXTURES / "textile_test_report.md")
+    report, _ = _run(_ws(), [source], tmp_path)
+    assert report.documents[0].ocr_unreadable_pages == []
+    (verdict,) = (tmp_path / "cache").rglob("*.ocr.json")  # the cached OCR verdict, as a degraded scan leaves it
+    verdict.write_text("[2, 5]")
+    report, _ = _run(_ws(), [source], tmp_path)
+    assert report.documents[0].ocr_unreadable_pages == [2, 5]
+
+
+def test_the_page_judge_reaches_the_tiered_ocr_parser(tmp_path, monkeypatch):
+    """GR-3a: `IngestionTuning(page_judge=)` is the judge the parse's tiered OCR uses."""
+    import rag_wright.capabilities.parsing as parsing
+    from rag_wright.api import IngestionTuning
+
+    seen = []
+    real = parsing.TieredOCRParser.__init__
+
+    def spy(self, **kw):
+        seen.append(kw.get("judge"))
+        real(self, **kw)
+
+    monkeypatch.setattr(parsing.TieredOCRParser, "__init__", spy)
+
+    def judge(page, ocr_text, vlm_text):
+        return True
+
+    _run(_ws(), [str(FIXTURES / "textile_test_report.md")], tmp_path, tuning=IngestionTuning(page_judge=judge))
+    assert seen == [judge]

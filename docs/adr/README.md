@@ -277,7 +277,7 @@ Generated from each ADR's status line; do not edit by hand.
 | [0059](0059-recall-decoupled-from-classification-and-visible-partial-loss.md) | Retrieval recall is decoupled from classification; structure survives ingest; a partial loss is never silent | accepted, amended by ADR-0124, amended by ADR-0150 | 2026-08-19 |
 | 0060 | Scope a compliance check to named policy sources (a database-side `sources` filter) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-20 |
 | 0061 | Check a subject DOCUMENT for compliance, segmented per section | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-20 |
-| [0062](0062-tiered-ocr-scan-quality-vlm-escalation.md) | Tiered OCR — fast engine, scan-quality gate, VLM escalation, PARTIAL fallback | accepted, amended by ADR-0070, amended by ADR-0075, amended by ADR-0124 | 2026-08-20 |
+| [0062](0062-tiered-ocr-scan-quality-vlm-escalation.md) | Tiered OCR — fast engine, scan-quality gate, VLM escalation, PARTIAL fallback | accepted, amended by ADR-0070, amended by ADR-0075, amended by ADR-0124, amended by ADR-0155 | 2026-08-20 |
 | 0063 | Per-sentence compliance subject facts (the `facts_fn` seam; sentence segmentation as the default) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-30 |
 | [0064](0064-typed-properties-out-of-band-on-evidence.md) | Typed properties travel out-of-band on EvidenceItem (not in the evidence text) | accepted, amended by ADR-0150 | 2026-08-30 |
 | 0065 | Deontic type + actor as the primary applicability gates (query-side compliance), FTC tables demoted to curated overrides | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-31 |
@@ -290,7 +290,7 @@ Generated from each ADR's status line; do not edit by hand.
 | 0072 | Clause-extraction guard — skip furniture, don't retry a deterministic failure | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-04 |
 | [0073](0073-born-digital-threshold-sparse-pages-no-vlm-escalation.md) | Lower the born-digital text-layer threshold so a sparse real page is not VLM-escalated | accepted | 2026-09-04 |
 | 0074 | Retry a docling ExtractionFailed — it captures transient errors, not only deterministic ones | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-04 |
-| [0075](0075-per-page-vlm-escalation.md) | Per-page VLM escalation — VLM only the degraded pages, not the whole document | accepted | 2026-09-04 |
+| [0075](0075-per-page-vlm-escalation.md) | Per-page VLM escalation — VLM only the degraded pages, not the whole document | accepted, amended by ADR-0155 | 2026-09-04 |
 | [0076](0076-thread-safe-shared-embedder-reranker.md) | The shared BGE model (embedder + reranker) is serialized across threads | not yet grounded |  |
 | [0077](0077-concurrent-function-classification-across-chunks.md) | Function classification runs concurrently across chunks, bounded by one shared semaphore | not yet grounded |  |
 | [0078](0078-dedicated-extraction-executor.md) | A dedicated, env-sized executor for network-bound extraction (not the CPU-derived default) | not yet grounded |  |
@@ -370,4 +370,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0152](0152-ingestion-jobs-are-a-products.md) | An ingestion job's record, status tools and cancel belong to the product | accepted | 2026-12-06 |
 | [0153](0153-sync-conveniences-over-the-async-core.md) | A few synchronous conveniences stay over the async core | accepted | 2026-12-06 |
 | [0154](0154-registry-ticker-is-a-generic-identifier.md) | The entity registry's `ticker` is a generic optional identifier | accepted | 2026-12-06 |
+| [0155](0155-ocr-verdicts-reach-the-report.md) | Unreadable OCR pages reach the ingest report, and only OCR'd pages are judged | accepted | 2026-12-06 |
 <!-- adr-index:end -->

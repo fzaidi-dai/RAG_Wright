@@ -120,3 +120,19 @@ def test_a_page_with_ink_but_no_ocr_text_is_not_blank():
 def test_ocr_text_on_a_page_is_never_blank():
     white = np.full((300, 300), 255, np.uint8)
     assert assess_scan(_REAL, **image_quality(white)).quality is not ScanQuality.BLANK
+
+
+def test_a_page_whose_reread_agrees_with_the_reference_is_readable():
+    """GR-3a: two independent reads that agree are evidence the page is legible, whatever its vocabulary."""
+    from types import SimpleNamespace
+
+    from rag_wright.capabilities.scan_quality import ScanQuality, assess_document
+
+    def doc(text):
+        item = SimpleNamespace(text=text, prov=[SimpleNamespace(page_no=1)])
+        return SimpleNamespace(iterate_items=lambda: [(item, 0)])
+
+    sheet = "Fabric: single jersey, 180 gsm. Bursting strength 412 kPa."
+    assert assess_document(doc(sheet))[1].quality is ScanQuality.DEGRADED  # few common English words
+    assert assess_document(doc(sheet), reference=doc(sheet.upper()))[1].quality is ScanQuality.READABLE
+    assert assess_document(doc(sheet), reference=doc("upareaia aes jo sa ayo"))[1].quality is ScanQuality.DEGRADED

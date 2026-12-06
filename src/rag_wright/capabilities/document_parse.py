@@ -72,8 +72,8 @@ class SourceDocument(BaseModel):
     # (or `parsed_source_document`). When present, the chunk stage uses it so the structural pass fires on the
     # document's actual headings; when None (genuinely text-only input) the chunker falls back to a text parse.
     parsed: Optional[ParsedDocument] = None
-    # 0009-WIRE2: pages the tiered OCR could not read even after VLM escalation (a degraded scan) -- surfaced as an
-    # `ocr` PARTIAL in the IngestionReport, never silently ingested as gibberish.
+    # 0009-WIRE2: pages the tiered OCR could not read even after VLM escalation (a degraded scan) -- reported in
+    # `DocumentReport.ocr_unreadable_pages` (GR-3a, ADR-0155), never ingested as gibberish.
     ocr_unreadable_pages: list[int] = []
     # ING-4a: hidden spreadsheet sheets NOT ingested because the caller chose to skip them (reported, never silent).
     skipped_hidden_sheets: list[str] = []
@@ -142,7 +142,7 @@ def parsed_source_document(
         if merge_continuations(document, data) or hidden:  # a cache written before ING-4a / PS-26: normalize once
             document.save_as_json(manifest_path)
     else:  # 0009-WIRE2: tiered OCR -- capture which pages stayed unreadable even after VLM, so they surface PARTIAL
-        tiered = TieredOCRParser()
+        tiered = TieredOCRParser(judge=getattr(tuning, "page_judge", None))
         document = parse_document_bytes(name, data, parser=tiered)
         if include_hidden_sheets:
             _include_hidden_sheets(document)

@@ -58,7 +58,7 @@ every reference to it still resolve.
 | GR-2 | ADRs 0026-0050 | done |
 | GR-3 | ADRs 0051-0075 | done |
 | GR-1a | Entity keys keep non-ASCII names (ledger row on `normalize_entity_name`) | todo (code) |
-| GR-3a | Unreadable OCR pages reach the ingest report (ADR-0062) | todo (code) |
+| GR-3a | Unreadable OCR pages reach the ingest report (ADR-0062; ADR-0155) | done |
 | GR-4 | ADRs 0076-0100 | todo |
 | GR-5 | ADRs 0101-0125 | todo |
 | GR-6 | ADRs 0126-0149, the curated sections of `docs/adr/README.md`, and a cross-check that no two accepted ADRs contradict | todo |
@@ -313,5 +313,5 @@ every reference to it still resolve.
 | 243 | src/rag_wright/capabilities/parsing.py:124-127, :160 | stale | TieredOCRParser docstring described whole-document VLM escalation (per-page since ADR-0075); the no-VLM log named OPENROUTER_API_KEY | engine | GR-3: corrected; docs/api regenerated |
 | 244 | tests/store/test_engine_domain_neutral.py:36-38 | stale | named ContractKGStore / ComplianceStore as the engine's store extensions | engine | GR-3: comment corrected |
 | 245 | ADR-0057 decision 4 | contradicts-code | says the engine has no sync paths and embed_chunks_sync is removed; embed_chunks_sync, build_structured's sync .invoke, generate_answer and the discoverers' discover() are sync; remote_encoders still uses urllib | engine | GR-3: ADR-0153 records the sync conveniences as staying (the user's choice); ADR-0057 Amended by ADR-0153 |
-| 246 | ADR-0062 | contradicts-code | says unreadable OCR pages surface as an ocr failure in the ingest report; build_ingestion never reads SourceDocument.ocr_unreadable_pages and DocumentReport has no OCR field (only a log warning); document_parse.py:75-76 repeats the claim | engine | GR-3a: the engine fixes it (the user's choice): DocumentReport carries the unreadable pages |
+| 246 | ADR-0062 | contradicts-code | says unreadable OCR pages surface as an ocr failure in the ingest report; build_ingestion never reads SourceDocument.ocr_unreadable_pages and DocumentReport has no OCR field (only a log warning); document_parse.py:75-76 repeats the claim | engine | GR-3a: the engine fixes it (the user's choice): DocumentReport carries the unreadable pages; the live run also found a DOCX judged by the OCR gate, a clean data sheet called unreadable and invented VLM text ingested, all fixed, and the product sets its own rule with `IngestionTuning.page_judge` (ADR-0155) |
 | 247 | ADR-0067 | contradicts-code | says the engine schema carries no SEC assumption; RegistryRecord.ticker is still an indexed lookup key (ontology/registry.py:45-50,71-72); RuleWright's EDGAR resolver uses tickers | engine | GR-3: ADR-0154 keeps ticker as a generic optional identifier (the user's choice); ADR-0067 Amended by ADR-0154; RegistryRecord docstring updated |

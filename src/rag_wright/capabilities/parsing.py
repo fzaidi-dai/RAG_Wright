@@ -19,7 +19,7 @@ import logging
 import re
 import threading
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Callable, Protocol, runtime_checkable
 
 from docling_core.types.doc.document import DoclingDocument
 from pydantic import BaseModel, field_validator
@@ -125,11 +125,14 @@ class TieredOCRParser:
     fast parse, and re-parse ONLY the pages whose OCR is untrustworthy via the VLM (per-page escalation, ADR-0075:
     the good pages keep their fast parse and the pieces are joined in page order; the common readable case costs
     zero VLM calls).
-    `fast` and `vlm` are `Parser`s (injectable); the last run's `report` is exposed for PARTIAL reporting."""
+    `fast` and `vlm` are `Parser`s (injectable); the last run's `report` is exposed for PARTIAL reporting. `judge`
+    (the product's `IngestionTuning.page_judge`, ADR-0155) replaces the engine's verdict on every escalated page."""
 
-    def __init__(self, *, fast: Parser | None = None, vlm: Parser | None = None) -> None:
+    def __init__(self, *, fast: Parser | None = None, vlm: Parser | None = None,
+                 judge: Callable[[int, str, str], bool] | None = None) -> None:
         self._fast = fast
         self._vlm = vlm
+        self._judge = judge
         self.report = TieredOCRReport()
 
     def convert(self, source: Path) -> DoclingDocument:
@@ -137,6 +140,9 @@ class TieredOCRParser:
 
         fast = self._fast or DoclingParser()
         fast_doc = fast.convert(source)
+        if not _was_ocrd(fast_doc):  # GR-3a: a DOCX/spreadsheet/HTML/markdown parse is its own text; nothing to judge
+            self.report = TieredOCRReport()
+            return fast_doc
         # 0009-GATE-CAL: fold in IMAGE metrics (blur/faintness) -- the strong signal a text-only gate misses when
         # the fast OCR is garbled-but-common-word. The VLM re-check below is text-only (the image stays blurry).
         assessed = assess_document(fast_doc, page_images=_render_gray_pages(source))
@@ -170,13 +176,41 @@ class TieredOCRParser:
             _log_unreadable(source, degraded, f"VLM escalation failed: {exc!r}")
             return fast_doc
 
-        vlm_assessed = assess_document(vlm_doc)
-        unreadable = sorted(pg for pg in degraded
-                            if vlm_assessed.get(pg) is None or vlm_assessed[pg].quality is not ScanQuality.READABLE)
+        if self._judge is not None:  # GR-3a: the product's rule decides what an invented page is
+            from rag_wright.capabilities.scan_quality import _page_texts
+
+            fast_texts, vlm_texts = _page_texts(fast_doc), _page_texts(vlm_doc)
+            unreadable = [pg for pg in degraded
+                          if not self._judge(pg, fast_texts.get(pg, ""), vlm_texts.get(pg, ""))]
+        else:
+            vlm_assessed = assess_document(vlm_doc, reference=fast_doc, pages=degraded)  # agreeing with it counts
+            unreadable = sorted(pg for pg in degraded
+                                if vlm_assessed.get(pg) is None or vlm_assessed[pg].quality is not ScanQuality.READABLE)
         self.report = TieredOCRReport(escalated_pages=degraded, unreadable_pages=unreadable, blank_pages=blank)
         if unreadable:  # even the VLM could not read these -> surface, never silently ingest gibberish
+            _drop_pages(vlm_doc, unreadable)  # GR-3a: what the VLM wrote for a page it could not read is invented
             _log_unreadable(source, unreadable, "unreadable even after VLM escalation")
         return vlm_doc
+
+
+def _drop_pages(document: DoclingDocument, pages: list[int]) -> None:
+    """Delete what lies wholly on `pages` (every prov there, furniture included); an item with anything elsewhere
+    beneath it stays, so a readable page never loses text to an unreadable one."""
+    from docling_core.types.doc.document import ContentLayer
+
+    def items(root=None):
+        return [i for i, _level in document.iterate_items(root=root, included_content_layers=set(ContentLayer))]
+
+    doomed = {i.self_ref: i for i in items() if i.prov and all(p.page_no in pages for p in i.prov)}
+    whole = {ref for ref, i in doomed.items() if all(d.self_ref in doomed for d in items(root=i))}
+    document.delete_items(node_items=[doomed[ref] for ref in whole
+                                      if not (doomed[ref].parent and doomed[ref].parent.cref in whole)])
+
+
+def _was_ocrd(document: DoclingDocument) -> bool:
+    """Whether the parse came through OCR: a PDF or an image, or a parse with no recorded origin (judged, to be safe)."""
+    mimetype = getattr(getattr(document, "origin", None), "mimetype", None)
+    return mimetype is None or mimetype == "application/pdf" or mimetype.startswith("image/")
 
 
 def _default_vlm_parser() -> Parser:

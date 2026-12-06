@@ -11,6 +11,8 @@ Signals (any subset; the strongest DEGRADED/UNREADABLE verdict wins):
   - `image_quality`     -- Laplacian variance (blur) + dark_frac (faint ink), pre-OCR, via OpenCV. Predicts an
     unreadable page before OCR is even run.
   - docling `confidence` -- the parser's own per-page `PageConfidenceScores` (0..1), when available.
+  - agreement (GR-3a) -- a re-read (the VLM's) that matches the first read is legible whatever its vocabulary: the
+    common-word rate calls a clean data sheet ('jersey, 180 gsm, 412 kPa') garbage.
 
 A page with no ink at all (`ink_frac` ~0, no OCR text) is BLANK (PS-46): nothing to read, so it is neither
 escalated (a VLM asked to transcribe an empty page invents a document) nor flagged needs-rescan.
@@ -22,6 +24,7 @@ word-hit ~0, Laplacian 54, dark_frac 0.003.
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from enum import Enum
 
 from pydantic import BaseModel
@@ -31,6 +34,7 @@ _WORD_HIT_DEGRADED = 0.08       # readable text >> this; garbage OCR ~ 0
 _LAPLACIAN_DEGRADED = 150.0     # heavy 54 (blur) vs moderate 549 / clean 2440
 _DARK_FRAC_FAINT = 0.008        # heavy 0.003 (almost no ink) vs ~0.03 readable
 _CONFIDENCE_DEGRADED = 0.5      # docling PageConfidenceScores below this -> distrust
+_READS_AGREE = 0.9              # GR-3a: two reads of a page this similar (whitespace and case aside) are legible
 _INK_FRAC_BLANK = 1e-4          # PS-46: pixels < 200 at 200 DPI. A blank page 0; the heavy (faint) scan ~0.08 and
 #                                 the sparsest real fixture page 0.019, so faint ink is never read as blank.
 
@@ -128,19 +132,38 @@ def _page_texts(doc) -> dict[int, str]:
     return {pg: "\n".join(v) for pg, v in pages.items()}
 
 
-def assess_document(doc, *, page_images: dict | None = None) -> dict[int, ScanAssessment]:
+def _reads_agree(a: str, b: str) -> bool:
+    a, b = " ".join(a.lower().split()), " ".join(b.lower().split())
+    if not a:
+        return False
+    m = SequenceMatcher(None, a, b, autojunk=False)  # cheap upper bounds first: ratio() is quadratic on a long page
+    return m.real_quick_ratio() >= _READS_AGREE and m.quick_ratio() >= _READS_AGREE and m.ratio() >= _READS_AGREE
+
+
+def assess_document(doc, *, page_images: dict | None = None, reference=None,
+                    pages: list[int] | None = None) -> dict[int, ScanAssessment]:
     """Assess each page of a parsed document -> {page_no: ScanAssessment}. When `page_images` (a {page_no:
     grayscale numpy image} map) is given, the IMAGE metrics (blur/faintness) are folded in alongside the OCR
     text -- the strong signal that separates a degraded scan whose OCR is garbled-but-common-word (which a
     text-only gate misses) from a readable one. A page present only in the image map (no OCR text) is still
-    assessed. Pass NO images to re-check VLM output (the image stays blurry after the VLM recovers the text)."""
+    assessed. Pass NO images to re-check VLM output (the image stays blurry after the VLM recovers the text), and
+    the first read as `reference`: a page whose text agrees with the reference's is READABLE (GR-3a). `pages` limits
+    the assessment to those pages."""
     page_images = page_images or {}
     texts = _page_texts(doc)
+    reference_texts = _page_texts(reference) if reference is not None else {}
     out: dict[int, ScanAssessment] = {}
     for pg in sorted(set(texts) | set(page_images)):
+        if pages is not None and pg not in pages:
+            continue
         img = page_images.get(pg)
         metrics = image_quality(img) if img is not None else {}
-        out[pg] = assess_scan(texts.get(pg, ""), **metrics)
+        text = texts.get(pg, "")
+        if _reads_agree(text, reference_texts.get(pg, "")):
+            out[pg] = ScanAssessment(quality=ScanQuality.READABLE, reason="agrees with the first read",
+                                     word_hit_rate=text_readability(text), **metrics)
+        else:
+            out[pg] = assess_scan(text, **metrics)
     return out
 
 

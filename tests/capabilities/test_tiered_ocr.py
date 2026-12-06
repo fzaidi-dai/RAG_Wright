@@ -74,6 +74,7 @@ def _minimal_pdf(text: str) -> bytes:
 
 _REAL = ("shall not exceed the total fees paid by the Customer under this Agreement in the twelve months "
          "preceding the claim, and nothing in this clause limits either party for death or personal injury")
+_INVENTED = "第一章 总则 第一条 为了加强和规范国家科学技术奖励工作"  # live: what a VLM wrote for an unreadable page
 _GARBAGE = "upareaia aes jo sa ayo worse eas ss Pesioperann dae esp Al sone stm JO TPE cer ecm snd women pe"
 
 
@@ -117,13 +118,51 @@ def test_degraded_page_escalates_to_vlm_and_the_vlm_reads_it():
     assert p.report.escalated_pages == [1] and p.report.unreadable_pages == []
 
 
-def test_unreadable_after_vlm_is_flagged_partial():
-    fast = _FakeParser(_Doc([_item(_GARBAGE, 1)]))
-    vlm = _FakeParser(_Doc([_item(_GARBAGE, 1)]))                     # VLM ALSO fails -> genuine info loss
+def test_unreadable_after_vlm_is_flagged_partial_and_what_the_vlm_wrote_for_it_is_dropped():
+    """GR-3a: what a VLM writes for a page it could not read is invented (live: a regulation not on the page), so the
+    page is reported and none of that text is ingested."""
+    fast = _FakeParser(_real_doc({1: _GARBAGE}))
+    vlm = _FakeParser(_real_doc({1: _INVENTED}))                      # VLM ALSO fails -> genuine info loss
+    p = TieredOCRParser(fast=fast, vlm=vlm)
+    doc = p.convert(Path("x.pdf"))
+    assert p.report.escalated_pages == [1] and p.report.unreadable_pages == [1]
+    assert [item.text for item, _ in doc.iterate_items()] == []
+
+
+def test_a_page_the_ocr_and_the_vlm_read_alike_is_readable():
+    """GR-3a: a clean data sheet has few common English words, so the word check calls it garbage; two independent
+    reads agreeing is evidence in any domain. Live, this page was reported unreadable."""
+    sheet = "Fabric: single jersey, 180 gsm\nBursting strength 412 kPa\nPilling grade 4, 2000 cycles"
+    fast = _FakeParser(_real_doc({1: sheet}))
+    vlm = _FakeParser(_real_doc({1: sheet.replace("\n", " ")}))
     p = TieredOCRParser(fast=fast, vlm=vlm)
     p.convert(Path("x.pdf"))
-    assert p.report.escalated_pages == [1] and p.report.unreadable_pages == [1]
+    assert p.report.escalated_pages == [1] and p.report.unreadable_pages == []
 
+
+def test_only_the_unreadable_page_loses_its_vlm_text(monkeypatch):
+    import rag_wright.capabilities.parsing as parsing
+
+    monkeypatch.setattr(parsing, "_page_count", lambda source: 2)
+    fast = _RangeParser({1: _GARBAGE, 2: _GARBAGE})
+    vlm = _RangeParser({1: _REAL, 2: _INVENTED})                      # page 1 recovered, page 2 invented
+    p = TieredOCRParser(fast=fast, vlm=vlm)
+    doc = p.convert(Path("x.pdf"))
+    assert p.report.unreadable_pages == [2]
+    assert [(item.prov[0].page_no, item.text) for item, _ in doc.iterate_items()] == [(1, _REAL)]
+
+
+
+def test_a_document_that_was_not_ocrd_is_never_judged_unreadable():
+    """GR-3a: a DOCX, spreadsheet, HTML or markdown parse carries its own text; no OCR ran, so there is no scan to
+    judge. A short Word page ('Test report / Bursting strength 412 kPa.') was flagged unreadable before."""
+    docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    fast = _FakeParser(_Doc([_item(_GARBAGE, 1)]))
+    fast.doc.origin = SimpleNamespace(mimetype=docx)
+    vlm = _FakeParser(_Doc([_item(_REAL, 1)]))
+    p = TieredOCRParser(fast=fast, vlm=vlm)
+    assert p.convert(Path("x.docx")) is fast.doc and vlm.calls == 0
+    assert p.report.escalated_pages == [] and p.report.unreadable_pages == []
 
 # --- 0009-WIRE2: graceful degrade (default-on safety) -------------------------------------------
 
@@ -312,3 +351,47 @@ def test_a_real_parse_reports_a_blank_page_and_escalates_nothing(tmp_path, monke
     p.convert(pdf)
     assert p.report.blank_pages == [2]
     assert p.report.escalated_pages == [] and p.report.unreadable_pages == []
+
+
+def test_dropping_an_unreadable_page_keeps_what_lies_on_a_readable_one():
+    """GR-3a review: a list item on a readable page nested under one on the unreadable page survives, and a table
+    spanning both pages is kept."""
+    from docling_core.types.doc.base import BoundingBox, CoordOrigin
+    from docling_core.types.doc.document import DoclingDocument, ProvenanceItem, TableData
+    from docling_core.types.doc.labels import DocItemLabel
+
+    from rag_wright.capabilities.parsing import _drop_pages
+
+    def prov(page):
+        return ProvenanceItem(page_no=page, charspan=(0, 1),
+                              bbox=BoundingBox(l=0, t=0, r=10, b=10, coord_origin=CoordOrigin.TOPLEFT))
+
+    doc = DoclingDocument(name="stub")
+    parent = doc.add_text(label=DocItemLabel.TEXT, text="invented", prov=prov(2))
+    doc.add_text(label=DocItemLabel.TEXT, text="real child", prov=prov(3), parent=parent)
+    doc.add_text(label=DocItemLabel.TEXT, text="invented alone", prov=prov(2))
+    table = doc.add_table(data=TableData(num_rows=0, num_cols=0), prov=prov(2))
+    table.prov.append(prov(3))
+    _drop_pages(doc, [2])
+    texts = [getattr(i, "text", "table") for i, _ in doc.iterate_items()]
+    assert "invented alone" not in texts and "real child" in texts and "table" in texts
+
+
+def test_a_product_page_judge_overrides_the_engine_verdict():
+    """GR-3a: what counts as an invented page is domain knowledge, so the product's judge has the last word on every
+    escalated page. Fluent English the word check passes is rejected; a sheet the engine doubts is accepted."""
+    fluent = ("The parties agree that the supplier shall deliver all of the goods to the buyer within thirty days "
+              "of the order and that any claim must be made in writing")
+    fast = _FakeParser(_real_doc({1: "jo sa ayo", 2: _GARBAGE}))
+    vlm = _FakeParser(_real_doc({1: fluent, 2: "Bursting strength 412 kPa, 180 gsm"}))
+    calls = []
+
+    def lab_report(page, ocr_text, vlm_text):
+        calls.append((page, ocr_text, vlm_text))
+        return "kPa" in vlm_text
+
+    p = TieredOCRParser(fast=fast, vlm=vlm, judge=lab_report)
+    doc = p.convert(Path("x.pdf"))
+    assert p.report.unreadable_pages == [1]
+    assert [i.text for i, _ in doc.iterate_items()] == ["Bursting strength 412 kPa, 180 gsm"]
+    assert calls == [(1, "jo sa ayo", fluent), (2, _GARBAGE, "Bursting strength 412 kPa, 180 gsm")]

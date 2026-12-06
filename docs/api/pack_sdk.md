@@ -130,11 +130,11 @@ _(no docstring)_
 
 One document to ingest: its canonical `source_doc_id` (HYG-1), its already-parsed text, and optional per-corpus metadata (e.g. annotations or pre-segmented spans a corpus ships with) the stages may consult.
 
-### `TieredOCRParser(*, fast: 'Parser | None' = None, vlm: 'Parser | None' = None) -> 'None'`
+### `TieredOCRParser(*, fast: 'Parser | None' = None, vlm: 'Parser | None' = None, judge: 'Callable[[int, str, str], bool] | None' = None) -> 'None'`
 
 0009-WIRE: fast OCR -> scan-quality gate -> VLM escalation for degraded pages -> PARTIAL for what the VLM still cannot read. A `Parser`, so it drops into `parse(..., parser=TieredOCRParser())` unchanged.
 
-Benchmark (docs/eval/ocr_benchmark.md): fast OCR is perfect on readable scans and worthless on a heavily degraded one (char_sim ~0.01); a VLM reads the degraded-but-readable scan (Gemma-4 0.991). So: run the cheap fast parse, and re-parse ONLY the pages whose OCR is untrustworthy via the VLM (per-page escalation, ADR-0075: the good pages keep their fast parse and the pieces are joined in page order; the common readable case costs zero VLM calls). `fast` and `vlm` are `Parser`s (injectable); the last run's `report` is exposed for PARTIAL reporting.
+Benchmark (docs/eval/ocr_benchmark.md): fast OCR is perfect on readable scans and worthless on a heavily degraded one (char_sim ~0.01); a VLM reads the degraded-but-readable scan (Gemma-4 0.991). So: run the cheap fast parse, and re-parse ONLY the pages whose OCR is untrustworthy via the VLM (per-page escalation, ADR-0075: the good pages keep their fast parse and the pieces are joined in page order; the common readable case costs zero VLM calls). `fast` and `vlm` are `Parser`s (injectable); the last run's `report` is exposed for PARTIAL reporting. `judge` (the product's `IngestionTuning.page_judge`, ADR-0155) replaces the engine's verdict on every escalated page.
 
 #### `TieredOCRParser.convert(self, source: 'Path') -> 'DoclingDocument'`
 

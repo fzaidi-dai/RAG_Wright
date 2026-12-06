@@ -59,7 +59,8 @@ class DocumentReport:
     least one of whose rows reached a unit carrying its `TableRow` -- whose data rows did not ALL reach one,
     `{table_ref, sheet, reached, total, missing}` (`missing`: the 1-based data-row indices, at most the first
     1,000); the document still lands, so read this, or the `[ingest] warning:` line, to know rows were lost.
-    `dead_letter`: why the whole document failed (None when it landed)."""
+    `ocr_unreadable_pages`: the pages the tiered OCR could not read even after the vision model (a degraded scan); the
+    rest of the document lands and those pages need a rescan. `dead_letter`: why the whole document failed (None when it landed)."""
 
     doc_id: str
     parent_doc_id: Optional[str] = None
@@ -75,6 +76,7 @@ class DocumentReport:
     links: dict[str, int] = field(default_factory=dict)  # AttachedTo edges written, by confidence
     unmapped_links: int = 0  # record links whose row span could not be found
     unreached_table_rows: list[dict] = field(default_factory=list)  # PS-62: record tables that lost rows
+    ocr_unreadable_pages: list[int] = field(default_factory=list)  # GR-3a: pages that need a rescan
     dead_letter: Optional[str] = None
 
 
@@ -669,7 +671,8 @@ def _document_report(state: Any) -> DocumentReport:
     return DocumentReport(doc_id=state["doc_id"], parent_doc_id=state.get("parent_id"),
                           records=state.get("records", 0),
                           skipped_hidden_sheets=list(sd["skipped_hidden_sheets"]) if sd is not None else [],
-                          embedded_skipped=list(sd["embedded_skipped"]) if sd is not None else [])
+                          embedded_skipped=list(sd["embedded_skipped"]) if sd is not None else [],
+                          ocr_unreadable_pages=list(sd["ocr_unreadable_pages"]) if sd is not None else [])
 
 
 def _with_pages(document: Any, chunks: list, chunk: Any, spans: list[Span]) -> list[Span]:
