@@ -331,9 +331,18 @@ def author(slug: str) -> RegistryEntry:
         requires=list(spec.requires) or None,
         skill_runtime=spec.skill_runtime,
         capability_interface=spec.capability_interface,
-        agent=spec.agent,
+        agent=_with_schemas(slug, spec.agent),
         golden_eval_ref=spec.golden_eval_ref,
     )
+
+
+def _with_schemas(slug: str, boundary: Optional[AgentBoundary]) -> Optional[AgentBoundary]:
+    """An agent's boundary as published: its contracts' JSON Schemas beside their pointers."""
+    if boundary is None:
+        return None
+    given, returned = agent_contracts(slug)
+    return boundary.model_copy(update={"input_schema": given.model_json_schema(),
+                                       "output_schema": returned.model_json_schema()})
 
 
 def agent_contracts(slug: str) -> tuple[type, type]:

@@ -157,6 +157,10 @@ class AgentBoundary(_ArdModel):
     #: How it acts (ADR-0161's modes), and the sandbox profile its code runs in, if any.
     code_mode: Literal["react", "ptc", "codeact", "rlm"] = "react"
     sandbox_profile: Optional[str] = None
+    #: The contracts as JSON Schema, filled when the manifest is published, so a reader of the card knows what the
+    #: agent takes and returns without the product's code.
+    input_schema: Optional[dict] = None
+    output_schema: Optional[dict] = None
 
     @model_validator(mode="after")
     def _check_boundary(self) -> AgentBoundary:

@@ -216,7 +216,7 @@ _(no docstring)_
 
 Internal-only response bounds a callable entry declares (caps tool responses ~25,000 tokens).
 
-### `AgentBoundary(*, inputContract: str, outputContract: str, mayPause: bool = False, degrade: Optional[dict] = None, entry: Literal['worker', 'orchestrator', 'chat_manager'] = 'orchestrator', worker: Optional[str] = None, codeMode: Literal['react', 'ptc', 'codeact', 'rlm'] = 'react', sandboxProfile: Optional[str] = None) -> None`
+### `AgentBoundary(*, inputContract: str, outputContract: str, mayPause: bool = False, degrade: Optional[dict] = None, entry: Literal['worker', 'orchestrator', 'chat_manager'] = 'orchestrator', worker: Optional[str] = None, codeMode: Literal['react', 'ptc', 'codeact', 'rlm'] = 'react', sandboxProfile: Optional[str] = None, inputSchema: Optional[dict] = None, outputSchema: Optional[dict] = None) -> None`
 
 An agent capability's boundary (ADR-0161): what it takes and returns, and how it runs. Internal-only, never the ARD envelope; `agent` only (validated like `skill_runtime`). Contracts are `module:attr` pointers to Pydantic models, strings like `impl_ref`, so the registry stays metadata (ADR-0003).
 

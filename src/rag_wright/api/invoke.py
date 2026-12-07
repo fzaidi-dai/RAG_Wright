@@ -171,9 +171,9 @@ async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str 
         raise ValueError(f"an answer resumes a suspended run: pass its run_id to ainvoke_agent({name!r}, ...)")
     if answer is not None and not boundary.may_pause:
         raise ValueError(f"agent {name!r} does not pause (may_pause=False), so there is no run to answer")
-    degrade = returned.model_validate(boundary.degrade) if boundary.degrade is not None else None
     limits = limits or AgentLimits()
     if limits.depth > MAX_AGENT_DEPTH:
+        degrade = returned.model_validate(boundary.degrade) if boundary.degrade is not None else None
         return AgentResult("degraded", run_id or "", output=degrade, outcome="too_deep")
     within = dataclasses.replace(limits, chain=(*limits.chain, name))
     port = capability_impl(name)(resources)
@@ -182,7 +182,25 @@ async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str 
             turn = await port.answer(run_id, answer, limits=within)
         else:
             turn = await port.ask(given.model_validate(inputs), run_id=run_id, limits=within)
+    return _result(boundary, returned, turn)
 
+
+async def aread_agent(name: str, run_id: str, *, resources: Any) -> AgentResult:
+    """Where an agent capability's run `run_id` got to, read back as `ainvoke_agent` would have returned it: for a
+    caller that started it and comes back later (the MCP `status` tool). The port must have a `read`."""
+    from rag_wright.capabilities.manifests import MANIFEST_SPECS, agent_contracts
+
+    _validate(name, "agent")
+    _given, returned = agent_contracts(name)
+    port = capability_impl(name)(resources)
+    if not hasattr(port, "read"):
+        raise NotImplementedError(f"agent {name!r}'s port cannot read a run back (it has no read)")
+    return _result(MANIFEST_SPECS[name].agent, returned, await port.read(run_id))
+
+
+def _result(boundary: Any, returned: type, turn: AgentTurn) -> AgentResult:
+    """A port's turn as an `AgentResult`: the output contract, a suspension, or the degrade rule's value."""
+    degrade = returned.model_validate(boundary.degrade) if boundary.degrade is not None else None
     if turn.question is not None:
         if boundary.may_pause:
             return AgentResult("suspended", turn.run_id, question=turn.question, needs=turn.needs,

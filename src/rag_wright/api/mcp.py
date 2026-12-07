@@ -11,7 +11,9 @@ offer a CURATED, typed tool signature and description. This generic adapter is t
 own input contract, dispatched straight to the invoker) rather than a per-capability typed signature, because the
 ARD manifest carries no JSON input schema to derive one from.
 
-Only `subgraph` and `model` kinds are supported (the kinds the invoker can dispatch). An `mcp_tool` is already an
+`subgraph`, `model` and `agent` kinds are supported (the kinds the invoker can dispatch). An `agent` (ADR-0161) gets
+a typed tool from its input contract, and `<slug>_answer` and `<slug>_status` beside it: its tool returns its
+`AgentResult` -- done with its output, suspended with a question to answer, or degraded. An `mcp_tool` is already an
 MCP tool; `function`/`agent_skill` have no invoker adapter yet (EP-API-2c) -- all rejected with a clear error.
 
 Store binding is server-side via the `WorkspaceHandle` (issue 0035): the calling agent never supplies a tenant or
@@ -24,10 +26,10 @@ from typing import Any
 
 from fastmcp import FastMCP
 
-from rag_wright.api.invoke import _index, ainvoke_subgraph, invoke_model
+from rag_wright.api.invoke import _index, ainvoke_agent, ainvoke_subgraph, aread_agent, invoke_model
 from rag_wright.api.workspace import WorkspaceHandle
 
-_INVOKABLE_KINDS = ("subgraph", "model")
+_INVOKABLE_KINDS = ("subgraph", "model", "agent")
 
 
 def _jsonable(obj: Any) -> Any:
@@ -67,6 +69,9 @@ def build_capability_mcp(slug: str, *, resources: WorkspaceHandle, name: str | N
             f"Example queries: {'; '.join(spec.representative_queries)}."),
     )
     kind = spec.kind
+    if kind == "agent":
+        _agent_tools(mcp, slug, spec, resources)
+        return mcp
 
     @mcp.tool(name=slug, title=spec.display_name, description=spec.description)
     async def _invoke_capability(inputs: dict) -> dict:
@@ -87,6 +92,38 @@ def build_capability_mcp(slug: str, *, resources: WorkspaceHandle, name: str | N
         return {"result": _jsonable(out)}
 
     return mcp
+
+
+def _agent_tools(mcp: FastMCP, slug: str, spec: Any, resources: Any) -> None:
+    """An agent capability's tools: `<slug>` with its input contract as typed arguments, and for an agent that may
+    pause `<slug>_answer`; `<slug>_status` reads a run back. Each returns the `AgentResult` as data."""
+    from rag_wright.capabilities.manifests import agent_contracts
+
+    given, _returned = agent_contracts(slug)
+
+    async def invoke(inputs: Any) -> dict:
+        return _agent_result(await ainvoke_agent(slug, inputs.model_dump(), resources=resources))
+
+    invoke.__annotations__["inputs"] = given
+    mcp.tool(name=slug, title=spec.display_name,
+             description=f"{spec.description} Returns {{status, run_id, output, question, needs, outcome}}: "
+                         f"`done` with the output, `suspended` with a question to answer"
+                         f"{f' with {slug}_answer' if spec.agent.may_pause else ''}, or `degraded`.")(invoke)
+
+    if spec.agent.may_pause:
+        @mcp.tool(name=f"{slug}_answer", description=f"Answer the question a suspended {slug} run asked, and wait "
+                                                     "for it to go on. Returns the same as the agent's tool.")
+        async def answer(run_id: str, answer: str) -> dict:
+            return _agent_result(await ainvoke_agent(slug, {}, resources=resources, run_id=run_id, answer=answer))
+
+    @mcp.tool(name=f"{slug}_status", description=f"Where a {slug} run got to, read back: the same as its tool.")
+    async def status(run_id: str) -> dict:
+        return _agent_result(await aread_agent(slug, run_id, resources=resources))
+
+
+def _agent_result(result: Any) -> dict:
+    return {"status": result.status, "run_id": result.run_id, "output": _jsonable(result.output),
+            "question": result.question, "needs": list(result.needs), "outcome": result.outcome}
 
 
 def serve_capability_mcp(slug: str, *, resources: WorkspaceHandle, transport: str = "stdio") -> None:

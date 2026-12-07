@@ -448,3 +448,47 @@ async def test_TWO_LEVELS_OF_HARNESS_THE_INNER_ONE_INVOKED_BY_NAME_FROM_A_WORKER
           f"(its own and the inner harness's); {usage.calls} calls in all, ${usage.cost_usd:.5f}")
     assert report is not None and report.swatches, result.state.keys()
     assert planner.model_calls > 3, "the inner harness's calls are counted as the worker's"
+
+
+async def test_AN_AGENT_CAPABILITY_SERVED_OVER_MCP_PAUSES_AND_FINISHES_ON_A_REAL_MODEL(monkeypatch):
+    """AG-4 live (ADR-0161): the season planner served from its manifest over MCP -- its typed tool, then status and
+    answer -- and its card published with its contracts as JSON Schema."""
+    import json
+    import tempfile
+    from pathlib import Path
+
+    from fastmcp import Client
+
+    from rag_wright.api import (CapabilityManifest, build_capability_mcp, publish, register_canonical_slugs,
+                                register_capability)
+    from rag_wright.capabilities import manifests, registry
+    from rag_wright.pack_sdk import AgentBoundary
+
+    monkeypatch.setattr(manifests, "MANIFEST_SPECS", {})
+    monkeypatch.setattr(registry, "_canonical_slugs", set(registry.ENGINE_CAPABILITY_SLUGS))
+    _PLANNER_DOOR.clear()
+    here = "tests.harness.test_harness_live"
+    register_canonical_slugs(["season_planner"])
+    register_capability(CapabilityManifest(
+        slug="season_planner", kind="agent", display_name="Season planner", description="Plans a season's fabrics.",
+        representative_queries=("plan a season's fabrics", "which season do I mean"),
+        impl_ref=f"{here}:live_season_planner",
+        agent=AgentBoundary(input_contract=f"{here}:SwatchBrief", output_contract=f"{here}:SeasonConfirmed",
+                            may_pause=True)))
+    card = json.loads(publish("season_planner", root=Path(tempfile.mkdtemp())).read_text())
+
+    with measure_usage() as usage:
+        async with Client(build_capability_mcp("season_planner", resources=None)) as client:
+            asked = (await client.call_tool("season_planner", {"inputs": {"request": (
+                "Before doing anything else, call ask_the_user to ask me which season I mean. Do not call any other "
+                "tool and do not answer yet.")}})).data
+            waiting = (await client.call_tool("season_planner_status", {"run_id": asked["run_id"]})).data
+            done = (await client.call_tool("season_planner_answer", {"run_id": asked["run_id"], "answer": (
+                "Spring/summer 2026. Reply with one short sentence confirming the season.")})).data
+
+    print(f"\nlive agent over MCP: card {card['envelope']['type']} with {sorted(card['agent']['outputSchema']['properties'])};"
+          f" asked {asked['question']!r}; status {waiting['status']}; then {done['status']} {done['output']}; "
+          f"{usage.calls} calls, ${usage.cost_usd:.5f}")
+    assert card["agent"]["inputSchema"]["properties"]["request"]["type"] == "string"
+    assert asked["status"] == "suspended" and waiting["status"] == "suspended", (asked, waiting)
+    assert done["status"] == "done" and re.search(r"2026|SS26|spring", done["output"]["season"], re.I), done

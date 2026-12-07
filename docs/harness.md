@@ -718,7 +718,15 @@ result.output                                                 # a TicketFindings
   structured call through the model-profile seam (ADR-0045), or your own `read_output=`. `message_for=` turns the typed
   input into the run's opening message (its JSON by default).
 - **The engine API never imports the harness**: `ainvoke_agent` reads any port with `ask(inputs, run_id=)` and
-  `answer(run_id, answer)` returning an `AgentTurn`; `AgentCapability` is the harness's.
+  `answer(run_id, answer)` returning an `AgentTurn` (and `read(run_id)` for `aread_agent`); `AgentCapability` is the
+  harness's.
+- **Discovered and served like any capability.** `publish(slug)` writes its ARD card (`application/agent-card+json`)
+  with its contracts as JSON Schema beside their pointers, so a reader knows what it takes and returns without your
+  code. `build_capability_mcp(slug, resources=ws)` serves it over MCP: `<slug>` takes the input contract as typed
+  arguments, `<slug>_answer` answers a suspended run (an agent that may pause), `<slug>_status` reads a run back, and
+  each returns `{status, run_id, output, question, needs, outcome}`. A long run keeps the door's own MCP server
+  (`build_agent_mcp`: progress, MCP tasks, background runs). Measured on `qwen3.8-27b-modal-or`: the planner served
+  over MCP paused, was read back, and finished on the answer in 3 calls ($0.0014).
 - Measured on `qwen3.8-27b-modal-or`: a worker entry returned its report as the output; an orchestrator entry paused,
   was resumed by name with the answer, and its answer was put into the contract: 5 to 7 calls, about $0.003.
 

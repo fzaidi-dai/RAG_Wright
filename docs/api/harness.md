@@ -100,6 +100,10 @@ Run the agent on `inputs`, within `limits` when it is nested (ADR-0161): under t
 
 _(no docstring)_
 
+#### `AgentCapability.read(self, run_id: 'str') -> 'Any'`
+
+Where the run got to, as a turn (`rag_wright.api.aread_agent`).
+
 ### `NoSuchRun`
 
 No run by that id in this scope (never started, or another scope's).

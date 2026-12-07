@@ -144,7 +144,8 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
   (`rag_wright.api.agent_contracts(slug)` resolves them).
 - **Invoked by name** with `rag_wright.api.ainvoke_agent(slug, inputs, resources=ws)`: `done`, `suspended` (resume with
   `run_id` and `answer`) or `degraded`. The factory returns `rag_wright.harness.AgentCapability(door, context,
-  output=...)` over an `AgentDoor` (`docs/harness.md` section 14).
+  output=...)` over an `AgentDoor` (`docs/harness.md` section 14). `publish(slug)` writes its card with the contracts
+  as JSON Schema; `build_capability_mcp(slug, resources=ws)` serves it (`<slug>`, `<slug>_answer`, `<slug>_status`).
 
 ### mcp_tool — a capability exposed over MCP
 - A distinct ARD identity (`<slug>_mcp`) for the same underlying capability exposed as a cross-agent MCP tool.

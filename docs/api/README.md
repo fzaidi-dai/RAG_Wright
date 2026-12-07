@@ -704,6 +704,10 @@ With `answer`, resumes the suspended run `run_id` (the agent must declare `may_p
 
 `limits` is what a nesting caller passes down (a harness worker's `agent_tool` does): past `MAX_AGENT_DEPTH` the call is degraded (`too_deep`) without running; the port is given the limits to run within.
 
+### `aread_agent(name: 'str', run_id: 'str', *, resources: 'Any') -> 'AgentResult'`
+
+Where an agent capability's run `run_id` got to, read back as `ainvoke_agent` would have returned it: for a caller that started it and comes back later (the MCP `status` tool). The port must have a `read`.
+
 ### `answer_as(contract: 'type', text: 'str', *, model_id: 'str') -> 'dict | None'`
 
 `text`, an agent's answer in words, put into `contract`'s fields by one structured call through the model-profile seam (client-side tag parsing, ADR-0045; flat contracts), as plain data; `None` when it cannot be.

@@ -104,3 +104,14 @@ def test_A_SANDBOX_PROFILE_NEEDS_A_MODE_THAT_WRITES_CODE() -> None:
 
 def test_AN_AGENTS_CONTRACTS_RESOLVE_TO_ITS_MODELS(catalog) -> None:
     assert agent_contracts("incident_triage_agent") == (TriageQuestion, TriageAnswer)
+
+
+def test_A_PUBLISHED_AGENT_CARD_CARRIES_ITS_CONTRACTS_AS_JSON_SCHEMA(catalog, tmp_path) -> None:
+    """AG-4: published to an ARD root, the card says what the agent takes and returns without the product's code."""
+    path = m.publish("incident_triage_agent", root=tmp_path)
+    card = json.loads(path.read_text())
+
+    assert path.name == "incident_triage_agent.json" and card["envelope"]["type"] == "application/agent-card+json"
+    assert card["agent"]["inputSchema"]["properties"]["incident"]["type"] == "string"
+    assert set(card["agent"]["outputSchema"]["properties"]) == {"severity", "reasons"}
+    assert card["envelope"]["identifier"] == "urn:air:dreamai.io:rag_wright:incident_triage_agent"
