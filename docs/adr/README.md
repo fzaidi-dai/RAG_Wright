@@ -198,4 +198,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0158](0158-pdf-parses-in-worker-processes.md) | PDF parses can run in worker processes | accepted | 2026-12-06 |
 | [0159](0159-the-harness-behind-one-door-and-over-mcp.md) | A product's agent behind one door, opened at a configured tier, and served over MCP | accepted | 2026-12-07 |
 | [0160](0160-the-chat-manager-talks-and-delegates.md) | The chat-manager talks, delegates and relays; every operation is a worker's | accepted | 2026-12-07 |
+| [0161](0161-agents-act-by-code-in-modes-over-sandbox-profiles.md) | Agents may act by writing code, in modes over named sandbox profiles | accepted | 2026-12-07 |
 <!-- adr-index:end -->
