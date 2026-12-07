@@ -55,6 +55,29 @@ def store() -> GcsStore:
     return gcs
 
 
+@pytest.fixture(scope="module", autouse=True)
+def nothing_left_running():
+    """After the module: no sandbox of these tests is still running under the app (each is terminated when its
+    dispatch ends). The app itself stays, empty: `App.lookup` makes a deployed app record sandboxes attach to."""
+    yield
+    import modal
+
+    from rag_wright.sandboxes.modal import APP
+
+    async def running() -> list[str]:
+        app = await modal.App.lookup.aio(APP, create_if_missing=True)
+        left = []
+        async for sandbox in modal.Sandbox.list.aio(app_id=app.app_id):
+            tags = await sandbox.get_tags.aio()
+            if tags.get("profile", "").startswith("live-") and await sandbox.poll.aio() is None:
+                left.append(f"{sandbox.object_id} ({tags.get('profile')})")
+        return left
+
+    left = asyncio.run(running())
+    assert not left, f"sandboxes still running after the tests: {left}"
+    _say("cleanup: no sandbox left running")
+
+
 def _say(step: str) -> None:
     print(f"[sandbox] {step}", flush=True)
 

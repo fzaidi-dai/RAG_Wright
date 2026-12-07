@@ -8,6 +8,7 @@ minutes.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -20,6 +21,35 @@ from tests.harness.test_harness_sandbox_live import store as store  # noqa: F401
 pytestmark = pytest.mark.sandbox
 
 N = 5
+
+
+@pytest.fixture(scope="module", autouse=True)
+def nothing_left_running():
+    """After the module: no sandbox of these tests is still running on Daytona (each is deleted when its dispatch
+    ends, and is ephemeral besides)."""
+    yield
+
+    async def running() -> list[str]:
+        from daytona import AsyncDaytona
+        from daytona.v0 import DaytonaNotFoundError
+
+        async with AsyncDaytona() as client:
+            listed = [sandbox async for sandbox in client.v0.list()
+                      if (sandbox.labels or {}).get("profile", "").startswith("day-")]
+            left = []
+            # `list()` lags a delete (a just-deleted sandbox can still be listed as started); `get` is current
+            for sandbox in listed:
+                try:
+                    state = str((await client.v0.get(sandbox.id)).state).lower()
+                except DaytonaNotFoundError:
+                    continue
+                if state.endswith(("started", "starting")):
+                    left.append(f"{sandbox.id} ({sandbox.labels.get('profile')}, {state})")
+            return left
+
+    left = asyncio.run(running())
+    assert not left, f"sandboxes still running after the tests: {left}"
+    _say("cleanup: no sandbox left running")
 
 
 def _profile(name: str, **settings) -> SandboxProfile:

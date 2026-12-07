@@ -139,6 +139,6 @@ class DaytonaSession:
             return
         self._closed = True
         try:
-            await self._client.delete(self._sandbox)
+            await self._client.delete(self._sandbox, wait=True)  # gone before the slot is given back
         finally:
             self._slots.release()
