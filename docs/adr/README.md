@@ -78,7 +78,7 @@ Generated from each ADR's status line; do not edit by hand.
 | [0038](0038-full-cuad-kg-on-gcp-gpu-vm-and-gcs-backup.md) | The full 506-contract CUAD KG is built on a GCP GPU VM and backed up to GCS | accepted, amended by ADR-0039 | 2026-08-03 |
 | [0039](0039-self-hosted-open-model-stack-on-modal-a100.md) | Self-hosted open-model stack on Modal/A100 is the product substrate (no foundation-model-API dependency) | accepted, amended by ADR-0079, amended by ADR-0100, amended by ADR-0110, amended by ADR-0125, amended by ADR-0149 | 2026-08-03 |
 | 0040 | Neuro-symbolic extraction fidelity — ontology-driven SHACL validation + a narrowed semantic-judge | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-03 |
-| [0041](0041-capability-kind-rubric-and-agent-skill-runtime-tiers.md) | Capability-kind rubric and agent-skill runtime tiers (SKILL-SPLIT) | accepted | 2026-08-05 |
+| [0041](0041-capability-kind-rubric-and-agent-skill-runtime-tiers.md) | Capability-kind rubric and agent-skill runtime tiers (SKILL-SPLIT) | accepted, amended by ADR-0161 | 2026-08-05 |
 | 0042 | Persist the clause-level span_id, and backfill it by content-hash join | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-07 |
 | 0043 | Retire cross_corpus_retrieval; standardize on typed_property_retrieval (Leg B) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-07 |
 | 0044 | The IS_EXCEPTION_TO derived relationship (cap ↔ uncapped carve-out) | moved to the RuleWright reference implementation (ADR-0150) | 2026-08-07 |

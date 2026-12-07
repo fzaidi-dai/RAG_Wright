@@ -11,7 +11,8 @@ description: >-
 # Authoring a capability
 
 A **capability** is a named, ARD-registered unit of engine behavior (FR-C). Every capability has a `kind`
-(`ard.py::EntryKind`): `subgraph | function | model | agent_skill | mcp_tool` (`dagster_asset` is reserved). The
+(`ard.py::EntryKind`): `subgraph | function | model | agent_skill | mcp_tool | agent` (`dagster_asset` is
+reserved). The
 contract below is the SAME for every kind; only the implementation differs. Capabilities compose — a subgraph calls
 functions/models; a product invokes a capability by name through `rag_wright.api`.
 
@@ -127,10 +128,20 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
   `skills/generation/SKILL.md`) or `src/<product>/pack/skills/<slug>/SKILL.md` (domain) + the agent runtime (e.g. `skills/rlm/`). It is LOADED (progressive
   disclosure), not called: no `ResponseBounds`. Declare `requires=(...)` for a closure over other skills and
   `skill_runtime` (`SkillRuntime`, from `rag_wright.pack_sdk`) for its intrinsic runtime.
-- A product's agent is not a capability kind yet (an `agent` kind is later engine work), and an `agent_skill` is
-  not invoked by name (ADR-0156). Build it on the
-  engine's harness tier, `rag_wright.harness` (an `AgentDefinition` run with `start_run` / `resume_run`; the
+- An `agent_skill` is not invoked by name (ADR-0156). A whole agent is the `agent` kind, below.
+
+### agent — a product's agent, with a typed boundary
+- **What it is** (ADR-0161, ADR-0041 amended): more than one model call, and **the chaining is the model's own** (a
+  `subgraph` chains deterministically). Built on the harness tier, `rag_wright.harness` (an `AgentDefinition`; the
   `building-an-agent-harness` skill); its tools call your capabilities by name, through your operations.
+- **The manifest declares its boundary**, `agent=AgentBoundary(...)` (from `rag_wright.pack_sdk`), and an
+  `impl_ref` to a factory `(resources) -> door`: `input_contract` and `output_contract` (`module:attr` pointers to
+  Pydantic models), `may_pause` (it may stop to ask a person), `degrade` (the output it returns when it produces
+  none), `entry` (`orchestrator`, the default; `worker` with `worker="<name>"`; or `chat_manager`), `code_mode`
+  (`react`, `ptc`, `codeact`, `rlm`) and `sandbox_profile`. It is called, so it gets `ResponseBounds`; its ARD type
+  is the generic Agent Card, `application/agent-card+json`.
+- The catalog guard imports both contracts and checks `degrade` against the output contract
+  (`rag_wright.api.agent_contracts(slug)` resolves them).
 
 ### mcp_tool — a capability exposed over MCP
 - A distinct ARD identity (`<slug>_mcp`) for the same underlying capability exposed as a cross-agent MCP tool.

@@ -35,6 +35,7 @@ from pydantic import BaseModel
 
 from rag_wright.capabilities.ard import (
     CALLABLE_KINDS,
+    AgentBoundary,
     MEDIA_TYPE_BY_KIND,
     URN_NAMESPACE,
     URN_PUBLISHER,
@@ -122,6 +123,7 @@ class ManifestSkeleton(BaseModel):
         requires: Optional[list[str]] = None,
         skill_runtime: Optional[SkillRuntime] = None,
         capability_interface: Optional[CapabilityInterface] = None,
+        agent: Optional[AgentBoundary] = None,
         description: Optional[str] = None,
         tags: Optional[list[str]] = None,
     ) -> RegistryEntry:
@@ -151,6 +153,7 @@ class ManifestSkeleton(BaseModel):
             requires=requires or [],
             skill_runtime=skill_runtime,
             capability_interface=capability_interface,
+            agent=agent,
             golden_eval_ref=golden_eval_ref,
             governance=GovernanceBlock(owner=self.owner),
         )

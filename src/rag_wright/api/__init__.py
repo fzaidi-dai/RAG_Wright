@@ -11,6 +11,7 @@ from rag_wright.api.config import EngineConfig, EngineOptions, IngestOptions, St
 # objects, not a fork.
 from rag_wright.capabilities.manifests import (
     CapabilityManifest,
+    agent_contracts,
     engine_capabilities,
     load_pack,
     publish,
@@ -132,7 +133,7 @@ __all__ = [
     "tracing_on", "trace_level", "start_generation", "finish_generation", "flush_tracing",  # PS-32: own-generation emitters
     "register_capability",
     # G5: a product authors + loads its own pack through the API (no engine internals)
-    "CapabilityManifest", "load_pack", "engine_capabilities", "register_canonical_slugs", "canonical_capability_slugs",
+    "CapabilityManifest", "agent_contracts", "load_pack", "engine_capabilities", "register_canonical_slugs", "canonical_capability_slugs",
     # ING-1 (ADR-0124): the ingestion hook contracts + the engine-enforced checks
     "LayoutItem", "LayoutKind", "Span", "SpanKind", "TaggedSpan", "Unit", "UnitExtraction", "IngestionContractError",
     "Segmenter", "SpanTagger", "UnitGrouper", "UnitRepresentative", "BoundaryDecider", "Extractor", "RecordWriter",

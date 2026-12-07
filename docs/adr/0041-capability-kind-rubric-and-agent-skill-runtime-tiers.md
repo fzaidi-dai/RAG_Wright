@@ -1,6 +1,6 @@
 # ADR-0041: Capability-kind rubric and agent-skill runtime tiers (SKILL-SPLIT)
 
-**Status:** accepted · **Date:** 2026-08-05
+**Status:** accepted · **Date:** 2026-08-05 · **Amended by:** ADR-0161
 
 ## Context
 
@@ -31,6 +31,10 @@ needed a rule for *which* runtime a skill gets, so we neither under-build (a raw
   `clause_function_classification`).
 - **`agent_skill`** — a **single grounded LLM act**, authored as a `skills/<name>/SKILL.md` folder and applied
   through the model-profile seam. Loaded knowledge, not a deterministic callable (no `response_bounds`).
+- **`agent`** (added 2026-12-07, ADR-0161) — **more than one model call, and the chaining is the model's own**: a
+  product's agent on the harness, behind a typed boundary (`AgentBoundary`: input and output contracts, pausing,
+  degrade value, entry tier, code-acting mode, sandbox profile). Callable, so it declares `response_bounds`; ARD type
+  `application/agent-card+json`. Where a `subgraph` decides the next step in code, an `agent` lets its model decide.
 - **`subgraph`** — a **multi-step workflow** (a compiled LangGraph). Used when the work is more than one LLM call
   AND the chaining is deterministic — e.g. `requirement_extraction` (docling-graph `auto/dense` is multi-call →
   extract → adapt), the ingestion/query composite subgraphs.

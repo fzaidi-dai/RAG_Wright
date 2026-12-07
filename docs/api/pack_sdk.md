@@ -216,6 +216,10 @@ _(no docstring)_
 
 Internal-only response bounds a callable entry declares (caps tool responses ~25,000 tokens).
 
+### `AgentBoundary(*, inputContract: str, outputContract: str, mayPause: bool = False, degrade: Optional[dict] = None, entry: Literal['worker', 'orchestrator', 'chat_manager'] = 'orchestrator', worker: Optional[str] = None, codeMode: Literal['react', 'ptc', 'codeact', 'rlm'] = 'react', sandboxProfile: Optional[str] = None) -> None`
+
+An agent capability's boundary (ADR-0161): what it takes and returns, and how it runs. Internal-only, never the ARD envelope; `agent` only (validated like `skill_runtime`). Contracts are `module:attr` pointers to Pydantic models, strings like `impl_ref`, so the registry stays metadata (ADR-0003).
+
 ### `CapabilityInterface(*, inputs: dict[str, str], outputs: dict[str, str], success_criterion: str) -> None`
 
 The governed typed I/O interface GraphWright's lowering checker verifies a realization against (GraphWright ADR-0030; our T43). A GraphWright VENDOR EXTENSION, not part of the ARD envelope: it rides on the `RegistryEntry` beside the internal governance blocks, so ARD-standard consumers ignore it. It is the DATA that flows between orchestration steps as named channels (the query, chunk references, the answer) — NOT the callable's config (model, keys, thresholds, top-k), which is deployment config.

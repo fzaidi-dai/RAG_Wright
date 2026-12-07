@@ -34,7 +34,7 @@ returned `WorkspaceHandle` is opaque: pass it to the invokers and the KG accesso
 
 A **capability** is a named, discoverable unit of work, published through ARD (Agentic Resource Discovery). Each is
 declared by a **`CapabilityManifest`** (`slug`, `kind`, `display_name`, `description`, `representative_queries`,
-optional `impl_ref`, and more) and registered under a canonical slug. A developer uses five kinds:
+optional `impl_ref`, and more) and registered under a canonical slug. A developer uses six kinds:
 
 | kind | what it is | how it runs |
 |---|---|---|
@@ -43,6 +43,7 @@ optional `impl_ref`, and more) and registered under a canonical slug. A develope
 | `function` | a deterministic function other capabilities compose | imported directly |
 | `agent_skill` | authored SKILL.md knowledge loaded into an agent | loaded, not called |
 | `mcp_tool` | a capability exposed over MCP (Model Context Protocol) | served by an MCP server |
+| `agent` | a product's agent: several model calls chained by the model, behind typed input and output contracts (`AgentBoundary`) | registered with an `impl_ref` to its door; invoked by name next |
 
 (The ARD format also defines a `dagster_asset` kind; the engine uses none.)
 

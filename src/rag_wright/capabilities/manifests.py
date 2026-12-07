@@ -20,6 +20,7 @@ from typing import Optional
 
 from rag_wright.capabilities.ard import (
     CALLABLE_KINDS,
+    AgentBoundary,
     MEDIA_TYPE_BY_KIND,
     CapabilityInterface,
     EntryKind,
@@ -67,12 +68,23 @@ class CapabilityManifest:
     # lazily, so there is no central engine-owned adapter dict — a developer registering a cap with an impl_ref makes
     # it invocable with zero engine edits. None for non-invokable kinds (function/agent_skill/mcp_tool) + reserved.
     impl_ref: Optional[str] = None
+    # ADR-0161: an `agent`'s boundary -- its contracts, pausing, degrade value, entry, mode and sandbox profile.
+    # Required on an agent, refused on any other kind.
+    agent: Optional[AgentBoundary] = None
 
     def __post_init__(self) -> None:
         # ING-5: fail where the manifest is written; `author()` would otherwise drop the bounds silently
         if self.response_bounds is not None and self.kind not in CALLABLE_KINDS:
             raise ValueError(f"{self.slug!r}: response_bounds apply only to callable kinds "
                              f"({', '.join(sorted(CALLABLE_KINDS))}); a {self.kind} is loaded, not called")
+        if self.kind == "agent" and self.agent is None:
+            raise ValueError(f"{self.slug!r}: an agent declares its boundary (agent=AgentBoundary(...)): its "
+                             "contracts, whether it may pause, its degrade value and its entry")
+        if self.kind == "agent" and not self.impl_ref:
+            raise ValueError(f"{self.slug!r}: an agent is invoked by name, so it declares an impl_ref, a factory "
+                             "`(resources) -> door`")
+        if self.agent is not None and self.kind != "agent":
+            raise ValueError(f"{self.slug!r}: only an agent carries a boundary (agent=...), not a {self.kind}")
 
 
 # One entry per capability, added at that capability's task. T15 registers the shared RLM method
@@ -319,8 +331,28 @@ def author(slug: str) -> RegistryEntry:
         requires=list(spec.requires) or None,
         skill_runtime=spec.skill_runtime,
         capability_interface=spec.capability_interface,
+        agent=spec.agent,
         golden_eval_ref=spec.golden_eval_ref,
     )
+
+
+def agent_contracts(slug: str) -> tuple[type, type]:
+    """An agent capability's input and output contracts, imported from its manifest's `module:attr` pointers."""
+    from importlib import import_module
+
+    from pydantic import BaseModel
+
+    spec = MANIFEST_SPECS.get(slug)
+    if spec is None or spec.agent is None:
+        raise KeyError(f"{slug!r} is not a registered agent capability")
+    resolved = []
+    for ref in (spec.agent.input_contract, spec.agent.output_contract):
+        module, _, attr = ref.partition(":")
+        contract = getattr(import_module(module), attr)
+        if not (isinstance(contract, type) and issubclass(contract, BaseModel)):
+            raise TypeError(f"{slug!r}: {ref!r} is not a Pydantic model")
+        resolved.append(contract)
+    return resolved[0], resolved[1]
 
 
 def publish(slug: str, *, root: Optional[Path] = None) -> Path:

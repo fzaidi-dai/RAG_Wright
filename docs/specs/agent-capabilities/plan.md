@@ -102,7 +102,7 @@ programmatic tool calling, RLM) first-class settings of it, alongside the plain 
 | AG-C3 | (done 2026-12-07) The Python tool bridge: sandboxed Python calls the tier's tools through the host. | Hermetic over the fake backend; live: a Python `ptc` worker on Modal, no network, no secret in the sandbox. |
 | AG-C4 | (done 2026-12-07) RLM as a mode in both runtimes: the context as data, bridged `llm_query` (metered, concurrent, depth-capped), X/N progress; the engine's RLM moved onto it; the ADR-0015 Q2 re-check on deepagents 0.7.15. | Hermetic; live on a long input against the plain-agent baseline. |
 | AG-C5 | (done 2026-12-07) The Daytona adapter (in place of E2B), from the same Dockerfile, with its capabilities declared. | Live: the Modal live profiles on Daytona by `provider=` alone. |
-| AG-1 | The `agent` kind: `EntryKind`, `CALLABLE_KINDS`, the media type, the manifest fields (contracts, pausing, degrade, entry, mode, sandbox profile), the rubric in ADR-0041, and the catalog guard. | Hermetic manifest tests; arch and doc guards. |
+| AG-1 | (done 2026-12-07) The `agent` kind: `EntryKind`, `CALLABLE_KINDS`, the media type, the manifest fields (contracts, pausing, degrade, entry, mode, sandbox profile), the rubric in ADR-0041, and the catalog guard. | Hermetic manifest tests; arch and doc guards. |
 | AG-2 | The `worker` entry on `AgentDoor`, then `ainvoke_agent` and `AgentResult`: typed input, the output contract with the degrade rule, suspend and resume, with no harness import. | Hermetic; live: an agent capability invoked by name, paused and resumed. |
 | AG-3 | Nesting: limits (deadline, budget, depth, sandbox seconds) down, suspended results up, the child's scope and thread under the parent, cycles refused; a worker invoking a whole-harness capability. | Hermetic nesting tests; live: two levels, the inner one a full harness. |
 | AG-4 | Discovery and serving: ARD publication of an agent card; agent capabilities over MCP through the door tools. | Publish to a temporary root; MCP client tests. |
@@ -110,7 +110,7 @@ programmatic tool calling, RLM) first-class settings of it, alongside the plain 
 
 ## Open questions
 
-1. **The ARD media type for an agent**: grounded against the ARD spec in AG-1; an A2A agent card if listed, else our
-   own vendor type.
+1. **The ARD media type for an agent**: grounded against the ARD spec in AG-1: `application/agent-card+json`, v0.91's
+   generic Agent Card (an A2A card would claim a protocol our agents do not serve).
 2. **Which Daytona features exist** (GPU, snapshots, bucket mounts): checked against its SDK in AG-C5: GPU and
    snapshots yes, bucket mounts no.

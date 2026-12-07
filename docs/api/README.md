@@ -178,7 +178,7 @@ The usage accumulated within one `measure_usage()` block: top-level totals (call
 
 Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
-### `CapabilityManifest(slug: 'str', kind: 'EntryKind', display_name: 'str', description: 'str', representative_queries: 'tuple[str, ...]', tags: 'tuple[str, ...]' = (), requires: 'tuple[str, ...]' = (), skill_runtime: 'Optional[SkillRuntime]' = None, golden_eval_ref: 'Optional[str]' = None, response_bounds: 'Optional[ResponseBounds]' = None, capability_interface: 'Optional[CapabilityInterface]' = None, impl_ref: 'Optional[str]' = None) -> None`
+### `CapabilityManifest(slug: 'str', kind: 'EntryKind', display_name: 'str', description: 'str', representative_queries: 'tuple[str, ...]', tags: 'tuple[str, ...]' = (), requires: 'tuple[str, ...]' = (), skill_runtime: 'Optional[SkillRuntime]' = None, golden_eval_ref: 'Optional[str]' = None, response_bounds: 'Optional[ResponseBounds]' = None, capability_interface: 'Optional[CapabilityInterface]' = None, impl_ref: 'Optional[str]' = None, agent: 'Optional[AgentBoundary]' = None) -> None`
 
 The committed ARD authoring data for one capability (what registration cannot derive).
 
@@ -671,6 +671,10 @@ Hand the engine client's buffered spans to the exporter now (a caller emitting i
 ### `register_capability(manifest: 'CapabilityManifest') -> 'None'`
 
 Register (or replace) one capability in the runtime ARD catalog. A product calls this for each of its domain capabilities (with an `impl_ref`); the invoker then resolves it by name with zero engine edits. The catalog starts EMPTY: the engine's own capabilities (e.g. `jev_decision`, `generation`) are registered the same way when a product uses them (their manifests are `capabilities.manifests.engine_capabilities()`).
+
+### `agent_contracts(slug: 'str') -> 'tuple[type, type]'`
+
+An agent capability's input and output contracts, imported from its manifest's `module:attr` pointers.
 
 ### `load_pack(module_name: 'str') -> 'None'`
 

@@ -31,11 +31,12 @@ URN_PUBLISHER = "dreamai.io"
 URN_NAMESPACE = "rag_wright"
 RAG_URN_PREFIX = f"urn:air:{URN_PUBLISHER}:{URN_NAMESPACE}:"
 
-# The six governed kinds (GraphWright FR-5.1). `agent_skill` is loaded by an agent node; the others
-# are callables that declare response bounds (FR-5.2).
-EntryKind = Literal["agent_skill", "mcp_tool", "function", "model", "subgraph", "dagster_asset"]
+# The governed kinds (GraphWright FR-5.1, plus `agent`, ADR-0161). `agent_skill` is loaded by an agent node; the
+# others are callables that declare response bounds (FR-5.2). An `agent` is more than one model call whose chaining
+# is the model's own (a `subgraph` chains deterministically), carrying its boundary (`AgentBoundary`).
+EntryKind = Literal["agent_skill", "mcp_tool", "function", "model", "subgraph", "dagster_asset", "agent"]
 CALLABLE_KINDS: frozenset[str] = frozenset(
-    {"mcp_tool", "function", "model", "subgraph", "dagster_asset"}
+    {"mcp_tool", "function", "model", "subgraph", "dagster_asset", "agent"}
 )
 
 # kind -> ARD `type` (an IANA media type). Standard types where one exists, vendor types otherwise.
@@ -46,6 +47,9 @@ MEDIA_TYPE_BY_KIND: dict[str, str] = {
     "model": "application/vnd.dreamai.graphwright.model+json",
     "subgraph": "application/vnd.dreamai.graphwright.subgraph+json",
     "dagster_asset": "application/vnd.dreamai.graphwright.dagster-asset+json",
+    # ARD v0.91 section 3.3's generic Agent Card: our agents are served over MCP and their own door, not A2A, so
+    # not `application/a2a-agent-card+json`
+    "agent": "application/agent-card+json",
 }
 
 
@@ -132,6 +136,39 @@ class SkillRuntime(_ArdModel):
                 "requires_dynamic_dispatch implies needs_interpreter (task() fan-out is exposed by the "
                 "interpreter); set needs_interpreter=True"
             )
+        return self
+
+
+class AgentBoundary(_ArdModel):
+    """An agent capability's boundary (ADR-0161): what it takes and returns, and how it runs. Internal-only, never
+    the ARD envelope; `agent` only (validated like `skill_runtime`). Contracts are `module:attr` pointers to Pydantic
+    models, strings like `impl_ref`, so the registry stays metadata (ADR-0003)."""
+
+    input_contract: str
+    output_contract: str
+    #: May the agent stop to ask a person, returning a suspended result that is resumed with the answer?
+    may_pause: bool = False
+    #: The output contract's value when the agent produces none (the graceful-degrade rule); `None` reports none.
+    degrade: Optional[dict] = None
+    #: The tier the agent is entered at: one named worker, the orchestrator (planning plus workers) or the whole
+    #: assistant.
+    entry: Literal["worker", "orchestrator", "chat_manager"] = "orchestrator"
+    worker: Optional[str] = None
+    #: How it acts (ADR-0161's modes), and the sandbox profile its code runs in, if any.
+    code_mode: Literal["react", "ptc", "codeact", "rlm"] = "react"
+    sandbox_profile: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _check_boundary(self) -> AgentBoundary:
+        for role, ref in (("input_contract", self.input_contract), ("output_contract", self.output_contract)):
+            module, _, attr = ref.partition(":")
+            if not module or not attr:
+                raise ValueError(f"{role} {ref!r} must be a 'module:attr' pointer to a Pydantic model")
+        if (self.entry == "worker") != bool(self.worker):
+            raise ValueError("a worker entry names its worker (worker=...), and only a worker entry does")
+        if self.sandbox_profile and self.code_mode == "react":
+            raise ValueError("a sandbox profile runs code, so the agent needs a mode that writes it (ptc, codeact, "
+                             "rlm), not react")
         return self
 
 
@@ -223,6 +260,7 @@ class RegistryEntry(_ArdModel):
     # checker verifies a realization against. `capability_interface` -> `capabilityInterface` on the wire
     # (to_camel), while the nested block keeps its snake_case keys (CapabilityInterface has no alias).
     capability_interface: Optional[CapabilityInterface] = None
+    agent: Optional[AgentBoundary] = None  # the agent's boundary; agent only (ADR-0161)
     governance: GovernanceBlock
 
     @model_validator(mode="after")
@@ -241,6 +279,8 @@ class RegistryEntry(_ArdModel):
             raise ValueError(f"a requires closure is only valid on an agent_skill, not {self.kind!r}")
         if self.skill_runtime is not None and self.kind != "agent_skill":
             raise ValueError(f"skill_runtime is only valid on an agent_skill, not {self.kind!r}")
+        if (self.agent is not None) != (self.kind == "agent"):
+            raise ValueError(f"an agent carries its boundary (agent=...), and only an agent does; this is {self.kind!r}")
         return self
 
 

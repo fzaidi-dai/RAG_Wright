@@ -13,11 +13,12 @@ registered."""
 from __future__ import annotations
 
 import pytest
+from pydantic import BaseModel
 
 from rag_wright.api import invoke as _invoke
 from rag_wright.capabilities import manifests as m
 from rag_wright.capabilities import registry as r
-from rag_wright.capabilities.ard import MEDIA_TYPE_BY_KIND
+from rag_wright.capabilities.ard import MEDIA_TYPE_BY_KIND, AgentBoundary
 from rag_wright.capabilities.manifests import CapabilityManifest, engine_capabilities
 from rag_wright.capabilities.registry import canonical_capability_slugs
 
@@ -25,6 +26,20 @@ from rag_wright.capabilities.registry import canonical_capability_slugs
 def incident_triage(resources, inputs):
     """The neutral model capability's implementation (what its `impl_ref` points at)."""
     return {"severity": "high"}
+
+
+class IncidentQuestion(BaseModel):
+    incident: str
+
+
+class IncidentFindings(BaseModel):
+    severity: str
+    causes: list[str] = []
+
+
+def incident_investigator(resources):
+    """The neutral agent capability's factory (what its `impl_ref` points at): `(resources) -> door`."""
+    return object()
 
 
 _PRODUCT_CAPABILITIES = (
@@ -37,6 +52,14 @@ _PRODUCT_CAPABILITIES = (
         slug="incident_lookup", kind="function", display_name="Incident lookup",
         description="Look up the incidents recorded against a system.",
         representative_queries=("which incidents affected the billing system", "list the open incidents for a system")),
+    CapabilityManifest(
+        slug="incident_investigation", kind="agent", display_name="Incident investigation",
+        description="Investigates an incident with its tools and reports its severity and causes.",
+        representative_queries=("investigate why the billing system went down", "find the causes of this incident"),
+        impl_ref="tests.capabilities.test_authoring_contract:incident_investigator",
+        agent=AgentBoundary(input_contract="tests.capabilities.test_authoring_contract:IncidentQuestion",
+                            output_contract="tests.capabilities.test_authoring_contract:IncidentFindings",
+                            degrade={"severity": "unknown"})),
 )
 
 
@@ -108,4 +131,20 @@ def test_every_registered_impl_ref_resolves_to_a_callable():
             continue
         if not callable(impl):
             broken.append(f"{slug}: {manifest.impl_ref} is not callable")
+    assert not broken, "\n".join(broken)
+
+
+def test_every_agent_declares_contracts_that_resolve_and_a_degrade_that_fits_them():
+    """AG-1 (ADR-0161): an agent's boundary is code the catalog can check -- its contracts import as Pydantic models,
+    and its degrade value is an instance of its output contract -- so a broken pointer fails here, not mid-run."""
+    broken = []
+    for slug, manifest in m.MANIFEST_SPECS.items():
+        if manifest.kind != "agent":
+            continue
+        try:
+            _given, returned = m.agent_contracts(slug)
+            if manifest.agent.degrade is not None:
+                returned.model_validate(manifest.agent.degrade)
+        except Exception as exc:  # noqa: BLE001 - report every broken agent, not the first
+            broken.append(f"{slug}: {type(exc).__name__}: {exc}")
     assert not broken, "\n".join(broken)
