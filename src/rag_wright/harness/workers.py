@@ -46,6 +46,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from rag_wright.harness.budget import WhatTheRunSpent, budgeted
+from rag_wright.harness.code import code_profile, with_its_code
 from rag_wright.harness.definition import RunBudget
 from rag_wright.harness.models import agent_chat_model
 
@@ -279,7 +280,8 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
             model_id: str | None = None,
             model_calls: int | None = None,
             tool_calls: int | None = None,
-            same_question: dict[str, Any] | None = None) -> dict[str, Any]:
+            same_question: dict[str, Any] | None = None,
+            code: Any = None) -> dict[str, Any]:
     """A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 
     A worker has no middleware and no subagents of its own, so letting the parent build it keeps one model
@@ -297,6 +299,10 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
 
     **`model_calls` and `tool_calls` cap one dispatch of this worker alone**: without them it has the harness's
     (`errors.MODEL_CALLS_PER_INVOCATION`, `TOOL_CALLS_PER_INVOCATION`). The run's own bound is `AgentDefinition.budget`.
+
+    **`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may
+    call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is
+    built, after every other middleware, and only on a model whose profile allows the mode.
     """
     if definition is not None:
         retry_on = retry_on or definition.retry_on
@@ -323,6 +329,7 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
                  question_argument=question_argument, framings=framings,
                  carry_forward=carry_forward, read_framing=read_framing,
                  model_calls=model_calls, tool_calls=tool_calls, holding=holding, same_question=same_question)
+    spec = {**spec, "code_acting": code} if code is not None else spec
     return {**spec, "model_id": model_id} if model_id else spec
 
 
@@ -424,6 +431,8 @@ def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
         spec = {key: value for key, value in spec.items() if key != "model_id"}
     # **Held to a run's budget as a worker under an orchestrator is** (PS-80), so it compiles to the same graph.
     spec = budgeted(spec, WhatTheRunSpent(), RunBudget())
+    # **Its code made into an interpreter last**, as `build_orchestrator` does, so a program's calls pass every middleware.
+    spec = with_its_code(spec, profile=code_profile(model, model_id or spec.get("model_id")))
 
     # **The model SPEC, exactly as `build_orchestrator` passes it**, and the profile registered first.
     # `_harness_profile_for_model` is keyed by model, so a pre-resolved chat model resolves a DIFFERENT

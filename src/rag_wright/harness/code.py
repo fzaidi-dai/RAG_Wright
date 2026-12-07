@@ -1,0 +1,178 @@
+"""A worker may act by writing code: programmatic tool calling and CodeAct (ADR-0161).
+
+**Code-acting is a setting, not an engine per mode.** `CodeActing` names what the code reaches and where it runs; the
+modes are presets over it:
+
+- `react`, the default: tools, one call a model turn. No interpreter.
+- `ptc`: the worker keeps its tools and also has `eval`, a program that may call them, so a loop over forty reads is
+  one model turn and only what the program returns enters the context.
+- `codeact`: the worker acts only through `eval`; its tools are reachable from code alone.
+
+The runtime here is `quickjs` (`langchain_quickjs`): JavaScript, in-process, with no filesystem, network, shell or clock
+-- the code reaches only what is bridged to it. Python in a sandbox profile is the next runtime.
+
+**A call made from code is the harness's call.** The interpreter's bridge invokes a tool directly, past the agent's tool
+node, so every tool middleware the worker carries would be skipped: the run's call record, its budget, its error policy,
+its decisions. Each tool is therefore bridged through the worker's own tool middleware, in the order the agent applies
+it. The one exception is holding a large result by reference: a program needs the value, not a reference to it.
+
+**Code reaches only the worker's own tools.** A tier's program cannot call a tool its tier does not hold, so the
+orchestrator still runs nothing (and a worker cannot reach another worker's operations).
+
+**The mode is gated by the model.** A model profile lists the modes its model may use (`code_modes`); a model that
+codes poorly does worse acting by code, so a mode its profile does not list falls back to `react`, with a warning.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import BaseTool, StructuredTool
+from langgraph.prebuilt import ToolRuntime
+
+logger = logging.getLogger(__name__)
+
+Mode = Literal["react", "ptc", "codeact"]
+MODES: tuple[str, ...] = ("react", "ptc", "codeact")
+RUNTIMES: tuple[str, ...] = ("quickjs",)
+
+
+@dataclass(frozen=True, slots=True)
+class CodeActing:
+    """How a worker may act by writing code. The default is no code at all."""
+
+    mode: Mode = "react"
+    #: Where the code runs: `quickjs`, JavaScript in-process with no ambient capabilities.
+    runtime: str = "quickjs"
+    #: The most tool calls one program may make; the next one fails inside the program, which is told why.
+    calls_per_program: int = 50
+    #: How long one program may run.
+    timeout_s: float = 10.0
+    #: How much memory one program's interpreter may use.
+    memory_mb: int = 64
+
+    def __post_init__(self) -> None:
+        if self.mode not in MODES:
+            raise ValueError(f"code-acting mode {self.mode!r} is not one of {MODES}")
+        if self.runtime not in RUNTIMES:
+            raise ValueError(f"code-acting runtime {self.runtime!r} is not one of {RUNTIMES}")
+        if self.calls_per_program < 1 or self.timeout_s <= 0 or self.memory_mb < 1:
+            raise ValueError("calls_per_program, timeout_s and memory_mb must be positive")
+
+
+def code_mode_for(acting: CodeActing, profile: Any) -> str:
+    """The mode `acting` runs in on a model with `profile`: its own when the profile allows it, else `react`.
+
+    `profile` is `None` for a model passed in rather than configured (a test, an eval): it has no profile to say
+    otherwise, and whoever passed it chose it, so its mode is trusted.
+    """
+    if acting.mode == "react" or profile is None or acting.mode in profile.code_modes:
+        return acting.mode
+    logger.warning("model %s is not measured to act by %s (its profile allows %s); the worker acts by react",
+                   profile.model_id, acting.mode, sorted(profile.code_modes))
+    return "react"
+
+
+def code_profile(model: Any, model_id: str | None) -> Any:
+    """The profile that gates a worker's mode: `None` for a model passed in (it has none), else its id's profile."""
+    if model is not None or not model_id:
+        return None
+    from rag_wright.api import profile_for
+
+    return profile_for(model_id)
+
+
+def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
+    """The worker's spec as the library takes it: its `code_acting` made into an interpreter, or dropped.
+
+    **Applied last**, once every builder has added its middleware, so a bridged call passes through all of it.
+    """
+    acting: CodeActing | None = spec.get("code_acting")
+    own = {key: value for key, value in spec.items() if key != "code_acting"}
+    if acting is None:
+        return own
+    mode = code_mode_for(acting, profile)
+    if mode == "react":
+        return own
+    from langchain_quickjs import CodeInterpreterMiddleware
+
+    middleware = list(own.get("middleware", []))
+    tools = list(own.get("tools", []))
+    bridged = [bridge(tool, middleware) for tool in tools]
+    interpreter = CodeInterpreterMiddleware(ptc=bridged or None, subagents=False, timeout=acting.timeout_s,
+                                            memory_limit=acting.memory_mb * 1024 * 1024,
+                                            max_ptc_calls=acting.calls_per_program)
+    return {**own, "tools": [] if mode == "codeact" else tools, "middleware": [*middleware, interpreter]}
+
+
+def bridge(tool: BaseTool, middleware: list[Any]) -> BaseTool:
+    """`tool` as a program calls it: through the worker's tool middleware, outermost first, returning its value.
+
+    The wrapper takes the run's `runtime`, which the interpreter injects into a tool that names one, so each
+    middleware sees the same request a tool node would hand it.
+    """
+    wrapping = [m for m in middleware if _wraps_tool_calls(m) and type(m).__name__ != "PassByReference"]
+
+    async def call(runtime: ToolRuntime, **args: Any) -> Any:
+        from langchain.agents.middleware.types import ToolCallRequest
+
+        produced: dict[str, Any] = {}
+        call_id = runtime.tool_call_id
+
+        async def run_it(request: Any) -> ToolMessage:
+            given = dict(request.tool_call["args"])
+            if "runtime" in getattr(tool, "_injected_args_keys", frozenset()):
+                given["runtime"] = request.runtime
+            produced["value"] = value = await tool.arun(given)
+            produced["reply"] = ToolMessage(content=value if isinstance(value, str) else json.dumps(value, default=str),
+                                            name=tool.name, tool_call_id=call_id)
+            return produced["reply"]
+
+        handler = run_it
+        for outer in reversed(wrapping):
+            handler = _layer(outer, handler)
+        request = ToolCallRequest(tool_call={"name": tool.name, "args": args, "id": call_id, "type": "tool_call"},
+                                  tool=tool, state=runtime.state, runtime=runtime)
+        message = await handler(request)
+        if getattr(message, "status", None) == "error":
+            raise RuntimeError(str(message.content))
+        # The tool ran and nothing replaced its reply (a served repeat, a refusal): the program gets the value itself.
+        if message is produced.get("reply"):
+            return produced["value"]
+        return getattr(message, "content", message)
+
+    # Resolved, not the string postponed annotations leave: LangChain reads the signature to find what it injects.
+    call.__annotations__["runtime"] = ToolRuntime
+    return _Bridged(name=tool.name, description=tool.description, args_schema=tool.args_schema, coroutine=call)
+
+
+class _Bridged(StructuredTool):
+    """A bridged tool, which keeps the injected `runtime` when the tool it wraps takes no arguments.
+
+    `BaseTool._to_args_and_kwargs` calls a tool whose schema has no fields with nothing at all, so the runtime the
+    interpreter injected was dropped and a no-argument tool failed from code (`langchain_core/tools/base.py`, the
+    "StructuredTool with no args" branch). A tool with arguments keeps it through `_parse_input`.
+    """
+
+    def _to_args_and_kwargs(self, tool_input: Any, tool_call_id: str | None) -> tuple[tuple, dict[str, Any]]:
+        args, kwargs = super()._to_args_and_kwargs(tool_input, tool_call_id)
+        if isinstance(tool_input, dict) and "runtime" in tool_input and "runtime" not in kwargs:
+            kwargs = {**kwargs, "runtime": tool_input["runtime"]}
+        return args, kwargs
+
+
+def _layer(middleware: Any, handler: Any) -> Any:
+    async def layered(request: Any) -> Any:
+        return await middleware.awrap_tool_call(request, handler)
+    return layered
+
+
+def _wraps_tool_calls(middleware: Any) -> bool:
+    from langchain.agents.middleware import AgentMiddleware
+
+    own = type(middleware).awrap_tool_call
+    return own is not AgentMiddleware.awrap_tool_call

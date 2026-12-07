@@ -337,6 +337,12 @@ answer data questions from its own knowledge), and without it a confirmation was
 first message goes down verbatim, whoever writes the brief**: told not to, the chat-manager still added details
 nobody asked for, and the orchestrator dispatched six times for a two-item list. Take the pen away; do not ask.
 
+**A worker may act by writing code** (ADR-0161; `docs/harness.md` section 13): `worker_spec(..., code=CodeActing(mode=
+"codeact" | "ptc"))` gives it `eval`, a QuickJS program that calls its own tools. Every call a program makes is still
+the run's - recorded, budgeted, under the error policy - because the bridge would otherwise skip the tool middleware.
+The model's profile gates the mode (`code_modes`). Measured: `codeact` 7 calls where `ptc`, holding both its tools and
+`eval`, flailed to 23; give a worker whose work is a program only the program.
+
 ## Take the tool away. Do not ask the model not to use it.
 
 **This is the single most repeated lesson in this harness**, and it has four faces:

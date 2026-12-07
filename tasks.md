@@ -14,8 +14,8 @@ this file lists where the work is now and what is still open. The full task hist
   progress, MCP tasks or background runs with liveness on Valkey) the product's operations as typed MCP tools,
   and OAuth 2.1 by configuration for Claude and ChatGPT (MCP-5).
 - **Active workstream:** agent capabilities (PS-33), `docs/specs/agent-capabilities/plan.md`, approved 2026-12-07.
-  **CM-1** done 2026-12-07 (ADR-0160: the chat-manager made chat-only). Next: AG-C1 to AG-C5
-  (code-acting modes and sandbox profiles, ADR-0161), then AG-1 to AG-5.
+  **CM-1** done 2026-12-07 (ADR-0160: the chat-manager made chat-only). AG-C1 (code-acting in QuickJS) done;
+  next AG-C2 to AG-C5 (sandbox profiles, ADR-0161), then AG-1 to AG-5.
 - **Before it:** engine slimming, `docs/specs/engine-slimming/plan.md`, COMPLETE 2026-12-06 (findings in its
   `grounding-ledger.md`).
 

@@ -154,6 +154,10 @@ A memory operation reached the store with no run context.
 
 **Raised rather than defaulted, and that is the entire point of this module.** The fallback it replaces is silent and its consequence is a merge, not an error — so this must be loud enough that nobody is tempted to widen it into a default.
 
+### `CodeActing(mode: 'Mode' = 'react', runtime: 'str' = 'quickjs', calls_per_program: 'int' = 50, timeout_s: 'float' = 10.0, memory_mb: 'int' = 64) -> None`
+
+How a worker may act by writing code. The default is no code at all.
+
 ### `WorkerReport(*, status: str, need: str = '') -> None`
 
 What every worker carries, whatever else it returns.
@@ -906,7 +910,7 @@ The operations some worker holds, derived from the workers themselves.
 
 A middleware that keeps `names` off the tier it is attached to.
 
-### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None, same_question: 'dict[str, Any] | None' = None) -> 'dict[str, Any]'`
+### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None, same_question: 'dict[str, Any] | None' = None, code: 'Any' = None) -> 'dict[str, Any]'`
 
 A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 
@@ -917,6 +921,8 @@ A worker has no middleware and no subagents of its own, so letting the parent bu
 **`model_id`, an engine model id, is this worker's model alone**: without it the worker runs the product's (`definition.model_id_for`), as every tier does. The builders make it with `agent_chat_model`, the profile seam.
 
 **`model_calls` and `tool_calls` cap one dispatch of this worker alone**: without them it has the harness's (`errors.MODEL_CALLS_PER_INVOCATION`, `TOOL_CALLS_PER_INVOCATION`). The run's own bound is `AgentDefinition.budget`.
+
+**`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is built, after every other middleware, and only on a model whose profile allows the mode.
 
 ### `build_worker(spec: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, model_id: 'str | None' = None) -> 'Any'`
 

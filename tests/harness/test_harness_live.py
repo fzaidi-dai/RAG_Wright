@@ -7,6 +7,7 @@ profile id; the checkpointer and the memory store are the caller's. A handful of
 from __future__ import annotations
 
 import dataclasses
+import re
 import uuid
 from types import SimpleNamespace
 
@@ -76,6 +77,38 @@ async def test_A_CHAT_ONLY_CHAT_MANAGER_DELEGATES_A_DATA_QUESTION_AND_ASKS_BACK_
     assert "task" in handed, f"the chat-manager did not delegate: {handed}"
     assert "mill-a" in answer and "mill-b" in answer, answer
     assert asked_back.outcome == RunOutcome.WAITING_ON_A_PERSON, asked_back.outcome
+
+
+@pytest.mark.parametrize("mode", ["codeact", "ptc"])
+async def test_A_WORKER_ACTING_BY_CODE_ANSWERS_FROM_CALLS_ITS_PROGRAM_MADE(mode):
+    """AG-C1 (ADR-0161) on a real model, and the measurement behind its profile's `code_modes`. A `codeact` worker has
+    only `eval`, so the mills reach the answer only through a program that called `list_mills`; a `ptc` worker may
+    call it either way, and the call is on the run's record whichever it chose."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from rag_wright.harness import CodeActing, WhatTheRunCalled, agent_chat_model, worker_spec
+    from tests.harness.fabric import FabricFindings, FabricToolSurface
+
+    def coder(context, resources, ledger=None):
+        return worker_spec("composition_worker", "Lists the mills this account orders from, and finds fabric "
+                           "compositions matching a requirement set.", "You list mills and match compositions. "
+                           "Report what you found.", FabricToolSurface().build(context, resources), FabricFindings,
+                           ledger=ledger, definition=_fabric(), code=CodeActing(mode=mode))
+
+    definition = dataclasses.replace(_fabric(), workers=(coder,), model_id_for=lambda settings: MODEL)
+    context, seen = _a_context(), WhatTheRunCalled()
+    agent = build_chat_agent(context, _resources(), SimpleNamespace(), definition=definition,
+                             checkpointer=InMemorySaver(), seen=seen,
+                             model=agent_chat_model(SimpleNamespace(), MODEL))  # passed in: no profile gates it
+    with measure_usage() as usage:
+        run = await start_run(agent, context, run_id=str(uuid.uuid4()), message="Which mills can we order from?")
+
+    called = [c.tool for r in seen.tiers.get("composition_worker", {}).values() for c in r.calls]
+    answer = str(run.state["messages"][-1].content)
+    print(f"\nAG-C1 live ({mode}): worker called {called}; answer {answer[:100]!r}; {usage.calls} calls, ${usage.cost_usd:.5f}")
+    assert "list_mills" in called and (mode == "ptc" or "eval" in called), called
+    # written as the model chooses ("mill-a", "Mill A"): only `list_mills` knows them
+    assert re.search(r"mill[- ]?a\b", answer, re.I) and re.search(r"mill[- ]?b\b", answer, re.I), answer
 
 
 async def test_OPENROUTER_reports_a_REAL_cost_and_the_recorder_finds_it():

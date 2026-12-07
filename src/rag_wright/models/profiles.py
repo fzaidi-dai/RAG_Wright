@@ -56,6 +56,10 @@ class ModelProfile(BaseModel):
     # harness's router can force the one tool it chose. Measured per model, never assumed: False = the router offers
     # the tool alone without forcing it.
     forced_tool_choice: bool = False
+    # AG-C1 (ADR-0161): the ways an agent on this model may act -- "react" (tools, one call a turn), "ptc" and
+    # "codeact" (writing code that calls its tools). Measured per model, never assumed: a model that codes poorly does
+    # worse acting by code, so a mode not listed here falls back to "react".
+    code_modes: frozenset[str] = frozenset({"react"})
     # PS-22: the default `max_tokens` for a forced structured call (a caller's own `max_tokens` wins). A thinking
     # model can loop in its reasoning; the cap ends that at `finish_reason=length`, a parse failure the seam's
     # bounded retry handles, instead of running into the wall-clock deadline. None = no cap.
@@ -255,6 +259,10 @@ PROFILES: dict[str, ModelProfile] = {
         agent_extra_body={"reasoning": {"enabled": True}},  # PS-36: an agent turn reasons about its tool call
         # HD-9, 2026-11-13: 16 of 16 forced calls on the chat tier (reasoning off) called the forced tool, no errors
         forced_tool_choice=True,
+        # AG-C1, 2026-12-07 (`test_harness_live.py`): a worker answered correctly acting by code in QuickJS -- codeact 3 of
+        # 3 runs, 7 calls and ~$0.002 a question; ptc 1 of 1, but 23 calls and $0.028, switching between its tools and
+        # `eval`. Both allowed; prefer codeact for a worker whose work is a program.
+        code_modes=frozenset({"react", "ptc", "codeact"}),
     ),
     # Kimi-k3 (Moonshot) shows the same `function_calling` degeneracy as granite (empty structured result on
     # some queries); `json_schema` fixes it. Registered only for the KG-6 query-side model comparison (not

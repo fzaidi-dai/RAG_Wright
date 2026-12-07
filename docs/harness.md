@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-104 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+105 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -275,6 +275,7 @@ value still wins.
 | `model_calls` | `None` | not from the definition: this worker's own cap on one dispatch; without it, the harness's `MODEL_CALLS_PER_INVOCATION` / `TOOL_CALLS_PER_INVOCATION` |
 | `tool_calls` | `None` | not from the definition: this worker's own cap on one dispatch; without it, the harness's `MODEL_CALLS_PER_INVOCATION` / `TOOL_CALLS_PER_INVOCATION` |
 | `same_question` | `None` | `definition.same_question` |
+| `code` | `None` | not from the definition: the run's, passed down by the builder |
 <!-- /generated -->
 
 With `definition=`, the worker's prompt also gains `definition.prompts.worker_filesystem_note`, unless it already
@@ -608,3 +609,34 @@ An `unordered` argument's list is compared as a set, including two such calls in
 answers another, a `complete` that raises reads as "not complete", and two page sizes in one turn both run. Every
 other argument must match as written, and resolved references compare by value. The served reply says what differed.
 A tool in `same_question` must be in `repeatable`, or the definition is refused.
+
+## 13. A worker that acts by writing code
+
+Give a worker `code=CodeActing(mode=...)` in `worker_spec` (ADR-0161):
+
+| mode | the worker has | use it when |
+|---|---|---|
+| `react` (the default) | its tools, one call a model turn | few calls, or calls a person should see one by one |
+| `ptc` | its tools and `eval`, a program that may call them | a worker that sometimes loops over many reads |
+| `codeact` | `eval` only; its tools are reachable from code alone | the work is a program: loop, filter, combine, return only the result |
+
+```python
+from rag_wright.harness import CodeActing, worker_spec
+
+worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", prompt, tools, Findings,
+            ledger=ledger, definition=DEFINITION,
+            code=CodeActing(mode="codeact", calls_per_program=50, timeout_s=10, memory_mb=64))
+```
+
+- **The runtime is QuickJS**: JavaScript, in-process, with no filesystem, network, shell or clock. A program reaches
+  only the worker's own tools, as `await tools.<camelCaseName>({...})`, so it cannot call another worker's operations.
+- **A call made from code is the run's call.** Each one goes through the worker's tool middleware, as a call the model
+  made does: it is on the run's call record, counted in its tally and held to its budget, and the product's error
+  policy applies. Only holding a large result by reference is skipped, because the program needs the value. A program
+  past `calls_per_program` is stopped inside the program and told why.
+- **The mode is gated by the model.** `ModelProfile.code_modes` lists the modes a model is measured to use; any other
+  falls back to `react`, with a warning. A model passed to the builders is trusted. Measured on
+  `qwen3.8-27b-modal-or`: `codeact` answered in 7 calls (~$0.002); `ptc` answered too, in 23 calls ($0.028), switching
+  between its tools and `eval`. Prefer `codeact` for a worker whose work is a program.
+- Python in an isolated sandbox, with the libraries a profile installs, and RLM as a mode follow (the plan's AG-C2 to
+  AG-C4).

@@ -174,9 +174,9 @@ def build_orchestrator(
     tally = spent if spent is not None else WhatTheRunSpent()
     # **One holder of the run's call records**, and each worker's taken into it under its name (PS-91).
     calls = seen if seen is not None else WhatTheRunCalled()
-    workers = [with_its_model(budgeted(_graded_worker(calls.keep_the_workers(worker(context, resources, decisions)),
-                                                      definition, settings, grading), tally, definition.budget),
-                              settings)
+    workers = [with_its_model(_with_code(budgeted(_graded_worker(calls.keep_the_workers(
+                   worker(context, resources, decisions)), definition, settings, grading), tally, definition.budget),
+                   model=model, model_id=definition.model_id_for(settings) if model is None else None), settings)
                for worker in definition.workers]
 
     return create_deep_agent(
@@ -242,6 +242,16 @@ def build_orchestrator(
         store=store_for_holding(definition, store, checkpointer),
         name="orchestrator",
     )
+
+
+def _with_code(spec: dict[str, Any], *, model: Any, model_id: str | None) -> dict[str, Any]:
+    """A worker's `code_acting` made into its interpreter, after every other middleware, gated by the profile of the
+    model it runs on: its own `model_id`, else the product's. Before `with_its_model`, which builds that model."""
+    from rag_wright.harness.code import code_profile, with_its_code
+
+    if "code_acting" not in spec:
+        return spec
+    return with_its_code(spec, profile=code_profile(model, spec.get("model_id") or model_id))
 
 
 def _graded_worker(spec: dict[str, Any], definition: Any, settings: Any, grading: Any) -> dict[str, Any]:

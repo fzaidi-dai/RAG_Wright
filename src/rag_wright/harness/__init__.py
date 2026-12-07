@@ -16,6 +16,7 @@ goes through `start_run` / `resume_run` / `stream_run`. The harness reaches the 
 from rag_wright.harness.accounting import accounted_run
 from rag_wright.harness.agent import CHAT_MANAGER_PROMPT, build_chat_agent
 from rag_wright.harness.budget import RunSpend, TierSpend, WhatTheRunSpent
+from rag_wright.harness.code import CodeActing
 from rag_wright.harness.clarify import clarification_tool
 from rag_wright.harness.confirm import ConfirmTheView
 from rag_wright.harness.decisions import ANY_WORKER, DecisionPoint, RecordTheDecisions, WhatTheRunDecided
@@ -102,8 +103,8 @@ __all__ = [
     # which worker holds which operation, derived from the definition: for a product's guards on its own roster
     "worker_operations",
     "withhold", "DISPATCHES_PER_RUN",
-    # workers and their reports
-    "worker_spec", "WorkerReport", "CANNOT_ASK", "DO_WHAT_WAS_ASKED", "build_worker",
+    # workers and their reports; a worker that acts by writing code
+    "worker_spec", "CodeActing", "WorkerReport", "CANNOT_ASK", "DO_WHAT_WAS_ASKED", "build_worker",
     # human in the loop and the run's event stream
     "clarification_tool", "ConfirmTheView", "RunEvent", "translate", "what_was_finished",
     # failures and their bounds
