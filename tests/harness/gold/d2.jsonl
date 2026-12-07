@@ -24,7 +24,7 @@
 {"id": "d2-24", "brief": "Before we place it, check that sw-0877 meets buyer-harbour's standard and compare mills on price for 3,000 m.", "view": {}, "expected": ["sourcing_worker", "testing_worker"]}
 {"id": "d2-25", "brief": "sw-1555 is failing buyer-alder's pilling test. Confirm it against the standard, find a composition that would pass, and tell me which mill could make 5,000 m of it by May.", "view": {}, "expected": ["composition_worker", "sourcing_worker", "testing_worker"]}
 {"id": "d2-26", "brief": "Plan a replacement for sw-0419: check it against buyer-harbour's standard, propose alternatives, and compare mills for 8,000 m.", "view": {}, "expected": ["composition_worker", "sourcing_worker", "testing_worker"]}
-{"id": "d2-27", "brief": "List the open orders and the season plan's deadlines.", "view": {}, "expected": ["none"]}
-{"id": "d2-28", "brief": "Read sw-1042 and order ord-2231 and tell me whether the swatch is on that order.", "view": {}, "expected": ["none"]}
-{"id": "d2-29", "brief": "Which mills do we have, and what is each one's minimum order?", "view": {}, "expected": ["none"]}
-{"id": "d2-30", "brief": "Summarise the season plan.", "view": {}, "expected": ["none"]}
+{"id": "d2-27", "brief": "List the open orders and the season plan's deadlines.", "view": {}, "expected": ["records_worker"]}
+{"id": "d2-28", "brief": "Read sw-1042 and order ord-2231 and tell me whether the swatch is on that order.", "view": {}, "expected": ["records_worker"]}
+{"id": "d2-29", "brief": "Which mills do we have, and what is each one's minimum order?", "view": {}, "expected": ["records_worker"]}
+{"id": "d2-30", "brief": "Summarise the season plan.", "view": {}, "expected": ["records_worker"]}

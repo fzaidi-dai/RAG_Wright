@@ -1,6 +1,6 @@
 # ADR-0146: The harness routes with a decision model, with the LLM below a threshold
 
-**Status:** accepted · **Date:** 2026-11-13 · **Amended by:** ADR-0147 · **Related:** HD-1..HD-3 (`docs/specs/harness-decisions/plan.md`),
+**Status:** accepted · **Date:** 2026-11-13 · **Amended by:** ADR-0147, ADR-0160 (D1 is asking or delegating) · **Related:** HD-1..HD-3 (`docs/specs/harness-decisions/plan.md`),
 ADR-0119 (Jev), ADR-0139 (the harness is engine scope; its routing is a model call), ADR-0040 ING-9 (Jev as the
 ingestion judge)
 

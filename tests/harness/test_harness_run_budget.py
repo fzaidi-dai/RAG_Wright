@@ -32,7 +32,7 @@ from rag_wright.harness import (
 )
 from rag_wright.harness.errors import MODEL_CALLS_PER_INVOCATION, TOOL_CALLS_PER_INVOCATION
 from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call, _delegate, recording
+from tests.harness.precedents import PrecedentSurface, _call, _delegate, recording
 
 QUESTION = "Which earlier development is closest to SDF 3146?"
 
@@ -40,8 +40,7 @@ QUESTION = "Which earlier development is closest to SDF 3146?"
 def _agent(*replies: Any, budget: RunBudget = RunBudget(), workers: tuple = ()) -> tuple[Any, WhatTheRunSpent, list]:
     workers = workers or (_worker,)
     definition = dataclasses.replace(
-        _fabric(), surface=PrecedentSurface(), planning={"product.find_precedents": "compares across cases"},
-        workers=workers, routing=None, repeatable=frozenset(), question_argument={}, budget=budget)
+        _fabric(), surface=PrecedentSurface(), workers=workers, routing=None, repeatable=frozenset(), question_argument={}, budget=budget)
     model, offered = recording(*replies)
     spent = WhatTheRunSpent()
     agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model, spent=spent)
@@ -81,7 +80,7 @@ def test_TOKENS_ARE_COUNTED_FROM_EACH_REPLY() -> None:
 def _worker(context: Any, resources: Any, ledger: Any = None) -> dict:
     return worker_spec("composition_worker", "Finds fabric compositions matching a requirement set.",
                        "You match requirement sets to fabric compositions.",
-                       PrecedentSurface().build(context, resources, only=["product.find_precedents"]),
+                       PrecedentSurface().build(context, resources),
                        FabricFindings, ledger=ledger, definition=_fabric())
 
 
@@ -103,20 +102,25 @@ def test_A_WORKER_STOPS_AT_THE_BUDGET_LESS_TWO_RESERVES_AND_THE_TIERS_ABOVE_STIL
     assert run.state["messages"][-1].content == "Nothing matched yet."
 
 
+def _look(n: int) -> AIMessage:
+    """One of the chat-manager's own calls: it holds no product tool (ADR-0160), so its share is spent on its notes."""
+    return _call("write_file", {"file_path": f"/memories/note-{n}.md", "content": "a note"}, f"c{n}")
+
+
 def test_A_TIER_PAST_ITS_SHARE_OF_TOOL_CALLS_IS_CALLED_WITH_NO_TOOLS() -> None:
-    agent, spent, offered = _agent(*[_call("case_dossier", {"case": f"31{n}"}, f"c{n}") for n in range(5)],
+    agent, spent, offered = _agent(*[_look(n) for n in range(5)],
                                    AIMessage(content="Five dossiers read."),
                                    budget=RunBudget(model_calls=50, tool_calls=5, reserve=2))
 
     run = asyncio.run(start_run(agent, _a_context(), message="Read the dossiers of 3140 to 3144."))
 
-    assert "case_dossier" in offered[4] and offered[5] == [], offered
+    assert "write_file" in offered[4] and offered[5] == [], offered
     assert _spend(spent, run).of("chat-manager").stopped_by_budget
     assert run.state["messages"][-1].content == "Five dossiers read."
 
 
 def test_A_TIER_PAST_ITS_SHARE_OF_MODEL_CALLS_ENDS_WITH_WHAT_IT_HAS() -> None:
-    agent, spent, _ = _agent(*[_call("case_dossier", {"case": f"31{n}"}, f"c{n}") for n in range(10)],
+    agent, spent, _ = _agent(*[_look(n) for n in range(10)],
                              budget=RunBudget(model_calls=5, tool_calls=100, reserve=2))
 
     run = asyncio.run(start_run(agent, _a_context(), message="Read every dossier."))
@@ -151,9 +155,9 @@ def test_A_BUDGET_THAT_LEAVES_A_WORKER_NOTHING_IS_REFUSED(budget: dict) -> None:
 
 
 def _spend_the_chat_managers_share(budget: RunBudget) -> list[AIMessage]:
-    """Replies that spend the chat-manager's whole share of model calls on one question: reads, then an answer."""
+    """Replies that spend the chat-manager's whole share of model calls on one question: looks, then an answer."""
     reads = budget.model_calls - 1
-    return [*[_call("case_dossier", {"case": f"31{n}"}, f"c{n}") for n in range(reads)], AIMessage(content="Read.")]
+    return [*[_look(n) for n in range(reads)], AIMessage(content="Read.")]
 
 
 def test_THE_NEXT_QUESTION_IN_A_RUN_HAS_THE_BUDGET_AGAIN() -> None:
@@ -297,11 +301,11 @@ def test_A_STOPPED_ORCHESTRATOR_RESUMED_AFTER_A_NEED_HANDS_UP_THE_ANSWERED_STEP_
 
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec("w", "Finds precedents.", "You find precedents.",
-                           surface.build(context, resources, only=["product.find_precedents"]), FabricFindings,
+                           surface.build(context, resources), FabricFindings,
                            ledger=ledger, definition=definition)
 
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"}, workers=(worker,),
+        _fabric(), surface=surface, workers=(worker,),
         routing=None, repeatable=frozenset(), question_argument={}, budget=RunBudget(model_calls=8, reserve=1))
     dispatch = lambda brief, ident: _call("task", {"description": brief, "subagent_type": "w"}, ident)  # noqa: E731
     report = lambda status, ident, **kw: _call("FabricFindings", {"status": status, **kw}, ident)  # noqa: E731

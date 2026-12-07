@@ -3,8 +3,8 @@
 **TexWright's report**: under concurrent requests a spent orchestrator made about twenty identical replies with no
 text until `Model call limits exceeded: run limit (25/25)` was the run's answer. Reproduced with no provider at all: an
 orchestrator past its dispatches, offered no tools, whose model calls `write_todos` anyway. The call RAN, twenty-two
-times, until the cap. Every middleware that takes a tool away (`OnlySoManyDispatches`, `TheReportIsTheAnswer`,
-`TheModelWasTold`, the budget past its tool share) narrows what the model is SHOWN; langchain sends every call in the
+times, until the cap. Every middleware that takes a tool away (`OnlySoManyDispatches`, `TheModelWasTold`, the
+budget past its tool share) narrows what the model is SHOWN; langchain sends every call in the
 reply to a tool node that holds all the tier's tools. Which provider serves the model changes how often it calls a
 tool it was not offered, never whether that call runs.
 
@@ -25,7 +25,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from rag_wright.harness import RunBudget, build_chat_agent, start_run, worker_spec
 from tests.harness.fabric import FabricFindings, _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import REPORT, PrecedentSurface, _call, _delegate, _Script
+from tests.harness.precedents import REPORT, PrecedentSurface, _call, _delegate, _Script
 
 WORKER = "composition_worker"
 TODOS = {"todos": [{"content": "Search all record types", "status": "in_progress"}]}
@@ -56,11 +56,11 @@ def _agent(*replies: Any, budget: RunBudget = RunBudget(), repeatable: frozenset
 
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec(WORKER, "Finds the earlier cases closest to one.", "You find precedents.",
-                           surface.build(context, resources, only=["product.find_precedents"]), FabricFindings,
+                           surface.build(context, resources), FabricFindings,
                            ledger=ledger, definition=definition)
 
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"}, workers=(worker,),
+        _fabric(), surface=surface, workers=(worker,),
         routing=None, repeatable=repeatable, question_argument={}, budget=budget)
     model = Seeing(messages=_Script(replies))
     model.offered, model.shown = [], []
@@ -116,9 +116,9 @@ def test_A_REASK_ANSWERED_IN_TEXT_IS_THE_REPORT() -> None:
     assert _ran(model, "write_todos") == 0
 
 
-def test_THE_CHAT_MANAGER_NARROWED_TO_ITS_QUESTION_DOES_NOT_RUN_A_DIRECT_TOOL() -> None:
-    """After a report the chat-manager is offered only `ask_the_user` (PS-76); a direct read it calls anyway does not
-    run, and its answer comes from the report."""
+def test_A_PRODUCT_TOOL_THE_CHAT_MANAGER_CALLS_DOES_NOT_RUN() -> None:
+    """The chat-manager holds no product tool (ADR-0160); a product read it calls anyway, after a report, does not run,
+    and its answer comes from the report."""
     agent, surface, _ = _agent(_delegate(), REPORT, _call("case_dossier", {"case": "3146"}, "c1"),
                                AIMessage(content="SDF 3204 is the closest."))
 
@@ -128,29 +128,21 @@ def test_THE_CHAT_MANAGER_NARROWED_TO_ITS_QUESTION_DOES_NOT_RUN_A_DIRECT_TOOL() 
     assert run.state["messages"][-1].content == "SDF 3204 is the closest."
 
 
-def test_A_REPEAT_AFTER_THE_MODEL_WAS_TOLD_DOES_NOT_RUN() -> None:
-    """Served twice, the tier's next call has no tools (PS-74); a repeat it makes anyway is not served a third time."""
-    again = [_call("case_dossier", {"case": "3146"}, f"c{n}") for n in range(4)]
-    agent, surface, model = _agent(*again, AIMessage(content="3146 finished at 420 GSM."),
-                                   repeatable=frozenset({"case_dossier"}))
-
-    run = asyncio.run(start_run(agent, _a_context(), message="What GSM did 3146 finish at?"))
-
-    assert model.offered[3] == [], "the told call still offered tools: the precondition moved"
-    assert _ran(model, "case_dossier") == 3 and surface.ran == ["case_dossier"]
-    assert run.state["messages"][-1].content == "3146 finished at 420 GSM."
-
-
 def test_A_TIER_PAST_ITS_SHARE_OF_TOOL_CALLS_DOES_NOT_RUN_ONE_MORE() -> None:
+    """On the worker, which holds the product's tools: past its share it is offered only its report tool, and a read
+    it calls anyway does not run."""
     reads = [_call("case_dossier", {"case": f"31{n}"}, f"c{n}") for n in range(6)]
-    agent, surface, model = _agent(*reads, budget=RunBudget(model_calls=50, tool_calls=5, reserve=2))
+    agent, surface, model = _agent(
+        _delegate(), _call("task", {"description": "Read the dossiers.", "subagent_type": WORKER}, "t1"), *reads,
+        _call("FabricFindings", {"status": "done", "need": "", "swatches": ["3140"]}, "r1"),
+        AIMessage(content="Read five dossiers."), AIMessage(content="Five dossiers read."),
+        budget=RunBudget(model_calls=50, tool_calls=11, reserve=2))  # the worker, three tiers down: 11 - 3 x 2 = 5
 
     run = asyncio.run(start_run(agent, _a_context(), message="Read the dossiers of 3140 to 3145."))
 
-    assert model.offered[5] == [] and surface.ran == ["case_dossier"] * 5, surface.ran
-    final = str(run.state["messages"][-1].content)
-    assert "case_dossier" in final and "420" in final, final
-
+    assert surface.ran == ["case_dossier"] * 5, surface.ran
+    assert "case_dossier" not in model.offered[7], model.offered
+    assert run.state["messages"][-1].content == "Five dossiers read."
 
 
 def test_A_TOLD_WORKER_DOES_NOT_RUN_ITS_HIDDEN_TOOL_AND_ITS_REPORT_IS_STILL_TAKEN() -> None:

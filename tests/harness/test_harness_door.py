@@ -121,7 +121,7 @@ async def test_A_BLOCKED_WORKERS_NEED_REACHES_THE_CALLER_THROUGH_THE_ORCHESTRATO
 
     def blocked_worker(context, resources, ledger=None):
         return {"name": "composition_worker", "description": "Finds compositions.", "system_prompt": "w",
-                "tools": FabricToolSurface().build(context, resources, only=["fabric.match_compositions"]),
+                "tools": FabricToolSurface().build(context, resources),
                 "response_format": WorkerReport,
                 "model": scripted(AIMessage(content="", tool_calls=[{
                     "name": "WorkerReport", "id": "r1", "type": "tool_call",

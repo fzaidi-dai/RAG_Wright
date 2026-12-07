@@ -24,7 +24,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from rag_wright.harness import RoutingThresholds, build_chat_agent, resume_run, start_run
 from rag_wright.harness.decisions import WhatTheRunDecided
 from tests.harness.fabric import _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import ASK, PrecedentSurface, _call, precedent_worker, recording
+from tests.harness.precedents import ASK, PrecedentSurface, _call, precedent_worker, recording
 
 QUESTION = "Which earlier development is closest to SDF 3146?"
 ASKED = "SS26 or AW26?"
@@ -63,8 +63,7 @@ def routes(monkeypatch: pytest.MonkeyPatch):
 def _agent(*replies: Any, ledger: WhatTheRunDecided | None = None) -> tuple[Any, PrecedentSurface, list[list[str]]]:
     surface = PrecedentSurface()
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"},
-        workers=(precedent_worker,),
+        _fabric(), surface=surface, workers=(precedent_worker,),
         routing=RoutingThresholds(), repeatable=frozenset(), question_argument={})
     model, offered = recording(*replies)
     agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model,
@@ -78,28 +77,29 @@ def _asked_then_answered(agent: Any) -> Any:
 
 
 def test_THE_FIRST_CALL_AFTER_AN_ANSWER_IS_ROUTED_ON_WHAT_WAS_ASKED(routes) -> None:
-    decision = routes(ASK, "case_dossier")
-    agent, surface, offered = _agent(_call(ASK, {"question": ASKED}, "q1"),
-                                     _call("case_dossier", {"case": "3146-ss26"}, "c1"), AIMessage(content="420 GSM."))
+    """Routed to ask again, the call after the answer is offered `ask_the_user` alone (ADR-0160: ask or delegate)."""
+    decision = routes(ASK, ASK)
+    agent, _, offered = _agent(_call(ASK, {"question": ASKED}, "q1"), _call(ASK, {"question": "Which mill?"}, "q2"))
 
     run = _asked_then_answered(agent)
 
     assert decision.states == [QUESTION, WHAT_WAS_ASKED]
-    assert offered[1] == ["case_dossier"], "the routed call after the answer is offered the chosen tool alone"
-    assert surface.ran == ["case_dossier"]
-    assert run.state["messages"][-1].content == "420 GSM."
+    assert offered[1] == [ASK], "the routed call after the answer is offered the chosen tool alone"
+    assert run.waiting_on is not None and run.waiting_on.question == "Which mill?"
 
 
 def test_ONLY_THAT_ONE_CALL_IS_ROUTED(routes) -> None:
-    """**Not a thrash**: the call after the routed one opens on a tool result of its own, and is under way."""
-    decision = routes(ASK, "case_dossier")
-    agent, _, offered = _agent(_call(ASK, {"question": ASKED}, "q1"),
-                               _call("case_dossier", {"case": "3146-ss26"}, "c1"), AIMessage(content="420 GSM."))
+    """**Not a thrash**: routed to delegate, the answer goes down in code; the call after the report opens on a tool
+    result of its own, is under way, and is not narrowed (the spent dispatch aside)."""
+    decision = routes(ASK, "delegate")
+    agent, _, offered = _agent(_call(ASK, {"question": ASKED}, "q1"), AIMessage(content="SDF 3204 in SS26."),
+                               AIMessage(content="SDF 3204."))
 
-    _asked_then_answered(agent)
+    run = _asked_then_answered(agent)
 
     assert len(decision.states) == 2
-    assert "case_dossier" in offered[2] and ASK in offered[2], "the rest of the turn has every tool again"
+    assert ASK in offered[-1] and len(offered[-1]) > 1, "the rest of the turn is not narrowed to one tool"
+    assert run.state["messages"][-1].content == "SDF 3204."
 
 
 def test_A_RESUMED_TURN_CAN_DELEGATE_THOUGH_THE_RUN_DELEGATED_BEFORE_IT_ASKED(routes) -> None:
@@ -137,9 +137,9 @@ def test_THE_LEDGER_RECORDS_THE_RESUMED_ROUTE_AS_A_SECOND_D1(routes) -> None:
 
 
 def test_A_TOOL_RESULT_THAT_IS_NOT_AN_ANSWER_IS_NOT_ROUTED(routes) -> None:
-    """**The turn already under way stays under way**: a direct tool's result is not the person speaking."""
-    decision = routes("case_dossier")
-    agent, _, _ = _agent(_call("case_dossier", {"case": "3146"}, "c1"), AIMessage(content="420 GSM."))
+    """**The turn already under way stays under way**: the orchestrator's report is not the person speaking."""
+    decision = routes("delegate")
+    agent, _, _ = _agent(AIMessage(content="SDF 3204 is the closest."), AIMessage(content="SDF 3204."))
 
     asyncio.run(start_run(agent, _a_context(), message=QUESTION))
 

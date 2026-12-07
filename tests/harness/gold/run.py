@@ -37,12 +37,8 @@ def _runs(kept: defaultdict[str, deciders.Probabilities]) -> list[tuple[str, str
     choice = functools.partial(score_choice, floor=FLOOR)
     workers = functools.partial(score_workers, workers=tuple(WORKERS), floor=FLOOR)
     runs = []
-    for variant in ("small", "wide"):
-        runs += [(f"d1-{variant}-tier", f"d1:{variant}", lambda v=variant: deciders.tier_d1(v), choice),
-                 (f"d1-{variant}-jev-single", f"d1:{variant}",
-                  lambda v=variant: deciders.jev_d1(v, kept[f"d1-{v}-jev-single"], split=False), choice),
-                 (f"d1-{variant}-jev-split", f"d1:{variant}",
-                  lambda v=variant: deciders.jev_d1(v, kept[f"d1-{v}-jev-split"], split=True), choice)]
+    runs += [("d1-tier", "d1", deciders.tier_d1, choice),
+             ("d1-jev", "d1", lambda: deciders.jev_d1(kept["d1-jev"]), choice)]
     runs += [("d2-tier", "d2", deciders.tier_d2, workers),
              ("d2-jev", "d2", lambda: deciders.jev_d2(kept["d2-jev"]), workers),
              ("b1-qwen", "b1", deciders.qwen_b1, choice),
@@ -67,8 +63,7 @@ def _models(run: str) -> list[str]:
 
 
 def _gold(spec: str, limit: int | None):
-    name, _, variant = spec.partition(":")
-    loaded = gold(name, variant=variant or None)
+    loaded = gold(spec)
     return loaded if limit is None else loaded.model_copy(update={"items": loaded.items[:limit]})
 
 

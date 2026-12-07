@@ -2,7 +2,7 @@
 
 A product builds its agent on this: a chat-manager tier a person talks to, an orchestrator that plans, and
 workers it dispatches, on Deep Agents / LangGraph. The product declares what only it knows -- its tools
-(`ToolSurface`), which of them need planning, its workers, its run context, its prompts, its rules -- in an
+(`ToolSurface`), the workers that hold them, its run context, its prompts, its rules -- in an
 `AgentDefinition`, and the substrate derives the rest. It names no domain, no model, no vendor and no tenancy
 shape: the run's context satisfies `RunScope` (a namespace prefix the product supplies), the model comes from
 an engine profile id, and the product passes its checkpointer and memory store in.
@@ -14,7 +14,7 @@ goes through `start_run` / `resume_run` / `stream_run`. The harness reaches the 
 """
 
 from rag_wright.harness.accounting import accounted_run
-from rag_wright.harness.agent import build_chat_agent
+from rag_wright.harness.agent import CHAT_MANAGER_PROMPT, build_chat_agent
 from rag_wright.harness.budget import RunSpend, TierSpend, WhatTheRunSpent
 from rag_wright.harness.clarify import clarification_tool
 from rag_wright.harness.confirm import ConfirmTheView
@@ -76,8 +76,6 @@ from rag_wright.harness.seen import WhatTheRunCalled, run_key
 from rag_wright.harness.skills import ORCHESTRATING_PATH
 from rag_wright.harness.tiers import (
     build_orchestrator,
-    chat_manager_tools,
-    direct_names,
     worker_operations,
 )
 from rag_wright.harness.tracing import harness_tracing_on
@@ -97,12 +95,12 @@ __all__ = [
     "RunRegistry", "Live", "InMemoryRuns", "ValkeyRuns",
     # OAuth 2.1 for the MCP servers, by configuration
     "McpAuth", "mcp_auth", "DEFAULT_CLIENT_REDIRECTS",
-    "build_chat_agent", "build_orchestrator", "agent_chat_model", "accounted_run", "run_key", "harness_tracing_on",
+    "build_chat_agent", "CHAT_MANAGER_PROMPT", "build_orchestrator", "agent_chat_model", "accounted_run", "run_key", "harness_tracing_on",
     # namespaces the product's stores are keyed by
     "scope_namespace", "shared_namespace", "thread_key", "MemoryWithoutTenancy", "scope_namespace_of",
     "shared_namespace_of",
-    # the tier split, derived from the definition: for a product's guards on its own composition
-    "chat_manager_tools", "direct_names", "worker_operations",
+    # which worker holds which operation, derived from the definition: for a product's guards on its own roster
+    "worker_operations",
     "withhold", "DISPATCHES_PER_RUN",
     # workers and their reports
     "worker_spec", "WorkerReport", "CANNOT_ASK", "DO_WHAT_WAS_ASKED", "build_worker",

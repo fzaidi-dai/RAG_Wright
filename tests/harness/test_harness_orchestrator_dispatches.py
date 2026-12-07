@@ -28,7 +28,7 @@ from rag_wright.harness import RunBudget, WhatTheRunSpent, build_chat_agent, res
 from rag_wright.harness import tiers as tiers_module
 from rag_wright.harness.dispatch import DISPATCHES_PER_RUN
 from tests.harness.fabric import _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call, _delegate, recording
+from tests.harness.precedents import PrecedentSurface, _call, _delegate, recording
 from tests.harness.test_harness_run_budget import _worker
 
 QUESTION = "Which earlier development is closest to SDF 3146?"
@@ -45,8 +45,7 @@ def _report(n: int) -> AIMessage:
 
 def _agent(*replies: Any, budget: RunBudget) -> tuple[Any, WhatTheRunSpent, list]:
     definition = dataclasses.replace(
-        _fabric(), surface=PrecedentSurface(), planning={"product.find_precedents": "compares across cases"},
-        workers=(_worker,), routing=None, repeatable=frozenset(), question_argument={}, budget=budget)
+        _fabric(), surface=PrecedentSurface(), workers=(_worker,), routing=None, repeatable=frozenset(), question_argument={}, budget=budget)
     model, offered = recording(*replies)
     spent = WhatTheRunSpent()
     agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model, spent=spent)

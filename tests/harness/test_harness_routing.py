@@ -1,6 +1,7 @@
 """D1 is routed by the decision model on the chat-manager's opening call (HD-5, ADR-0146).
 
-Driven through the real `build_chat_agent` on Loom's four-tool chat-manager. The decision model is a fake at the
+Driven through the real `build_chat_agent` on Loom's chat-manager, which holds no product tool (ADR-0160): its options
+are asking and delegating. The decision model is a fake at the
 capability layer; the chat model records which tools each of its calls was offered, so each test reads exactly which
 calls the turn made and what they could do.
 """
@@ -13,14 +14,16 @@ import uuid
 from typing import Any
 
 import pytest
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage
 
 from rag_wright.harness import RoutingThresholds, build_chat_agent, only_the_chat_manager
 from rag_wright.harness.decisions import WhatTheRunDecided
 from tests.harness.fabric import _a_context, _resources, _settings
 from tests.harness.gold.loom import loom
 
-SMALL_OPTIONS = {"list_mills", "read_swatch", "list_swatches", "read_order", "ask_the_user", "delegate", "answer"}
+OPTIONS = {"ask_the_user", "delegate", "reply"}
+#: What a turn the router left alone is offered: asking, the hand-off and the chat-manager's own memory files.
+EVERY_TOOL = {"task", "ask_the_user", "ls"}
 
 
 def _name(tool: Any) -> str:
@@ -102,83 +105,79 @@ def _d1(ledger: WhatTheRunDecided) -> Any:
     return made
 
 
-def test_A_CONFIDENT_ROUTE_TO_A_TOOL_WITHOUT_ARGUMENTS_IS_CALLED_WITH_NO_ROUTING_CALL(routes) -> None:
-    routes("list_mills", 0.9)
-    model, offered = recording(AIMessage(content="We can order from mill-a and mill-b."))
+def test_THE_OPTIONS_ARE_ASKING_DELEGATING_AND_REPLYING(routes) -> None:
+    """No product tool and no tool-less `answer` (PS-87): the tier asks, hands the request down, or replies itself."""
+    decision = routes("ask_the_user", 0.9)
+    model, _offered = recording(_call("ask_the_user", {"question": "Which standard?"}))
 
-    messages = _turn(model, "Which mills can we order from?")
+    _turn(model, "Check it against the standard.")  # the run pauses at the person's interrupt
 
-    assert len(offered) == 1, "the only model call is the reply after the tool ran"
-    assert any(isinstance(m, ToolMessage) and m.name == "list_mills" for m in messages)
-
-
-def test_A_CONFIDENT_ROUTE_TO_A_TOOL_WITH_ARGUMENTS_OFFERS_THE_MODEL_THAT_TOOL_ALONE(routes) -> None:
-    decision = routes("read_swatch", 0.9)
-    model, offered = recording(_call("read_swatch", {"swatch": "sw-1042"}), AIMessage(content="It is a poplin."))
-
-    _turn(model, "What is sw-1042 made of?")
-
-    assert offered[0] == ["read_swatch"]
-    assert "read_swatch" in offered[1] and "task" in offered[1], "the rest of the turn has every tool again"
-    assert len(decision.asked) == 1, "only the opening call is routed"
+    assert set(decision.asked[0]["questions"]["choice"]["criteria"]) == OPTIONS
+    assert decision.asked[0]["state"] == "Check it against the standard."
 
 
-def test_THE_OPTIONS_ARE_THE_DIRECT_TOOLS_ASKING_DELEGATING_AND_ANSWERING(routes) -> None:
-    decision = routes("answer", 0.9)
-    model, _offered = recording(AIMessage(content="Hello!"))
+def test_A_CONFIDENT_ROUTE_TO_ASK_OFFERS_THE_MODEL_THAT_TOOL_ALONE(routes) -> None:
+    """D1's confidence on a delegated route is on the ledger (the B1 tests below); an asked turn pauses before it
+    settles."""
+    routes("ask_the_user", 0.9)
+    model, offered = recording(_call("ask_the_user", {"question": "Which standard?"}))
 
-    _turn(model, "Hi!")
+    _turn(model, "Check it against the standard.")
 
-    assert set(decision.asked[0]["questions"]["choice"]["criteria"]) == SMALL_OPTIONS
-    assert decision.asked[0]["state"] == "Hi!"
-
-
-def test_A_CONFIDENT_ANSWER_IS_WRITTEN_WITH_NO_TOOLS_AND_D1_CARRIES_ITS_CONFIDENCE(routes) -> None:
-    routes("answer", 0.9)
-    model, offered = recording(AIMessage(content="Hello! How can I help?"))
-    ledger = WhatTheRunDecided(points=())
-
-    _turn(model, "Hi!", ledger=ledger)
-
-    assert offered == [[]]
-    made = _d1(ledger)
-    assert (made.chose, made.confidence, made.inputs["route"]) == ("answer_directly", 0.9, "answer")
+    assert offered[0] == ["ask_the_user"]
 
 
 def test_BELOW_THE_THRESHOLD_THE_TURN_IS_EXACTLY_AS_BEFORE(routes) -> None:
-    routes("list_mills", RoutingThresholds().d1 - 0.01)
-    model, offered = recording(AIMessage(content="Which mills? We have two."))
+    routes("ask_the_user", RoutingThresholds().d1 - 0.01)
+    model, offered = recording(AIMessage(content="Which standard do you mean?"))
 
-    _turn(model, "Which mills can we order from?")
+    _turn(model, "Check it against the standard.")
 
-    assert {"list_mills", "read_swatch", "task", "ask_the_user", "ls"} <= set(offered[0])
+    assert EVERY_TOOL <= set(offered[0])
 
 
 def test_WITH_NO_DECISION_MODEL_THE_TURN_IS_EXACTLY_AS_BEFORE() -> None:
     """The harness conftest keeps the decision model out of the catalog, as for a product that never registers it."""
-    model, offered = recording(AIMessage(content="We have two mills."))
+    model, offered = recording(AIMessage(content="Which standard do you mean?"))
     ledger = WhatTheRunDecided(points=())
 
-    _turn(model, "Which mills can we order from?", ledger=ledger)
+    _turn(model, "Check it against the standard.", ledger=ledger)
 
-    assert {"list_mills", "read_swatch", "task", "ask_the_user", "ls"} <= set(offered[0])
+    assert EVERY_TOOL <= set(offered[0])
     assert _d1(ledger).confidence is None
 
 
 def test_A_PRODUCTS_OWN_THRESHOLD_DECIDES_WHEN_A_ROUTE_IS_TAKEN(routes) -> None:
     """A route the default would take (0.9 >= 0.7) is not taken by a product that asks for 0.95."""
-    routes("list_mills", 0.9)
-    model, offered = recording(AIMessage(content="We have two mills."))
+    routes("ask_the_user", 0.9)
+    model, offered = recording(AIMessage(content="Which standard do you mean?"))
     stricter = dataclasses.replace(loom(variant="small"), routing=RoutingThresholds(d1=0.95))
 
-    _turn(model, "Which mills can we order from?", definition=stricter)
+    _turn(model, "Check it against the standard.", definition=stricter)
 
-    assert {"list_mills", "read_swatch", "task"} <= set(offered[0]), "routed as before: the model chose"
+    assert EVERY_TOOL <= set(offered[0]), "routed as before: the model chose"
 
 
 def test_A_THRESHOLD_THAT_IS_NOT_A_PROBABILITY_IS_REFUSED() -> None:
     with pytest.raises(ValueError, match="d1"):
         RoutingThresholds(d1=1.5)
+
+
+def test_A_CONFIDENT_REPLY_LEAVES_THE_TURN_TO_THE_MODEL_WITH_EVERY_TOOL(routes) -> None:
+    """**Measured live (CM-1)**: with only `delegate` and `ask_the_user` to choose from, a person's "confirm it in one
+    sentence" was routed to `delegate` at the threshold, and the orchestrator asked the question again (3 runs of 6).
+    `reply` is the way out, and it is safe where PS-87's `answer` was not: it gives the model every tool, not none, so
+    a data question routed there can still be delegated."""
+    routes("reply", 0.9)
+    model, offered = recording(AIMessage(content="Hello! What would you like to know about the collection?"))
+    ledger = WhatTheRunDecided(points=())
+
+    _turn(model, "Hi!", ledger=ledger)
+
+    assert EVERY_TOOL <= set(offered[0]), offered
+    made = _d1(ledger)
+    assert (made.chose, made.inputs["route"], made.confidence) == ("answer_directly", "reply", None), (
+        "the reply route's probability is not the confidence of what the model then chose")
 
 
 # --- B1 and the brief (HD-6) ---------------------------------------------------------------------------------
@@ -265,6 +264,33 @@ def test_WHEN_B1_CANNOT_BE_ASKED_THE_MODEL_WRITES_THE_BRIEF(routes, monkeypatch:
     assert (_d1(ledger).inputs["brief_by"], _d1(ledger).inputs["self_contained"]) == ("model", None)
 
 
+def test_A_FIRST_MESSAGE_IS_HANDED_DOWN_VERBATIM_WHOEVER_WRITES_THE_BRIEF() -> None:
+    """**Measured live (CM-1)**: told to hand the request over as the person put it, the chat-manager still wrote
+    "Find the list of mills ... and any relevant ordering details like location or lead time", and the orchestrator
+    dispatched its worker six times for a two-item list, chasing details nobody asked for. A first message has no
+    earlier turns to refer back to (B1), so it goes down as the person said it, routed or not."""
+    model, _offered = recording(_call("task", {"description": "Find the mills, with locations and lead times.",
+                                              "subagent_type": "orchestrator"}), AIMessage(content=REPLY))
+    unrouted = dataclasses.replace(loom(variant="small"), routing=None)
+
+    with only_the_chat_manager(unrouted, reply=REPLY):
+        messages = _turn(model, "Which mills can we order from?", definition=unrouted)
+
+    assert _brief(messages) == "Which mills can we order from?"
+
+
+def test_A_LATER_MESSAGE_KEEPS_THE_BRIEF_THE_MODEL_WROTE() -> None:
+    """"Which of them is fastest?" means nothing on its own: after earlier turns the model's brief stands."""
+    model, _offered = recording(_call("task", {"description": "Which of mill-a, mill-b, mill-c, mill-d is fastest?",
+                                              "subagent_type": "orchestrator"}), AIMessage(content=REPLY))
+    unrouted = dataclasses.replace(loom(variant="small"), routing=None)
+
+    with only_the_chat_manager(unrouted, reply=REPLY):
+        messages = _turn(model, "Which of them is fastest?", definition=unrouted, earlier=EARLIER)
+
+    assert _brief(messages) == "Which of mill-a, mill-b, mill-c, mill-d is fastest?"
+
+
 # --- forcing the tool the router chose (HD-9) ---------------------------------------------------------------
 
 
@@ -302,10 +328,10 @@ def test_A_MODEL_MEASURED_TO_HONOUR_FORCING_IS_FORCED_TO_THE_TOOL_THE_ROUTER_CHO
 
 
 def test_A_MODEL_NOT_KNOWN_TO_HONOUR_FORCING_IS_OFFERED_THE_TOOL_UNFORCED(routes) -> None:
-    routes("read_swatch", 0.9)
-    model, chosen = _choices(_call("read_swatch", {"swatch": "sw-1042"}), AIMessage(content="A poplin."))
+    routes("ask_the_user", 0.9)
+    model, chosen = _choices(_call("ask_the_user", {"question": "Which standard?"}))
 
-    _turn(model, "What is sw-1042 made of?")
+    _turn(model, "Check it against the standard.")
 
     assert chosen[0] is None
 
@@ -337,69 +363,30 @@ def test_THE_MEASURED_PROFILE_SAYS_IT_HONOURS_FORCING() -> None:
 
 def test_ROUTING_OFF_NEVER_ASKS_THE_DECISION_MODEL_AND_THE_TURN_IS_AS_BEFORE(routes) -> None:
     """A product that must not send its users' messages to the decision model's provider turns routing off."""
-    decision = routes("list_mills", 0.9)
-    model, offered = recording(AIMessage(content="We have two mills."))
+    decision = routes("ask_the_user", 0.9)
+    model, offered = recording(AIMessage(content="Which standard do you mean?"))
 
-    _turn(model, "Which mills can we order from?", definition=dataclasses.replace(loom(variant="small"), routing=None))
+    _turn(model, "Check it against the standard.", definition=dataclasses.replace(loom(variant="small"), routing=None))
 
     assert decision.asked == []
-    assert {"list_mills", "read_swatch", "task", "ask_the_user", "ls"} <= set(offered[0])
+    assert EVERY_TOOL <= set(offered[0])
 
 
-# --- PS-77: a product whose operation names are not its tool names ------------------------------------------------
+# --- PS-87: no `answer` route, since the chat-manager has nothing to answer from ---------------------------------------------------------------
 
 
-def _fabric_routed() -> Any:
-    """The fabric product, routing on: its operation is `fabric.list_mills` and the tool the model calls `list_mills`."""
-    from tests.harness.fabric import _fabric
-
-    return dataclasses.replace(_fabric(), routing=RoutingThresholds())
-
-
-def test_D1_OFFERS_THE_DIRECT_TOOLS_BY_THE_NAMES_THE_MODEL_CALLS_THEM(routes) -> None:
-    """**Found in PS-76.** Matched by operation name, the fabric product's options were `ask_the_user`, `delegate` and
-    `answer`: a routed turn could never be sent to its one direct tool."""
-    decision = routes("answer", 0.9)
-    model, _offered = recording(AIMessage(content="Hello!"))
-
-    _turn(model, "Hi!", definition=_fabric_routed())
-
-    assert "list_mills" in decision.asked[0]["questions"]["choice"]["criteria"]
-
-
-def test_A_DIRECT_ROUTE_REACHES_THE_TOOL_ON_SUCH_A_PRODUCT(routes) -> None:
-    routes("list_mills", 0.9)
-    model, offered = recording(AIMessage(content="We order from mill-a."))
-
-    messages = _turn(model, "Which mills can we order from?", definition=_fabric_routed())
-
-    assert any(isinstance(m, ToolMessage) and m.name == "list_mills" for m in messages)
-    assert len(offered) == 1, "the only model call is the reply after the tool ran"
-
-
-# --- PS-87: a chat-manager with no direct operations ---------------------------------------------------------------
-
-
-def _every_operation_behind_a_worker() -> Any:
-    """Loom with each of its direct tools planned, the shape a product reaches by moving every operation behind a
-    worker: the chat-manager holds `ask_the_user` and the hand-off, and nothing that reads the record."""
-    from tests.harness.gold.loom import DIRECT
-
-    small = loom(variant="small")
-    return dataclasses.replace(small, planning={**small.planning, **{n: "behind a worker" for n in DIRECT}})
-
-
-def test_A_CHAT_MANAGER_WITH_NO_DIRECT_TOOLS_IS_NOT_OFFERED_ANSWER(routes) -> None:
-    """**Measured by TexWright**: with every operation behind a worker, two questions the record answers were read as
+def test_THE_CHAT_MANAGER_IS_NOT_OFFERED_ANSWER(routes) -> None:
+    """**Measured by TexWright**: with every operation behind a worker (now every product's shape), two questions the record answers were read as
     "a general question that needs no data" at 0.78-0.82, and an `answer` route hands the model no tools -- so the tier
-    answered from the model's own knowledge. With nothing to answer from, `answer` has no valid completion."""
+    answered from the model's own knowledge. With nothing to answer from, a tool-less `answer` has no valid completion;
+`reply` keeps every tool."""
     decision = routes("delegate", 0.9)
     model, _offered = recording(AIMessage(content=REPLY))
 
-    with only_the_chat_manager(_every_operation_behind_a_worker(), reply=REPLY):
-        _turn(model, "Will a 380 GSM double fleece pass abrasion level 4?", definition=_every_operation_behind_a_worker())
+    with only_the_chat_manager(loom(variant="small"), reply=REPLY):
+        _turn(model, "Will a 380 GSM double fleece pass abrasion level 4?", definition=loom(variant="small"))
 
-    assert set(decision.asked[0]["questions"]["choice"]["criteria"]) == {"ask_the_user", "delegate"}
+    assert "answer" not in decision.asked[0]["questions"]["choice"]["criteria"]
 
 
 def test_SUCH_A_CHAT_MANAGER_ROUTED_TO_ANSWER_ANYWAY_RUNS_THE_TURN_AS_BEFORE(routes) -> None:
@@ -407,8 +394,8 @@ def test_SUCH_A_CHAT_MANAGER_ROUTED_TO_ANSWER_ANYWAY_RUNS_THE_TURN_AS_BEFORE(rou
     routes("answer", 0.9)
     model, offered = recording(AIMessage(content="Hello!"))
 
-    with only_the_chat_manager(_every_operation_behind_a_worker(), reply=REPLY):
-        _turn(model, "Hi!", definition=_every_operation_behind_a_worker())
+    with only_the_chat_manager(loom(variant="small"), reply=REPLY):
+        _turn(model, "Hi!", definition=loom(variant="small"))
 
     assert {"task", "ask_the_user"} <= set(offered[0]), offered
 
@@ -422,9 +409,9 @@ def _run_decided(monkeypatch: pytest.MonkeyPatch, decide: Any) -> Any:
 
     monkeypatch.setattr(rag_wright.api, "ainvoke_model", decide)
     monkeypatch.setattr(rag_wright.api, "capability_index", lambda: {"jev_decision": {}})
-    model, _offered = recording(AIMessage(content="Hello!"))
+    model, _offered = recording(_call("ask_the_user", {"question": "Which standard?"}))
     ledger = WhatTheRunDecided(points=())
-    _turn(model, "Hi!", ledger=ledger)
+    _turn(model, "Check it against the standard.", ledger=ledger)  # the run pauses at the person's interrupt
     (run,) = ledger.runs.values()
     return run
 
@@ -433,7 +420,7 @@ def test_THE_RUN_SAYS_WHICH_DECISION_MODEL_ROUTED_IT(monkeypatch: pytest.MonkeyP
     """**Measured 2026-11-26**: with Jev down, every product routed without the decision model, and nothing a product
     reads said so. A fallback answering is worth knowing too: the thresholds were measured on another model."""
     async def fallback_answered(name: str, inputs: dict, *, resources: object = None) -> dict:
-        return {"answers": {"choice": {"type": "choice", "choice": "answer", "probabilities": {"answer": 0.9}}},
+        return {"answers": {"choice": {"type": "choice", "choice": "ask_the_user", "probabilities": {"ask_the_user": 0.9}}},
                 "answered_by": "pplx-decider-v1.2"}
 
     run = _run_decided(monkeypatch, fallback_answered)

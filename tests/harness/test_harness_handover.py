@@ -29,6 +29,7 @@ from langgraph.store.memory import InMemoryStore
 from pydantic import Field
 
 from rag_wright.harness import (
+    CHAT_MANAGER_PROMPT,
     RecordTheContext,
     WorkerReport,
     build_chat_agent,
@@ -40,7 +41,7 @@ from rag_wright.harness import (
 from rag_wright.harness import handover
 from rag_wright.harness.handover import HELD_UNDER, held_namespace, selected
 from tests.harness.fabric import _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import _call, _Script
+from tests.harness.precedents import _call, _Script
 
 LOTS = [{"lot_id": f"LT-26-{417 + i:04d}-{i:08x}", "gsm": round(150 + i * 3.17, 2), "composition": "95% cotton"}
         for i in range(30)]
@@ -123,8 +124,7 @@ def _definition(surface: LotSurface, **changes: Any) -> Any:
                            definition=definition)
 
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"lots.find": "a worker's", "lots.cost": "a worker's"},
-        workers=(finder, costing), routing=None,
+        _fabric(), surface=surface, workers=(finder, costing), routing=None,
         **{"hold_over": 1000, "repeatable": frozenset(), "question_argument": {}, **changes})
     return definition
 
@@ -384,13 +384,14 @@ class ByWhatItWasShown(GenericFakeChatModel):
         if "You find lots." in system:
             reply = (_call("Lots", {"status": "done", "lots": LOTS}, f"r-{last.tool_call_id}")
                      if isinstance(last, ToolMessage) else _call("find_lots", {"enquiry": str(last.content)}, "w"))
-        elif isinstance(last, HumanMessage) and str(last.content) == "Lots for two enquiries.":
+        elif isinstance(last, HumanMessage) and CHAT_MANAGER_PROMPT.split(".")[0] not in system:
+            # the orchestrator, handed the person's first message verbatim
             # **The same call id twice**, as a provider that does not make them unique gives.
             reply = AIMessage(content="", tool_calls=[
                 {"name": "task", "args": {"description": f"Lots for ENQ-{n}.", "subagent_type": "lot_finder"},
                  "id": "p1", "type": "tool_call"} for n in (1, 2)])
         elif isinstance(last, HumanMessage):
-            reply = _call("task", {"description": "Lots for two enquiries.", "subagent_type": "orchestrator"}, "d1")
+            reply = _call("task", {"description": "Find lots for two enquiries.", "subagent_type": "orchestrator"}, "d1")
         else:
             reply = AIMessage(content="Both found.")
         return ChatResult(generations=[ChatGeneration(message=reply)])

@@ -1,12 +1,12 @@
 """Who decides D1, D2 and B1 in the HD-2 and HD-8 comparisons: the tiers as built, Jev alone, and Qwen alone (B1).
 
 **A tier decider is the tier as the harness builds it**, stopped at its decision: the chat-manager at its first
-model call (D1), the orchestrator at the call that dispatches workers or answers without them (D2). Tools that run
-before that are Loom's canned ones. Since HD-5 and HD-7 the tiers route with the decision model when it is
+model call (D1: ask or delegate, ADR-0160), the orchestrator at the call that dispatches workers or answers without
+them (D2). Tools that run before that are Loom's canned ones. Since HD-5 and HD-7 the tiers route with the decision model when it is
 registered; HD-2 measured them before that existed.
 
 **What this measures is the tier's FIRST action, not its whole turn** (HD-2's caveat, recorded in ADR-0146). A
-chat-manager that reads a swatch and then delegates scores as `read_swatch`; an orchestrator that dispatches one worker
+chat-manager that asks and then delegates scores as `ask_the_user`; an orchestrator that dispatches one worker
 and the next after its report scores as the first; one still reading after `ORCHESTRATOR_CALLS` model calls is an
 error. The gold labels describe the whole turn, so these understate a tier on `delegate` and on multi-worker
 briefs. Jev is called through the capability layer (`ainvoke_model("jev_decision")`).
@@ -27,7 +27,7 @@ from typing import Any, Callable, Optional
 from langchain_core.messages import AIMessage
 
 from tests.harness.fabric import _a_context, _resources, _settings
-from tests.harness.gold.loom import DIRECT, LOOM_PROMPTS, WORKERS, LoomView, d1_options, direct_tools, loom
+from tests.harness.gold.loom import LOOM_PROMPTS, WORKERS, LoomView, loom
 
 MODEL = "qwen3.8-27b-modal-or"
 #: The orchestrator may read or plan before it dispatches; past this many model calls it has not decided.
@@ -115,14 +115,14 @@ def tier_d2(*, model: Any = None) -> Callable:
     return decide
 
 
-def tier_d1(variant: str, *, model: Any = None) -> Callable:
-    """D1 by the Loom chat-manager on `variant`, built by `build_chat_agent` as production builds it. **Since HD-5
+def tier_d1(*, model: Any = None) -> Callable:
+    """D1 by the Loom chat-manager, built by `build_chat_agent` as production builds it. **Since HD-5
     it routes with the decision model whenever that is registered** (as `run.py` registers it): HD-2 measured the
     tier before routing existed."""
     from rag_wright.harness import build_chat_agent
 
     agent = build_chat_agent(_a_context(), _resources(), _settings(), model=model,
-                             definition=_on_qwen(loom(variant=variant)))
+                             definition=_on_qwen(loom()))
 
     async def decide(item: Any) -> str:
         return await decision_of(agent, opening(item.input["view"], item.input["message"]), d1_choice)
@@ -152,21 +152,14 @@ def qwen_b1() -> Callable:
 # --- Jev ---------------------------------------------------------------------------------------------------------
 
 D1_INSTRUCTIONS = "What should the assistant do with the person's latest message? Pick the one action that serves it."
-#: What each non-tool option means, in the words the chat-manager's prompt uses.
+#: What each D1 option means, in the words the chat-manager's prompt uses.
 D1_MEANINGS = {
     "delegate": f"Delegate: {LOOM_PROMPTS.orchestrator_description}",
     "ask_the_user": "Ask the person: the message points at something it does not name and nothing on screen shows.",
-    "answer": "Reply directly: a greeting, thanks, or a general question that needs no data.",
+    "reply": "Reply to the person yourself: a greeting, thanks, a confirmation, or what you can help with. Nothing "
+             "that needs data, a search or a check.",
 }
-NEEDS_PLANNING = ("Does this message need planning work: matching compositions, comparing mills, checking a swatch "
-                  "against a buyer's standard, or several steps?")
 _YES_NO = {"true": "yes", "false": "no"}
-
-
-def d1_criteria(variant: str, *, without: tuple[str, ...] = ()) -> dict[str, str]:
-    """Each D1 option of a variant, described by the tool's own description or the meaning above."""
-    return {o: (DIRECT[o][0] if o in direct_tools(variant) else D1_MEANINGS[o])
-            for o in d1_options(variant) if o not in without}
 
 
 @dataclasses.dataclass
@@ -186,19 +179,13 @@ async def _jev(state: str, questions: dict) -> dict:
     return out["answers"]
 
 
-def jev_d1(variant: str, kept: Probabilities, *, split: bool) -> Callable:
-    """D1 by Jev. `split=False`: one `choice` over every option. `split=True`: whether it needs planning (`noul`), then
-    a `choice` among the other options, in the same call."""
-    questions = ({"plan": {"type": "noul", "instructions": NEEDS_PLANNING, "criteria": _YES_NO},
-                  "act": {"type": "choice", "instructions": D1_INSTRUCTIONS,
-                          "criteria": d1_criteria(variant, without=("delegate",))}} if split else
-                 {"act": {"type": "choice", "instructions": D1_INSTRUCTIONS, "criteria": d1_criteria(variant)}})
+def jev_d1(kept: Probabilities) -> Callable:
+    """D1 by Jev: one `choice` among delegating, asking and replying."""
+    questions = {"act": {"type": "choice", "instructions": D1_INSTRUCTIONS, "criteria": D1_MEANINGS}}
 
     async def decide(item: Any) -> str:
         answers = await _jev(opening(item.input["view"], item.input["message"]), questions)
         kept.keep(item.id, answers)
-        if split and float(answers["plan"]["noul"]) >= 0.5:
-            return "delegate"
         return answers["act"]["choice"]
     return decide
 

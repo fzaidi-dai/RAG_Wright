@@ -7,8 +7,8 @@ interpreter bridged the whole surface, the workers' operations included, so a pr
 
 What the orchestrator plans from is text: each worker's description, which `task` and the D2 routing decision read.
 The engine adds to it what the worker can call, generated from the worker's own tools so it cannot drift. Every
-operation that needs planning must then belong to some worker, or nothing could run it: a definition where one does
-not is refused when the agent is built.
+exposed operation must then belong to some worker, since the chat-manager holds none either (ADR-0160): a definition
+where one does not is refused when the agent is built.
 """
 
 from __future__ import annotations
@@ -84,20 +84,12 @@ def test_THE_DISPATCH_TOOL_THE_ORCHESTRATOR_READS_CARRIES_IT() -> None:
     assert "match_compositions" in task, "the orchestrator cannot see what its worker can call"
 
 
-# --- every operation that needs planning has a worker to run it ---------------------------------------------
+# --- every exposed operation has a worker to run it (ADR-0160) ---------------------------------------------
 
 
-def test_A_PLANNING_OPERATION_NO_WORKER_HOLDS_IS_REFUSED() -> None:
+def test_AN_OPERATION_NO_WORKER_HOLDS_IS_REFUSED() -> None:
     definition = replace(_fabric(), workers=())
 
     with pytest.raises(ValueError, match="fabric.match_compositions"):
         build_chat_agent(_a_context(), _resources(), _settings(), definition=definition,
                          model=scripted(AIMessage(content="never invoked")))
-
-
-def test_A_PLANNING_NAME_THE_SURFACE_DOES_NOT_EXPOSE_IS_NOT_REFUSED() -> None:
-    """Nothing could run it on any tier, so it asks nothing of the workers."""
-    definition = replace(_fabric(), planning={**_fabric().planning, "fabric.no_such_operation": "x"})
-
-    build_orchestrator(_a_context(), _resources(), _settings(), definition=definition,
-                       model=scripted(AIMessage(content="never invoked")))

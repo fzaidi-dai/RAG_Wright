@@ -10,56 +10,48 @@ from __future__ import annotations
 import re
 from collections import Counter
 
-import pytest
 
 from rag_wright.api import GoldItem, GoldSet
-from rag_wright.harness import chat_manager_tools, worker_operations
-from tests.harness.fabric import _a_context, _resources
+from rag_wright.harness import worker_operations
+from tests.harness.fabric import _a_context
 from tests.harness.gold import gold
-from tests.harness.gold.loom import D1_EXTRA, WORKERS, d1_options, loom
+from tests.harness.gold.loom import D1_OPTIONS, WORKERS, loom
 from tests.harness.gold.scoring import accepted, score_choice
 
 #: Words that would mean an item came from another product or a client's data rather than being authored here.
 NOT_LOOM = re.compile(r"\b(rulewright|texwright|escorts|contract|clause|matter|indemnit\w*|liabilit\w*)\b", re.I)
 
 
-@pytest.mark.parametrize("variant", ["small", "wide"])
-def test_D1_OPTIONS_ARE_WHAT_THE_CHAT_MANAGER_IS_BUILT_WITH(variant: str) -> None:
-    held = {t.name for t in chat_manager_tools(_a_context(), _resources(), definition=loom(variant=variant))}
-
-    assert set(d1_options(variant)) == (held - {"ask_the_user"}) | set(D1_EXTRA)
+def test_D1_OPTIONS_ARE_WHAT_THE_CHAT_MANAGER_ROUTES_BETWEEN() -> None:
+    """ADR-0160: the chat-manager holds no product tool, so D1 is asking, delegating or replying, whatever the variant."""
+    assert set(D1_OPTIONS) == {"ask_the_user", "delegate", "reply"}
 
 
-@pytest.mark.parametrize("variant", ["small", "wide"])
-def test_D1_LABELS_ARE_OPTIONS_AND_EVERY_OPTION_HAS_THE_SAME_COUNT(variant: str) -> None:
-    items = gold("d1", variant=variant).items
-    options = set(d1_options(variant))
+def test_D1_LABELS_ARE_OPTIONS_AND_EVERY_OPTION_IS_SEEN() -> None:
+    """Not balanced since the relabelling (a direct tool became `delegate`): the gate is each label's floor, and the
+    smaller label keeps every item it had."""
+    items = gold("d1").items
     counts = Counter(accepted(i.expected)[0] for i in items)
 
-    assert set(counts) == options, f"options with no items: {options - set(counts)}"
-    assert len(set(counts.values())) == 1, f"unbalanced: {counts}"
+    assert set(counts) == set(D1_OPTIONS), counts
+    assert min(counts.values()) >= 6, counts
     for item in items:
         labels = accepted(item.expected)
-        assert set(labels) <= options, f"{item.id}: {labels} on {variant}"
+        assert set(labels) <= set(D1_OPTIONS), f"{item.id}: {labels}"
         assert len(labels) == len(set(labels)), item.id
-
-
-def test_AN_ALTERNATIVE_THE_SMALL_SURFACE_LACKS_IS_DROPPED_THERE() -> None:
-    """The item "Is the order on time?" accepts `list_open_orders`, which only the wide surface has."""
-    assert _item("d1-ask_the_user-2", "wide").expected == ["ask_the_user", "list_open_orders"]
-    assert _item("d1-ask_the_user-2", "small").expected == "ask_the_user"
 
 
 def test_D2_LABELS_ARE_THE_ROSTER_AND_EACH_WORKER_IS_SEEN_BOTH_WAYS() -> None:
     items = gold("d2").items
-    # the roster's workers hold exactly the planning operations, so a "none" brief is one the orchestrator can serve
-    assert worker_operations(loom(), _a_context()) == {op for _d, op in WORKERS.values()}
+    # the roster's workers hold every operation Loom exposes (ADR-0160)
+    assert worker_operations(loom(), _a_context()) == loom().surface.exposed_names
     for item in items:
-        assert item.expected == ["none"] or set(item.expected) <= set(WORKERS), item.id
+        assert set(item.expected) <= set(WORKERS), item.id
     for worker in WORKERS:
         needed = sum(worker in i.expected for i in items)
-        assert needed >= 10 and len(items) - needed >= 10, f"{worker}: {needed} of {len(items)}"
-    assert sum(i.expected == ["none"] for i in items) >= 4
+        # the record reads were the orchestrator's own "none" briefs before ADR-0160: four of them
+        least = 4 if worker == "records_worker" else 10
+        assert needed >= least and len(items) - needed >= 10, f"{worker}: {needed} of {len(items)}"
 
 
 def test_B1_IS_BALANCED_AND_EVERY_REFERS_BACK_ITEM_HAS_EARLIER_TURNS() -> None:
@@ -80,16 +72,6 @@ def test_THE_GUARD_CATCHES_A_PLANTED_FOREIGN_ITEM() -> None:
     """Planted, because the real sets comply and would prove nothing about the pattern."""
     assert NOT_LOOM.search("Which clause caps liability in this matter?")
     assert not NOT_LOOM.search("Which mills can we order from?")
-
-
-def test_AN_UNKNOWN_VARIANT_IS_REFUSED() -> None:
-    """A misspelt variant would otherwise read as `small` and quietly measure the wrong option space."""
-    with pytest.raises(ValueError, match="variant"):
-        gold("d1", variant="smal")
-
-
-def _item(item_id: str, variant: str) -> GoldItem:
-    return next(i for i in gold("d1", variant=variant).items if i.id == item_id)
 
 
 def _planted() -> GoldSet:

@@ -63,11 +63,12 @@ def _building(monkeypatch: Any, *replies: Any) -> list[str]:
 
 
 def _worker(model_id: str | None = THE_WORKERS_MODEL):
-    """The fabric product's worker, on a model of its own unless `model_id` is None."""
+    """The fabric product's worker, holding both its operations (ADR-0160), on a model of its own unless `model_id` is
+    None."""
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec("composition_worker", "Finds fabric compositions matching a requirement set.",
                            "You match requirement sets to fabric compositions.",
-                           FabricToolSurface().build(context, resources, only=["fabric.match_compositions"]),
+                           FabricToolSurface().build(context, resources),
                            FabricFindings, ledger=ledger, definition=_fabric(), model_id=model_id)
     return worker
 

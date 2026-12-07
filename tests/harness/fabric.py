@@ -60,11 +60,6 @@ FABRIC_EXPOSED = {
     "fabric.list_mills": _list_mills,
 }
 
-#: Which of ITS operations need a planning tier, and why. A greenfield product must state this; it is the
-#: irreducible fact. It must NOT have to state what follows from it.
-FABRIC_PLANNING = {
-    "fabric.match_compositions": "It interprets a requirement set and ranks mills -- two model calls.",
-}
 
 
 class FabricToolSurface:
@@ -73,8 +68,7 @@ class FabricToolSurface:
     def build(self, context: Any, resources: Any, *, only: Any = None) -> list[Any]:
         """**`only` is part of the contract, and this test is how we found that out.**
 
-        `ToolSurface.build` grew `only=` so the chat-manager tier gets the SAME bound objects the
-        orchestrator would, from the same factories. A product that implements `build` without it fails
+        `ToolSurface.build` grew `only=` so each worker gets the SAME bound objects from the same factories. A product that implements `build` without it fails
         the moment a tier is built -- which is what happened here, and is precisely why a second
         implementation of the seam is worth having.
         """
@@ -229,7 +223,7 @@ def _fabric() -> Any:
     """
     from rag_wright.harness import AgentDefinition
 
-    return AgentDefinition(surface=FabricToolSurface(), planning=FABRIC_PLANNING,
+    return AgentDefinition(surface=FabricToolSurface(),
                            workers=(_fabric_worker,), context_schema=FabricContext,
                            retry_on=(MillIsOffline, ModelAttemptTooSlow), message_for=_fabric_message_for,
                            model_id_for=lambda settings: "fabric-mill-model",
@@ -245,17 +239,17 @@ def _fabric() -> Any:
 def _fabric_worker(context: Any, resources: Any, ledger: Any = None) -> dict:
     """This product's only worker. Built with the substrate's own spec helper, which names no domain.
 
-    **It holds the content-heavy operation and nothing else** (PS-48g): `list_mills` stays with the
-    chat-manager, and the orchestrator holds neither (PS-84). **And it is built from the definition**, the way a product should: without
+    **It holds both of the product's operations** (ADR-0160): the chat-manager holds no product tool and the
+    orchestrator calls none (PS-84). **And it is built from the definition**, the way a product should: without
     `definition=` a worker runs with no retries, no repeat suppression and no decision recording."""
     from rag_wright.harness import worker_spec
 
     return worker_spec(
         "composition_worker",
-        "Finds fabric compositions matching a requirement set.",
-        "You match requirement sets to fabric compositions. Report the swatches you found. "
+        "Lists the mills this account orders from, and finds fabric compositions matching a requirement set.",
+        "You list the mills and match requirement sets to fabric compositions. Report what you found. "
         "Your own notes live under `/memories`.",
-        FabricToolSurface().build(context, resources, only=["fabric.match_compositions"]),
+        FabricToolSurface().build(context, resources),
         FabricFindings,
         ledger=ledger,
         definition=_fabric(),

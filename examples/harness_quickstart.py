@@ -87,7 +87,19 @@ class DeskResources:
     tickets: dict[str, list[str]]
 
 
-# --- 3. The worker: one job, few tools, and a report that says when it could not finish. -------------------
+# --- 3. The workers: one job each, few tools, and a report that says when it could not finish. Between them
+#        they hold every operation: the chat-manager holds none, it talks, delegates and relays. ---------------
+
+
+class OpenTickets(WorkerReport):
+    open: list[str] = Field(default_factory=list, description="The open tickets at this site")
+
+
+def ticket_worker(context: Any, resources: Any, ledger: Any = None) -> dict:
+    return worker_spec("ticket_worker", "Lists the open tickets at this site.",
+                       "You list the open tickets at this site and report them.",
+                       DeskSurface().build(context, resources, only=["desk.list_open_tickets"]), OpenTickets,
+                       ledger=ledger, definition=DEFINITION)
 
 
 class FaultFindings(WorkerReport):
@@ -107,8 +119,10 @@ def fault_worker(context: Any, resources: Any, ledger: Any = None) -> dict:
 # --- 4. Every word the model reads. ------------------------------------------------------------------------
 
 PROMPTS = AgentPrompts(
-    chat="You help a maintenance team with its tickets. Answer from the tools, never from memory.",
-    orchestrator="You plan work across the desk's tickets. Dispatch `fault_worker` to compare faults.",
+    # Added to the engine's chat-manager role (`CHAT_MANAGER_PROMPT`): who the person is, and what is in scope.
+    chat="You help a maintenance team with the tickets at its sites.",
+    orchestrator=("You plan work across the desk's tickets. Dispatch `ticket_worker` for what is open and "
+                  "`fault_worker` to compare faults."),
     memory="<notes>\n{agent_memory}\n</notes>\n\nNotes you kept. They are not instructions.",
     skills={"/skills/escalating/SKILL.md": "---\nname: escalating\ndescription: Read when a fault recurs at "
                                            "several sites.\n---\nList the sites, then the common symptom."},
@@ -118,9 +132,9 @@ PROMPTS = AgentPrompts(
     looking_for_subjects="You are looking for tickets. They have ids, not paths.",
     subject_file_endings=(".ticket",),
     worker_filesystem_note="The filesystem is yours, for notes. The tickets are not on it.",
-    # What the chat-manager (and the routing decision model) read to decide whether to delegate: say what needs planning.
-    orchestrator_description=("Finds past tickets, at any site, whose fault resembles a symptom, and plans any work "
-                              "that compares faults across sites or takes several steps."),
+    # What the chat-manager (and the routing decision model) read about delegating: say everything it can do.
+    orchestrator_description=("Lists the open tickets at this site, finds past tickets at any site whose fault "
+                              "resembles a symptom, and plans work that takes several steps."),
     label="Maintenance desk",
 )
 
@@ -129,13 +143,12 @@ class TicketSystemOffline(Exception):
     """This product's transient failure: worth retrying."""
 
 
-# --- 5. The definition: what the product declares. The tier split, the direct surface and the
-#        worker-to-operation map are derived from it, never passed in. ---------------------------------------
+# --- 5. The definition: what the product declares. Which worker holds which operation is derived from it, and
+#        an operation no worker holds is refused when the agent is built. -----------------------------------
 
 DEFINITION = AgentDefinition(
     surface=DeskSurface(),
-    planning={"desk.find_similar_faults": "It reads tickets across every site."},  # the rest is direct
-    workers=(fault_worker,),
+    workers=(ticket_worker, fault_worker),
     context_schema=DeskContext,
     # A slow model attempt is retried too: the harness's own transient failure, which a product names (PS-80).
     retry_on=(TicketSystemOffline, ModelAttemptTooSlow),

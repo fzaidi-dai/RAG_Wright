@@ -28,7 +28,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from rag_wright.harness import WhatTheRunCalled, build_chat_agent, resume_run, start_run, worker_spec
 from tests.harness.fabric import FabricFindings, _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call, _delegate, _Script
+from tests.harness.precedents import PrecedentSurface, _call, _delegate, _Script
 
 WORKER = "composition_worker"
 NEED = "Which season -- SS26 or AW26?"
@@ -82,12 +82,11 @@ def _paused_then_resumed(*, fresh: bool) -> tuple[Any, list[Any], PrecedentSurfa
 
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec(WORKER, "Finds the earlier cases closest to one.", "You find precedents.",
-                           surface.build(context, resources, only=["product.find_precedents"]), FabricFindings,
+                           surface.build(context, resources), FabricFindings,
                            ledger=ledger, definition=definition)
 
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"},
-        workers=(worker,), routing=None, repeatable=frozenset(), question_argument={})
+        _fabric(), surface=surface, workers=(worker,), routing=None, repeatable=frozenset(), question_argument={})
     saver, seen = InMemorySaver(), WhatTheRunCalled()
 
     def agent(*replies: AIMessage) -> Any:

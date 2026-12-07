@@ -24,7 +24,7 @@ from pydantic import Field
 
 from rag_wright.harness import SameQuestion, WorkerReport, build_chat_agent, start_run, worker_spec
 from tests.harness.fabric import _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import _call, _Script
+from tests.harness.precedents import _call, _Script
 
 IDS = [f"LT-{n}" for n in range(8)]
 MATCHED = 8
@@ -88,8 +88,7 @@ def _run(*worker_turns: AIMessage, same_question: Any = None) -> tuple[TrialSurf
                            surface.build(context, resources), Done, ledger=ledger, definition=definition)
 
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"trials.cost": "a worker's", "trials.filter": "a worker's"},
-        workers=(worker,), routing=None, repeatable=frozenset({"cost_lots", "filter_trials"}), question_argument={},
+        _fabric(), surface=surface, workers=(worker,), routing=None, repeatable=frozenset({"cost_lots", "filter_trials"}), question_argument={},
         same_question=SAME if same_question is None else same_question)
     replies = (_call("task", {"description": "Work on the trials.", "subagent_type": "orchestrator"}, "d1"),
                _call("task", {"description": "Work on the trials.", "subagent_type": "trial_worker"}, "t1"),

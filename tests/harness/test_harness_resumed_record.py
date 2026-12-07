@@ -9,7 +9,8 @@ The decision ledger and the spend tally survived because the product passes them
 is passed the same way: `seen=`, one `WhatTheRunCalled` holding every tier's and every worker's record, kept apart.
 
 Driven through `build_chat_agent`, `start_run` and `resume_run`, the resume in a second agent built from scratch on
-the same checkpointer, as a product's resume is.
+the same checkpointer, as a product's resume is. The record is exercised on a worker: the chat-manager holds no
+product tool (ADR-0160), so nothing repeatable is ever called on it.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from rag_wright.harness import WhatTheRunCalled, build_chat_agent, resume_run, start_run, worker_spec
 from tests.harness.fabric import FabricFindings, _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import ASK, PrecedentSurface, _call, _delegate, recording
+from tests.harness.precedents import ASK, PrecedentSurface, _call, _delegate, recording
 
 QUESTION = "Which earlier development is closest to SDF 3146?"
 WORKER = "composition_worker"
@@ -32,12 +33,11 @@ WORKER = "composition_worker"
 def _definition(surface: PrecedentSurface) -> Any:
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec(WORKER, "Finds the earlier cases closest to one.", "You find precedents.",
-                           surface.build(context, resources, only=["product.find_precedents"]), FabricFindings,
+                           surface.build(context, resources), FabricFindings,
                            ledger=ledger, definition=definition)
 
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"},
-        workers=(worker,), routing=None, repeatable=frozenset({"case_dossier", "find_precedents"}),
+        _fabric(), surface=surface, workers=(worker,), routing=None, repeatable=frozenset({"case_dossier", "find_precedents"}),
         question_argument={})
     return definition
 
@@ -61,31 +61,6 @@ def _paused_then_resumed(surface: PrecedentSurface, before: tuple, after: tuple,
 def _served(run: Any) -> list[ToolMessage]:
     return [m for m in run.state["messages"] if isinstance(m, ToolMessage)
             and (m.artifact or {}).get("served_from_record")]
-
-
-# --- on a tier ---------------------------------------------------------------------------------------------
-
-TIER_BEFORE = (_call("case_dossier", {"case": "3146"}, "c1"), _call(ASK, {"question": "SS26 or AW26?"}, "q1"))
-TIER_AFTER = (_call("case_dossier", {"case": "3146"}, "c2"), AIMessage(content="420 GSM."))
-
-
-def test_A_RESUMED_TIER_SERVES_THE_CALL_ITS_PAUSED_HALF_MADE() -> None:
-    surface = PrecedentSurface()
-
-    run = _paused_then_resumed(surface, TIER_BEFORE, TIER_AFTER, seen=WhatTheRunCalled())
-
-    assert surface.ran == ["case_dossier"], "the repeat ran again after the resume"
-    assert [m.tool_call_id for m in _served(run)] == ["c2"]
-    assert run.state["messages"][-1].content == "420 GSM."
-
-
-def test_WITHOUT_THE_RECORD_THE_RESUMED_TIER_RUNS_IT_AGAIN() -> None:
-    """**What TexWright measured**, kept as the guard: a fresh agent given no record starts empty."""
-    surface = PrecedentSurface()
-
-    _paused_then_resumed(surface, TIER_BEFORE, TIER_AFTER, seen=None)
-
-    assert surface.ran == ["case_dossier", "case_dossier"]
 
 
 # --- on a worker -------------------------------------------------------------------------------------------

@@ -22,27 +22,35 @@ def _example():
     return module
 
 
-def test_THE_EXAMPLE_PRODUCT_ANSWERS_FROM_ITS_OWN_DIRECT_TOOL_UNDER_ITS_OWN_SCOPE() -> None:
+def _call(name: str, args: dict, ident: str) -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": ident, "type": "tool_call"}])
+
+
+def test_THE_EXAMPLE_PRODUCT_DELEGATES_AND_RELAYS_ITS_WORKERS_ANSWER() -> None:
+    """One scripted model for every tier: the chat-manager delegates, the orchestrator dispatches the ticket worker,
+    which reads and reports, and the answer is relayed. (A tool binding the run's scope inside a nested tier is
+    `test_harness_tiers.py`'s.)"""
     example = _example()
     model = scripted(
-        AIMessage(content="", tool_calls=[{"name": "list_open_tickets", "args": {}, "id": "c1", "type": "tool_call"}]),
-        AIMessage(content="Two tickets are open at site-1."),
+        _call("task", {"description": "Which tickets are open?", "subagent_type": "orchestrator"}, "c1"),
+        _call("task", {"description": "List the open tickets.", "subagent_type": "ticket_worker"}, "o1"),
+        _call("list_open_tickets", {}, "w1"),
+        _call("OpenTickets", {"status": "done", "open": ["pump P-3 leaking", "door sensor stuck"]}, "w2"),
+        AIMessage(content="Two tickets are open at site-1: pump P-3 leaking, door sensor stuck."),
+        AIMessage(content="Two tickets are open at site-1: pump P-3 leaking and door sensor stuck."),
     )
 
     run = asyncio.run(example.ask("Which tickets are open?", organisation="acme", site="site-1", model=model))
 
-    *_, called, answered = run.state["messages"]
-    assert '"site": "site-1"' in called.content, "the tool ran under the run's scope, which the model never named"
-    assert answered.content == "Two tickets are open at site-1."
+    assert run.state["messages"][-1].content == "Two tickets are open at site-1: pump P-3 leaking and door sensor stuck."
 
 
-def test_THE_EXAMPLE_DECLARES_A_TIER_SPLIT_THE_SUBSTRATE_DERIVES() -> None:
-    from rag_wright.harness import direct_names, worker_operations
+def test_THE_EXAMPLE_WORKERS_HOLD_EVERY_OPERATION() -> None:
+    from rag_wright.harness import worker_operations
 
     example = _example()
 
-    assert set(direct_names(example.DEFINITION)) == {"desk.list_open_tickets"}
-    assert worker_operations(example.DEFINITION, example.DeskContext("acme", "site-1")) == {"desk.find_similar_faults"}
+    assert worker_operations(example.DEFINITION, example.DeskContext("acme", "site-1")) == set(example.OPERATIONS)
 
 
 def test_A_SYMPTOM_AS_A_PERSON_SAYS_IT_FINDS_THE_SIMILAR_TICKETS() -> None:

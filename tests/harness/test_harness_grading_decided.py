@@ -13,6 +13,7 @@ Driven through `build_chat_agent` with the decision model faked at the capabilit
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from typing import Any
 
@@ -67,6 +68,24 @@ def _graded(*rules: Rule, answer: str = ANSWER, threshold: float = 0.8) -> tuple
          Grading(on_evaluation=verdicts.append, model=_grader(asked), threshold=threshold))
     (verdict,) = verdicts
     return verdict, asked
+
+
+def _graded_worker(rule: Rule, *replies: AIMessage) -> None:
+    """The fabric product's worker compiled alone, graded against `rule`, run on one request with `replies`."""
+    import asyncio
+
+    from rag_wright.harness import build_worker
+    from rag_wright.harness.grading import graded
+    from tests.harness.fabric import _a_context, _fabric, _fabric_worker, _resources, _settings
+
+    definition = dataclasses.replace(_fabric(), rules=(rule,), routing=None)
+    spec = _fabric_worker(_a_context(), _resources())
+    grader = graded("worker", spec["name"], definition, _settings(),
+                    Grading(on_evaluation=lambda verdict: None, model=_grader([])))
+    worker = build_worker({**spec, "middleware": [*spec.get("middleware", []), *grader]}, _settings(),
+                          model=scripted(*replies))
+    asyncio.run(worker.ainvoke({"messages": [{"role": "user", "content": "Which mills can we order from?"}]},
+                               context=_a_context()))
 
 
 def _parts(decision: Decides) -> list[str]:
@@ -187,14 +206,14 @@ def test_THE_DECISION_MODEL_READS_THE_RUN_AS_NAMED_FIELDS_WITH_EVERY_CALL_IN_ORD
     and result, and the answer."""
     decision = decides(lambda question: 0.02 if SENTENCE in question else 0.97)
 
-    _ask(_chat_only(FROM_THE_RECORD),
-         scripted(_call("match_compositions", {"requirements": "a cotton poplin"}, "c1"),
-                  _call("list_mills", {}, "c2"), AIMessage(content=ANSWER)),
-         Grading(on_evaluation=lambda verdict: None, model=_grader([])))
+    # On a worker: the tier that holds the operations (ADR-0160), compiled alone with its grader.
+    _graded_worker(dataclasses.replace(FROM_THE_RECORD, applies_to=("worker",)),
+                   _call("match_compositions", {"requirements": "a cotton poplin"}, "c1"),
+                   _call("list_mills", {}, "c2"), AIMessage(content=ANSWER))
 
     (call,) = decision.asked
     state = call["state"]
-    assert state["graded_tier"] == "chat-manager" and state["request"] == "Which mills can we order from?"
+    assert state["graded_tier"] == "worker" and state["request"] == "Which mills can we order from?"
     assert [(c["n"], c["name"], c["kind"]) for c in state["trace"]] == [(1, "match_compositions", "operation"),
                                                                         (2, "list_mills", "operation")]
     assert state["trace"][0]["arguments"] == {"requirements": "a cotton poplin"}, "each call names its arguments"

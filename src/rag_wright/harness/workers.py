@@ -121,12 +121,6 @@ NOT_ON_WORKERS: dict[str, str] = {
         "`dispatched_once_each: 1.000` at the time -- and that is a per-subagent bound, raised rather "
         "than built here."
     ),
-    "TheReportIsTheAnswer": (
-        "It keys on a dispatch's report coming back, and a worker cannot dispatch: it has no `task` tool. "
-        "The orchestrator does not carry it either, by design: after a worker reports, the orchestrator "
-        "re-plans, fans out or dispatches the next worker, which is its job, so a report is not where its "
-        "turn ends (PS-76)."
-    ),
     "HowMuchToThink": (
         "A worker keeps the PROFILE's reasoning, which is on, and that is the current behaviour left "
         "deliberately unchanged. The A/B that turned reasoning off measured ONE question on "
@@ -137,8 +131,12 @@ NOT_ON_WORKERS: dict[str, str] = {
         "way, which is what the 222.9s call (out=1,627) looks like."
     ),
     "RouteTheTurn": (
-        "D1 routes a PERSON's message: answer, call a direct tool, ask, or delegate (ADR-0146). A worker never "
+        "D1 routes a PERSON's message: ask, delegate or reply (ADR-0146, ADR-0160). A worker never "
         "receives one -- it executes the brief it was dispatched with -- so there is no turn of its own to route."
+    ),
+    "TheFirstBriefIsVerbatim": (
+        "It hands a person's first message to the orchestrator as they said it (ADR-0160). A worker hands nothing "
+        "to the orchestrator: it has no `task` tool, and its brief is the orchestrator's to write."
     ),
     "RouteTheBrief": (
         "D2 chooses which WORKERS a brief needs (ADR-0146), and a worker dispatches none: it executes its brief."

@@ -4,7 +4,7 @@
 
 ## Types
 
-### `AgentDefinition(surface: 'ToolSurface', planning: 'dict[str, str]', workers: 'tuple[Any, ...]', context_schema: 'Any', retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_id_for: 'Any', prompts: 'AgentPrompts', repeatable: 'frozenset[str]', question_argument: 'dict[str, str]', framings: 'tuple[str, ...]', carry_forward: 'Any', rules: 'tuple[Any, ...]', decision_points: 'tuple[Any, ...]', read_framing: 'Any', routing: 'RoutingThresholds | None' = RoutingThresholds(d1=0.7, d2=0.5, b1=0.6), budget: 'RunBudget' = RunBudget(model_calls=60, tool_calls=100, reserve=2, dispatches=6), hold_over: 'int | None' = 4000, shown_in_full: 'frozenset[str]' = frozenset(), same_question: 'dict[str, SameQuestion]' = <factory>) -> None`
+### `AgentDefinition(surface: 'ToolSurface', workers: 'tuple[Any, ...]', context_schema: 'Any', retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_id_for: 'Any', prompts: 'AgentPrompts', repeatable: 'frozenset[str]', question_argument: 'dict[str, str]', framings: 'tuple[str, ...]', carry_forward: 'Any', rules: 'tuple[Any, ...]', decision_points: 'tuple[Any, ...]', read_framing: 'Any', routing: 'RoutingThresholds | None' = RoutingThresholds(d1=0.7, d2=0.5, b1=0.6), budget: 'RunBudget' = RunBudget(model_calls=60, tool_calls=100, reserve=2, dispatches=6), hold_over: 'int | None' = 4000, shown_in_full: 'frozenset[str]' = frozenset(), same_question: 'dict[str, SameQuestion]' = <factory>) -> None`
 
 One product's agent, as the substrate needs to see it.
 
@@ -668,6 +668,12 @@ If no argument is given, the constructor returns an empty tuple. If iterable is 
 
 If the argument is a tuple, the return value is the same object.
 
+### `CHAT_MANAGER_PROMPT`
+
+str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
+
+Create a new string object from the given object. If encoding or errors is specified, then the object must expose a data buffer that will be decoded using the given encoding and error handler. Otherwise, returns the result of object.__str__() (if defined) or repr(object). encoding defaults to sys.getdefaultencoding(). errors defaults to 'strict'.
+
 ### `DISPATCHES_PER_RUN`
 
 int([x]) -> integer int(x, base=10) -> integer
@@ -887,18 +893,6 @@ The one WIDER memory a run may promote into: `shared_scope + ("memories",)`.
 **Deliberately wider than the run and deliberately not the root.** A fact learned while working customer A's documents is derived from customer A's documents; there is no scope above this one that anything may be promoted into by learning.
 
 **The substrate enforces that now, rather than trusting this function.** `validate_scope` refuses a `shared_scope` that is not a strict, non-empty prefix of `scope`, so sideways, the root and another tenant's chain are unrepresentable. A product with a one-part scope has none, and this mount is not offered to it at all.
-
-### `chat_manager_tools(context: 'Any', resources: 'Any', *, definition: 'Any') -> 'list'`
-
-What the conversation tier holds: the direct operations, plus the ability to ask.
-
-Built from the same factories as the full manifest rather than filtered afterwards, so a tool here is the same bound object the orchestrator would get -- one binding, two callers.
-
-### `direct_names(definition: 'Any') -> 'set[str]'`
-
-Operations the chat-manager may call DIRECTLY: a store read or an engine search, no model call.
-
-**Derived, deliberately.** A set computed at import from one product's registry would hand every product that product's tier split, and letting a product pass its own direct set would let it pass one that disagrees with its own `planning`, putting a planning operation on the direct surface with nothing to catch it. A product declares what is irreducible and the substrate derives this, so the two cannot drift by construction.
 
 ### `worker_operations(definition: 'Any', context: 'Any') -> 'frozenset[str]'`
 

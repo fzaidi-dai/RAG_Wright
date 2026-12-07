@@ -1,35 +1,20 @@
 """The three tiers, and which operations each one holds.
 
 ```
-user  <->  CHAT-MANAGER        conversation, threads, UI context, direct tools for unambiguous asks
+user  <->  CHAT-MANAGER        conversation, threads, the view, asking, delegating, relaying
                |
                +-- ORCHESTRATOR (CompiledSubAgent)   planning, decomposition, fan-out, re-planning
                        |
                        +-- WORKER subagents          one skill, few tools
 ```
 
-**The chat-manager's direct surface is a requirement, not an optimisation**. Three tiers means three
-agents making model calls before any tool runs, and routing *"list my documents"* through all three is
-latency and cost on the commonest path — which breaks the rule that a model never
-sits in the path of an unambiguous button click.
+**Every operation a product exposes is a worker's** (ADR-0160). The chat-manager holds no product tool and
+the orchestrator calls none (PS-84): it plans from each worker's description. TexWright measured why the
+conversation tier holds nothing: with even one query tool it answered from that tool and delegated 0 questions of 10,
+and with the schema it refused from what it could read instead of asking the tier that could look. A hop to the
+orchestrator costs a model call; a tier answering from half the tools costs the answer.
 
-**The orchestrator plans and dispatches; it executes nothing** (PS-84). A tool bound to a model is a tool the
-model can call, so what the orchestrator plans from is text: each worker's description, which carries what the worker
-can call. The chat-manager holds the operations that need no planning, the workers hold the rest, and an operation
-that needs planning with no worker to run it is refused when the agent is built.
-
-**The classification is a JUDGEMENT and is maintained, which is said plainly rather than dressed up as a
-derivation.** The tempting derivation — "the operation names a model or a retrieval graph in its signature"
-— separates the set correctly today and is a **proxy**: it would silently misclassify an operation taking a
-judge under another name, and it would misclassify a lookup operation that traverses the knowledge graph
-through injected callables and belongs on the direct path. So the split is written down, a ratchet in
-the product's tests forces every exposed operation into exactly one half, and the proxy stays as a
-cross-check.
-
-**The routing decision itself is the chat-manager's model call, and there is no structural way to make it.**
-One model call then a direct tool is what the requirement asks for, against three model calls; whether the
-model actually takes the direct path is measured, not asserted. The prompt is where the rule
-lives, and that is a limitation worth naming rather than hiding.
+An exposed operation no worker holds could not run at all, so it is refused when the agent is built.
 """
 
 from __future__ import annotations
@@ -39,16 +24,6 @@ from typing import Any
 from rag_wright.harness.clarify import clarification_tool
 
 
-def direct_names(definition: Any) -> set[str]:
-    """Operations the chat-manager may call DIRECTLY: a store read or an engine search, no model call.
-
-    **Derived, deliberately.** A set computed at import from one product's registry would hand every
-    product that product's tier split, and letting a product pass its own direct set would let it pass one
-    that disagrees with its own `planning`, putting a planning operation on the direct surface with nothing
-    to catch it. A product declares what is irreducible and the substrate derives
-    this, so the two cannot drift by construction.
-    """
-    return set(definition.surface.exposed_names) - set(definition.planning)
 
 #: Keyed on the facts the ANSWER depends on, and deliberately not on the context. See below.
 _WORKER_OPERATIONS: dict[tuple, frozenset[str]] = {}
@@ -102,29 +77,15 @@ def _worker_operations(definition: Any, context: Any) -> frozenset[str]:
 
 
 def refuse_unworked(definition: Any, context: Any) -> None:
-    """Refuse a definition with an operation that needs planning and that no worker holds: nothing could run it (PS-84).
+    """Refuse a definition with an exposed operation no worker holds: nothing could run it (PS-84).
 
-    The orchestrator executes nothing, so an operation the chat-manager does not hold is a worker's or nobody's. A
-    planning name the surface does not expose is left out: no tier could run it anyway.
+    The chat-manager holds no product tool and the orchestrator calls none, so an operation is a worker's or
+    nobody's.
     """
-    missing = (set(definition.planning) & set(definition.surface.exposed_names)) - worker_operations(definition, context)
+    missing = set(definition.surface.exposed_names) - worker_operations(definition, context)
     if missing:
-        raise ValueError(f"no worker holds {sorted(missing)}: each operation in `planning` must be held by a worker, "
-                         "since the orchestrator plans and dispatches and calls no operation itself")
-
-
-
-
-def chat_manager_tools(context: Any, resources: Any, *, definition: Any) -> list:
-    """What the conversation tier holds: the direct operations, plus the ability to ask.
-
-    Built from the same factories as the full manifest rather than filtered afterwards, so a tool here is
-    the same bound object the orchestrator would get -- one binding, two callers.
-    """
-    return [
-        *definition.surface.build(context, resources, only=sorted(direct_names(definition))),
-        clarification_tool(),
-    ]
+        raise ValueError(f"no worker holds {sorted(missing)}: every exposed operation must be held by a worker, "
+                         "since the chat-manager holds no product tool and the orchestrator calls none")
 
 
 def orchestrator_thinking() -> Any:
@@ -273,8 +234,8 @@ def build_orchestrator(
             # Innermost: it counts the calls that reached the model, and holds the tier to the run's budget.
             run_budget(tally, definition, tier="orchestrator", depth=ORCHESTRATOR),
         ],
-        # **Workers hang off the orchestrator, never off the chat-manager**. A worker on the
-        # conversation tier would put planning on the path of an unambiguous listing.
+        # **Workers hang off the orchestrator, never off the chat-manager** (ADR-0160): the conversation tier
+        # delegates whole requests and relays what comes back; it dispatches no worker itself.
         subagents=workers,
         checkpointer=checkpointer,
         # Run nested, it holds on the chat-manager's store; driven directly, on this one.

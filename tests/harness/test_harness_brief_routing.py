@@ -74,7 +74,8 @@ def test_ONE_WORKER_IS_DISPATCHED_IN_CODE_WITH_THE_BRIEF_AND_NO_PLANNING_CALL(ne
     assert len(offered) == 2, "the worker's report, then the orchestrator compiling it"
     (made,) = _d2(ledger)
     assert (made.chose, made.confidence, made.inputs["brief"]) == ("sourcing_worker", 0.9, BRIEF)
-    assert set(decision.asked[0]["questions"]) == {"composition_worker", "sourcing_worker", "testing_worker"}
+    assert set(decision.asked[0]["questions"]) == {"composition_worker", "sourcing_worker", "testing_worker",
+                                                   "records_worker"}
     assert decision.asked[0]["state"] == BRIEF
 
 

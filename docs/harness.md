@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-105 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+104 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -24,12 +24,14 @@ they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate t
 
 The substrate runs an agent; it does not know your domain. It owns the parts that are expensive to get right:
 
-- **Three tiers.** A chat-manager a person talks to, an orchestrator that plans, and dispatched workers. The
-  chat-manager holds a direct read surface, so an unambiguous request costs one model call, not three. The
+- **Three tiers.** A chat-manager a person talks to, an orchestrator that plans, and dispatched workers. **The
+  chat-manager holds no product tool** (ADR-0160): it talks, asks, delegates to the orchestrator and relays what
+  comes back, under a role the engine writes (`CHAT_MANAGER_PROMPT`) and your `AgentPrompts.chat` adds to. The
   orchestrator plans from each worker's description (to which the engine adds what that worker can call) and calls
-  no operation itself, so every operation in `planning` must be held by a worker, or the build is refused. An
-  operation only the chat-manager holds is out of reach once a message is delegated; give it to a worker too if
-  planning work may need it.
+  no operation itself, so every operation on the agent's tool surface (`exposed_names`) must be held by a worker, or
+  the build is refused. Operations registered in ARD but left off the surface are not affected.
+  Measured in TexWright: with even one query tool, the chat-manager answered from it and delegated 0 questions of
+  10; the hop it saved was one model call.
 - **One entry point per lifecycle event**, because runtime context is per invocation: a resume without it would wake
   every tool with no scope.
 - **The failure model**: named retry sets, a per-attempt clock inside the retry and a whole-turn ceiling outside it,
@@ -50,14 +52,13 @@ lives (section 6).
 
 ## 2. `AgentDefinition`: what a product declares
 
-Hand one object to the builders. A value that follows from two others is derived, not accepted: the direct surface
-from `planning` plus the surface, the tier split from the workers.
+Hand one object to the builders. A value that follows from two others is derived, not accepted: which worker holds
+which operation comes from the workers themselves.
 
 <!-- generated:definition -->
 | field | type | what it is for |
 |---|---|---|
 | `surface` | `ToolSurface` | What a product offers an agent run, and the two things the substrate asks about it. |
-| `planning` | `dict[str, str]` | Operation name -> why it needs planning. The reason is kept: a classification without one cannot be revisited. |
 | `workers` | `tuple[Any, ...]` | The worker factories the orchestrator may dispatch. |
 | `context_schema` | `Any` | The type a run's context has, passed to the agent as `context_schema`; it must satisfy `RunScope`. The product's context stays its own: typed ids, its own construction rule, whatever else it wants. |
 | `retry_on` | `tuple[type[BaseException], ...]` | Which exceptions the retry middleware may re-attempt. **Named, never `Exception`** -- the library's default would retry a scope violation, which is re-attempting a leak with backoff. |
@@ -87,7 +88,7 @@ Every word the model reads is the product's; the substrate ships no prompt.
 <!-- generated:prompts -->
 | field | type | what it is for |
 |---|---|---|
-| `chat` | `str` | The chat-manager's system prompt: the tier a person talks to. |
+| `chat` | `str` | What this product adds to the chat-manager's prompt: its vocabulary, its screens, what it declines. The role itself -- talk, ask, delegate, relay -- is the engine's (`CHAT_MANAGER_PROMPT`) and comes first. |
 | `orchestrator` | `str` | The orchestrator's, with the product's worker roster already interpolated into it. |
 | `memory` | `str` | One line of guidance about the agent's own memory, shown above whatever is in it. |
 | `skills` | `dict[str, str]` | `{published path: text}` -- the procedures a tier may read when they apply. |
@@ -311,8 +312,8 @@ from rag_wright.harness import AgentDefinition, AgentPrompts, build_chat_agent, 
 
 definition = AgentDefinition(
     surface=MyToolSurface(),             # build(context, resources, only=None) + exposed_names
-    planning={"my.long_operation": "it fans out over the whole corpus"},
-    workers=(my_worker,),                # factories: (context, resources, ledger=None) -> worker_spec(...)
+    workers=(my_worker,),                # factories: (context, resources, ledger=None) -> worker_spec(...); between
+                                         # them they hold every operation the surface exposes
     context_schema=MyContext,            # satisfies RunScope: scope + shared_scope
     retry_on=(MyUpstreamOffline,),       # named, never Exception
     message_for=my_message_for,          # (error) -> str | None; None lets it surface
@@ -333,7 +334,7 @@ result = await start_run(agent, context, message=question, settings=settings,
                          skills=definition.prompts.skills)
 ```
 
-No tier split, direct surface or worker-to-operation map appears: the substrate derives each. `start_run` takes
+No worker-to-operation map appears: the substrate derives it, and refuses an operation no worker holds. `start_run` takes
 `skills` explicitly because seeding them is the product's decision. A `model=` passed to `build_chat_agent` or
 `build_orchestrator` becomes every tier's, with the same roster a configured model gets.
 
@@ -423,19 +424,18 @@ routing gold sets the routed tiers match or beat the model-only ones, at about $
 
 | decision | where | the decision model asks | taken at | otherwise |
 |---|---|---|---|---|
-| **D1** | the chat-manager's opening call of a turn, and its first call after the person answers a question | one choice: each direct tool, `delegate`, `ask_the_user`, `answer` (only when the chat-manager has a direct tool) | `routing.d1` (0.7) | the tier's model routes |
+| **D1** | the chat-manager's opening call of a turn, and its first call after the person answers a question | one choice: `delegate`, `ask_the_user` or `reply` | `routing.d1` (0.7) | the tier's model routes |
 | **B1** | a routed `delegate` with earlier turns | can the message be understood without them? | `routing.b1` (0.6) | the tier's model writes the brief |
 | **D2** | the orchestrator's opening call | one yes/no per worker | `routing.d2` (0.5) | the orchestrator plans |
 
-**What a route does.** A direct tool with no arguments is called in code; a tool with arguments, `ask_the_user`, or a
-`delegate` whose brief must be written is offered to the model alone; `answer` goes to the model with no tools. A
-chat-manager with no direct tools is not offered `answer`, since it has nothing to answer from. A delegated message
-that stands on its own (no earlier turns, or B1 yes) is handed over in the person's own words, `<viewing>` block
+**What a route does.** `ask_the_user`, or a `delegate` whose brief must be written, is offered to the model alone.
+`reply` leaves the turn to the model with every tool, so a data question routed there can still be delegated; it is
+not a tool-less `answer`, which had the model answer from its own knowledge (ADR-0160). **A run's first message is
+handed down verbatim whoever writes the brief**: told not to, the chat-manager still added details nobody asked for,
+and the orchestrator chased them (six dispatches for a two-item list). A later delegated message
+that stands on its own (B1 yes) is handed over in the person's own words, `<viewing>` block
 included. In the orchestrator, no worker means its opening call runs normally, one worker is dispatched in code with
 the brief, and several are planned by the orchestrator.
-
-**After a delegation the chat-manager answers from the report**: its next call keeps `ask_the_user` but none of its
-direct tools. A failed dispatch leaves the tools, and the person's next message restores them.
 
 **A person's answer is routed too.** On a resume the answer arrives as the result of `ask_the_user`, and D1 is asked
 of the original request, the question and the answer together; the ledger records it as a second D1 row with
@@ -451,10 +451,10 @@ fails; the run then asks whichever answered. The ledger records which answered (
 (`decision_model_unavailable`). **To turn routing off**, for example where messages must not reach the decision
 model's provider, declare `AgentDefinition(..., routing=None)`.
 
-**Your declarations are the criteria.** The decision model reads each direct tool's description, the
-`orchestrator_description` and each worker's description (which `worker_spec` ends with the name and first line of
-each of its tools). Write them to tell the options apart; `delegate` is most often confused with a direct read, so say
-in `orchestrator_description` what needs planning (matching, comparing, checking against a standard, several steps).
+**Your declarations are the criteria.** The decision model reads the `orchestrator_description` and each worker's
+description (which `worker_spec` ends with the name and first line of each of its tools). Say in
+`orchestrator_description` everything the agent can do, reads included, so a request that needs data is never mistaken
+for one to ask about.
 
 **Thresholds are yours to change**, after measuring on your own gold sets with `arun_eval`:
 

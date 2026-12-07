@@ -21,7 +21,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 
 from rag_wright.harness.budget import _what_came_back
-from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call, _delegate
+from tests.harness.precedents import PrecedentSurface, _call, _delegate
 from tests.harness.test_harness_unoffered_tools import DISPATCHED, _agent, _ran, _reported
 from rag_wright.harness import start_run
 from tests.harness.fabric import _a_context
@@ -91,18 +91,27 @@ class Polling(PrecedentSurface):
 
 
 def test_A_CALL_WHOSE_RESULT_CHANGES_RUNS_EVERY_TIME() -> None:
+    """On a worker, which holds the product's tools (the chat-manager holds none, ADR-0160)."""
     import dataclasses
 
-    from rag_wright.harness import build_chat_agent
-    from tests.harness.fabric import _fabric, _resources, _settings
+    from rag_wright.harness import build_chat_agent, worker_spec
+    from tests.harness.fabric import FabricFindings, _fabric, _resources, _settings
     from tests.harness.test_harness_unoffered_tools import Seeing
-    from tests.harness.test_harness_answered_by_dispatch import _Script
+    from tests.harness.precedents import _Script
 
     surface = Polling()
-    definition = dataclasses.replace(_fabric(), surface=surface, planning={}, workers=(), routing=None,
+
+    def watcher(context: Any, resources: Any, ledger: Any = None) -> dict:
+        return worker_spec("job_worker", "Watches a running job.", "You watch jobs.",
+                           surface.build(context, resources), FabricFindings, ledger=ledger, definition=definition)
+
+    definition = dataclasses.replace(_fabric(), surface=surface, workers=(watcher,), routing=None,
                                      repeatable=frozenset(), question_argument={})
-    model = Seeing(messages=_Script((*[_call("job_status", {"job": "j1"}, f"j{n}") for n in range(4)],
-                                     AIMessage(content="Job j1 is done."))))
+    model = Seeing(messages=_Script((
+        _delegate(), _call("task", {"description": "Watch job j1.", "subagent_type": "job_worker"}, "t1"),
+        *[_call("job_status", {"job": "j1"}, f"j{n}") for n in range(4)],
+        _call("FabricFindings", {"status": "done", "need": "", "swatches": []}, "r1"),
+        AIMessage(content="Job j1 is done."), AIMessage(content="Job j1 is done."))))
     model.offered, model.shown = [], []
     agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model)
 

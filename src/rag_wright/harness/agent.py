@@ -1,8 +1,8 @@
 """The agent a run is conducted by.
 
 **The top of three tiers.** The harness has three -- chat-manager, orchestrator, workers -- and this
-module builds the chat-manager, which holds the direct read surface itself for requests that need no
-planning and hands everything else to the orchestrator.
+module builds the chat-manager: the conversation. It asks the person, delegates to the orchestrator, and relays
+what comes back. It holds no product tool (ADR-0160): every operation is a worker's.
 
 **Built per run, not per process.** Every tool in the manifest closes over the run's context, so an
 agent assembled from one is tenant-specific and must not be cached or pooled across runs — `tools.py`
@@ -27,7 +27,7 @@ from rag_wright.harness.clarify import clarification_tool
 from rag_wright.harness.confirm import ConfirmTheView
 from rag_wright.harness.decider import Decider
 from rag_wright.harness.decisions import RecordTheDecisions, WhatTheRunDecided
-from rag_wright.harness.dispatch import TheReportIsTheAnswer, dispatch_bound
+from rag_wright.harness.dispatch import dispatch_bound
 from rag_wright.harness.errors import error_middleware
 from rag_wright.harness.grading import Grading, graded
 from rag_wright.harness.handover import by_reference, store_for_holding
@@ -37,10 +37,10 @@ from rag_wright.harness.memory import (
     memory_permissions,
 )
 from rag_wright.harness.models import agent_chat_model, catch_all_disabled
-from rag_wright.harness.routing import RouteTheTurn
+from rag_wright.harness.routing import RouteTheTurn, TheFirstBriefIsVerbatim
 from rag_wright.harness.scope import RunScope
 from rag_wright.harness.seen import WhatTheRunCalled
-from rag_wright.harness.tiers import chat_manager_tools, orchestrator_subagent, remembering
+from rag_wright.harness.tiers import orchestrator_subagent, remembering
 from rag_wright.harness.stalled import stall_guard
 from rag_wright.harness.withhold import WITHHELD_FROM_CHAT, withhold
 
@@ -50,13 +50,35 @@ from rag_wright.harness.withhold import WITHHELD_FROM_CHAT, withhold
 #: A turn that can outlive its own deadline makes the deadline decorative and the retry pointless.
 CHAT_TURN_TOKEN_CAP = 2048
 
+#: **The chat-manager's role, the same for every product** (ADR-0160), so it is the engine's to write. A product adds
+#: its vocabulary, its screens and what it declines (`AgentPrompts.chat`); it does not restate the role.
+CHAT_MANAGER_PROMPT = """You are the conversation. You talk with the person, and the work is done beneath you.
+
+- **Delegate the request.** Anything that needs data, a search, a reading, a comparison or a check goes to the \
+orchestrator with the `task` tool. Hand it over as the person put it, with what they are looking at: do not add \
+details they did not ask for, and do not say where or how to look. You do not read the records yourself: you have \
+no tool that does, and what you remember of them is not grounds for an answer.
+- **Present what comes back.** The orchestrator's report is the answer: relay it faithfully and plainly, with its \
+citations. "That is not recorded" is an answer you relay, not one you decide.
+- **Ask when you cannot tell.** When the request is ambiguous or a detail only the person knows is missing, ask \
+with `ask_the_user`, one clear question.
+- **Keep the conversation.** Follow what was said earlier in this thread, and resolve "it", "those" and "the \
+second one" from it before you delegate.
+- **Decline what is out of scope** in one sentence, and say what you can help with."""
+
+
+def chat_prompt(definition: Any) -> str:
+    """The chat-manager's system prompt: the engine's role, then what the product adds."""
+    added = definition.prompts.chat.strip()
+    return f"{CHAT_MANAGER_PROMPT}\n\n{added}" if added else CHAT_MANAGER_PROMPT
+
 
 def chat_thinking() -> Any:
     """The conversation tier does not reason, and this is measured rather than preferred.
 
     Same question, same 10 tools, same model: reasoning ON took **34.8s** and 1,812 output tokens (1,905
     of them reasoning); reasoning OFF took **4.3s** and 42 tokens. **Both chose `list_documents`.**
-    The tier's job is `D1` -- answer directly or delegate -- which is a
+    The tier's job is `D1` -- ask, delegate or reply -- which is a
     classification, and 1,905 tokens of deliberation bought nothing.
 
     It is a MIDDLEWARE because a `ProviderProfile` keys on the model and both tiers run the same one;
@@ -142,12 +164,8 @@ def build_chat_agent(
             "permissions": memory_permissions(),
         }
 
-    # **The DIRECT half only**. The orchestrator below holds all of it, so nothing is
-    # unreachable -- but a listing must not pay for three model calls.
-    tools = chat_manager_tools(context, resources, definition=definition)
-    # By the names the model calls them, which are the product's to choose: not its operation names (PS-77).
-    asking = clarification_tool().name
-    direct = frozenset(tool.name for tool in tools) - {asking}
+    # **No product tool** (ADR-0160): asking is the one tool of its own; delegating is the orchestrator subagent.
+    tools = [clarification_tool()]
 
     return create_deep_agent(
         model=catch_all_disabled(model) if model is not None else agent_chat_model(
@@ -156,7 +174,7 @@ def build_chat_agent(
         # **The model given is the model every tier uses** (PS-48c). Passed to the chat-manager only, the
         # orchestrator built its own from configuration, so a scripted agent made a real call on delegating.
         subagents=[orchestrator],
-        system_prompt=definition.prompts.chat,
+        system_prompt=chat_prompt(definition),
         context_schema=definition.context_schema,
         # **The four error levels, and the one exception that halts.** Without this the library's defaults
         # apply: `retry_on=(Exception,)` would retry a `ScopeViolation` -- re-attempting a leak, with
@@ -171,19 +189,19 @@ def build_chat_agent(
             # on and 24 with it off, each time after reading "Complete -- nothing further is needed".
             # Both numbers are the model's judgement; this one is not.
             dispatch_bound(spent=tally),
-            # Once a report is back this turn, the direct tools go: the tier answers from it (PS-76).
-            TheReportIsTheAnswer(direct=direct, asking=asking),
             RecordTheDecisions(decisions, tier="chat-manager",
                                read_framing=definition.read_framing),  # the top tier: nobody dispatches it
             # Outer of the run record, so a repeat is recognised by the values a tool receives (PS-96).
-            *by_reference(definition, product=direct, answers=True),
+            *by_reference(definition, answers=True),
             *remembering(definition, calls, "chat-manager"), ConfirmTheView(), *error_middleware(retry_on=definition.retry_on,
                              message_for=definition.message_for),
             # Outer of the router, so a turn it settles without a model call is still recorded.
             *graded("chat-manager", "chat-manager", definition, settings, grading),
+            # A run's first message goes down as the person said it, routed or not (ADR-0160).
+            TheFirstBriefIsVerbatim(orchestrator=orchestrator["name"]),
             # **Innermost**, so everything above still shapes and observes the routed call (ADR-0146); absent when the
             # product turned routing off.
-            *([RouteTheTurn(Decider(ledger=decisions), direct=direct,
+            *([RouteTheTurn(Decider(ledger=decisions),
                             delegating=definition.prompts.orchestrator_description, orchestrator=orchestrator["name"],
                             thresholds=definition.routing, force=forces_a_tool(definition, settings, model))]
               if definition.routing is not None else []),

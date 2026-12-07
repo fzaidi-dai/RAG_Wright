@@ -25,7 +25,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from rag_wright.harness import RunBudget, RunOutcome, outcome_of, start_run
 from tests.harness.fabric import _a_context
-from tests.harness.test_harness_answered_by_dispatch import _call, _delegate
+from tests.harness.precedents import _call, _delegate
 from tests.harness.test_harness_unoffered_tools import DISPATCHED, WORKER, _agent, _reported
 
 #: The four forms TexWright caught as a person's answer, as their traces show them.
@@ -57,8 +57,12 @@ def test_A_TOOL_CALL_WRITTEN_AS_TEXT_IS_ASKED_FOR_AGAIN_AND_NEVER_REACHES_THE_PE
 
 
 def test_A_REASK_ANSWERED_WITH_A_REAL_CALL_RUNS_IT() -> None:
-    agent, surface, _ = _agent(AIMessage(content=FORMS["doubled_tag"]), _call("case_dossier", {"case": "3146"}, "c1"),
-                               AIMessage(content="3146 finished at 420 GSM."))
+    """On the worker, which holds the product's tools (the chat-manager holds none): re-asked, it makes the real call."""
+    agent, surface, _ = _agent(
+        _delegate(), _call("task", {"description": "The GSM of 3146.", "subagent_type": WORKER}, "t1"),
+        AIMessage(content=FORMS["doubled_tag"]), _call("case_dossier", {"case": "3146"}, "c1"),
+        _call("FabricFindings", {"status": "done", "need": "", "swatches": ["3146"]}, "r1"),
+        AIMessage(content="420 GSM."), AIMessage(content="3146 finished at 420 GSM."))
 
     run = asyncio.run(start_run(agent, _a_context(), message="What GSM did 3146 finish at?"))
 
@@ -141,13 +145,12 @@ def test_A_STOP_HANDS_UP_WHAT_CAME_BACK_NOT_THE_DISPATCHES_IT_REFUSED() -> None:
 
 
 def test_A_BUDGET_STOP_IS_NOT_AN_ANSWER_EITHER() -> None:
-    """One rule for every stop: a chat-manager stopped by the run's budget, on its model calls or past its tool share,
-    reads back as cut off after real work, not as answered."""
-    reads = [_call("case_dossier", {"case": f"31{n}"}, f"c{n}") for n in range(6)]
-    on_calls, _, _ = _agent(*reads, budget=RunBudget(model_calls=5, tool_calls=50, reserve=2))
-    on_tools, _, _ = _agent(*reads, budget=RunBudget(model_calls=50, tool_calls=5, reserve=2))
+    """One rule for every stop: a chat-manager stopped by the run's budget on its model calls reads back as cut off,
+    not as answered. Its calls here are filesystem calls it is signposted away from, since it holds no product tool
+    (ADR-0160); a signposted call runs nothing, so it spends model calls and no tool share."""
+    calls = [_call("ls", {"path": f"/notes{n}"}, f"c{n}") for n in range(6)]
+    agent, _, _ = _agent(*calls, budget=RunBudget(model_calls=5, tool_calls=50, reserve=2))
 
-    for agent in (on_calls, on_tools):
-        run = asyncio.run(start_run(agent, _a_context(), message="Read the dossiers of 3140 to 3145."))
-        assert "budget ran out" in str(run.state["messages"][-1].content), run.state["messages"][-1].content
-        assert _outcome(run) is RunOutcome.PARTIAL
+    run = asyncio.run(start_run(agent, _a_context(), message="Read the dossiers of 3140 to 3145."))
+    assert "budget ran out" in str(run.state["messages"][-1].content), run.state["messages"][-1].content
+    assert _outcome(run) is RunOutcome.PARTIAL

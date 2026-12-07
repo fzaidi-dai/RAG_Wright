@@ -31,7 +31,7 @@ from rag_wright.harness import clarification_tool, stream_run, translate
 from tests.harness.fabric import FabricContext, FabricView, _a_context, _fabric, _resources, _settings
 from tests.harness.fabric import scripted
 from tests.harness.test_harness_answer_inside_a_dispatch import _worker
-from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call, _delegate, recording
+from tests.harness.precedents import PrecedentSurface, _call, _delegate, recording
 
 QUESTION = "Which earlier development is closest to SDF 3146?"
 SEASON = "Which season -- SS26 or AW26?"
@@ -59,8 +59,7 @@ def _chat(*replies: AIMessage, streams: bool = False) -> Any:
 def _blocked_worker(*needs: str) -> Any:
     """Chat-manager -> orchestrator -> one worker per need, each reporting `blocked` (PS-81's shape)."""
     definition = dataclasses.replace(
-        _fabric(), surface=PrecedentSurface(), planning={"product.find_precedents": "compares across cases"},
-        workers=(_worker,), routing=None, repeatable=frozenset(), question_argument={})
+        _fabric(), surface=PrecedentSurface(), workers=(_worker,), routing=None, repeatable=frozenset(), question_argument={})
     # One reply dispatching every worker at once, so their needs come back together and are batched together.
     dispatch = AIMessage(content="", tool_calls=[
         {"name": "task", "args": {"description": f"Match {i}.", "subagent_type": "composition_worker"},

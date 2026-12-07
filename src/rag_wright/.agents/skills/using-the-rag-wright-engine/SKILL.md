@@ -190,8 +190,8 @@ Count an upload's pages with `pdf_page_count(data)`, which reads under the same 
 PDF library itself.
 
 **Agents.** Build the product's agent on the engine's harness tier: declare an `AgentDefinition` (your
-`ToolSurface`, the planning split, workers, a context type satisfying `RunScope`, the retry set, the model id,
-`AgentPrompts`, rules) and run it with `start_run` / `resume_run` / `stream_run`, passing your own checkpointer and
+`ToolSurface`, the workers that between them hold every operation on it, a context type satisfying `RunScope`, the
+retry set, the model id, `AgentPrompts`, rules; the chat-manager holds no product tool, ADR-0160) and run it with `start_run` / `resume_run` / `stream_run`, passing your own checkpointer and
 memory store (the `building-an-agent-harness` skill). Its tools are your product's operations, the same ones your UI
 calls; an operation that writes is not a tool unless the spec says so. Underneath, the model comes from
 `agent_chat_model("<model id>", max_retries=0)` (`None` takes the `GENERAL` role's model). The profile decides endpoint, key and the agent turn's reasoning flag, so your code names no model,

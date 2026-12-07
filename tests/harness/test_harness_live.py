@@ -48,6 +48,36 @@ async def test_a_chat_run_waits_on_a_person_and_resumes_to_an_answer():
     print(f"\nlive harness run: {usage.calls} calls, ${usage.cost_usd:.5f}")
 
 
+async def test_A_CHAT_ONLY_CHAT_MANAGER_DELEGATES_A_DATA_QUESTION_AND_ASKS_BACK_A_VAGUE_ONE():
+    """CM-1 (ADR-0160) on a real model: the chat-manager holds no product tool, so a question the record answers is
+    delegated and answered from the worker's tool (only `list_mills` knows mill-a and mill-b), and a request missing a
+    detail is asked back rather than guessed."""
+    from langchain_core.messages import AIMessage
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    definition = dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL)
+    context = _a_context()
+
+    def built():
+        return build_chat_agent(context, _resources(), SimpleNamespace(), definition=definition,
+                                checkpointer=InMemorySaver())
+
+    with measure_usage() as usage:
+        listing_agent, vague_agent = built(), built()
+        listing = await start_run(listing_agent, context, run_id=str(uuid.uuid4()),
+                                  message="Which mills can we order from?")
+        vague = await start_run(vague_agent, context, run_id=str(uuid.uuid4()), message="Match it for me.")
+
+    handed = [call["name"] for m in listing.state["messages"] if isinstance(m, AIMessage) for call in m.tool_calls]
+    answer = str(listing.state["messages"][-1].content)
+    asked_back = await read_run(vague_agent, context, run_id=vague.run_id)
+    print(f"\nCM-1 live: {handed} -> {answer[:100]!r}; 'Match it for me.' -> {asked_back.outcome}; "
+          f"{usage.calls} calls, ${usage.cost_usd:.5f}")
+    assert "task" in handed, f"the chat-manager did not delegate: {handed}"
+    assert "mill-a" in answer and "mill-b" in answer, answer
+    assert asked_back.outcome == RunOutcome.WAITING_ON_A_PERSON, asked_back.outcome
+
+
 async def test_OPENROUTER_reports_a_REAL_cost_and_the_recorder_finds_it():
     """**The one assertion no fake can make** (ported from RuleWright under PS-48g). LangChain drops OpenRouter's
     cost on the streaming path, so the recorder reads it back itself -- but only if `usage: {include: true}` reached

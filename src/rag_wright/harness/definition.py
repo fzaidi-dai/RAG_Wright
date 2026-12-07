@@ -2,15 +2,13 @@
 
 These are the types a product FILLS, so they belong to the public tier: a product imports them from
 `rag_wright.harness` rather than copying another product's. The substrate reads a definition through these fields
-only; everything else about a tier split follows from them:
+only; everything else about the tiers follows from them:
 
 - `surface` -- which operations an agent may call, and how each binds (`ToolSurface`)
-- `planning` -- which of THOSE need a planning tier, with the reason each does
-- `workers` -- the roster the orchestrator may dispatch
+- `workers` -- the roster the orchestrator may dispatch, which between them hold every exposed operation
 
-The direct surface is `exposed - planning`, everything exposed is orchestrator-reachable, and the worker names come
-off the roster. Handing the substrate pre-computed sets instead would let a product pass three sets that disagree,
-so its chat-manager could directly call an operation that needs planning, silently.
+The chat-manager holds no product tool and the orchestrator calls none (ADR-0160), so there is no split to declare:
+an exposed operation no worker holds is refused when the agent is built.
 """
 
 from __future__ import annotations
@@ -30,14 +28,13 @@ class ToolSurface(Protocol):
 
     def build(self, context: Any, resources: Any, *, only: Any = None) -> list[Any]:
         """This run's bound tools, or just the named ones. Bound to the run's own scope, so a tool never takes a
-        scope argument the model could name. `only` filters the registry (not a built list), so the chat-manager
-        tier gets the same bound objects the orchestrator would."""
+        scope argument the model could name. `only` filters the registry (not a built list), so each worker gets
+        the same bound objects from the same factories."""
         ...
 
     @property
     def exposed_names(self) -> set[str]:
-        """The operations the model may call. The substrate decides from it which tier plans; the product decides
-        what is on it."""
+        """The operations the model may call, each held by a worker; the product decides what is on it."""
         ...
 
 
@@ -48,7 +45,8 @@ class AgentPrompts:
     **Frozen**: a prompt a middleware could edit mid-run is one where two turns were given different instructions.
     """
 
-    #: The chat-manager's system prompt: the tier a person talks to.
+    #: What this product adds to the chat-manager's prompt: its vocabulary, its screens, what it declines. The role
+    #: itself -- talk, ask, delegate, relay -- is the engine's (`CHAT_MANAGER_PROMPT`) and comes first.
     chat: str
     #: The orchestrator's, with the product's worker roster already interpolated into it.
     orchestrator: str
@@ -119,7 +117,7 @@ class RoutingThresholds:
     tier decides as it did before there was a decider. The defaults are the measured ones on the harness's routing
     gold sets; a product overrides them on its `AgentDefinition` after measuring its own."""
 
-    #: D1, the chat-manager's route: answer, a direct tool, ask, or delegate.
+    #: D1, the chat-manager's route: ask the person, or delegate to the orchestrator.
     d1: float = 0.7
     #: D2, which workers the orchestrator dispatches: a worker is sent at this probability of "needed" or more.
     d2: float = 0.5
@@ -202,8 +200,6 @@ class AgentDefinition:
     """
 
     surface: ToolSurface
-    #: Operation name -> why it needs planning. The reason is kept: a classification without one cannot be revisited.
-    planning: dict[str, str]
     #: The worker factories the orchestrator may dispatch.
     workers: tuple[Any, ...]
     #: The type a run's context has, passed to the agent as `context_schema`; it must satisfy `RunScope`. The

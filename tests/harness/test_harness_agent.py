@@ -45,13 +45,13 @@ def test_THE_AGENT_IS_BUILT_FROM_THIS_RUNS_TOOLS(monkeypatch) -> None:
     """Every tool closes over its run's scope. Asserted on the call rather than by reading the compiled graph,
     whose internals are LangGraph's to change."""
     seen: dict = {}
-    real = agent_module.chat_manager_tools
+    real = agent_module.orchestrator_subagent
 
-    def capture(context, resources, **kwargs):
+    def capture(context, resources, *args, **kwargs):
         seen["context"], seen["resources"] = context, resources
-        return real(context, resources, **kwargs)
+        return real(context, resources, *args, **kwargs)
 
-    monkeypatch.setattr(agent_module, "chat_manager_tools", capture)
+    monkeypatch.setattr(agent_module, "orchestrator_subagent", capture)
     context, resources = _a_context(), _resources()
     _build(context, resources)
 

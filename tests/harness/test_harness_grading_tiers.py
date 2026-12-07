@@ -50,8 +50,9 @@ ONE_MILL_PER_ENQUIRY = Rule(id="one-mill-per-enquiry", applies_to=("worker",),
 
 
 def _chat_only(*rules: Rule) -> Any:
-    """The fabric product cut down to a chat-manager: nothing needs planning and there are no workers."""
-    return dataclasses.replace(_fabric(), planning={}, workers=(), rules=rules, routing=None)
+    """The fabric product with `rules` and no routing; each test's run stays on the chat-manager. Its worker stays on
+    the roster: a definition whose operations no worker holds is refused (ADR-0160)."""
+    return dataclasses.replace(_fabric(), rules=rules, routing=None)
 
 
 class JudgesFromTheEvidence(GenericFakeChatModel):
@@ -99,7 +100,7 @@ def _ask(definition: Any, model: Any, grading: Any) -> Any:
 # --- the chat-manager is graded through the tier the engine builds ------------------------------------------------
 
 
-def test_A_CHAT_MANAGER_ONLY_PRODUCT_IS_GRADED_AGAINST_ITS_OWN_RULE() -> None:
+def test_A_CHAT_MANAGERS_OWN_RULE_IS_GRADED_ON_ITS_OWN_TURN() -> None:
     """**TexWright's case.** The violation is planted -- the model answers from memory -- and the grader, reading the
     run's recording through its evidence tool, fails exactly that rule, on the chat-manager, through `build_chat_agent`."""
     verdicts: list = []
@@ -123,7 +124,8 @@ def test_THE_SAME_RULE_HOLDS_WHEN_THE_RUN_KEEPS_IT() -> None:
     verdicts: list = []
 
     _ask(_chat_only(ANSWERS_FROM_A_TOOL),
-         scripted(AIMessage(content="", tool_calls=[{"name": "list_mills", "args": {}, "id": "c1",
+         # the chat-manager holds no product tool (ADR-0160); its own filesystem is a tool call all the same
+         scripted(AIMessage(content="", tool_calls=[{"name": "ls", "args": {"path": "/"}, "id": "c1",
                                                      "type": "tool_call"}]),
                   AIMessage(content="Mill A and mill B.")),
          Grading(on_evaluation=verdicts.append, model=_grader([])))

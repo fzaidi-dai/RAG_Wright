@@ -176,14 +176,14 @@ Generated from each ADR's status line; do not edit by hand.
 | [0136](0136-spreadsheet-tables-are-glued-back-across-blank-rows.md) | A spreadsheet table cut at its blank rows is glued back together after the parse | accepted | 2026-10-12 |
 | [0137](0137-generated-answers-state-their-support-and-none-is-an-abstention.md) | A generated answer states the evidence's support every time, and "none" is an abstention | accepted | 2026-10-12 |
 | [0138](0138-the-engine-reaches-pdfium-through-one-locked-door.md) | PDF parses run one at a time, and the engine reaches pdfium through one locked door | accepted, amended by ADR-0158 | 2026-10-12 |
-| [0139](0139-the-agent-harness-substrate-is-engine-scope.md) | The agent harness substrate is engine scope | accepted, amended by ADR-0146, amended by ADR-0148 | 2026-10-12 |
+| [0139](0139-the-agent-harness-substrate-is-engine-scope.md) | The agent harness substrate is engine scope | accepted, amended by ADR-0146, amended by ADR-0148, amended by ADR-0160 | 2026-10-12 |
 | [0140](0140-one-model-family-on-metal.md) | One model family on Metal, under one process lock | accepted, amended by ADR-0144, amended by ADR-0150 | 2026-10-29 |
 | [0141](0141-the-hard-split-cuts-between-lines-and-repeats-a-tables-header.md) | The cap's hard split cuts between lines and repeats a table's header | accepted | 2026-11-05 |
 | [0142](0142-the-default-writer-keeps-one-edge-per-type-and-endpoints.md) | The default record writer keeps one edge per type and endpoints | accepted | 2026-11-07 |
 | [0143](0143-a-float-is-written-and-compared-as-a-double.md) | A float is written and compared as a double | accepted | 2026-11-11 |
 | [0144](0144-one-loaded-bge-model-per-process.md) | One loaded BGE model per process, with its one lock | accepted | 2026-11-11 |
 | [0145](0145-arcadedb-26-11-1-and-vector-index-upkeep.md) | ArcadeDB 26.11.1, with a start-up warm and a one-time rebuild of the vector indexes | accepted | 2026-11-12 |
-| [0146](0146-the-harness-routes-with-a-decision-model.md) | The harness routes with a decision model, with the LLM below a threshold | accepted, amended by ADR-0147 | 2026-11-13 |
+| [0146](0146-the-harness-routes-with-a-decision-model.md) | The harness routes with a decision model, with the LLM below a threshold | accepted, amended by ADR-0147, amended by ADR-0160 | 2026-11-13 |
 | [0147](0147-the-default-decision-model-while-jev-is-unavailable.md) | The default decision model is Perplexity's decider while Jev is unavailable | accepted | 2026-11-26 |
 | [0148](0148-large-results-passed-by-reference.md) | Large results are passed by reference, held in the LangGraph store | accepted | 2026-12-02 |
 | [0149](0149-deploying-on-modal-is-a-skill-not-a-capability.md) | Deploying on Modal is a shipped skill with three recipes, not a capability kind | accepted | 2026-12-05 |
@@ -197,4 +197,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0157](0157-unreadable-page-text-kept-without-a-judge.md) | Without a product's judge, an unreadable page's vision text is kept and flagged | accepted | 2026-12-06 |
 | [0158](0158-pdf-parses-in-worker-processes.md) | PDF parses can run in worker processes | accepted | 2026-12-06 |
 | [0159](0159-the-harness-behind-one-door-and-over-mcp.md) | A product's agent behind one door, opened at a configured tier, and served over MCP | accepted | 2026-12-07 |
+| [0160](0160-the-chat-manager-talks-and-delegates.md) | The chat-manager talks, delegates and relays; every operation is a worker's | accepted | 2026-12-07 |
 <!-- adr-index:end -->

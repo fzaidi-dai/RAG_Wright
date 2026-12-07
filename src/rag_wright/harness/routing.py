@@ -1,18 +1,17 @@
 """D1 by the decision model: the chat-manager's turn is routed before its model is asked to route it (ADR-0146, HD-5).
 
 **The opening call of a turn is the routing decision**, and the harness's own measurement calls D1 a classification
-(reasoning off chose what reasoning on chose, in a seventh of the time). So on that call the decider picks among the
-product's direct tools, `ask_the_user`, `delegate` and `answer`, each described by its own description; at the
-product's D1 threshold (`RoutingThresholds.d1`, 0.7 by default) or more the route is taken:
+(reasoning off chose what reasoning on chose, in a seventh of the time). So on that call the decider picks among
+`ask_the_user`, `delegate` and `reply`, each described by its own description; at the product's D1 threshold
+(`RoutingThresholds.d1`, 0.7 by default) or more the route is taken: `ask_the_user` or `delegate` is given to the
+model as its one tool to fill in, and `reply` leaves the turn to the model with every tool. Below the threshold its
+model routes, with every tool.
 
-- a direct tool that takes no arguments is called in code, with no model call;
-- a tool that takes arguments, `ask_the_user` or `delegate` goes to the model with that one tool, to fill it in;
-- `answer` goes to the model with no tools.
-
-**`answer` is offered only to a chat-manager with direct tools** (PS-87). With every operation behind a worker the tier
-has nothing to answer from, and an `answer` route hands it no tools, so a question the record answers was answered from
-the model's own knowledge (TexWright, 0.78-0.82 on two such questions). Its options are `ask_the_user` and `delegate`;
-below the threshold its model routes, with every tool.
+**`reply` gives the model every tool, never none** (PS-87, ADR-0160). The chat-manager holds no product tool, and an
+`answer` route that took its tools away had a question the record answers answered from the model's own knowledge
+(0.78-0.82 on two such questions). Without a reply option at all, a person's "confirm it in one sentence" was routed to
+`delegate` and asked again. So `reply` routes nothing: the model may still delegate, and the route's probability is
+not recorded as the confidence of what it then chose.
 
 **A delegated message that stands on its own is handed over in the person's own words** (B1, HD-6): the brief is
 the opening turn as the harness rendered it, `<viewing>` block included, so nothing is lost or reworded on the way to
@@ -42,12 +41,13 @@ from rag_wright.harness.definition import RoutingThresholds
 from rag_wright.harness.seen import run_key
 
 D1_QUESTION = "What should the assistant do with the person's latest message? Pick the one action that serves it."
-ANSWER = "Reply directly: a greeting, thanks, or a general question that needs no data."
 B1_QUESTION = ("Can the latest message be understood on its own, without the earlier turns? It cannot when it points "
                "back to something only the earlier turns name: 'the second one', 'it', 'those two', 'same for'.")
 #: How many earlier text turns B1 is shown; a reference reaches back a turn or two, not a whole conversation.
 EARLIER_TURNS = 6
 _DELEGATE = "task"
+REPLY = ("Reply to the person yourself: a greeting, thanks, a confirmation, or what you can help with. Nothing that "
+         "needs data, a search or a check.")
 
 
 def _name_of(tool: Any) -> str:
@@ -62,11 +62,11 @@ def _text(message: Any) -> str:
 
 
 class RouteTheTurn(AgentMiddleware):
-    """Routes the chat-manager's opening call of a turn with the decider. `direct` is the product's direct tools, by
-    the names the model calls them (PS-77); `delegating` is what handing the request to the orchestrator does (its
-    description) and `orchestrator` its subagent name; `thresholds` is the product's `RoutingThresholds`."""
+    """Routes the chat-manager's opening call of a turn with the decider. `delegating` is what handing the request to
+    the orchestrator does (its description) and `orchestrator` its subagent name; `thresholds` is the product's
+    `RoutingThresholds`."""
 
-    def __init__(self, decider: Decider, *, direct: frozenset[str], delegating: str, orchestrator: str,
+    def __init__(self, decider: Decider, *, delegating: str, orchestrator: str,
                  thresholds: RoutingThresholds, force: bool = False) -> None:
         super().__init__()
         self._decider = decider
@@ -74,10 +74,8 @@ class RouteTheTurn(AgentMiddleware):
         self._force = force
         self._thresholds = thresholds
         self._orchestrator = orchestrator
-        self._offered = direct | {clarification_tool().name}
+        self._asking = clarification_tool().name
         self._delegating = delegating
-        #: Whether the tier has anything to answer from (PS-87).
-        self._answerable = bool(direct)
 
     def wrap_model_call(self, request: Any, handler: Any) -> Any:
         return handler(request)  # the decider is asynchronous; a synchronous run routes as before
@@ -93,19 +91,18 @@ class RouteTheTurn(AgentMiddleware):
         if routed is None or routed.confidence < self._thresholds.d1:
             return await handler(request)
         stamp = {"choice": routed.choice, "confidence": routed.confidence, **({"resumed": True} if resumed else {})}
+        if routed.choice == "reply":
+            # Routes nothing: the model has every tool, so the probability is not what it then chose (PS-87).
+            return _stamped(await handler(request), {**stamp, "confidence": None})
         if routed.choice == "delegate":
             brief, stamp["brief"] = await self._brief(request, opening, earlier)
             if brief is not None:
                 return _stamped(_called(_DELEGATE, {"description": brief, "subagent_type": self._orchestrator}), stamp)
-        chosen = {"answer": None, "delegate": tools.get(_DELEGATE)}.get(routed.choice, tools.get(routed.choice))
-        if chosen is not None and not _takes_arguments(chosen):
-            reply = _called(routed.choice, {})
-        elif chosen is None:
-            reply = await handler(request.override(tools=[]))
-        else:
-            forced = {"tool_choice": _name_of(chosen)} if self._force else {}
-            reply = await handler(request.override(tools=[chosen], **forced))
-        return _stamped(reply, stamp)
+        chosen = tools.get(_DELEGATE if routed.choice == "delegate" else routed.choice)
+        if chosen is None:
+            return await handler(request)
+        forced = {"tool_choice": _name_of(chosen)} if self._force else {}
+        return _stamped(await handler(request.override(tools=[chosen], **forced)), stamp)
 
     async def _brief(self, request: Any, opening: str, before: list) -> tuple[str | None, dict]:
         """The person's opening turn as the brief when it stands on its own (B1), else None for the model to write
@@ -121,11 +118,10 @@ class RouteTheTurn(AgentMiddleware):
         return None, {"by": "model", "self_contained": p}
 
     def _options(self, tools: dict[str, Any]) -> dict[str, str]:
-        options = {name: getattr(tool, "description", "") for name, tool in tools.items() if name in self._offered}
+        options = {name: getattr(tool, "description", "") for name, tool in tools.items() if name == self._asking}
         if _DELEGATE in tools:
             options["delegate"] = self._delegating
-        if self._answerable:
-            options["answer"] = ANSWER
+        options["reply"] = REPLY
         return options
 
 
@@ -165,11 +161,6 @@ def _transcript(earlier: list, opening: str) -> str:
     return f"Earlier turns:\n{turns}\n\nLatest message:\n{opening}"
 
 
-def _takes_arguments(tool: Any) -> bool:
-    return bool(getattr(tool, "args", None) or (tool.get("parameters", {}).get("properties")
-                                                 if isinstance(tool, dict) else None))
-
-
 def _stamped(reply: Any, routed: dict) -> Any:
     """The reply with the route on its AI message, whether the handler returned a message or a model response."""
     messages = getattr(reply, "result", None) or [reply]
@@ -177,6 +168,42 @@ def _stamped(reply: Any, routed: dict) -> Any:
         if isinstance(message, AIMessage):
             message.response_metadata[ROUTED] = routed
     return reply
+
+
+class TheFirstBriefIsVerbatim(AgentMiddleware):
+    """A run's first message goes to the orchestrator as the person said it, whoever wrote the brief (ADR-0160).
+
+    Told to hand the request over as the person put it, the chat-manager still added to it ("and any relevant ordering
+    details like location or lead time"), and the orchestrator dispatched its worker six times for a two-item list,
+    chasing details nobody asked for. A first message has no earlier turns to refer back to (B1), so on a call whose
+    only human message is the person's opening, every hand-off to the orchestrator carries that message, `<viewing>`
+    block included. A later message keeps the brief the model wrote: it may need the earlier turns to stand. So does
+    a first message the person has since answered a question about: the brief carries the answer.
+    """
+
+    def __init__(self, *, orchestrator: str) -> None:
+        super().__init__()
+        self._orchestrator = orchestrator
+
+    def wrap_model_call(self, request: Any, handler: Any) -> Any:
+        return self._verbatim(request, handler(request))
+
+    async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        return self._verbatim(request, await handler(request))
+
+    def _verbatim(self, request: Any, reply: Any) -> Any:
+        messages = request.messages or []
+        spoken = [m for m in messages if isinstance(m, HumanMessage)]
+        answered = any(isinstance(m, ToolMessage) and m.name == ASK_THE_USER for m in messages)
+        if len(spoken) != 1 or answered:  # a later message, or one the person has since answered a question about
+            return reply
+        opening = _text(spoken[0])
+        for message in getattr(reply, "result", None) or [reply]:
+            if isinstance(message, AIMessage):
+                for call in message.tool_calls:
+                    if call.get("name") == _DELEGATE and call["args"].get("subagent_type") == self._orchestrator:
+                        call["args"]["description"] = opening
+        return reply
 
 
 class RouteTheBrief(AgentMiddleware):

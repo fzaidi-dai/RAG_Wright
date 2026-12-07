@@ -75,19 +75,15 @@ def test_A_GREENFIELD_PRODUCT_BUILDS_AN_AGENT_FROM_ITS_OWN_ROSTER() -> None:
     )
 
 
-def test_THE_SUBSTRATE_DERIVES_THE_TIER_SPLIT_AND_DOES_NOT_ASK_FOR_IT() -> None:
-    """**Decision C, proved from the outside.** `DIRECT` was a module-level constant computed from
-    RuleWright's registry at import. A greenfield product declares what is irreducible -- its surface and
-    which operations need planning -- and the substrate derives the rest, so the fabric product never
-    states a direct set and therefore cannot state one that disagrees with its own classification."""
-    from rag_wright.harness.tiers import direct_names
+def test_THE_SUBSTRATE_DERIVES_WHICH_WORKER_HOLDS_WHAT_AND_DOES_NOT_ASK_FOR_IT() -> None:
+    """**Decision C, proved from the outside.** `DIRECT` was a module-level constant computed from RuleWright's
+    registry at import. A greenfield product declares its surface and its workers; which worker holds which operation
+    is derived from the workers themselves, so the fabric product never states it and cannot state it wrongly."""
+    from rag_wright.harness import worker_operations
 
-    definition = _fabric()
-
-    assert direct_names(definition) == {"fabric.list_mills"}, (
-        "the substrate did not derive the fabric product's direct surface from what it declared"
+    assert worker_operations(_fabric(), _a_context()) == set(FABRIC_EXPOSED), (
+        "the substrate did not derive what the fabric product's worker holds from what it declared"
     )
-    assert direct_names(definition) < set(FABRIC_EXPOSED)
 
 
 def test_A_GREENFIELD_PRODUCT_CAN_EXPRESS_ITS_OWN_SCOPE() -> None:

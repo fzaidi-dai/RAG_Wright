@@ -22,7 +22,7 @@ from langchain_core.tools import tool
 from rag_wright.harness import agent as agent_module
 from rag_wright.harness import tiers as tiers_module
 from rag_wright.harness.agent import build_chat_agent
-from rag_wright.harness.tiers import build_orchestrator, chat_manager_tools
+from rag_wright.harness.tiers import build_orchestrator
 from rag_wright.harness.withhold import WITHHELD_FROM_CHAT, WITHHELD_FROM_ORCHESTRATOR, WITHHELD_FROM_WORKERS, withhold
 from tests.harness.fabric import _a_context, _fabric, _resources, _settings, scripted
 
@@ -98,11 +98,9 @@ def test_BOTH_TIERS_STILL_HOLD_THE_TOOL_IN_THEIR_TOOL_NODE() -> None:
 
 def test_THE_CHAT_MANAGER_KEEPS_EVERYTHING_ELSE() -> None:
     """A blunt exclusion that took the memory tools would break recall silently."""
-    context = _a_context()
     node = _builders_with_a_model()[0].nodes["tools"].bound.tools_by_name
 
-    for kept in chat_manager_tools(context, _resources(), definition=_fabric()):
-        assert kept.name in node
+    assert "ask_the_user" in node, "the chat-manager cannot ask"
     # its memory is in its prompt; these write it (PS-80 withheld the searches, `grep` and `glob`)
     for memory_tool in ("ls", "read_file", "write_file", "edit_file"):
         assert memory_tool in node, f"{memory_tool} is gone, which breaks writing memory"
@@ -154,10 +152,9 @@ def test_THE_REAL_CHAT_MANAGER_IS_NOT_OFFERED_A_SEARCH_OF_ITS_OWN_FILES() -> Non
     from langchain_core.messages import AIMessage
 
     from rag_wright.harness import build_chat_agent, start_run
-    from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, precedent_worker, recording
+    from tests.harness.precedents import PrecedentSurface, precedent_worker, recording
 
-    definition = dataclasses.replace(_fabric(), surface=PrecedentSurface(), workers=(precedent_worker,), routing=None,
-                                     planning={"product.find_precedents": "compares across cases"})
+    definition = dataclasses.replace(_fabric(), surface=PrecedentSurface(), workers=(precedent_worker,), routing=None)
     model, offered = recording(AIMessage(content="420 GSM."))
     agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model)
 

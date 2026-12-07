@@ -40,7 +40,7 @@ print(sorted(tier.__all__))
 `docs/api/harness.md`). On an older engine the import raises `ModuleNotFoundError` and everything below applies
 as instructions. On 0.10.0 or later, **consume the tier**: most of this skill becomes background reading, and
 following it as instructions means hand-building several thousand lines the engine ships and maintains. A
-product declares an `AgentDefinition` (its `ToolSurface`, planning split, workers, context type satisfying
+product declares an `AgentDefinition` (its `ToolSurface`, the workers that hold it, context type satisfying
 `RunScope`, retry set, model id, `AgentPrompts`, rules and decision points) and runs it through `start_run` /
 `resume_run` / `stream_run`. **From 0.18.0 it also ships the instruments its evals need**: the run recorder
 (`RecordTheContext`), a deterministic fault injector (`Fault`, `InjectFaults`) and a preflight with a
@@ -80,7 +80,7 @@ and to verify it, not to build it again; a product that cards them as its own wo
 
 | the lesson (section below) | who does it when you consume the tier |
 |---|---|
-| the derived tool surface, the tier split | **yours**: a `ToolSurface` over your operation registry and the `planning` map; the tier derives the direct surface and the worker split (`direct_names`, `worker_operations`) |
+| the tool surface and the workers that hold it | **yours**: a `ToolSurface` over your operation registry and a worker roster that holds every operation on it; the tier derives which worker holds what (`worker_operations`) and refuses an operation none holds |
 | the context type, tenancy the model cannot reach | **yours**: a context type with `scope` / `shared_scope` and tools reading it from the run; the tier validates the scope and keys memory and threads by it |
 | one entry point | **yours**: one function that builds the context from the authenticated principal and calls `start_run` / `resume_run` / `stream_run`; the tier refuses an agent that cannot carry a context |
 | take the tool away, the dispatch bound, per-tier reasoning, error levels and their order, signposts | **the tier's**, inside `build_chat_agent` / `build_orchestrator` (`withhold`, `error_middleware`, `DISPATCHES_PER_RUN`) |
@@ -189,17 +189,16 @@ them later and each one is a refactor with its own test fallout:
 |---|---|
 | the tool surface | one object: `build(context, resources, only=None)` + `exposed_names` |
 | the worker roster | a tuple of factories, passed in |
-| which operations need PLANNING | declared by the product; the substrate DERIVES the direct surface from it |
+| which worker holds which operation | DERIVED by the substrate from the workers; the chat-manager holds none |
 | the context type | a `runtime_checkable` protocol whose members are `scope: tuple[str, ...]` and `shared_scope` (a tuple, or `None`) |
 | accounting | an object with `collecting()`, `record(...)`, `trace_metadata` |
 | the checkpointer | built by the product, accepted by the substrate |
 | resuming a suspended run | the continuation renders ITSELF; the substrate asks |
 | the agent's chat model | from the engine's model profile, never a string in the substrate |
 
-**Collect them into ONE object the substrate is handed** -- `AgentDefinition`, with FIFTEEN required
-fields, and **the substrate derives everything else**. Four are the shape: the tool surface (`surface`), the
-planning classification (`planning`), the worker roster (`workers`) and the context type (`context_schema`).
-The other eleven are the customization surface, and an agent without them runs but is quietly less capable:
+**Collect them into ONE object the substrate is handed** -- `AgentDefinition`, with FOURTEEN required
+fields, and **the substrate derives everything else**. Three are the shape: the tool surface (`surface`), the
+worker roster (`workers`) and the context type (`context_schema`). The other eleven are the customization surface, and an agent without them runs but is quietly less capable:
 `retry_on`, `message_for`, `model_id_for`, `prompts` (an `AgentPrompts`, eleven fields of its own: every word
 the model reads), `repeatable`, `question_argument`, `framings`, `carry_forward`, `rules`, `decision_points` and
 `read_framing`. The rest are optional, with defaults: `routing`, `budget`, `hold_over` and `shown_in_full` (results
@@ -307,39 +306,36 @@ MCP server all depend on the door alone. `build_agent_mcp` serves the agent to o
 or returned, long runs as progress, MCP tasks or `wait: false`), and `build_operations_mcp` serves chosen operations
 as typed tools beside it. The scope comes from the caller's token on every call; `auth=mcp_auth(McpAuth(...))` gives the OAuth 2.1 that Claude and ChatGPT require (an OIDC proxy over your provider, or a resource server behind one that speaks the MCP flow). See `docs/harness.md` section 5.
 
-## Tiers: three, and the direct surface is a requirement
+## Tiers: three, and the chat-manager holds no product tool
 
 ```
-user  <->  CHAT-MANAGER      conversation, threads, UI context, direct tools for unambiguous asks
+user  <->  CHAT-MANAGER      conversation, threads, the view, asking, delegating, relaying
              |
              +-- ORCHESTRATOR    planning, decomposition, fan-out, re-planning
                    |
-                   +-- WORKERS   one skill, few tools each
+                   +-- WORKERS   one skill, few tools each; between them, every operation
 ```
 
-**The chat-manager's direct tools are not an optimisation.** Three tiers means three agents making model
-calls before any tool runs, and routing *"list my documents"* through all three is latency and cost on the
-commonest path. A model must never sit in the path of an unambiguous request.
+**The chat-manager is the conversation, and nothing else** (ADR-0160). It asks the person, delegates to the
+orchestrator, relays what comes back, and keeps the thread and its memory. Its role is the engine's
+(`CHAT_MANAGER_PROMPT`); your `AgentPrompts.chat` adds your vocabulary, your screens and what you decline. **Give it
+no product tool**: TexWright gave it a direct read surface so a listing would not pay for three tiers, and the tier
+answered from its tools instead of delegating - 0 questions of 10 delegated while one query tool was left on it -
+refused from a schema it could read, and duplicated what the workers held. Eight prompt rewrites did not move it;
+taking the tools away did. The hop it saves is one model call with reasoning off.
 
 **The orchestrator plans and dispatches; it runs nothing.** A tool bound to a model is a tool the model can
-call, and there is no way to show it one it may read but not run. So the orchestrator holds no operation: the
-chat-manager holds the half that needs no planning, workers hold the rest, and the orchestrator plans from each
-worker's description, which the engine ends with what that worker can call. An operation that needs planning and
-that no worker holds is refused when the agent is built. Give a worker any direct operation a delegated
-message may also need: once the message is handed down, the chat-manager's direct tools are out of reach.
+call, and there is no way to show it one it may read but not run. So workers hold every operation, and the
+orchestrator plans from each worker's description, which the engine ends with what that worker can call. An
+operation on the agent's tool surface that no worker holds is refused when the agent is built; a capability
+registered in ARD but left off the surface is not affected.
 
-**And the split is a judgement, so write it down rather than dressing it up as a derivation.** The tempting
-rule - "an operation that names a model or a retrieval graph is a planning operation" - separates the set
-correctly today and is a **proxy**: it misclassifies an operation that takes a judge under another name, and
-one that traverses the graph through injected callables while belonging on the direct path. Write the split
-down, ratchet that every exposed operation lands in exactly one half, and keep the proxy as a cross-check.
-
-**The routing decision has a structural decider now, but not a certain one.** In the engine's tier a decision
-model routes the chat-manager's turn (D1, ADR-0146): above its threshold it decides and a direct tool with no
-arguments is called with no model call at all; below it, or without the decision model, the tier's model routes.
-Either way, whether a request takes the direct path is measured on your gold sets, not asserted.
-A chat-manager with no direct tools is not offered `answer`: it has nothing to answer from, so its
-routed choices are `delegate` and `ask_the_user`.
+**The routing decision has a structural decider, but not a certain one.** In the engine's tier a decision model
+routes the chat-manager's turn (D1, ADR-0146): `delegate`, `ask_the_user` or `reply`, above its threshold; below it,
+or without the decision model, the tier's model routes. `reply` keeps every tool (a tool-less `answer` had the model
+answer data questions from its own knowledge), and without it a confirmation was delegated and asked again. **A run's
+first message goes down verbatim, whoever writes the brief**: told not to, the chat-manager still added details
+nobody asked for, and the orchestrator dispatched six times for a two-item list. Take the pen away; do not ask.
 
 ## Take the tool away. Do not ask the model not to use it.
 
@@ -355,11 +351,11 @@ routed choices are `delegate` and `ask_the_user`.
   reasoning settings only picks which failure you prefer. A dispatch past the bound never runs - no model
   call, no subagent, no second copy of a reply the tier already has. Twenty-three of those twenty-four were
   pure waste.
-  **And bound what the tier does with the report**: with the dispatch bound in place, a chat-manager
-  handed a complete report re-derived it with its own direct tools, 6 metered calls becoming 35 for the same
-  answer. Once a report is back in a turn, the chat-manager's next call has no direct tools (it keeps
-  `ask_the_user`); the person's next message, or their answer to that question, restores them. Measure it as the parent's tool calls after the
-  dispatch's reply, never only by whether the route and the answer were right.
+  **And a tier handed a report must have nothing to re-derive it with**: with the dispatch bound in place, a
+  chat-manager handed a complete report re-derived it with its own direct tools, 6 metered calls becoming 35 for
+  the same answer. That is one of the reasons the chat-manager now holds no product tool at all (ADR-0160).
+  Measure it as the parent's tool calls after the dispatch's reply, never only by whether the route and the
+  answer were right.
 - **Withholding is a MIDDLEWARE concern, not a model-profile one.** A provider profile keys on the *model*,
   and every tier runs the same model - so excluding a tool there strips it from the tier that needs it. A
   middleware is attached to a tier, which is the only seam that can say "this agent cannot do X".
@@ -458,8 +454,8 @@ not an error, and raising would put a foreign identifier on the model's path ins
    an asking tool must reach a person every time); key it on the **run**, not the dispatch (a worker
    re-dispatched asks the same question in different words, and a dispatch-scoped record matches nothing);
    and remember that what prevents a wrong answer is the **subject** check, not which brief did the asking.
-   **Every tier carries it, the chat-manager included**: a chat-manager with direct tools and no
-   orchestrator cycled five identical calls until the run's call limit stopped it.
+   **Every tier carries it**: a tier holding tools and no one to hand down to cycled five identical calls until the
+   run's call limit stopped it.
    **And the record stops the tool, not the model**: with every repeat served, one model still asked
    seventeen times. So once one call is served a second time to the same context, the next model call has no
    tools and the model must answer. A re-dispatched worker is a fresh context and counts afresh: counted
@@ -568,11 +564,11 @@ proceed - are candidates, and the registry doubles as the labelled corpus for tr
 decisions are recorded. **A point already decided by a typed allow-list stays deterministic: replacing a
 deterministic check with a probabilistic one is a regression however fast it is.** Shadow-mode first, always.
 
-**The engine's harness now routes three of these with a decision model** (ADR-0146): D1 (answer, a direct tool,
-ask, or delegate), B1 (whether a delegated message is handed over verbatim) and D2 (which workers), each below a
-threshold left to the tier's model. Measured on the engine's routing gold sets against the model alone: D1 85.7%
-against 86.5% on four direct tools and 92.2% against 90.0% on twelve; D2 90.0% against 75.6% per worker. There is nothing to register: the harness calls its own decision model. Your
-tools', orchestrator's and workers' descriptions are what it reads, so write them to tell the options apart. `docs/harness.md` section 9;
+**The engine's harness now routes three of these with a decision model** (ADR-0146): D1 (ask, delegate or reply, since
+ADR-0160), B1 (whether a delegated message is handed over verbatim) and D2 (which workers), each below a
+threshold left to the tier's model. Measured on the engine's routing gold sets against the model alone, when D1 still
+had direct tools: D1 85.7% against 86.5% on four and 92.2% against 90.0% on twelve; D2 90.0% against 75.6% per worker. There is nothing to register: the harness calls its own decision model. Your
+orchestrator's and workers' descriptions are what it reads, so write them to tell the options apart. `docs/harness.md` section 9;
 asking any decision model well is the `decision-model` skill.
 
 **Derive a decision from what the tier DID, never from what the model announces.** A model asked to report

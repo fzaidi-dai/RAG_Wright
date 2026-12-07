@@ -1,6 +1,6 @@
 """A model told it is repeating itself, which asks again anyway, is made to answer (PS-74).
 
-**PS-73 stopped the tool and not the model.** TexWright's chat-manager, with suppression wired, emitted one
+**PS-73 stopped the tool and not the model.** TexWright's chat-manager, then holding direct tools, emitted one
 byte-identical call seventeen times: every repeat was answered from the run's record (each reply 614 characters,
 the length of a served reply), and the model asked again regardless until the run's call limit. The record saved
 the payloads; nothing saved the model calls, and each of those re-reads the whole context.
@@ -8,8 +8,9 @@ the payloads; nothing saved the model calls, and each of those re-reads the whol
 So once one call has been served from the record a second time -- the model was told, and asked again -- the next
 model call goes out with no tools, and the model has to answer from what it has.
 
-Driven through `build_chat_agent`, `worker_middleware` and the orchestrator's builder with a scripted model that
-records what it was offered on each call.
+The chat-manager holds no product tool now (ADR-0160), so the scenario runs on a worker compiled alone
+(`build_worker`), and through the orchestrator's builder, with a scripted model that records what it was offered on
+each call.
 """
 
 from __future__ import annotations
@@ -23,14 +24,14 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import tool
 
 import rag_wright.harness.tiers as tiers_module
-from rag_wright.harness import build_chat_agent, start_run
+from rag_wright.harness import WorkerReport, build_chat_agent, build_worker, start_run, worker_spec
 from rag_wright.harness.seen import TheModelWasTold
 from rag_wright.harness.workers import worker_middleware
 from tests.harness.fabric import _a_context, _fabric, _resources, _settings
 
 
 class CountingSurface:
-    """One direct operation that counts every time it really runs."""
+    """One operation that counts every time it really runs."""
 
     def __init__(self) -> None:
         self.ran = 0
@@ -74,22 +75,26 @@ def _call(n: int) -> AIMessage:
 
 def _run(*replies: AIMessage) -> tuple[Any, CountingSurface, list[list[str]]]:
     surface = CountingSurface()
-    definition = dataclasses.replace(_fabric(), surface=surface, planning={}, workers=(), routing=None,
+    definition = dataclasses.replace(_fabric(), surface=surface, routing=None,
                                      repeatable=frozenset({"case_dossier"}), question_argument={})
     model, offered = recording(*replies)
-    agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model)
-    run = asyncio.run(start_run(agent, _a_context(), message="What cam setting did case 1867 use?"))
+    spec = worker_spec("case_worker", "Reads cases.", "You read cases.", surface.build(_a_context(), _resources()),
+                       WorkerReport, definition=definition)
+    worker = build_worker(spec, _settings(), model=model)
+    run = asyncio.run(worker.ainvoke({"messages": [{"role": "user", "content": "What cam setting did case 1867 use?"}]},
+                                     context=_a_context()))
     return run, surface, offered
 
 
 def test_A_MODEL_THAT_ASKS_AGAIN_AFTER_IT_WAS_TOLD_IS_GIVEN_NO_TOOLS() -> None:
-    """**TexWright's trace, in small.** Run once, served once, served again: the next call has no tools to call."""
+    """**TexWright's trace, in small.** Run once, served once, served again: the next call has no tool but its report."""
     run, surface, offered = _run(_call(0), _call(1), _call(2), AIMessage(content="The cam setting is not recorded."))
 
     assert surface.ran == 1
     assert all("case_dossier" in names for names in offered[:3]), offered
-    assert offered[3] == [], offered
-    assert run.state["messages"][-1].content == "The cam setting is not recorded."
+    # a worker keeps its report: answering is the structured report, the one thing left it can call
+    assert offered[3] == ["WorkerReport"], offered
+    assert run["messages"][-1].content == "The cam setting is not recorded."
 
 
 def test_ONE_SERVED_REPEAT_LEAVES_THE_TOOLS_IN_PLACE() -> None:
@@ -105,7 +110,7 @@ def test_A_SERVED_REPLY_SAYS_SO_AND_A_REAL_ONE_DOES_NOT() -> None:
     the marker on the reply is how it tells the two apart without reading the harness's wording."""
     run, _, _ = _run(_call(0), _call(1), _call(2), AIMessage(content="Not recorded."))
 
-    replies = [m for m in run.state["messages"] if isinstance(m, ToolMessage)]
+    replies = [m for m in run["messages"] if isinstance(m, ToolMessage)]
     assert [(m.artifact or {}).get("served_from_record") for m in replies] == [None, 1, 2]
 
 
@@ -122,17 +127,17 @@ def _redispatched(times: int) -> list[list[str]]:
     """One worker dispatched `times` times, each making the same call; the tools each worker call was offered."""
     from rag_wright.harness import worker_spec
     from tests.harness.fabric import FabricFindings
-    from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call as call, _delegate
+    from tests.harness.precedents import PrecedentSurface, _call as call, _delegate
 
     surface = PrecedentSurface()
 
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec("precedent_worker", "Finds the earlier cases closest to one.", "You find precedents.",
-                           surface.build(context, resources, only=["product.find_precedents"]), FabricFindings,
+                           surface.build(context, resources), FabricFindings,
                            ledger=ledger, definition=definition)
 
     definition = dataclasses.replace(
-        _fabric(), surface=surface, planning={"product.find_precedents": "compares across cases"}, workers=(worker,),
+        _fabric(), surface=surface, workers=(worker,),
         routing=None, repeatable=frozenset({"find_precedents"}), question_argument={})
     dispatches = [message for n in range(times) for message in (
         call("task", {"description": f"Precedents of 3146, attempt {n}.", "subagent_type": "precedent_worker"},

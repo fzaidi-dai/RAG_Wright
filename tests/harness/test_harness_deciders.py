@@ -25,7 +25,6 @@ def _calls(*calls: tuple[str, dict]) -> AIMessage:
 
 
 def test_D1_IS_THE_FIRST_TOOL_DELEGATING_IS_TASK_AND_NO_TOOL_IS_ANSWERING() -> None:
-    assert d1_choice(_calls(("read_swatch", {"swatch": "sw-1"}))) == "read_swatch"
     assert d1_choice(_calls(("task", {"description": "x", "subagent_type": "orchestrator"}))) == "delegate"
     assert d1_choice(_calls(("ask_the_user", {"question": "Which order?"}))) == "ask_the_user"
     assert d1_choice(AIMessage(content="Hello!")) == "answer"
@@ -47,10 +46,11 @@ def test_THE_RUN_STOPS_AT_THE_CHAT_MANAGERS_DECISION() -> None:
     script would raise."""
     from rag_wright.harness import build_chat_agent
 
-    agent = build_chat_agent(_a_context(), _resources(), _settings(), model=scripted(_calls(("list_mills", {}))),
+    delegating = _calls(("task", {"description": "Which mills can we order from?", "subagent_type": "orchestrator"}))
+    agent = build_chat_agent(_a_context(), _resources(), _settings(), model=scripted(delegating),
                              definition=loom(variant="small"))
 
-    assert asyncio.run(decision_of(agent, "Which mills can we order from?", d1_choice)) == "list_mills"
+    assert asyncio.run(decision_of(agent, "Which mills can we order from?", d1_choice)) == "delegate"
 
 
 def test_THE_VIEW_IS_PUT_IN_FRONT_OF_THE_WORDS_AS_THE_HARNESS_DOES() -> None:
@@ -84,31 +84,18 @@ def _item(**inputs: object) -> GoldItem:
     return GoldItem(id="i1", input=inputs, expected="")
 
 
-def test_JEV_D1_SPLIT_DELEGATES_ON_A_PLANNING_YES_AND_OTHERWISE_TAKES_THE_CHOICE(jev: FakeJev) -> None:
-    kept = Probabilities()
-    decide = deciders.jev_d1("small", kept, split=True)
-    jev.answers = [{"plan": {"noul": 0.9}, "act": {"choice": "read_swatch"}},
-                   {"plan": {"noul": 0.2}, "act": {"choice": "read_swatch"}}]
-
-    assert asyncio.run(decide(_item(message="m", view={}))) == "delegate"
-    assert asyncio.run(decide(_item(message="m", view={}))) == "read_swatch"
-    assert "delegate" not in jev.sent[0]["questions"]["act"]["criteria"]
-    assert len(kept.rows) == 2
-
-
-def test_JEV_D1_SINGLE_OFFERS_EVERY_OPTION_OF_THE_VARIANT(jev: FakeJev) -> None:
-    decide = deciders.jev_d1("small", Probabilities(), split=False)
+def test_JEV_D1_CHOOSES_BETWEEN_DELEGATING_ASKING_AND_REPLYING(jev: FakeJev) -> None:
+    decide = deciders.jev_d1(Probabilities())
     jev.answers = [{"act": {"choice": "delegate"}}]
 
     assert asyncio.run(decide(_item(message="m", view={}))) == "delegate"
-    assert set(jev.sent[0]["questions"]["act"]["criteria"]) == {"list_mills", "read_swatch", "list_swatches",
-                                                            "read_order", "delegate", "ask_the_user", "answer"}
+    assert set(jev.sent[0]["questions"]["act"]["criteria"]) == {"delegate", "ask_the_user", "reply"}
 
 
 def test_JEV_D2_SENDS_THE_WORKERS_OVER_THE_THRESHOLD_OR_NONE(jev: FakeJev) -> None:
     decide = deciders.jev_d2(Probabilities())
     jev.answers = [{"composition_worker": {"noul": 0.8}, "sourcing_worker": {"noul": 0.6},
-                    "testing_worker": {"noul": 0.1}},
+                    "testing_worker": {"noul": 0.1}, "records_worker": {"noul": 0.1}},
                    {w: {"noul": 0.1} for w in WORKERS}]
 
     assert asyncio.run(decide(_item(brief="b", view={}))) == ["composition_worker", "sourcing_worker"]
@@ -159,11 +146,12 @@ def decides(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_ROUTED_D1_READS_A_ROUTE_THE_DECIDER_TOOK_WITH_NO_MODEL_CALL(decides) -> None:
-    decides(lambda inputs: {"choice": {"choice": "list_mills", "probabilities": {"list_mills": 0.9}}})
+    """A first message routed to `delegate` is handed over verbatim in code (B1), with no model call."""
+    decides(lambda inputs: {"choice": {"choice": "delegate", "probabilities": {"delegate": 0.9}}})
 
-    decide = deciders.tier_d1("small", model=scripted())  # an empty script: any model call would fail
+    decide = deciders.tier_d1(model=scripted())  # an empty script: any model call would fail
 
-    assert asyncio.run(decide(_item(message="Which mills can we order from?", view={}))) == "list_mills"
+    assert asyncio.run(decide(_item(message="Which mills can we order from?", view={}))) == "delegate"
 
 
 def test_ROUTED_D2_READS_NO_WORKER_OFF_THE_LEDGER_WHILE_THE_ORCHESTRATOR_READS(decides) -> None:

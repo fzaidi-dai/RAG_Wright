@@ -21,7 +21,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from rag_wright.harness import build_chat_agent, resume_run, start_run
 from tests.harness.fabric import FabricFindings, _a_context, _fabric, _resources, _settings
-from tests.harness.test_harness_answered_by_dispatch import PrecedentSurface, _call, _delegate, recording
+from tests.harness.precedents import PrecedentSurface, _call, _delegate, recording
 
 QUESTION = "Which earlier development is closest to SDF 3146?"
 NEED = "Which season -- SS26 or AW26?"
@@ -32,14 +32,13 @@ def _worker(context: Any, resources: Any, ledger: Any = None) -> dict:
 
     return worker_spec("composition_worker", "Finds fabric compositions matching a requirement set.",
                        "You match requirement sets to fabric compositions.",
-                       PrecedentSurface().build(context, resources, only=["product.find_precedents"]),
+                       PrecedentSurface().build(context, resources),
                        FabricFindings, ledger=ledger, definition=_fabric())
 
 
 def _asked_then_answered() -> Any:
     definition = dataclasses.replace(
-        _fabric(), surface=PrecedentSurface(), planning={"product.find_precedents": "compares across cases"},
-        workers=(_worker,), routing=None, repeatable=frozenset(), question_argument={})
+        _fabric(), surface=PrecedentSurface(), workers=(_worker,), routing=None, repeatable=frozenset(), question_argument={})
     model, _ = recording(
         _delegate(QUESTION),
         _call("task", {"description": "Match the 3146 requirement.", "subagent_type": "composition_worker"}, "t1"),
