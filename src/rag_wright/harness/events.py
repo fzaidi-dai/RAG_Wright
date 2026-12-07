@@ -60,6 +60,9 @@ def translate(namespace: Any, mode: str, chunk: Any) -> list[RunEvent]:
         return _message_events(chunk, where)
     if mode == "updates":
         return _update_events(chunk, where)
+    if mode == "custom" and isinstance(chunk, dict) and isinstance(chunk.get("progress"), dict):
+        # a program's batch of sub-model calls (`llm_query_batch`), as X/N; other custom writes are not the client's
+        return [RunEvent("progress", dict(chunk["progress"]), where)]
     return []
 
 

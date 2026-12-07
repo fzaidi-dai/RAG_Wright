@@ -17,6 +17,7 @@ from rag_wright.skills.rlm.agent import (
     rlm_interpreter_session,
     slice_worker_config,
 )
+from rag_wright.skills.rlm.query import SubQueries, SubQueryRefused
 
 __all__ = [
     "GRANTED_SUBAGENTS",
@@ -28,4 +29,6 @@ __all__ = [
     "method_prompt",
     "rlm_interpreter_session",
     "slice_worker_config",
+    "SubQueries",
+    "SubQueryRefused",
 ]

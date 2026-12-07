@@ -372,7 +372,7 @@ async def stream_run(
             config=_config(settings, identity, context),
             context=context,
             subgraphs=True,
-            stream_mode=["updates", "messages"],
+            stream_mode=["updates", "messages", "custom"],
         ):
             yield identity, namespace, mode, chunk
 
@@ -398,7 +398,7 @@ async def stream_resume(
     async with _accounted(settings, accounting=accounting, run_id=run_id):
         try:
             async for namespace, mode, chunk in agent.astream(resume, config=config, context=context,
-                                                              subgraphs=True, stream_mode=["updates", "messages"]):
+                                                              subgraphs=True, stream_mode=["updates", "messages", "custom"]):
                 yield run_id, namespace, mode, chunk
         finally:
             _close_abandoned_attempts(config)

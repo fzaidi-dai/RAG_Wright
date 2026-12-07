@@ -368,49 +368,104 @@ def test_sequential_dispatch_is_detected_as_a_fallback():
     assert not _is_code_driven(events)  # sequential dispatch is correctly rejected
 
 
-# --- KI-1: the process-wide interpreter-session serialization guard (ADR-0020) -------------------
+# --- KI-1: concurrent interpreter sessions no longer drop dispatches (ADR-0020 exit path) ------------
 
 
-def test_rlm_interpreter_session_serializes_across_threads():
-    # KI-1 (ADR-0020): two QuickJS runtimes must never be alive at once in one process, because they race
-    # on shared Rust state and silently drop ~half their dispatches. The guard makes the interpreter
-    # session mutually exclusive process-wide, so concurrent callers serialize on it (the always-on
-    # correctness floor). Prove no two sessions overlap even under concurrency.
+def test_concurrent_interpreter_sessions_each_dispatch_every_task():
+    """KI-1 (ADR-0020) was two QuickJS runtimes alive at once silently skipping about half their `task()` dispatches.
+    Re-measured fixed (2026-12-07), so sessions are no longer serialized; this guard runs sessions side by side in
+    threads, each program dispatching five sub-agents, and fails if any dispatch is skipped."""
+    import asyncio
     import threading
-    import time
 
-    inside = 0
-    max_inside = 0
-    probe = threading.Lock()
+    from deepagents import create_deep_agent
+    from langchain_core.messages import AIMessage
 
-    def worker() -> None:
+    program = ("const r = await Promise.all([0,1,2,3,4].map(i => task({description: 'n' + i, subagentType: 'leaf'})));"
+               " r.filter(x => String(x).includes('ok')).length")
+    inside, max_inside, results, probe = 0, 0, [], threading.Lock()
+
+    def one(i: int) -> None:
         nonlocal inside, max_inside
-        with rlm_interpreter_session():
+        with rlm_interpreter_session() as interpreter:
             with probe:
                 inside += 1
                 max_inside = max(max_inside, inside)
-            time.sleep(0.03)  # hold the session so overlap would be observed if it were allowed
+            root = FakeChat(responder=_runs_once(program, f"e{i}"))
+            leaf = FakeChat(responder=lambda _messages: AIMessage(content="ok"))
+            agent = create_deep_agent(model=root, middleware=[interpreter], subagents=[
+                {"name": "leaf", "description": "leaf", "system_prompt": "x", "model": leaf, "tools": []}])
+            out = asyncio.run(agent.ainvoke({"messages": [("user", "go")]}))
             with probe:
+                results.append(next(m.content for m in out["messages"] if getattr(m, "name", "") == "eval"))
                 inside -= 1
 
-    threads = [threading.Thread(target=worker) for _ in range(4)]
+    threads = [threading.Thread(target=one, args=(i,)) for i in range(8)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
 
-    assert max_inside == 1  # never two interpreter sessions alive at once (would be >1 without the guard)
+    assert max_inside > 1, "sessions ran side by side"
+    assert results == ["<result>5</result>"] * 8, results
+
+
+def _runs_once(program: str, ident: str) -> Callable[[list[BaseMessage]], AIMessage]:
+    """An orchestrator that runs `program` in `eval` once, then ends."""
+    def respond(messages: list[BaseMessage]) -> AIMessage:
+        if any(isinstance(m, ToolMessage) and m.name == "eval" for m in messages):
+            return AIMessage(content="end")
+        return AIMessage(content="", tool_calls=[{"name": "eval", "args": {"code": program}, "id": ident,
+                                                  "type": "tool_call"}])
+    return respond
+
+
+def test_a_session_with_sub_queries_gives_the_program_llm_query_and_its_batch():
+    """`llm_query` and `llm_query_batch` (`rag_wright.skills.rlm.query`), the one sub-model call the RLM
+    capabilities and the harness's `rlm` mode share: answers in order, metered, with X/N progress."""
+    import asyncio
+
+    from deepagents import create_deep_agent
+
+    from rag_wright.skills.rlm.query import SubQueries
+
+    class Counting:
+        made = 0
+
+        def allow(self):
+            return None if self.made < 3 else "three calls is the budget"
+
+        def count(self, reply):
+            self.made += 1
+
+    answerer = FakeChat(responder=lambda messages: AIMessage(content=_last_human(messages).upper()))
+    heard: list[tuple[int, int]] = []
+    meter = Counting()
+    sub = SubQueries(answerer, concurrency=2)
+    program = ("const a = await tools.llmQueryBatch({prompts: ['x', 'y']}); const b = await tools.llmQuery({prompt: 'z'});"
+               " let refused = ''; try { await tools.llmQuery({prompt: 'w'}); } catch (e) { refused = String(e); }"
+               " JSON.stringify({a, b, refused})")
+    with rlm_interpreter_session(ptc=sub.tools(meter=meter, progress=lambda d, n: heard.append((d, n)))) as interpreter:
+        agent = create_deep_agent(model=FakeChat(responder=_runs_once(program, "e1")), middleware=[interpreter])
+        out = asyncio.run(agent.ainvoke({"messages": [("user", "go")]}))
+    shown = next(m.content for m in out["messages"] if getattr(m, "name", "") == "eval")
+    result = json.loads(shown.removeprefix("<result>").removesuffix("</result>"))
+
+    assert result["a"] == ["X", "Y"] and result["b"] == "Z", result
+    # refused before the model was asked; QuickJS tells a program only that a host call failed, not why
+    assert result["refused"], result
+    assert meter.made == 3 and heard[-1] == (2, 2), (meter.made, heard)
 
 
 def test_rlm_interpreter_session_yields_an_interpreter_and_tears_it_down():
     # the session yields the middleware to build the agent with, and closes its registry on exit
-    # (deterministic teardown inside the lock, not GC), so the runtime's full lifetime is exclusive.
+    # (deterministic teardown, not GC).
     from langchain_quickjs import CodeInterpreterMiddleware
 
     with rlm_interpreter_session() as interpreter:
         assert isinstance(interpreter, CodeInterpreterMiddleware)
         registry = interpreter._registry
-    assert registry._slots == {}  # close() cleared every REPL slot on exit (runtime torn down in-lock)
+    assert registry._slots == {}  # close() cleared every REPL slot on exit
 
 
 # --- opt-in: does a REAL model, given the RLM method, FOLLOW it (recurse on decomposer output)? ---

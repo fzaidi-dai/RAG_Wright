@@ -80,6 +80,28 @@ What a provider can give a profile.
 
 One command's result.
 
+### `SubQueries(model: 'Any', *, concurrency: 'int' = 8) -> 'None'`
+
+`llm_query` and `llm_query_batch` over one model.
+
+`model` is a chat model, or a function returning one, called the first time a sub-call is made.
+
+#### `SubQueries.query(self, prompt: 'str', *, meter: 'Meter | None' = None) -> 'str'`
+
+The model's answer to `prompt`, as text.
+
+#### `SubQueries.batch(self, prompts: 'list[str]', *, meter: 'Meter | None' = None, progress: 'Callable[[int, int], Any] | None' = None) -> 'list[str]'`
+
+The answer to each of `prompts`, in order, `concurrency` at a time.
+
+#### `SubQueries.tools(self, *, meter: 'Meter | None' = None, progress: 'Callable[[int, int], Any] | None' = None) -> 'list[BaseTool]'`
+
+`llm_query` and `llm_query_batch` as tools a program calls (`tools.llmQuery({prompt})` in QuickJS).
+
+### `SubQueryRefused`
+
+A sub-call its meter would not let be made (a budget spent). The program is told why.
+
 ### `ModelRole(*values)`
 
 Which model does which job. The mapping to ids lives in config, not in capability code.

@@ -46,7 +46,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from rag_wright.harness.budget import WhatTheRunSpent, budgeted
-from rag_wright.harness.code import code_profile, with_its_code
+from rag_wright.harness.code import code_profile, sub_model_for, with_its_code
 from rag_wright.harness.definition import RunBudget
 from rag_wright.harness.models import agent_chat_model
 
@@ -432,7 +432,8 @@ def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
     # **Held to a run's budget as a worker under an orchestrator is** (PS-80), so it compiles to the same graph.
     spec = budgeted(spec, WhatTheRunSpent(), RunBudget())
     # **Its code made into an interpreter last**, as `build_orchestrator` does, so a program's calls pass every middleware.
-    spec = with_its_code(spec, profile=code_profile(model, model_id or spec.get("model_id")))
+    spec = with_its_code(spec, profile=code_profile(model, model_id or spec.get("model_id")),
+                         sub_model=sub_model_for(spec, model=model, model_id=model_id, settings=settings))
 
     # **The model SPEC, exactly as `build_orchestrator` passes it**, and the profile registered first.
     # `_harness_profile_for_model` is keyed by model, so a pre-resolved chat model resolves a DIFFERENT

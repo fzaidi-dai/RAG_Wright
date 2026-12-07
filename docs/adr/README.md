@@ -57,7 +57,7 @@ Generated from each ADR's status line; do not edit by hand.
 | [0017](0017-dynamic-dispatch-trigger-as-typed-flag.md) | The dynamic-dispatch trigger is a typed `skill_runtime` flag, not a magic word in text | accepted | 2026-07-15 |
 | [0018](0018-rlm-method-is-the-orchestrator-system-prompt.md) | The RLM method is the orchestrator's system prompt, not a lazy skill source | accepted | 2026-07-15 |
 | [0019](0019-recursion-is-optional-for-chunking-required-for-synthesis.md) | Recursion is available-when-warranted for chunking, intrinsic to synthesis | accepted | 2026-07-15 |
-| [0020](0020-serialize-interpreter-sessions-per-process-ki1.md) | Interpreter sessions must not coexist in one process (KI-1); serialize the interpreter step across concurrent document graphs | accepted | 2026-07-16 |
+| [0020](0020-serialize-interpreter-sessions-per-process-ki1.md) | Interpreter sessions must not coexist in one process (KI-1); serialize the interpreter step across concurrent document graphs | retired | 2026-07-16 |
 | [0021](0021-capability-interface-governed-typed-io.md) | Emit a governed typed I/O interface (`capabilityInterface`) on authored ARD manifests | accepted, amended by ADR-0118 | 2026-07-20 |
 | [0022](0022-fr-k-embedding-free-okf-navigation-experimental.md) | FR-K, an embedding-free OKF knowledge-navigation retrieval path (experimental, gated) | superseded, superseded by ADR-0025 | 2026-07-22 |
 | [0023](0023-cheap-model-for-okf-enrichment.md) | A cheap model role for OKF signpost enrichment (Gemma-4-26b-a4b), this task only | retired | 2026-07-22 |

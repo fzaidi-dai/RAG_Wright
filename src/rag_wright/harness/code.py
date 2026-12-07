@@ -7,6 +7,9 @@ modes are presets over it:
 - `ptc`: the worker keeps its tools and also has `eval`, a program that may call them, so a loop over forty reads is
   one model turn and only what the program returns enters the context.
 - `codeact`: the worker acts only through `eval`; its tools are reachable from code alone.
+- `rlm`: `codeact` plus a sub-model call from code, `llm_query` and `llm_query_batch` (`rag_wright.api.SubQueries`, the
+  one the engine's RLM capabilities use): the input stays data in the program, and the model is asked about the pieces
+  it chooses. Each sub-call is one of the tier's model calls, refused past its share; a batch streams its progress.
 
 Two runtimes: `quickjs` (`langchain_quickjs`), JavaScript in-process with no filesystem, network, shell or clock -- the
 code reaches only what is bridged to it; and `sandbox`, Python in a named sandbox profile, whose programs reach the
@@ -38,8 +41,8 @@ from langgraph.prebuilt import ToolRuntime
 
 logger = logging.getLogger(__name__)
 
-Mode = Literal["react", "ptc", "codeact"]
-MODES: tuple[str, ...] = ("react", "ptc", "codeact")
+Mode = Literal["react", "ptc", "codeact", "rlm"]
+MODES: tuple[str, ...] = ("react", "ptc", "codeact", "rlm")
 RUNTIMES: tuple[str, ...] = ("quickjs", "sandbox")
 
 
@@ -59,6 +62,10 @@ class CodeActing:
     timeout_s: float = 10.0
     #: How much memory one program's interpreter may use.
     memory_mb: int = 64
+    #: `rlm`: the model `llm_query` asks (a model id, through the seam); `None` asks the worker's own model.
+    sub_model: str | None = None
+    #: `rlm`: how many of a batch's sub-calls are in flight at once.
+    sub_concurrency: int = 8
 
     def __post_init__(self) -> None:
         if self.mode not in MODES:
@@ -67,8 +74,8 @@ class CodeActing:
             raise ValueError(f"code-acting runtime {self.runtime!r} is not one of {RUNTIMES}")
         if self.runtime == "sandbox" and not self.sandbox:
             raise ValueError("a sandbox runtime names its profile: CodeActing(runtime='sandbox', sandbox=...)")
-        if self.calls_per_program < 1 or self.timeout_s <= 0 or self.memory_mb < 1:
-            raise ValueError("calls_per_program, timeout_s and memory_mb must be positive")
+        if self.calls_per_program < 1 or self.timeout_s <= 0 or self.memory_mb < 1 or self.sub_concurrency < 1:
+            raise ValueError("calls_per_program, timeout_s, memory_mb and sub_concurrency must be positive")
 
 
 def code_mode_for(acting: CodeActing, profile: Any) -> str:
@@ -93,10 +100,23 @@ def code_profile(model: Any, model_id: str | None) -> Any:
     return profile_for(model_id)
 
 
-def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
+def sub_model_for(spec: dict[str, Any], *, model: Any, model_id: str | None, settings: Any) -> Any:
+    """What `llm_query` asks, built when first called: the setting's `sub_model`, else the model passed in, else the
+    worker's own model id, else the product's."""
+    acting: CodeActing | None = spec.get("code_acting")
+    chosen = acting.sub_model if acting is not None else None
+    if chosen is None and model is not None:
+        return model
+    from rag_wright.harness.models import agent_chat_model
+
+    return lambda: agent_chat_model(settings, chosen or spec.get("model_id") or model_id)
+
+
+def with_its_code(spec: dict[str, Any], *, profile: Any, sub_model: Any = None) -> dict[str, Any]:
     """The worker's spec as the library takes it: its `code_acting` made into an interpreter, or dropped.
 
     **Applied last**, once every builder has added its middleware, so a bridged call passes through all of it.
+    `sub_model` is what an `rlm` worker's `llm_query` asks (`sub_model_for`).
     """
     acting: CodeActing | None = spec.get("code_acting")
     own = {key: value for key, value in spec.items() if key != "code_acting"}
@@ -105,6 +125,10 @@ def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
     mode = code_mode_for(acting, profile)
     if mode == "react":
         return own
+    if mode == "rlm":
+        if sub_model is None:
+            raise ValueError(f"worker {own['name']!r} acts by rlm, so it needs the model its llm_query asks")
+        own, mode = {**own, "tools": [*own.get("tools", []), *_sub_queries(own, acting, sub_model)]}, "codeact"
     if acting.runtime == "sandbox":
         return _sandboxed(own, acting, mode)
     from langchain_quickjs import CodeInterpreterMiddleware
@@ -116,6 +140,37 @@ def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
                                             memory_limit=acting.memory_mb * 1024 * 1024,
                                             max_ptc_calls=acting.calls_per_program)
     return {**own, "tools": [] if mode == "codeact" else tools, "middleware": [*middleware, interpreter]}
+
+
+def _sub_queries(spec: dict[str, Any], acting: CodeActing, model: Any) -> list[BaseTool]:
+    """`llm_query` and `llm_query_batch` for an `rlm` worker's programs: each sub-call is one of the tier's model calls,
+    refused past its share, and a batch's progress is streamed as `{"progress": {...}}`."""
+    from rag_wright.api import SubQueries
+
+    queries = SubQueries(model, concurrency=acting.sub_concurrency)
+    tally = next((m for m in spec.get("middleware", []) if type(m).__name__ == "SpendTheRunBudget"), None)
+
+    def meter(runtime: ToolRuntime) -> Any:
+        return tally.meter(_dispatch_of(runtime.config)[0]) if tally is not None else None
+
+    def progress(runtime: ToolRuntime) -> Any:
+        def told(done: int, total: int) -> None:
+            if runtime.stream_writer is not None:
+                runtime.stream_writer({"progress": {"of": "llm_query_batch", "worker": spec["name"], "done": done,
+                                                    "total": total}})
+        return told
+
+    async def llm_query(prompt: str, runtime: ToolRuntime) -> str:
+        return await queries.query(prompt, meter=meter(runtime))
+
+    async def llm_query_batch(prompts: list[str], runtime: ToolRuntime) -> list[str]:
+        return await queries.batch(prompts, meter=meter(runtime), progress=progress(runtime))
+
+    made = []
+    for function, engine in zip((llm_query, llm_query_batch), queries.tools()):
+        function.__annotations__["runtime"] = ToolRuntime
+        made.append(StructuredTool.from_function(coroutine=function, name=engine.name, description=engine.description))
+    return made
 
 
 def _sandboxed(spec: dict[str, Any], acting: CodeActing, mode: str) -> dict[str, Any]:

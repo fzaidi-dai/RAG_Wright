@@ -57,7 +57,7 @@ class ModelProfile(BaseModel):
     # the tool alone without forcing it.
     forced_tool_choice: bool = False
     # AG-C1 (ADR-0161): the ways an agent on this model may act -- "react" (tools, one call a turn), "ptc" and
-    # "codeact" (writing code that calls its tools). Measured per model, never assumed: a model that codes poorly does
+    # "codeact" (writing code that calls its tools), "rlm" (codeact with a sub-model call from code). Measured per model, never assumed: a model that codes poorly does
     # worse acting by code, so a mode not listed here falls back to "react".
     code_modes: frozenset[str] = frozenset({"react"})
     # PS-22: the default `max_tokens` for a forced structured call (a caller's own `max_tokens` wins). A thinking
@@ -262,7 +262,10 @@ PROFILES: dict[str, ModelProfile] = {
         # AG-C1, 2026-12-07 (`test_harness_live.py`): a worker answered correctly acting by code in QuickJS -- codeact 3 of
         # 3 runs, 7 calls and ~$0.002 a question; ptc 1 of 1, but 23 calls and $0.028, switching between its tools and
         # `eval`. Both allowed; prefer codeact for a worker whose work is a program.
-        code_modes=frozenset({"react", "ptc", "codeact"}),
+        # AG-C4, 2026-12-07 (`test_harness_rlm_live.py`): rlm answered both long inputs right -- 400 reports a keyword
+        # count settles, in 7 calls (react: also right, 14 calls, 3.5x the tokens); 240 reports whose results must be
+        # read, in 30 calls with ~21 `llm_query` sub-calls (react: wrong, 41 for 42).
+        code_modes=frozenset({"react", "ptc", "codeact", "rlm"}),
     ),
     # Kimi-k3 (Moonshot) shows the same `function_calling` degeneracy as granite (empty structured result on
     # some queries); `json_schema` fixes it. Registered only for the KG-6 query-side model comparison (not

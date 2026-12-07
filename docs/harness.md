@@ -619,6 +619,7 @@ Give a worker `code=CodeActing(mode=...)` in `worker_spec` (ADR-0161):
 | `react` (the default) | its tools, one call a model turn | few calls, or calls a person should see one by one |
 | `ptc` | its tools and `eval`, a program that may call them | a worker that sometimes loops over many reads |
 | `codeact` | `eval` only; its tools are reachable from code alone | the work is a program: loop, filter, combine, return only the result |
+| `rlm` | `codeact`, and a program may ask a model: `llm_query`, `llm_query_batch` | a long input whose pieces must be read, not just counted |
 
 ```python
 from rag_wright.harness import CodeActing, worker_spec
@@ -638,8 +639,17 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
   falls back to `react`, with a warning. A model passed to the builders is trusted. Measured on
   `qwen3.8-27b-modal-or`: `codeact` answered in 7 calls (~$0.002); `ptc` answered too, in 23 calls ($0.028), switching
   between its tools and `eval`. Prefer `codeact` for a worker whose work is a program.
-- Python in an isolated sandbox, with the libraries a profile installs, and RLM as a mode follow (the plan's AG-C2 to
-  AG-C4).
+- **`rlm`: a program asks a model about the pieces it chooses.** `await tools.llmQuery({prompt})` and
+  `await tools.llmQueryBatch({prompts})` (in Python, `from tools import llm_query, llm_query_batch`) ask a plain
+  model -- no tools, depth 1 -- and return text; a batch runs `sub_concurrency` at a time and keeps its order. The
+  input stays data in the program; only what the program returns enters the worker's context. Each sub-call is one of
+  the tier's model calls, refused past its share of the run's budget, and a batch streams `progress` run events
+  (`done` of `total`). `CodeActing(sub_model=...)` names the model asked (through the profile seam); without it, the
+  worker's own. The engine's RLM capabilities use the same call (`rag_wright.api.SubQueries`).
+  Measured on `qwen3.8-27b-modal-or`: on 240 reports whose results had to be read, `rlm` was right in 30 calls,
+  about 21 of them sub-calls; `react` miscounted (41 for 42).
+- In QuickJS a failed call reaches the program as `Host function failed`, without the reason (`langchain_quickjs`);
+  the model is given the reason by the error policy. Python programs get the reason (`tools.ToolError`).
 
 ### Python in a sandbox profile
 

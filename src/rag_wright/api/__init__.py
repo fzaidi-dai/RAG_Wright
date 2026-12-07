@@ -23,6 +23,7 @@ from rag_wright.sandboxes import (OUTPUTS, WORK, BucketMount, HostCopy, OutputSt
                                   SandboxBackend, SandboxProfile, SandboxRun, SandboxSession, output_store,
                                   register_output_store, register_sandbox_backend, register_sandbox_profile,
                                   sandbox_backend, sandbox_profile)
+from rag_wright.skills.rlm.query import SubQueries, SubQueryRefused
 from rag_wright.capabilities.remote_encoders import query_embedder
 from rag_wright.api.answers import (AnswerKind, Condition, EvidenceItem, GeneratedAnswer, Relevance,
                                     RelevanceVerdict, agenerate_answer, ajudge_spans)
@@ -117,7 +118,7 @@ __all__ = [
     "profile_for",  # HD-9: what a model is measured to honour, read by the harness
     "agent_chat_model",  # PS-36: an agent's chat model from a profile, metered and traced
     # ADR-0161: named sandbox profiles where code runs on a model's behalf, over a provider
-    "SandboxProfile", "HostCopy", "BucketMount", "ProviderCapabilities", "SandboxRun", "SandboxSession", "SandboxBackend", "OutputStore", "register_sandbox_profile", "register_sandbox_backend", "register_output_store", "sandbox_profile", "sandbox_backend", "output_store", "OUTPUTS", "WORK",
+    "SandboxProfile", "HostCopy", "BucketMount", "ProviderCapabilities", "SandboxRun", "SandboxSession", "SandboxBackend", "OutputStore", "register_sandbox_profile", "register_sandbox_backend", "register_output_store", "sandbox_profile", "sandbox_backend", "output_store", "OUTPUTS", "WORK", "SubQueries", "SubQueryRefused",
     "query_embedder",  # PS-39: the process-wide query embedder, for a seam that holds no workspace
     "ModelRole",  # PS-1 (G17): WorkspaceHandle.model_id(role) and EngineConfig.models need it
     "ainvoke_subgraph", "invoke_model", "ainvoke_model", "capability_index", "discover", "Discovered",

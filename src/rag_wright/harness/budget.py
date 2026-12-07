@@ -162,6 +162,11 @@ class SpendTheRunBudget(AgentMiddleware):
         self._spent.of(run_key(request)).of(self._tier).tool_calls += 1
         return await handler(request)
 
+    def meter(self, run: str) -> "SubCallMeter":
+        """What holds a program's sub-model calls (`llm_query`) to this tier's share of the run's model calls, and
+        counts each one as this tier's."""
+        return SubCallMeter(self, run)
+
     def _held(self, request: Any) -> tuple[RunSpend, AIMessage | None]:
         """This run's tally, and the message the tier ends with when its share of model calls is spent."""
         run = self._spent.of(run_key(request))
@@ -208,6 +213,24 @@ class SpendTheRunBudget(AgentMiddleware):
             usage = getattr(message, "usage_metadata", None) or {}
             here.input_tokens += usage.get("input_tokens", 0)
             here.output_tokens += usage.get("output_tokens", 0)
+
+
+class SubCallMeter:
+    """A `rag_wright.api.SubQueries` meter for one run: a sub-call past the tier's share is refused, not made."""
+
+    def __init__(self, budget: SpendTheRunBudget, run: str) -> None:
+        self._budget, self._run = budget, run
+
+    def allow(self) -> str | None:
+        run = self._budget._spent.of(self._run)
+        model_calls, _ = run.this_question()
+        if model_calls < self._budget._model_calls:
+            return None
+        run.of(self._budget._tier).stopped_by_budget = True
+        return f"this question's budget ran out ({model_calls} model calls for this tier)"
+
+    def count(self, reply: Any) -> None:
+        self._budget._count(self._budget._spent.of(self._run), reply)
 
 
 def _what_came_back(messages: list, *, latest: bool, answered: frozenset[str] = frozenset()) -> list[str]:

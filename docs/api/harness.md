@@ -154,7 +154,7 @@ A memory operation reached the store with no run context.
 
 **Raised rather than defaulted, and that is the entire point of this module.** The fallback it replaces is silent and its consequence is a merge, not an error — so this must be loud enough that nobody is tempted to widen it into a default.
 
-### `CodeActing(mode: 'Mode' = 'react', runtime: 'str' = 'quickjs', sandbox: 'str | None' = None, calls_per_program: 'int' = 50, timeout_s: 'float' = 10.0, memory_mb: 'int' = 64) -> None`
+### `CodeActing(mode: 'Mode' = 'react', runtime: 'str' = 'quickjs', sandbox: 'str | None' = None, calls_per_program: 'int' = 50, timeout_s: 'float' = 10.0, memory_mb: 'int' = 64, sub_model: 'str | None' = None, sub_concurrency: 'int' = 8) -> None`
 
 How a worker may act by writing code. The default is no code at all.
 

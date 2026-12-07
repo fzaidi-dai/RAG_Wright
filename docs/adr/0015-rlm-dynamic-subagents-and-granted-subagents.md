@@ -16,6 +16,14 @@ GraphWright ADR-0023 for the control-level rule (context only — the repos are 
 not wait on it). Grounded in the Deep Agents subagents and dynamic-subagents docs
 (docs.langchain.com/oss/python/deepagents).
 
+## Q2 re-checked on deepagents 0.7.15 (2026-12-07, AG-C4)
+
+Design B' stands. A declared subagent that lists itself no longer fails at construction, but it still cannot recurse:
+`SubAgent` has no `subagents` key (it is ignored), and a roster in the subagent's own `SubAgentMiddleware` is compiled
+eagerly (`_build_task_tool`: `compiled_subagents = [_compile_spec(spec) ...]`), before the spec carries it, so the copy
+inside has no `task`. Recursion stays in the interpreter. The RLM capabilities now also have `llm_query`
+(`rag_wright.skills.rlm.query`), the sub-model call the harness's `rlm` mode shares.
+
 ## Context
 
 The first RLM implementation (T17 chunking, T28 synthesis) was **interpreter + per-slice model calls**:

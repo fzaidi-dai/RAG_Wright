@@ -1,9 +1,16 @@
 # ADR-0020: Interpreter sessions must not coexist in one process (KI-1); serialize the interpreter step across concurrent document graphs
 
-**Status:** accepted · **Date:** 2026-07-16 · Records a cross-graph correctness constraint from GraphWright's KI-1
+**Status:** retired · **Date:** 2026-07-16 · Records a cross-graph correctness constraint from GraphWright's KI-1
 resolution that RAG_Wright's ingestion harness must enforce, and closes the interpreter-concurrency
 dimension of SPEC OQ8 (ingestion batch sizes and worker counts). Confirms the current harness already
 satisfies it and binds any future concurrent-batch path.
+
+## Exit path taken (2026-12-07)
+
+Re-measured on langchain-quickjs 0.3.2 and deepagents 0.7.15: 100 of 100 programs dispatched every `task()` with four
+runtimes alive at once, on one event loop and across four threads, and 100 of 100 programmatic tool calls likewise
+(AG-C1). The semaphore is removed; `rlm_interpreter_session` keeps its deterministic teardown, and
+`tests/capabilities/test_rlm_method.py` now guards the measurement itself (sessions side by side, every dispatch made).
 
 ## Context (KI-1)
 

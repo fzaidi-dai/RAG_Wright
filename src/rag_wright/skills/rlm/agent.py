@@ -14,7 +14,8 @@ Two named sub-agents, dispatched by name (ADR-0015):
 The recursion is driven by the interpreter, **not** by an agent dispatching itself: a self-referential
 sub-agent was not constructible on `deepagents` 0.6.12, where this was grounded (its
 `SubAgentMiddleware.__init__` compiles its roster eagerly, so a config whose roster contains itself recurses at
-construction; the engine now requires `deepagents>=0.7.15`, where this was not re-checked). See
+construction; re-checked on 0.7.15: a self-listing subagent constructs but cannot recurse, since its roster is
+compiled eagerly before the spec carries it). See
 ADR-0015 (Q2, corrected — design B') for the grounded reason and why interpreter-driven recursion is the
 faithful realization, not a workaround.
 
@@ -26,7 +27,6 @@ provider or model flag lives here.
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -41,55 +41,43 @@ from deepagents import create_deep_agent
 from deepagents.middleware.subagents import SubAgent
 from rag_wright.models.profiles import ModelRole, model_for
 from rag_wright.models.seam import build_model
+from rag_wright.skills.rlm.query import SubQueries
 
 # The two named sub-agents (ADR-0015 Q1). Also the exact `grantedSubagents` the manifests declare.
 RLM_DECOMPOSER = "rlm_decomposer"
 RLM_SLICE_WORKER = "rlm_slice_worker"
 GRANTED_SUBAGENTS: tuple[str, str] = (RLM_DECOMPOSER, RLM_SLICE_WORKER)
 
-# LOAD-BEARING, do NOT remove as an "uncontended lock in a serial path" (KI-1, ADR-0020). Two QuickJS
-# interpreter runtimes coexisting in one process race on shared Rust state and silently complete without
-# dispatching ~half the time, with zero exceptions. This process-wide semaphore serializes the FULL
-# interpreter-session lifetime (build -> run -> teardown) so no two RLM runtimes are ever alive at once.
-# It is uncontended (zero cost) while ingestion is serial; it makes the safe behaviour the DEFAULT so that
-# adding concurrency later turns a silent-correctness failure into a visible-performance one (slower, not
-# wrong). It lifts only when the upstream coexistence bug is fixed (ADR-0020 exit path). Task T35 designs
-# the real concurrent batch; this is the always-on correctness floor beneath it, not throughput tuning.
-_INTERPRETER_SEMAPHORE = threading.BoundedSemaphore(1)
-
-
 @contextmanager
 def rlm_interpreter_session(
-    *, ptc: Sequence[BaseTool] = (), max_result_chars: Optional[int] = None
+    *, ptc: Sequence[BaseTool] = (), max_result_chars: Optional[int] = None,
+    sub_queries: Optional[SubQueries] = None,
 ) -> Iterator[CodeInterpreterMiddleware]:
-    """Own the process for exactly one RLM interpreter session (KI-1, ADR-0020).
+    """One RLM interpreter session: the interpreter built, used inside the `with`, and torn down on leaving it.
 
-    Holds `_INTERPRETER_SEMAPHORE` from before the interpreter runtime is built (the middleware is created
-    here; its QuickJS runtime is built lazily on first `eval`, inside the lock) until after it is torn down
-    (the registry is closed here, deterministically, not on GC timing) — the whole coexistence window, not
-    just the dispatch call. Build the RLM agent with the yielded middleware and run it inside the `with`;
-    do parsing/String work outside it. Reentrant call from within one session would deadlock — one session
-    per call stack, which the discoverer/extractor honour (they invoke once, then parse outside).
+    **No longer serialized process-wide (KI-1, ADR-0020 exit path).** Re-measured on langchain-quickjs 0.3.2 and
+    deepagents 0.7.15 (2026-12-07): 100 of 100 programs dispatched every `task()` with four runtimes alive at once, on
+    one event loop and across four threads, and 100 of 100 programmatic tool calls likewise (AG-C1). The teardown
+    stays deterministic (the registry closed here, not on GC timing).
 
     `ptc` are Programmatic-Tool-Calling tools exposed **inside** the interpreter as `tools.<camelCase>()`
     and never as top-level tools — this is how the working set is delivered as a JS value that stays out of
     the model's context (`working_set` → `tools.workingSet()`, T36 / GraphWright working-set contract).
+    `sub_queries` adds `tools.llmQuery({prompt})` and `tools.llmQueryBatch({prompts})`, the program's sub-model
+    call (`rag_wright.skills.rlm.query`).
     """
     # `max_result_chars` overrides the interpreter's 4,000-char eval-result cap (which truncates a large
     # JSON return mid-string). A capability whose workflow returns a big result (e.g. a long shortlist plus its
     # decision log) raises it; RLM leaves it at the default.
-    _INTERPRETER_SEMAPHORE.acquire()
-    kwargs: dict = {"subagents": True, "ptc": list(ptc) or None}
+    tools = [*ptc, *(sub_queries.tools() if sub_queries is not None else [])]
+    kwargs: dict = {"subagents": True, "ptc": tools or None}
     if max_result_chars is not None:
         kwargs["max_result_chars"] = max_result_chars
     interpreter = CodeInterpreterMiddleware(**kwargs)
     try:
         yield interpreter
     finally:
-        try:
-            interpreter._registry.close()  # tear the QuickJS runtime down inside the lock (no coexistence)
-        finally:
-            _INTERPRETER_SEMAPHORE.release()
+        interpreter._registry.close()  # tear the QuickJS runtime down now, not on GC timing
 
 _DECOMPOSER_PROMPT = (
     "You decide how to split ONE working-set slice (a list of items) for a recursive divide-and-conquer. "
