@@ -1,6 +1,6 @@
 # Agent capabilities (PS-33): an `agent` capability kind that can act by writing code
 
-**Status:** approved 2026-12-07 (with the `worker` entry, then the code-acting modes and sandbox profiles); CM-1 done ·
+**Status:** COMPLETE 2026-12-07 (approved with the `worker` entry, then the code-acting modes and sandbox profiles) ·
 **Date:** 2026-12-07 · **Amends:** ADR-0041 (the kind rubric), ADR-0156 (the invokable kinds) · **Builds on:**
 ADR-0159 (the harness behind one door), ADR-0160 (the chat-manager talks and delegates) · **Decided in:** ADR-0161
 (code-acting modes and sandbox profiles)
@@ -106,7 +106,7 @@ programmatic tool calling, RLM) first-class settings of it, alongside the plain 
 | AG-2 | (done 2026-12-07) The `worker` entry on `AgentDoor`, then `ainvoke_agent` and `AgentResult`: typed input, the output contract with the degrade rule, suspend and resume, with no harness import. | Hermetic; live: an agent capability invoked by name, paused and resumed. |
 | AG-3 | (done 2026-12-07) Nesting: limits (deadline, budget, depth, sandbox seconds) down, suspended results up, the child's scope and thread under the parent, cycles refused; a worker invoking a whole-harness capability. | Hermetic nesting tests; live: two levels, the inner one a full harness. |
 | AG-4 | (done 2026-12-07) Discovery and serving: ARD publication of an agent card; agent capabilities over MCP through the door tools. | Publish to a temporary root; MCP client tests. |
-| AG-5 | The worked example on public data, its eval, and the docs and skills. | Eval live with X/N progress; doc and skill guards. |
+| AG-5 | (done 2026-12-07; the eval's asks-back gate failed by rounding in one repeat, recorded as AG-5a) The worked example on public data, its eval, and the docs and skills. | Eval live with X/N progress; doc and skill guards. |
 
 ## Open questions
 

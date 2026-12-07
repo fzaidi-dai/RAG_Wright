@@ -350,6 +350,10 @@ def question_encoder() -> Any:
     return _QUESTION_ENCODER[0]
 
 
+#: Marks a tool call a program made (`harness.code.bridge`), so the record keeps it without serving it.
+FROM_CODE = "from_code"
+
+
 class RememberWhatWasCalled(AgentMiddleware):
     """Record every tool call, and answer an identical repeat from the record.
 
@@ -418,7 +422,10 @@ class RememberWhatWasCalled(AgentMiddleware):
 
         call = request.tool_call
         tool = call.get("name", "")
-        if tool not in self._facts.repeatable:
+        # **A program's call is not served from the record** (AG-5, found live): a program needs the value, and each
+        # one is fresh code that reads its data again; served the reminder instead, a program got a sentence and the
+        # rows as text, and parsed them wrongly. The call is still kept on the record.
+        if tool not in self._facts.repeatable or call.get(FROM_CODE):
             return None
         args = call.get("args") or {}
         earlier = here.identical(tool, args)

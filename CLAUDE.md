@@ -56,8 +56,11 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 ## Start of every session
 
 > **CURRENT STATE (2026-12-06).** `rag-wright` 0.22.0 is the last release (2026-12-07, PR #31); release only when we
-> ask (`docs/releasing.md`). The last workstream, **harness over MCP** (`docs/specs/harness-mcp/plan.md`, ADR-0159), is COMPLETE; no
-> workstream is active, so agree the next one first. Before it, **engine slimming** was COMPLETED
+> ask (`docs/releasing.md`). The last workstream, **agent capabilities** (`docs/specs/agent-capabilities/plan.md`,
+> ADR-0160, ADR-0161), is COMPLETE 2026-12-07: a chat-only chat-manager, code-acting modes in QuickJS and in sandbox
+> profiles (Modal, Daytona), and the `agent` capability kind (invoked by name, nested, in ARD, over MCP). Before it,
+> **harness over MCP** (`docs/specs/harness-mcp/plan.md`, ADR-0159). No workstream is active, so agree the next one
+> first. Commits since 0.22.0 are local until pushed; TexWright needs `docs/specs/public-surface/migration-0.23.0.md`. Before it, **engine slimming** was COMPLETED
 > (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
 > (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
 > the doc set, the user guides, the skills and this file). `tasks.md` is the short live ledger: where the work is and the open items (EV-7,

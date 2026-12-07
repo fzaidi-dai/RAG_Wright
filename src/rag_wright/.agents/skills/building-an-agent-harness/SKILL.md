@@ -74,6 +74,8 @@ is no version of this where writing that fake product is wasted.
 
 **Start from `examples/harness_quickstart.py`** in the engine repository: a whole product in one file (context,
 tools, worker, prompts, definition, entry point), which the engine's tests run, so it is a working composition.
+**`examples/agent_quickstart.py` is the next step**: the same shape, its worker acting by code over public data, made
+an `agent` capability that is invoked by name, asks back, and is served over MCP, with a live eval beside it.
 
 Most sections below describe a lesson **the tier already implements**. Read those to know what it does for you
 and to verify it, not to build it again; a product that cards them as its own work rebuilds the engine.
@@ -301,7 +303,10 @@ expose no parameter through which a caller could supply a different one. Then gu
 invoke an agent, and nothing outside the package may build one.
 
 **On the engine's tier, a surface drives the agent through `AgentDoor`.** Which tier opens a run (`entry`:
-`chat_manager`, or `orchestrator` for a caller that is itself an agent) is a setting, not code; a route, a job and an
+`chat_manager`, `orchestrator` for a caller that is itself an agent, or `worker` for one worker as the whole agent) is
+a setting, not code. **Register the agent as an `agent` capability** (ADR-0161; `docs/harness.md` section 14) and any
+caller invokes it by name with typed input and output, a worker nests it with `agent_tool`, and
+`build_capability_mcp` serves it; a route, a job and an
 MCP server all depend on the door alone. `build_agent_mcp` serves the agent to other agents (questions asked inline
 or returned, long runs as progress, MCP tasks or `wait: false`), and `build_operations_mcp` serves chosen operations
 as typed tools beside it. The scope comes from the caller's token on every call; `auth=mcp_auth(McpAuth(...))` gives the OAuth 2.1 that Claude and ChatGPT require (an OIDC proxy over your provider, or a resource server behind one that speaks the MCP flow). See `docs/harness.md` section 5.

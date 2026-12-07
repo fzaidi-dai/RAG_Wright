@@ -272,7 +272,10 @@ def bridge(tool: BaseTool, middleware: list[Any]) -> BaseTool:
         handler = run_it
         for outer in reversed(wrapping):
             handler = _layer(outer, handler)
-        request = ToolCallRequest(tool_call={"name": tool.name, "args": args, "id": call_id, "type": "tool_call"},
+        from rag_wright.harness.seen import FROM_CODE
+
+        request = ToolCallRequest(tool_call={"name": tool.name, "args": args, "id": call_id, "type": "tool_call",
+                                             FROM_CODE: True},  # kept on the record, never served from it
                                   tool=tool, state=runtime.state, runtime=runtime)
         message = await handler(request)
         if getattr(message, "status", None) == "error":

@@ -1,0 +1,148 @@
+"""AG-5 live eval (ADR-0161): the plate inspection desk (`examples/agent_quickstart.py`) on a real model.
+
+24 questions about the public Steel Plates Faults data (`examples/agent_data/`), each run twice through
+`rag_wright.api.ainvoke_agent`, 4 at a time, with `[eval] i/N` progress (the engine's `arun_eval`). The gold is
+computed from the data by plain code. 18 questions have one right answer; 6 leave the measure, the statistic or the
+threshold open, and the desk should ask which rather than guess.
+
+Gates, set before the run: the output contract holds (not degraded) on at least 95% of runs; at least 80% of the
+answerable runs are right (a number within 1% or 0.01, or the right label); at least 67% of the open questions are
+asked back. Reported, not gated: answerable questions wrongly asked back, and repeat flips.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import statistics
+from collections import Counter
+from typing import Any
+
+import pytest
+
+import examples.agent_quickstart as desk
+from rag_wright.api import GoldItem, GoldSet, ScorerResult, ainvoke_agent, arun_eval
+from rag_wright.capabilities import manifests as m
+from rag_wright.capabilities import registry as r
+
+pytestmark = pytest.mark.model
+
+MODEL = "qwen3.8-27b-modal-or"
+P = desk.plates()
+
+
+def _where(**match: Any) -> list[dict]:
+    return [p for p in P if all(p[k] == v for k, v in match.items())]
+
+
+def _mean(rows: list[dict], key: str) -> float:
+    return statistics.fmean(p[key] for p in rows)
+
+
+def _share(part: list, whole: list) -> float:
+    return 100 * len(part) / len(whole)
+
+
+A300, A400 = _where(TypeOfSteel_A300=1.0), _where(TypeOfSteel_A400=1.0)
+FAULT_COUNTS = Counter(p["fault"] for p in P)
+
+# (id, question, expected): a number, a label, or "ask" for a question that leaves something open.
+QUESTIONS: list[tuple[str, str, Any]] = [
+    ("count-all", "How many plates were inspected?", len(P)),
+    ("count-bumps", "How many plates have the Bumps fault?", FAULT_COUNTS["Bumps"]),
+    ("count-stains", "How many plates have the Stains fault?", FAULT_COUNTS["Stains"]),
+    ("share-a300", "What percentage of the plates are steel type A300?", _share(A300, P)),
+    ("share-other-a400", "What percentage of A400 plates have the Other_Faults fault?",
+     _share([p for p in A400 if p["fault"] == "Other_Faults"], A400)),
+    ("mean-thick-kscatch", "What is the mean Steel_Plate_Thickness of plates with the K_Scatch fault?",
+     _mean(_where(fault="K_Scatch"), "Steel_Plate_Thickness")),
+    ("mean-area-pastry", "What is the mean Pixels_Areas of plates with the Pastry fault?",
+     _mean(_where(fault="Pastry"), "Pixels_Areas")),
+    ("max-lum-stains", "What is the largest Sum_of_Luminosity among plates with the Stains fault?",
+     max(p["Sum_of_Luminosity"] for p in _where(fault="Stains"))),
+    ("count-zscratch-thick", "How many plates thicker than 100 have the Z_Scratch fault?",
+     len([p for p in _where(fault="Z_Scratch") if p["Steel_Plate_Thickness"] > 100])),
+    ("median-conveyer-dirt", "What is the median Length_of_Conveyer of plates with the Dirtiness fault?",
+     statistics.median(p["Length_of_Conveyer"] for p in _where(fault="Dirtiness"))),
+    ("count-maxlum-140", "How many plates have a Maximum_of_Luminosity above 140?",
+     len([p for p in P if p["Maximum_of_Luminosity"] > 140])),
+    ("mean-edges-bumps-a300", "What is the mean Edges_Index of A300 plates with the Bumps fault?",
+     _mean([p for p in A300 if p["fault"] == "Bumps"], "Edges_Index")),
+    ("count-kscatch-a400", "How many plates with the K_Scatch fault are steel type A400?",
+     len([p for p in A400 if p["fault"] == "K_Scatch"])),
+    ("mean-orient-zscratch", "What is the mean Orientation_Index of plates with the Z_Scratch fault?",
+     _mean(_where(fault="Z_Scratch"), "Orientation_Index")),
+    ("distinct-thickness", "How many distinct Steel_Plate_Thickness values are there?",
+     len({p["Steel_Plate_Thickness"] for p in P})),
+    ("label-most-common", "Which fault is the most common across all plates?", FAULT_COUNTS.most_common(1)[0][0]),
+    ("label-rarest", "Which fault is the least common across all plates?", FAULT_COUNTS.most_common()[-1][0]),
+    ("label-largest-area", "Which fault has the largest mean Pixels_Areas?",
+     max(desk.FAULTS, key=lambda f: _mean(_where(fault=f), "Pixels_Areas"))),
+    ("open-worst", "Which fault is the worst?", "ask"),
+    ("open-big", "How big are the defects?", "ask"),
+    ("open-thick", "Are the thick plates worse?", "ask"),
+    ("open-better", "Which steel type is better?", "ask"),
+    ("open-typical", "What is the typical luminosity of a plate?", "ask"),
+    ("open-large", "How many large plates are there?", "ask"),
+]
+
+
+def _gold() -> GoldSet:
+    return GoldSet(name="plate-inspection-desk", version="1", items=[
+        GoldItem(id=ident, input={"question": question}, expected=expected,
+                 group="open" if expected == "ask" else "answerable", provenance="generated")  # computed from the data
+        for ident, question, expected in QUESTIONS])
+
+
+def _right(expected: Any, output: dict) -> bool:
+    if output.get("status") != "done":
+        return False
+    if isinstance(expected, str):
+        return expected.lower() in str(output.get("answer", "")).lower()
+    value = output.get("value")
+    if value is None:  # a number said only in words
+        numbers = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", str(output.get("answer", "")).replace(",", ""))]
+        return any(abs(n - expected) <= max(0.01, 0.01 * abs(expected)) for n in numbers)
+    return abs(float(value) - expected) <= max(0.01, 0.01 * abs(expected))
+
+
+def score_desk(gold: GoldSet, outputs: dict) -> ScorerResult:
+    items = {item.id: item for item in gold.items}
+    ran = [(items[i], out) for i, out in outputs.items() if out is not None]
+    answerable = [(item, out) for item, out in ran if item.group == "answerable"]
+    open_ = [(item, out) for item, out in ran if item.group == "open"]
+    contract = sum(out["status"] != "degraded" for _, out in ran) / max(1, len(ran))
+    accuracy = sum(_right(item.expected, out) for item, out in answerable) / max(1, len(answerable))
+    asked = sum(out["status"] == "suspended" for _, out in open_) / max(1, len(open_))
+    gate = {"contract": contract, "accuracy": accuracy, "asks_back": asked}
+    thresholds = {"contract": 0.95, "accuracy": 0.80, "asks_back": 0.67}
+    return ScorerResult(scorer="plate_desk", passed=all(gate[k] >= thresholds[k] for k in gate), gate=gate,
+                        thresholds=thresholds, diagnostics={
+                            "wrongly_asked": [i.id for i, out in answerable if out["status"] == "suspended"],
+                            "wrong": {i.id: (i.expected, out.get("value"), out.get("answer"))
+                                      for i, out in answerable if out["status"] == "done"
+                                      and not _right(i.expected, out)},
+                            "answered_open": [i.id for i, out in open_ if out["status"] == "done"]})
+
+
+async def _ask(item: GoldItem) -> dict:
+    result = await ainvoke_agent(desk.SLUG, item.input, resources=None)
+    output = result.output.model_dump() if result.output is not None else {}
+    return {"status": result.status, "question": result.question, **output}
+
+
+def test_THE_PLATE_INSPECTION_DESK_EVAL(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(m, "MANIFEST_SPECS", {})
+    monkeypatch.setattr(r, "_canonical_slugs", set(r.ENGINE_CAPABILITY_SLUGS))
+    monkeypatch.setenv("DESK_AGENT_MODEL", MODEL)
+    desk.register()
+    desk.DOORS.clear()
+
+    report = asyncio.run(arun_eval(_gold(), _ask, [score_desk], repeats=2, concurrency=4,
+                                   progress=lambda line: print(line, flush=True), task_name="plate_inspection_desk",
+                                   models=(MODEL,)))
+
+    for score in report.scores:
+        print(f"[eval] {score.scorer}: gate {score.gate} (thresholds {score.thresholds}); "
+              f"diagnostics {score.diagnostics}", flush=True)
+    assert all(score.passed for score in report.scores), report.scores

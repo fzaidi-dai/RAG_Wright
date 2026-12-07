@@ -648,6 +648,9 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
   worker's own. The engine's RLM capabilities use the same call (`rag_wright.api.SubQueries`).
   Measured on `qwen3.8-27b-modal-or`: on 240 reports whose results had to be read, `rlm` was right in 30 calls,
   about 21 of them sub-calls; `react` miscounted (41 for 42).
+- **A program's call always runs.** A tool the product lists in `repeatable` has its repeats served from the run's
+  record for the model; a call from code is kept on the record but never served from it, since each program is fresh
+  code that needs the value (found live: a served reminder reached a program as text, which it parsed wrongly).
 - In QuickJS a failed call reaches the program as `Host function failed`, without the reason (`langchain_quickjs`);
   the model is given the reason by the error policy. Python programs get the reason (`tools.ToolError`).
 
@@ -689,7 +692,14 @@ register_sandbox_profile(SandboxProfile(
 ## 14. Your agent as a capability, invoked by name
 
 Register the agent as an `agent` capability (ADR-0161; the `authoring-a-capability` skill) and any caller invokes it
-by name through the engine API, with typed input and typed output, as it invokes a subgraph or a model:
+by name through the engine API, with typed input and typed output, as it invokes a subgraph or a model. The worked
+example is `examples/agent_quickstart.py`: an inspection desk over public data (`examples/agent_data/`, 1,941 steel
+plates), its worker acting by code, registered, invoked by name, asking back, and served over MCP; its tests run it
+with a scripted model and its live eval is `tests/harness/test_agent_example_eval_live.py`: 24 questions (18 with a
+computed answer, 6 open), each run twice on `qwen3.8-27b-modal-or`. Measured 2026-12-07: the output contract held on
+every run, 94% and 100% of the answerable runs were right (the one miss named the fault `K_Scratch`, where the data's
+label has the typo `K_Scatch`), and 4 of 6, then 6 of 6, open questions were asked back. The asks-back gate (67%)
+failed by rounding in the first repeat; it is kept as written, and asking back repeatably is an open item.
 
 ```python
 from rag_wright.harness import AgentCapability, AgentDoor
