@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from rag_wright.sandboxes import OUTPUTS, WORK, BucketMount, ProviderCapabilities, SandboxProfile, SandboxRun
+from rag_wright.sandboxes import OUTPUTS, WORK, Answer, BucketMount, ProviderCapabilities, SandboxProfile, SandboxRun
 
 #: The Modal app every sandbox is created under.
 APP = "rag-wright-sandboxes"
@@ -80,9 +80,20 @@ class ModalSession:
         self._sandbox, self._slots = sandbox, slots
         self._closed = False
 
-    async def run(self, command: list[str], *, timeout_s: float) -> SandboxRun:
-        process = await self._sandbox.exec.aio(*command, timeout=int(timeout_s))
-        stdout = await process.stdout.read.aio()
+    async def run(self, command: list[str], *, timeout_s: float, answer: Answer | None = None) -> SandboxRun:
+        process = await self._sandbox.exec.aio(*command, timeout=int(timeout_s), bufsize=1 if answer else -1)
+        if answer is None:
+            stdout = await process.stdout.read.aio()
+        else:
+            kept = []
+            async for line in process.stdout:
+                reply = await answer(line.rstrip("\n"))
+                if reply is None:
+                    kept.append(line)
+                else:
+                    process.stdin.write(reply + "\n")
+                    await process.stdin.drain.aio()
+            stdout = "".join(kept)
         stderr = await process.stderr.read.aio()
         code = await process.wait.aio()
         # Modal ends a command past its timeout with no exit status of its own.

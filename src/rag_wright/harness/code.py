@@ -8,8 +8,9 @@ modes are presets over it:
   one model turn and only what the program returns enters the context.
 - `codeact`: the worker acts only through `eval`; its tools are reachable from code alone.
 
-The runtime here is `quickjs` (`langchain_quickjs`): JavaScript, in-process, with no filesystem, network, shell or clock
--- the code reaches only what is bridged to it. Python in a sandbox profile is the next runtime.
+Two runtimes: `quickjs` (`langchain_quickjs`), JavaScript in-process with no filesystem, network, shell or clock -- the
+code reaches only what is bridged to it; and `sandbox`, Python in a named sandbox profile, whose programs reach the
+worker's tools through the Python tool bridge (`rag_wright.harness.sandbox`).
 
 **A call made from code is the harness's call.** The interpreter's bridge invokes a tool directly, past the agent's tool
 node, so every tool middleware the worker carries would be skipped: the run's call record, its budget, its error policy,
@@ -66,9 +67,6 @@ class CodeActing:
             raise ValueError(f"code-acting runtime {self.runtime!r} is not one of {RUNTIMES}")
         if self.runtime == "sandbox" and not self.sandbox:
             raise ValueError("a sandbox runtime names its profile: CodeActing(runtime='sandbox', sandbox=...)")
-        if self.runtime == "sandbox" and self.mode == "ptc":
-            raise ValueError("ptc in a sandbox needs Python to call the worker's tools, which the Python tool bridge "
-                             "brings; use codeact")
         if self.calls_per_program < 1 or self.timeout_s <= 0 or self.memory_mb < 1:
             raise ValueError("calls_per_program, timeout_s and memory_mb must be positive")
 
@@ -108,7 +106,7 @@ def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
     if mode == "react":
         return own
     if acting.runtime == "sandbox":
-        return _sandboxed(own, acting)
+        return _sandboxed(own, acting, mode)
     from langchain_quickjs import CodeInterpreterMiddleware
 
     middleware = list(own.get("middleware", []))
@@ -120,29 +118,48 @@ def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
     return {**own, "tools": [] if mode == "codeact" else tools, "middleware": [*middleware, interpreter]}
 
 
-def _sandboxed(spec: dict[str, Any], acting: CodeActing) -> dict[str, Any]:
-    """The worker with `run_python`, its programs run in one sandbox per dispatch of the named profile.
-
-    Until Python can call the worker's tools (the Python tool bridge), the worker keeps them as tools beside it.
-    """
+def _sandboxed(spec: dict[str, Any], acting: CodeActing, mode: str) -> dict[str, Any]:
+    """The worker with `run_python`, its programs run in one sandbox per dispatch of the named profile and calling
+    the worker's tools through the Python tool bridge. In `ptc` the worker keeps its tools too; in `codeact` it acts
+    only through programs."""
     from rag_wright.api import sandbox_profile
     from rag_wright.harness.sandbox import SandboxedPython
 
     profile = sandbox_profile(acting.sandbox or "")
-    tally = next((m for m in spec.get("middleware", []) if type(m).__name__ == "SpendTheRunBudget"), None)
+    middleware, tools = list(spec.get("middleware", [])), list(spec.get("tools", []))
+    tally = next((m for m in middleware if type(m).__name__ == "SpendTheRunBudget"), None)
     python = SandboxedPython(profile, worker=spec["name"], spent=getattr(tally, "_spent", None))
+    bridged = {tool.name: bridge(tool, middleware) for tool in tools}
 
     async def run_python(code: str, runtime: ToolRuntime) -> dict:
         run, dispatch = _dispatch_of(runtime.config)
-        return await python.run(code, run=run, dispatch=dispatch)
+        callable_tools = {name: _called(tool, runtime) for name, tool in bridged.items()}
+        return await python.run(code, run=run, dispatch=dispatch, tools=callable_tools,
+                                calls=acting.calls_per_program)
 
     run_python.__annotations__["runtime"] = ToolRuntime
     run_python.__doc__ = (f"Run a Python program in a sandbox ({_described(profile)}). Files the program writes "
                           f"under /outputs are saved and their locations returned; files elsewhere stay for this "
-                          f"task's later programs. Returns its exit code, stdout, stderr and outputs.")
+                          f"task's later programs. Returns its exit code, stdout, stderr and outputs."
+                          + _tools_described(tools, acting.calls_per_program))
     tool = StructuredTool.from_function(coroutine=run_python, name="run_python")
-    return {**spec, "tools": [*spec.get("tools", []), tool],
-            "middleware": [*spec.get("middleware", []), _CloseTheSandbox(python)]}
+    return {**spec, "tools": [*(tools if mode == "ptc" else []), tool],
+            "middleware": [*middleware, _CloseTheSandbox(python)]}
+
+
+def _called(tool: BaseTool, runtime: ToolRuntime) -> Any:
+    async def call(args: dict[str, Any]) -> Any:
+        return await tool.coroutine(runtime=runtime, **args)  # type: ignore[attr-defined]
+    return call
+
+
+def _tools_described(tools: list[BaseTool], calls: int) -> str:
+    if not tools:
+        return ""
+    listed = "; ".join(f"{t.name}({', '.join(t.args)}): {(t.description or '').strip().splitlines()[0]}"
+                       if t.description else f"{t.name}({', '.join(t.args)})" for t in tools)
+    return (f" The program may call this task's tools by keyword, e.g. `from tools import {tools[0].name}`; each "
+            f"returns the tool's value or raises tools.ToolError, at most {calls} calls a program. Tools: {listed}.")
 
 
 def _described(profile: Any) -> str:

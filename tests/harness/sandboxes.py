@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -26,17 +25,34 @@ class FakeSession:
     def _path(self, path: str) -> Path:
         return self.root / path.lstrip("/")
 
-    async def run(self, command: list[str], *, timeout_s: float) -> SandboxRun:
-        def go() -> SandboxRun:
-            try:
-                # sandbox paths are under this sandbox's root, as a provider's would be under its filesystem
-                args = [str(self._path(a)) if a.startswith("/") else a for a in command[1:]]
-                done = subprocess.run([sys.executable if command[0] == "python" else command[0], *args],
-                                      cwd=self.root, capture_output=True, text=True, timeout=timeout_s)
-                return SandboxRun(exit_code=done.returncode, stdout=done.stdout, stderr=done.stderr)
-            except subprocess.TimeoutExpired:
-                return SandboxRun(exit_code=-1, stdout="", stderr=f"timed out after {timeout_s}s", timed_out=True)
-        return await asyncio.to_thread(go)
+    async def run(self, command: list[str], *, timeout_s: float, answer: Any = None) -> SandboxRun:
+        # sandbox paths are under this sandbox's root, as a provider's would be under its filesystem
+        args = [str(self._path(a)) if a.startswith("/") else a for a in command[1:]]
+        process = await asyncio.create_subprocess_exec(
+            sys.executable if command[0] == "python" else command[0], *args, cwd=self.root,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+
+        async def talk() -> tuple[str, str]:
+            errors = asyncio.ensure_future(process.stderr.read())
+            kept = []
+            async for raw in process.stdout:
+                line = raw.decode()
+                reply = await answer(line.rstrip("\n")) if answer else None
+                if reply is None:
+                    kept.append(line)
+                else:
+                    process.stdin.write((reply + "\n").encode())
+                    await process.stdin.drain()
+            await process.wait()
+            return "".join(kept), (await errors).decode()
+
+        try:
+            stdout, stderr = await asyncio.wait_for(talk(), timeout_s)
+        except TimeoutError:
+            process.kill()
+            await process.wait()
+            return SandboxRun(exit_code=-1, stdout="", stderr=f"timed out after {timeout_s}s", timed_out=True)
+        return SandboxRun(exit_code=process.returncode, stdout=stdout, stderr=stderr)
 
     async def put(self, path: str, data: bytes) -> None:
         target = self._path(path)

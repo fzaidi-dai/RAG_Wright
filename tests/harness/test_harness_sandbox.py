@@ -15,7 +15,8 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage
 
-from rag_wright.harness import (CodeActing, HostCopy, SandboxProfile, WhatTheRunSpent, build_chat_agent,
+from rag_wright.harness import (CodeActing, HostCopy, SandboxProfile, WhatTheRunCalled, WhatTheRunSpent,
+                                build_chat_agent,
                                 register_output_store, register_sandbox_backend, register_sandbox_profile, start_run,
                                 worker_spec)
 from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, _fabric, _resources, _settings
@@ -37,12 +38,12 @@ def sandboxes() -> tuple[FakeSandboxes, MemoryStore]:
     return backend, store
 
 
-def _run(*programs: str, profile: str = "py"):
+def _run(*programs: str, profile: str = "py", mode: str = "codeact", calls: int = 50, seen: Any = None):
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec("composition_worker", "Lists mills and matches compositions, and runs Python.",
                            "You work in Python.", FabricToolSurface().build(context, resources), FabricFindings,
                            ledger=ledger, definition=_fabric(),
-                           code=CodeActing(mode="codeact", runtime="sandbox", sandbox=profile))
+                           code=CodeActing(mode=mode, runtime="sandbox", sandbox=profile, calls_per_program=calls))
 
     definition = dataclasses.replace(_fabric(), workers=(worker,), routing=None)
     model, offered = recording(
@@ -52,7 +53,8 @@ def _run(*programs: str, profile: str = "py"):
         _call("FabricFindings", {"status": "done", "swatches": []}, "wr"),
         AIMessage(content="done."), AIMessage(content="done."))
     spent = WhatTheRunSpent()
-    agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model, spent=spent)
+    agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model, spent=spent,
+                             seen=seen)
     run = asyncio.run(start_run(agent, _a_context(), message="Compute it.", run_id=uuid.uuid4().hex))
     return run, offered, spent
 
@@ -146,3 +148,76 @@ def test_EACH_DISPATCH_HAS_ITS_OWN_SANDBOX_AND_A_KEPT_ONE_STARTS_FROM_THE_SNAPSH
     assert len(backend.started) == 2 and all(s.closed for s in backend.started), backend.started
     assert (backend.started[1].root / "state.txt").exists() is False, "closed sandboxes are removed"
     assert len(backend.snapshots) == 2 and backend.restored == [None, backend.snapshots[0]], backend.restored
+
+
+@pytest.fixture
+def results(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
+    """Every program's result, as the worker was given it."""
+    from rag_wright.harness import sandbox
+
+    kept: list[dict] = []
+    real = sandbox.SandboxedPython.run
+
+    async def keeping(self: Any, code: str, **where: Any) -> dict:
+        kept.append(await real(self, code, **where))
+        return kept[-1]
+
+    monkeypatch.setattr(sandbox.SandboxedPython, "run", keeping)
+    return kept
+
+
+def _worker_calls(seen: WhatTheRunCalled) -> list[str]:
+    return [call.tool for record in seen.tiers.get("composition_worker", {}).values() for call in record.calls
+            if call.tool != "run_python"]
+
+
+def test_SANDBOXED_PYTHON_CALLS_THE_WORKERS_TOOLS_AND_EACH_CALL_IS_THE_RUNS(sandboxes, results) -> None:
+    """The Python tool bridge: the program imports the worker's tools; each call runs on the host, through the worker's
+    tool middleware, so it is in the run's call record; only what the program prints enters the context."""
+    seen = WhatTheRunCalled()
+    _run("from tools import list_mills, match_compositions\n"
+         "mills = list_mills()\n"
+         "print('before'); matched = match_compositions(requirements='poplin')\n"
+         "print(len(mills['mills']), sorted(matched))", seen=seen)
+
+    (result,) = results
+    assert result["exit_code"] == 0, result
+    assert "rw-tool" not in result["stdout"] and result["stdout"].splitlines()[0] == "before", result
+    assert _worker_calls(seen) == ["list_mills", "match_compositions"], _worker_calls(seen)
+
+
+def test_A_TOOL_ERROR_OR_AN_UNKNOWN_TOOL_REACHES_THE_PROGRAM_AS_TOOLERROR(sandboxes, results) -> None:
+    _run("import tools\n"
+         "try:\n    tools.call('delete_everything')\nexcept tools.ToolError as e:\n    print('refused:', e)\n"
+         "try:\n    tools.nothing_here\nexcept AttributeError:\n    print('no such name')")
+
+    (result,) = results
+    assert "refused: no tool 'delete_everything'" in result["stdout"] and "no such name" in result["stdout"], result
+
+
+def test_A_PROGRAM_PAST_ITS_CALL_CAP_IS_REFUSED(sandboxes, results) -> None:
+    seen = WhatTheRunCalled()
+    _run("import tools\nn = 0\nfor i in range(5):\n    try:\n        tools.match_compositions(requirements=f'r{i}'); n += 1\n"
+         "    except tools.ToolError:\n        pass\nprint(n)", calls=3, seen=seen)
+
+    assert results[0]["stdout"].strip() == "3" and len(_worker_calls(seen)) == 3, results
+
+
+def test_PTC_IN_A_SANDBOX_KEEPS_THE_TOOLS_AND_CODEACT_DOES_NOT(sandboxes) -> None:
+    _ran, ptc, _spent = _run("print(1)", mode="ptc")
+    _ran, codeact, _spent = _run("print(1)", mode="codeact")
+
+    worker = next(names for names in ptc if "run_python" in names)
+    assert {"list_mills", "match_compositions"} <= set(worker), worker
+    worker = next(names for names in codeact if "run_python" in names)
+    assert not {"list_mills", "match_compositions"} & set(worker), worker
+
+
+def test_RUN_PYTHON_TELLS_THE_MODEL_ITS_TOOLS(sandboxes) -> None:
+    from rag_wright.harness.code import with_its_code
+
+    spec = worker_spec("composition_worker", "Runs Python.", "You work in Python.",
+                       FabricToolSurface().build(_a_context(), _resources()), FabricFindings, definition=_fabric(),
+                       code=CodeActing(mode="codeact", runtime="sandbox", sandbox="py"))
+    (python,) = [t for t in with_its_code(spec, profile=None)["tools"] if t.name == "run_python"]
+    assert "from tools import" in python.description and "match_compositions(requirements" in python.description

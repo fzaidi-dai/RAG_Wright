@@ -19,6 +19,7 @@ runs code on a model's behalf can name a profile the same way.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Awaitable, Callable
 from typing import Any, Literal, Protocol, runtime_checkable
 
 #: Where a sandbox's outputs and its working files live.
@@ -100,9 +101,14 @@ class SandboxRun:
     timed_out: bool = False
 
 
+#: Answers one line a program writes to its standard output: the reply to send to its standard input, or `None` for an
+#: ordinary line, kept in its output. How a program talks to the host while it runs (the harness's tool bridge).
+Answer = Callable[[str], Awaitable[str | None]]
+
+
 @runtime_checkable
 class SandboxSession(Protocol):
-    async def run(self, command: list[str], *, timeout_s: float) -> SandboxRun: ...
+    async def run(self, command: list[str], *, timeout_s: float, answer: Answer | None = None) -> SandboxRun: ...
     async def put(self, path: str, data: bytes) -> None: ...
     async def get(self, path: str) -> bytes: ...
     async def list(self, directory: str) -> list[str]: ...

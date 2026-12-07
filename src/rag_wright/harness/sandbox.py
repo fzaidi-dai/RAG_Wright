@@ -4,11 +4,18 @@ The profiles, the providers and the output stores are the engine's (`rag_wright.
 `rag_wright.api`); this is what the harness adds -- one sandbox per worker dispatch, tagged with the run, closed when
 the dispatch ends (snapshotted first when the profile keeps state across a person's answer), its outputs given to the
 worker as where they now are, and its seconds counted as the run's.
+
+**The Python tool bridge.** A program calls the worker's tools by importing them from `tools`, a module the harness
+writes beside it. A call is one marked line on the program's standard output; the host runs the tool -- through the
+worker's own tool middleware, under the run's scope, recorded and counted -- and writes the result to the program's
+standard input. It needs no network and no secret in the sandbox, and any provider that runs a process can carry it.
 """
 
 from __future__ import annotations
 
+import json
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -16,6 +23,39 @@ from rag_wright.api import OUTPUTS, WORK, BucketMount, HostCopy, SandboxProfile,
 
 #: How much of a program's output the model is shown.
 SHOWN_CHARS = 4000
+
+#: What starts a line the `tools` module writes to ask for a call.
+MARK = "\x1erw-tool "
+
+#: A worker's tools as the bridge calls them: name to `(arguments) -> value`.
+Tools = dict[str, Callable[[dict[str, Any]], Awaitable[Any]]]
+
+TOOLS_MODULE = """\"\"\"The worker's tools. Each call runs on the host, as the worker's own call, and returns its value.\"\"\"
+import json, sys
+
+NAMES = {names!r}
+_MARK = {mark!r}
+
+
+class ToolError(Exception):
+    \"\"\"A tool call the host refused or that failed.\"\"\"
+
+
+def call(name, **args):
+    sys.stdout.flush()
+    sys.__stdout__.write(_MARK + json.dumps({{"tool": name, "args": args}}, default=str) + "\\n")
+    sys.__stdout__.flush()
+    reply = json.loads(sys.stdin.readline() or '{{"error": "the host did not answer"}}')
+    if "error" in reply:
+        raise ToolError(reply["error"])
+    return reply["value"]
+
+
+def __getattr__(name):
+    if name not in NAMES:
+        raise AttributeError(f"no tool {{name!r}}; the tools are {{sorted(NAMES)}}")
+    return lambda **args: call(name, **args)
+"""
 
 
 @dataclass
@@ -38,14 +78,19 @@ class SandboxedPython:
         self._open: dict[str, _Open] = {}
         self._kept: dict[str, str] = {}
 
-    async def run(self, code: str, *, run: str, dispatch: str) -> dict[str, Any]:
+    async def run(self, code: str, *, run: str, dispatch: str, tools: Tools | None = None,
+                  calls: int = 50) -> dict[str, Any]:
+        """Run `code`; while it runs, answer its calls to `tools`, at most `calls` of them."""
         opened = await self._session(run, dispatch)
         opened.programs += 1
         path = f"{WORK}/program_{opened.programs}.py"
+        if tools is not None:
+            await opened.session.put(f"{WORK}/tools.py", TOOLS_MODULE.format(names=sorted(tools), mark=MARK).encode())
         await opened.session.put(path, code.encode())
         began = time.monotonic()
         try:
-            result = await opened.session.run(["python", path], timeout_s=self.profile.program_timeout_s)
+            result = await opened.session.run(["python", path], timeout_s=self.profile.program_timeout_s,
+                                              answer=_answering(tools, calls) if tools is not None else None)
         finally:
             if self.spent is not None:
                 self.spent.of(run).of(self.worker).sandbox_seconds += time.monotonic() - began
@@ -88,3 +133,31 @@ class SandboxedPython:
             else:
                 found.append(path)
         return found
+
+
+def _answering(tools: Tools, calls: int) -> Callable[[str], Awaitable[str | None]]:
+    """Answers a program's marked lines by calling the tool they name; any other line is the program's own output."""
+    made = 0
+
+    async def answer(line: str) -> str | None:
+        nonlocal made
+        if MARK not in line:
+            return None
+        asked = json.loads(line.split(MARK, 1)[1])
+        name = asked.get("tool")
+        if name not in tools:
+            return json.dumps({"error": f"no tool {name!r}; the tools are {sorted(tools)}"})
+        made += 1
+        if made > calls:
+            return json.dumps({"error": f"this program has made its {calls} tool calls"})
+        try:
+            return json.dumps({"value": await tools[name](asked.get("args") or {})}, default=_plain)
+        except Exception as error:  # the program is told, and may go on; the run's record has the call
+            return json.dumps({"error": f"{type(error).__name__}: {error}"})
+
+    return answer
+
+
+def _plain(value: Any) -> Any:
+    dump = getattr(value, "model_dump", None)
+    return dump(mode="json") if callable(dump) else str(value)

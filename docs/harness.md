@@ -643,7 +643,7 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
 
 ### Python in a sandbox profile
 
-`CodeActing(mode="codeact", runtime="sandbox", sandbox="<profile>")` gives the worker `run_python`: each program runs
+`CodeActing(mode="ptc" or "codeact", runtime="sandbox", sandbox="<profile>")` gives the worker `run_python`: each program runs
 in a sandbox of the named profile, one sandbox per dispatch of the worker, shared by that dispatch's programs, tagged
 with the run and closed when the dispatch ends. A profile is registered once, by name:
 
@@ -666,4 +666,9 @@ register_sandbox_profile(SandboxProfile(
 - **The network is blocked** unless the profile names domains. Seconds in the sandbox are the run's
   (`TierSpend.sandbox_seconds`). `keep_across_pause` snapshots the sandbox when a dispatch ends and starts the worker's
   next dispatch in the run from it, so a person's answer between them loses nothing.
-- Until sandboxed Python can call the worker's tools (the Python tool bridge), the worker keeps them as tools.
+- **A program calls the worker's tools** by importing them: `from tools import list_mills`, then
+  `list_mills()` with keyword arguments. Each call is sent to the host over the program's standard output and input,
+  run there through the worker's own tool middleware (so it is in the run's call record and budget, under the run's
+  scope), and its value returned; a refused or failed call raises `tools.ToolError`, and a program may make at most
+  `calls_per_program` of them. No network and no secret is needed in the sandbox for this. `mode="ptc"` keeps the
+  worker's tools beside `run_python`; `mode="codeact"` leaves it only `run_python`.
