@@ -20,7 +20,7 @@ cd "$(git rev-parse --show-toplevel)"
 # `langchain` + `langchain_core` (added 2026-11-19): the agent harness is built on langchain's agent
 # middleware (`AgentMiddleware`, `ModelRequest.override`) and langchain_core's messages and tools, which
 # deepagents only references; without them those symbols had no definition in the graph.
-PKGS="docling docling_core FlagEmbedding langchain langchain_core langchain_openai mcp spacy arcadedb_python modal langgraph deepagents rdflib langchain_mcp_adapters langfuse olefile pypdfium2 openpyxl"
+PKGS="docling docling_core FlagEmbedding langchain langchain_core langchain_openai mcp spacy arcadedb_python modal daytona langgraph deepagents rdflib langchain_mcp_adapters langfuse olefile pypdfium2 openpyxl"
 SP="$(uv run python -c 'import sysconfig;print(sysconfig.get_paths()["purelib"])')"
 STAGE="$HOME/.graphify/rag-wright-framework/src"
 OUT="graphify-out/framework/graph.json"

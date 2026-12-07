@@ -671,8 +671,10 @@ register_sandbox_profile(SandboxProfile(
   `prefix/<run>/<worker>/`), and the worker is given where each file now is; no secret enters the sandbox. Mounting a
   bucket instead (`BucketMount`) puts a key in the sandbox: scope it to one prefix.
 - **A provider's limits are checked when a profile is registered**: a GPU, a snapshot or a bucket mount it cannot give
-  is refused then. Modal is the first provider (`pip install rag-wright[modal]`); the image is built from the Dockerfile
-  and cached by content, so a changed Dockerfile is a new image.
+  is refused then. The providers are Modal (`pip install rag-wright[modal]`) and Daytona (`pip install
+  rag-wright[daytona]`, with `DAYTONA_API_KEY` set; GPU and snapshots, no bucket mounts). Switching is `provider=`
+  alone: the same Dockerfile builds on either. The image is built from the Dockerfile and cached by content, so a
+  changed Dockerfile is a new image.
 - **The network is blocked** unless the profile names domains. Seconds in the sandbox are the run's
   (`TierSpend.sandbox_seconds`). `keep_across_pause` snapshots the sandbox when a dispatch ends and starts the worker's
   next dispatch in the run from it, so a person's answer between them loses nothing.

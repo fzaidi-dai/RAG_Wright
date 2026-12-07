@@ -3,7 +3,7 @@
 **A caller names a profile and nothing else.** The profile says which provider runs the code, the image (from one
 Dockerfile, or a list of packages), CPU, memory, GPU, network, time, and where outputs go; switching provider or
 library set is a profile change. The engine ships the mechanism -- the profile, the registries, the backend protocol,
-the Modal adapter -- and a product ships its profiles, images and output store.
+the Modal and Daytona adapters -- and a product ships its profiles, images and output store.
 
 **A provider's limits are checked when a profile is registered**, not when a run reaches them: a GPU, a snapshot or a
 bucket mount the provider cannot give is refused then.
@@ -174,6 +174,10 @@ def sandbox_backend(provider: str) -> Any:
         from rag_wright.sandboxes.modal import ModalSandboxes
 
         _BACKENDS["modal"] = ModalSandboxes()
+    if provider not in _BACKENDS and provider == "daytona":
+        from rag_wright.sandboxes.daytona import DaytonaSandboxes
+
+        _BACKENDS["daytona"] = DaytonaSandboxes()
     if provider not in _BACKENDS:
         raise ValueError(f"no sandbox provider {provider!r} is registered; register_sandbox_backend it first")
     return _BACKENDS[provider]

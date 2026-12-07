@@ -32,6 +32,7 @@ rag-wright = { path = "../RAG_Wright", editable = true }   # or: { git = "https:
   uv add 'rag-wright[ner]'
   uv run python -m spacy download en_core_web_sm   # another model: set RAG_SPACY_MODEL
   ```
+- `rag-wright[daytona]`: Daytona, a sandbox provider for a worker's Python (`DAYTONA_API_KEY` in `.env`).
 - `rag-wright[modal]`: Modal, to deploy a self-hosted model server from the engine
   ([Configuration](configuration.md#a-self-hosted-model-server-qwen-on-modal)). Log in once with
   `uv run modal token new`.

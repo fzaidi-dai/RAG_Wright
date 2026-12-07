@@ -16,7 +16,7 @@ this file lists where the work is now and what is still open. The full task hist
 - **Active workstream:** agent capabilities (PS-33), `docs/specs/agent-capabilities/plan.md`, approved 2026-12-07.
   **CM-1** done 2026-12-07 (ADR-0160: the chat-manager made chat-only). AG-C1 (code-acting in QuickJS), AG-C2 (sandbox
   profiles, the Modal backend) AG-C3 (the Python tool bridge) and AG-C4 (RLM as a
-  mode) done; next AG-C5 (ADR-0161), then AG-1 to AG-5.
+  mode) and AG-C5 (Daytona as the second sandbox provider) done; next AG-1 (ADR-0161), then AG-1 to AG-5.
 - **Before it:** engine slimming, `docs/specs/engine-slimming/plan.md`, COMPLETE 2026-12-06 (findings in its
   `grounding-ledger.md`).
 

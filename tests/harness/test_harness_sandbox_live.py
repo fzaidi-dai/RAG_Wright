@@ -90,7 +90,8 @@ def _run(profile: str, dispatches: list[list[str]], *, mode: str = "codeact",
     async def kept(self: Any, code: str, **where: Any) -> dict:
         result = await real(self, code, **where)
         results.append(result)
-        _say(f"program {len(results)}: exit {result['exit_code']}, outputs {result['outputs']}")
+        _say(f"program {len(results)}: exit {result['exit_code']}, outputs {result['outputs']}"
+             + (f", stderr {result['stderr'][-300:]!r}" if result["exit_code"] else ""))
         return result
 
     code_module.SandboxedPython.run = kept

@@ -221,3 +221,21 @@ def test_RUN_PYTHON_TELLS_THE_MODEL_ITS_TOOLS(sandboxes) -> None:
                        code=CodeActing(mode="codeact", runtime="sandbox", sandbox="py"))
     (python,) = [t for t in with_its_code(spec, profile=None)["tools"] if t.name == "run_python"]
     assert "from tools import" in python.description and "match_compositions(requirements" in python.description
+
+
+def test_A_DAYTONA_PROFILE_IS_A_PROVIDER_CHANGE_AND_ITS_LIMITS_ARE_CHECKED_AT_REGISTRATION(sandboxes) -> None:
+    """Daytona (AG-C5) takes the same profile as Modal by `provider=` alone; it offers a GPU and snapshots, mounts no
+    bucket. The adapter maps the profile without reaching Daytona."""
+    from rag_wright.harness import BucketMount
+    from rag_wright.sandboxes.daytona import _network, _resources
+
+    register_sandbox_profile(SandboxProfile(name="day", provider="daytona", gpu="L40S", keep_across_pause=True,
+                                            outputs=HostCopy(store="test-store")))
+    with pytest.raises(ValueError, match="mount"):
+        register_sandbox_profile(SandboxProfile(name="day-mount", provider="daytona",
+                                                outputs=BucketMount(bucket="b", secret="s")))
+    assert _network(SandboxProfile(name="a")) == {"network_block_all": True}
+    assert _network(SandboxProfile(name="b", network=("pypi.org", "files.pythonhosted.org"))) == {
+        "network_block_all": False, "domain_allow_list": "pypi.org,files.pythonhosted.org"}
+    resources = _resources(SandboxProfile(name="c", cpu=1.5, memory_mb=1536, gpu="L40S"))
+    assert (resources.cpu, resources.memory, resources.gpu, resources.gpu_type) == (2, 2, 1, "L40S")

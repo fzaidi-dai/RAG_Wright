@@ -59,7 +59,7 @@ programmatic tool calling, RLM) first-class settings of it, alongside the plain 
    - **Calls made from code are the harness's calls**: scope-bound, recorded (`WhatTheRunCalled`), held to the run's
      budget and a per-program call cap, and cited, though their results never enter the model's context.
 6. **Sandbox profiles**, registered by name like model profiles; a worker or agent capability names only the profile:
-   - `provider` (`modal` first; `e2b` next; a local Docker backend for development), `image` (built once from a
+   - `provider` (`modal` first; `daytona` next, in place of `e2b` (decided 2026-12-07); a local Docker backend for development), `image` (built once from a
      **Dockerfile per profile**, the one definition every provider builds; published under a tag never overwritten),
      `cpu`, `memory`, **`gpu`**, `network` (blocked by default, or a domain allowlist), `timeout`, `idle_timeout`,
      `lifetime` (per call, per run or per thread), `inputs` and `outputs`.
@@ -101,7 +101,7 @@ programmatic tool calling, RLM) first-class settings of it, alongside the plain 
 | AG-C2 | (done 2026-12-07; outputs keyed by the run's tenant-scoped thread id; the live `BucketMount` test waits for a dedicated service account that can only create objects under one prefix of one bucket, held in a Modal secret) Sandbox profiles and the backend protocol; the Modal adapter (Dockerfile images, tags, GPU, network policy, lifetime, inputs and `host_copy` outputs, bucket mounts with scoped secrets, cost and concurrency, tenancy tags, idle and snapshot across a pause); refusal of what a provider cannot give. | Hermetic: a fake in-process backend (tests only), profile validation; live: a minimal image on Modal and one heavier library image, outputs landing in a bucket. |
 | AG-C3 | (done 2026-12-07) The Python tool bridge: sandboxed Python calls the tier's tools through the host. | Hermetic over the fake backend; live: a Python `ptc` worker on Modal, no network, no secret in the sandbox. |
 | AG-C4 | (done 2026-12-07) RLM as a mode in both runtimes: the context as data, bridged `llm_query` (metered, concurrent, depth-capped), X/N progress; the engine's RLM moved onto it; the ADR-0015 Q2 re-check on deepagents 0.7.15. | Hermetic; live on a long input against the plain-agent baseline. |
-| AG-C5 | The E2B adapter, from the same Dockerfile, with its capabilities declared (a GPU refused if E2B offers none). | Live: the minimal profile on E2B; the same worker switched from Modal to E2B by profile alone. |
+| AG-C5 | (done 2026-12-07) The Daytona adapter (in place of E2B), from the same Dockerfile, with its capabilities declared. | Live: the Modal live profiles on Daytona by `provider=` alone. |
 | AG-1 | The `agent` kind: `EntryKind`, `CALLABLE_KINDS`, the media type, the manifest fields (contracts, pausing, degrade, entry, mode, sandbox profile), the rubric in ADR-0041, and the catalog guard. | Hermetic manifest tests; arch and doc guards. |
 | AG-2 | The `worker` entry on `AgentDoor`, then `ainvoke_agent` and `AgentResult`: typed input, the output contract with the degrade rule, suspend and resume, with no harness import. | Hermetic; live: an agent capability invoked by name, paused and resumed. |
 | AG-3 | Nesting: limits (deadline, budget, depth, sandbox seconds) down, suspended results up, the child's scope and thread under the parent, cycles refused; a worker invoking a whole-harness capability. | Hermetic nesting tests; live: two levels, the inner one a full harness. |
@@ -112,5 +112,5 @@ programmatic tool calling, RLM) first-class settings of it, alongside the plain 
 
 1. **The ARD media type for an agent**: grounded against the ARD spec in AG-1; an A2A agent card if listed, else our
    own vendor type.
-2. **Which E2B features exist** (GPU, snapshots, bucket mounts): checked against its SDK in AG-C5 before relying on
-   any.
+2. **Which Daytona features exist** (GPU, snapshots, bucket mounts): checked against its SDK in AG-C5: GPU and
+   snapshots yes, bucket mounts no.

@@ -41,8 +41,8 @@ agent's tools in the installed stack.
    - timeouts and a lifetime;
    - inputs, and outputs (`host_copy` by default, or a tenant-scoped bucket mount).
    A profile asking for something its provider cannot give is refused when it is registered.
-4. **The engine owns a sandbox backend protocol with one adapter per provider**: Modal first, then E2B, with a local
-   Docker backend for development. Because a profile names its provider, switching provider is configuration.
+4. **The engine owns a sandbox backend protocol with one adapter per provider**: Modal first, then Daytona (in place of
+   E2B, 2026-12-07, AG-C5), with a local Docker backend for development. Because a profile names its provider, switching provider is configuration.
 5. **No secret enters a sandbox by default.**
    - Outputs are copied to the product's store host-side, with the product's own credentials.
    - A bucket mount carries only a prefix-scoped, short-lived key, made from the product's `.env` into a provider
@@ -60,7 +60,7 @@ agent's tools in the installed stack.
 
 - An agent capability's manifest declares its mode and sandbox profile, so ARD shows what it needs to run.
 - The engine ships the mechanism; a product ships its images (Blender, its own libraries) and its profiles.
-- New dependencies go in only when their task needs them: the Modal adapter uses `modal` (already present); E2B's
-  SDK arrives with AG-C5.
+- New dependencies go in only when their task needs them: the Modal adapter uses `modal` (already present); Daytona's
+  SDK (`daytona`, with its `v0-sdk` extra) arrived with AG-C5 as the `daytona` extra.
 - In-process `exec()` of model code is never used outside the hermetic tests' fake backend.
 - `langchain-sandbox` (Pyodide) is not adopted: it was archived in January 2026.
