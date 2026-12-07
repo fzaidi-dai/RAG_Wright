@@ -12,6 +12,7 @@ CALLER's `api.measure_usage()` (EP-API-5). Subgraph hardening (retry/dead-letter
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -96,6 +97,27 @@ async def ainvoke_model(name: str, inputs: dict, *, resources: WorkspaceHandle,
         return await _run()
 
 
+#: How deep agent capabilities may nest: the caller is depth 0, an agent it invokes 1, and so on. A deeper call is
+#: degraded (outcome `too_deep`) -- which is also what stops an agent that ends up invoking itself.
+MAX_AGENT_DEPTH = 3
+
+
+@dataclass(frozen=True)
+class AgentLimits:
+    """What a nested agent capability inherits from the run that invokes it (ADR-0161): its depth, the parent's
+    deadline (`time.time()` seconds), what the parent may still spend (`model_calls`), and the parent's scope and run,
+    so the child runs under the parent's tenancy on a thread keyed under the parent's run. Going over is an outcome,
+    never an exception."""
+
+    depth: int = 0
+    deadline: float | None = None
+    model_calls: int | None = None
+    scope: Any = None
+    parent_run: str | None = None
+    #: The agents above, outermost first (for a message that says how it got this deep).
+    chain: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class AgentTurn:
     """What an agent capability's port returns for one call (`ask` or `answer`): the run, the output it produced as
@@ -108,13 +130,16 @@ class AgentTurn:
     needs: tuple[str, ...] = ()
     #: The run's own word for how it ended (`complete`, `partial`, ...), for a caller to log.
     outcome: str | None = None
+    #: What the run spent, for its caller to count as its own (`model_calls`, `input_tokens`, `output_tokens`).
+    spent: dict | None = None
 
 
 @dataclass(frozen=True)
 class AgentResult:
     """An agent capability's result (ADR-0161). `done`: `output` is the output contract. `suspended`: it waits on a
     person -- show `question`, then call `ainvoke_agent` again with this `run_id` and the `answer`. `degraded`: it
-    produced no output that fits its contract, and `output` is the manifest's degrade value (or `None`)."""
+    produced no output that fits its contract, and `output` is the manifest's degrade value (or `None`); when that is
+    because it asked a question it may not pause for (`outcome="paused"`), `question` says what it needed."""
 
     status: Literal["done", "suspended", "degraded"]
     run_id: str
@@ -122,16 +147,20 @@ class AgentResult:
     question: str | None = None
     needs: tuple[str, ...] = ()
     outcome: str | None = None
+    spent: dict | None = None
 
 
 async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str | None = None,
-                        answer: Any = None) -> AgentResult:
+                        answer: Any = None, limits: AgentLimits | None = None) -> AgentResult:
     """Invoke an agent capability by name (ADR-0161): `inputs` checked against its input contract, its `impl_ref`
     factory `(resources) -> port` called, and its output checked against its output contract.
 
     With `answer`, resumes the suspended run `run_id` (the agent must declare `may_pause`); `inputs` is then unused.
     An output that is missing or does not fit is the graceful-degrade rule's: `degraded`, with the manifest's degrade
     value, never an exception. A pause from an agent that declares it may not pause is degraded too.
+
+    `limits` is what a nesting caller passes down (a harness worker's `agent_tool` does): past `MAX_AGENT_DEPTH` the
+    call is degraded (`too_deep`) without running; the port is given the limits to run within.
     """
     from rag_wright.capabilities.manifests import MANIFEST_SPECS, agent_contracts
 
@@ -142,23 +171,30 @@ async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str 
         raise ValueError(f"an answer resumes a suspended run: pass its run_id to ainvoke_agent({name!r}, ...)")
     if answer is not None and not boundary.may_pause:
         raise ValueError(f"agent {name!r} does not pause (may_pause=False), so there is no run to answer")
+    degrade = returned.model_validate(boundary.degrade) if boundary.degrade is not None else None
+    limits = limits or AgentLimits()
+    if limits.depth > MAX_AGENT_DEPTH:
+        return AgentResult("degraded", run_id or "", output=degrade, outcome="too_deep")
+    within = dataclasses.replace(limits, chain=(*limits.chain, name))
     port = capability_impl(name)(resources)
     with traced_step(f"invoke:{name}"):
         if answer is not None:
-            turn = await port.answer(run_id, answer)
+            turn = await port.answer(run_id, answer, limits=within)
         else:
-            turn = await port.ask(given.model_validate(inputs), run_id=run_id)
+            turn = await port.ask(given.model_validate(inputs), run_id=run_id, limits=within)
 
-    degrade = returned.model_validate(boundary.degrade) if boundary.degrade is not None else None
     if turn.question is not None:
         if boundary.may_pause:
             return AgentResult("suspended", turn.run_id, question=turn.question, needs=turn.needs,
-                               outcome=turn.outcome)
-        return AgentResult("degraded", turn.run_id, output=degrade, outcome="paused")
+                               outcome=turn.outcome, spent=turn.spent)
+        # what it asked comes back with the degrade, so its caller can give it the missing fact and call again
+        return AgentResult("degraded", turn.run_id, output=degrade, question=turn.question, needs=turn.needs,
+                           outcome="paused", spent=turn.spent)
     try:
-        return AgentResult("done", turn.run_id, output=returned.model_validate(turn.output), outcome=turn.outcome)
+        return AgentResult("done", turn.run_id, output=returned.model_validate(turn.output), outcome=turn.outcome,
+                           spent=turn.spent)
     except ValidationError:
-        return AgentResult("degraded", turn.run_id, output=degrade, outcome=turn.outcome)
+        return AgentResult("degraded", turn.run_id, output=degrade, outcome=turn.outcome, spent=turn.spent)
 
 
 def answer_as(contract: type, text: str, *, model_id: str) -> dict | None:

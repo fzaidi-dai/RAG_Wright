@@ -284,5 +284,9 @@ def run_budget(spent: WhatTheRunSpent, definition: Any, *, tier: str, depth: int
 def budgeted(spec: dict[str, Any], spent: WhatTheRunSpent, budget: RunBudget) -> dict[str, Any]:
     """A worker's spec with the run's budget innermost, under the worker's own name, and just outside it the guard
     against a reply that does nothing (PS-93)."""
+    from rag_wright.harness.nesting import bind_budget
+
+    # a nested agent the worker invokes may spend what the worker has left, and its spend is the worker's (ADR-0161)
+    bind_budget(spec, spent=spent, tier=spec["name"], share=budget.model_calls - WORKER * budget.reserve)
     return {**spec, "middleware": [*spec.get("middleware", []), stall_guard(spec["name"]),
                                    SpendTheRunBudget(spent, budget, tier=spec["name"], depth=WORKER)]}

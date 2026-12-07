@@ -182,13 +182,17 @@ Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
 The committed ARD authoring data for one capability (what registration cannot derive).
 
-### `AgentResult(status: "Literal['done', 'suspended', 'degraded']", run_id: 'str', output: 'Any' = None, question: 'str | None' = None, needs: 'tuple[str, ...]' = (), outcome: 'str | None' = None) -> None`
+### `AgentResult(status: "Literal['done', 'suspended', 'degraded']", run_id: 'str', output: 'Any' = None, question: 'str | None' = None, needs: 'tuple[str, ...]' = (), outcome: 'str | None' = None, spent: 'dict | None' = None) -> None`
 
-An agent capability's result (ADR-0161). `done`: `output` is the output contract. `suspended`: it waits on a person -- show `question`, then call `ainvoke_agent` again with this `run_id` and the `answer`. `degraded`: it produced no output that fits its contract, and `output` is the manifest's degrade value (or `None`).
+An agent capability's result (ADR-0161). `done`: `output` is the output contract. `suspended`: it waits on a person -- show `question`, then call `ainvoke_agent` again with this `run_id` and the `answer`. `degraded`: it produced no output that fits its contract, and `output` is the manifest's degrade value (or `None`); when that is because it asked a question it may not pause for (`outcome="paused"`), `question` says what it needed.
 
-### `AgentTurn(run_id: 'str', output: 'dict | None' = None, question: 'str | None' = None, needs: 'tuple[str, ...]' = (), outcome: 'str | None' = None) -> None`
+### `AgentTurn(run_id: 'str', output: 'dict | None' = None, question: 'str | None' = None, needs: 'tuple[str, ...]' = (), outcome: 'str | None' = None, spent: 'dict | None' = None) -> None`
 
 What an agent capability's port returns for one call (`ask` or `answer`): the run, the output it produced as plain data (or `None`), and what it waits on a person for (or `None`). The harness's `AgentCapability` makes one; the engine API reads it, so it never imports the harness.
+
+### `AgentLimits(depth: 'int' = 0, deadline: 'float | None' = None, model_calls: 'int | None' = None, scope: 'Any' = None, parent_run: 'str | None' = None, chain: 'tuple[str, ...]' = ()) -> None`
+
+What a nested agent capability inherits from the run that invokes it (ADR-0161): its depth, the parent's deadline (`time.time()` seconds), what the parent may still spend (`model_calls`), and the parent's scope and run, so the child runs under the parent's tenancy on a thread keyed under the parent's run. Going over is an outcome, never an exception.
 
 ### `LayoutItem(*, kind: Literal['title', 'heading', 'paragraph', 'list_item', 'table', 'caption', 'footnote', 'page_header', 'page_footer', 'code', 'formula', 'form', 'other'], text: str, start: int, end: int, level: Optional[int] = None, pages: list[int] = []) -> None`
 
@@ -423,6 +427,14 @@ Create a new string object from the given object. If encoding or errors is speci
 ### `NOT_NULL`
 
 `NOT_NULL`: the sentinel for a `kg_edges` filter value meaning `<field> IS NOT NULL` (instead of an equality/membership match), e.g. `edge_where={"dimension": NOT_NULL}`.
+
+### `MAX_AGENT_DEPTH`
+
+int([x]) -> integer int(x, base=10) -> integer
+
+Convert a number or string to an integer, or return 0 if no arguments are given. If x is a number, return x.__int__(). For floating-point numbers, this truncates towards zero.
+
+If x is not a number or if base is given, then x must be a string, bytes, or bytearray instance representing an integer literal in the given base. The literal can be preceded by '+' or '-' and be surrounded by whitespace. The base defaults to 10. Valid bases are 0 and 2-36. Base 0 means to interpret the base from the string as an integer literal. >>> int('0b100', base=0) 4
 
 ## Functions
 
@@ -684,11 +696,13 @@ Register (or replace) one capability in the runtime ARD catalog. A product calls
 
 An agent capability's input and output contracts, imported from its manifest's `module:attr` pointers.
 
-### `ainvoke_agent(name: 'str', inputs: 'dict', *, resources: 'Any', run_id: 'str | None' = None, answer: 'Any' = None) -> 'AgentResult'`
+### `ainvoke_agent(name: 'str', inputs: 'dict', *, resources: 'Any', run_id: 'str | None' = None, answer: 'Any' = None, limits: 'AgentLimits | None' = None) -> 'AgentResult'`
 
 Invoke an agent capability by name (ADR-0161): `inputs` checked against its input contract, its `impl_ref` factory `(resources) -> port` called, and its output checked against its output contract.
 
 With `answer`, resumes the suspended run `run_id` (the agent must declare `may_pause`); `inputs` is then unused. An output that is missing or does not fit is the graceful-degrade rule's: `degraded`, with the manifest's degrade value, never an exception. A pause from an agent that declares it may not pause is degraded too.
+
+`limits` is what a nesting caller passes down (a harness worker's `agent_tool` does): past `MAX_AGENT_DEPTH` the call is degraded (`too_deep`) without running; the port is given the limits to run within.
 
 ### `answer_as(contract: 'type', text: 'str', *, model_id: 'str') -> 'dict | None'`
 

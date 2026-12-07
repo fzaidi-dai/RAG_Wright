@@ -104,7 +104,7 @@ programmatic tool calling, RLM) first-class settings of it, alongside the plain 
 | AG-C5 | (done 2026-12-07) The Daytona adapter (in place of E2B), from the same Dockerfile, with its capabilities declared. | Live: the Modal live profiles on Daytona by `provider=` alone. |
 | AG-1 | (done 2026-12-07) The `agent` kind: `EntryKind`, `CALLABLE_KINDS`, the media type, the manifest fields (contracts, pausing, degrade, entry, mode, sandbox profile), the rubric in ADR-0041, and the catalog guard. | Hermetic manifest tests; arch and doc guards. |
 | AG-2 | (done 2026-12-07) The `worker` entry on `AgentDoor`, then `ainvoke_agent` and `AgentResult`: typed input, the output contract with the degrade rule, suspend and resume, with no harness import. | Hermetic; live: an agent capability invoked by name, paused and resumed. |
-| AG-3 | Nesting: limits (deadline, budget, depth, sandbox seconds) down, suspended results up, the child's scope and thread under the parent, cycles refused; a worker invoking a whole-harness capability. | Hermetic nesting tests; live: two levels, the inner one a full harness. |
+| AG-3 | (done 2026-12-07) Nesting: limits (deadline, budget, depth, sandbox seconds) down, suspended results up, the child's scope and thread under the parent, cycles refused; a worker invoking a whole-harness capability. | Hermetic nesting tests; live: two levels, the inner one a full harness. |
 | AG-4 | Discovery and serving: ARD publication of an agent card; agent capabilities over MCP through the door tools. | Publish to a temporary root; MCP client tests. |
 | AG-5 | The worked example on public data, its eval, and the docs and skills. | Eval live with X/N progress; doc and skill guards. |
 

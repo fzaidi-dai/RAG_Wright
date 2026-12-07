@@ -361,3 +361,90 @@ async def test_AN_AGENT_CAPABILITY_IS_INVOKED_BY_NAME_AND_PAUSES_AND_RESUMES(mon
     assert found.status == "done" and isinstance(found.output, SwatchesFound), found
     assert asked.status == "suspended" and asked.question, asked
     assert done.status == "done" and re.search(r"2026|SS26|spring", done.output.season, re.I), done
+
+
+_INNER_DOOR: dict = {}
+
+
+def live_inner_finder(resources):
+    """AG-3 live: the inner agent, a whole harness (its own orchestrator and workers), one door per process."""
+    from rag_wright.harness import AgentCapability, AgentDoor
+
+    door = _INNER_DOOR.setdefault("door", AgentDoor(
+        definition=dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL),
+        resources_for=lambda context: _resources(), settings=SimpleNamespace(), entry="orchestrator"))
+    return AgentCapability(door, _a_context(), output=SwatchesFound, message_for=lambda brief: brief.request)
+
+
+class _NoOperations:
+    def build(self, context, resources, *, only=None):
+        return []
+
+    @property
+    def exposed_names(self):
+        return set()
+
+
+async def test_TWO_LEVELS_OF_HARNESS_THE_INNER_ONE_INVOKED_BY_NAME_FROM_A_WORKER(monkeypatch):
+    """AG-3 live (ADR-0161): an outer harness whose worker invokes, by name, an inner agent capability that is itself
+    a whole harness. The inner run is under the outer scope and thread, within the worker's share, and its spend is
+    the worker's."""
+    from rag_wright.api import CapabilityManifest, register_canonical_slugs, register_capability
+    from rag_wright.capabilities import manifests, registry
+    from rag_wright.harness import AgentDoor, WhatTheRunSpent, agent_tool, worker_spec
+    from rag_wright.pack_sdk import AgentBoundary
+    from tests.harness.fabric import FabricFindings
+
+    monkeypatch.setattr(manifests, "MANIFEST_SPECS", {})
+    monkeypatch.setattr(registry, "_canonical_slugs", set(registry.ENGINE_CAPABILITY_SLUGS))
+    here = "tests.harness.test_harness_live"
+    register_canonical_slugs(["swatch_finder"])
+    register_capability(CapabilityManifest(
+        slug="swatch_finder", kind="agent", display_name="Swatch finder",
+        description="Finds the fabric compositions that match a brief, with its own planner and workers.",
+        representative_queries=("find compositions for a brief", "which swatches match a brief"),
+        impl_ref=f"{here}:live_inner_finder",
+        agent=AgentBoundary(input_contract=f"{here}:SwatchBrief", output_contract=f"{here}:SwatchesFound",
+                            degrade={"swatches": []})))
+
+    def season_planner(context, resources, ledger=None):
+        return worker_spec("season_planner", "Plans a season's fabrics by asking the swatch finder.",
+                           "You plan a season's fabrics. Use swatch_finder to find the compositions, then report them.",
+                           [agent_tool("swatch_finder", resources)], FabricFindings, ledger=ledger,
+                           definition=_fabric())
+
+    spent = WhatTheRunSpent()
+    outer = AgentDoor(definition=dataclasses.replace(_fabric(), surface=_NoOperations(), workers=(season_planner,),
+                                                     routing=None, model_id_for=lambda settings: MODEL),
+                      resources_for=lambda context: _resources(), settings=SimpleNamespace(), entry="worker",
+                      worker="season_planner")
+    original = outer._agent
+
+    def keeping(context, run_id, budget=None):
+        agent = original(context, run_id, budget)
+        spent.runs.update(outer._carried[next(iter(outer._carried))]["spent"].runs)
+        return agent
+
+    monkeypatch.setattr(outer, "_agent", keeping)
+    from rag_wright.harness import AgentCapability
+
+    inner_calls, real_ask = [], AgentCapability.ask
+
+    async def counted(self, inputs, **kwargs):
+        turn = await real_ask(self, inputs, **kwargs)
+        inner_calls.append((getattr(inputs, "request", inputs), turn.outcome, turn.spent, turn.output))
+        print(f"[nesting] inner call {len(inner_calls)}: {inner_calls[-1]}", flush=True)
+        return turn
+
+    monkeypatch.setattr(AgentCapability, "ask", counted)
+    with measure_usage() as usage:
+        result = await outer.ask(_a_context(), "Which compositions match a cotton poplin brief for SS26?")
+    called = [(c["name"], c["args"]) for m in result.state["messages"] for c in getattr(m, "tool_calls", None) or []]
+    print(f"[nesting] outer worker's tool calls: {called}", flush=True)
+
+    report = result.state.get("structured_response")
+    planner = next(iter(spent.runs.values())).tiers["season_planner"]
+    print(f"\nlive nesting: outer report {report}; season_planner counted {planner.model_calls} model calls "
+          f"(its own and the inner harness's); {usage.calls} calls in all, ${usage.cost_usd:.5f}")
+    assert report is not None and report.swatches, result.state.keys()
+    assert planner.model_calls > 3, "the inner harness's calls are counted as the worker's"

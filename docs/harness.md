@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-118 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+120 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -721,3 +721,33 @@ result.output                                                 # a TicketFindings
   `answer(run_id, answer)` returning an `AgentTurn`; `AgentCapability` is the harness's.
 - Measured on `qwen3.8-27b-modal-or`: a worker entry returned its report as the output; an orchestrator entry paused,
   was resumed by name with the answer, and its answer was put into the contract: 5 to 7 calls, about $0.003.
+
+### An agent that invokes another agent
+
+A worker may invoke another agent capability by name: give it `agent_tool(slug, resources)`, a tool whose arguments
+are that agent's input contract and whose result is its output contract (or, when degraded, `{"status": "degraded",
+"outcome", "output"}`, with `needed` when the agent asked something it may not pause for). The agent it invokes may be
+a whole harness, with its own orchestrator and workers.
+
+```python
+from rag_wright.harness import agent_tool, worker_spec
+
+worker_spec("season_planner", "Plans a season's fabrics.", prompt,
+            [agent_tool("swatch_finder", resources)], Findings, ledger=ledger, definition=DEFINITION)
+```
+
+- **Under the caller**: the nested agent runs under the caller's scope, on a thread keyed under the caller's run.
+- **Limits down** (`rag_wright.api.AgentLimits`): one level deeper, past `MAX_AGENT_DEPTH` (3) degraded with outcome
+  `too_deep` and not run, which is also what stops an agent that ends up invoking itself; the caller's deadline
+  (`deadline` when passed); and no more model calls than the calling worker has left of its share of the run's
+  budget (`budget` when that leaves it too few to run). Each is an outcome, never an exception.
+- **Spend up**: its model calls and tokens are the calling worker's, counted in the run's tally. Seconds in a sandbox
+  are recorded in the nested run's own tally; no run has a sandbox-seconds budget to pass down.
+- **Its question is the caller's**: when an agent that may pause asks a person, the caller's run pauses with that
+  question (`Pending.kind == "nested_agent"`), and the answer resumes it. A resume replays the tool, so each of the
+  nested agent's steps is remembered by its run (in this process, as the door's run records are) and made once.
+- **One door per process for the agent a factory returns**, so a resume finds the nested run.
+- Measured on `qwen3.8-27b-modal-or`, an outer worker invoking an inner whole harness: right each time, 19 to 56
+  model calls ($0.015 to $0.094). The spread is the inner orchestrator's (6 to 25 calls a run on the same brief) and,
+  before the fix, an inner question the worker was not told about: it reworded its brief blind and called again. A
+  degraded pause now carries the question back (`needed`).

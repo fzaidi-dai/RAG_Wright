@@ -62,9 +62,9 @@ What a paused run is waiting on: one `question` to show, and the `needs` behind 
 
 One product's agent, opened at the tier `entry` names, for any surface to drive.
 
-#### `AgentDoor.ask(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None, on_event: 'OnEvent | None' = None) -> 'RunResult'`
+#### `AgentDoor.ask(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None, on_event: 'OnEvent | None' = None, budget: 'Any' = None) -> 'RunResult'`
 
-Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is told each event as it happens. Raises `RunBusy` when a call is working on `run_id` now.
+Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is told each event as it happens; `budget` replaces the definition's for this run. Raises `RunBusy` when a call is working on `run_id` now.
 
 #### `AgentDoor.answer(self, context: 'RunScope', run_id: 'str', answer: 'Any', *, on_event: 'OnEvent | None' = None) -> 'RunResult'`
 
@@ -92,11 +92,11 @@ An `AgentDoor` as an agent capability's port (ADR-0161): what an agent's `impl_r
 
 The typed input becomes the run's opening message (`message_for`, by default its JSON); the run's output is read back as plain data for the output contract (`read_output`, by default the worker's report on a `worker` entry, else the last answer put into `output` by `rag_wright.api.answer_as`).
 
-#### `AgentCapability.ask(self, inputs: 'Any', *, run_id: 'str | None' = None) -> 'Any'`
+#### `AgentCapability.ask(self, inputs: 'Any', *, run_id: 'str | None' = None, limits: 'Any' = None) -> 'Any'`
 
-_(no docstring)_
+Run the agent on `inputs`, within `limits` when it is nested (ADR-0161): under the caller's scope, held to what the caller has left of its model calls and its deadline, its spend reported for the caller to count.
 
-#### `AgentCapability.answer(self, run_id: 'str', answer: 'Any') -> 'Any'`
+#### `AgentCapability.answer(self, run_id: 'str', answer: 'Any', *, limits: 'Any' = None) -> 'Any'`
 
 _(no docstring)_
 
@@ -720,6 +720,12 @@ The product's store for what programs produce: `put` returns where the bytes now
 
 ## Constants
 
+### `NESTED_AGENT`
+
+str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
+
+Create a new string object from the given object. If encoding or errors is specified, then the object must expose a data buffer that will be decoded using the given encoding and error handler. Otherwise, returns the result of object.__str__() (if defined) or repr(object). encoding defaults to sys.getdefaultencoding(). errors defaults to 'strict'.
+
 ### `ENTRIES`
 
 dict() -> new empty dictionary dict(mapping) -> new dictionary initialized from a mapping object's (key, value) pairs dict(iterable) -> new dictionary initialized as if via: d = {} for k, v in iterable: d[k] = v dict(**kwargs) -> new dictionary initialized with the name=value pairs in the keyword argument list. For example: dict(one=1, two=2)
@@ -863,6 +869,10 @@ The checkpointer thread a run lives in, **keyed by its scope**.
 So the scope is part of the key rather than a comparison somebody must remember afterwards. Another scope's run id does not resolve to a thread at all, which makes "not yours" and "no such run" the same non-answer **by construction** — the non-oracle property this codebase applies to documents, jobs, workspaces, sessions and checks, arrived at structurally for once instead of by a check.
 
 The run id stays the PUBLIC identity: it is what `usage_run.correlation_id` joins on and what a client keeps to reconnect. The thread id is ours and never leaves the process.
+
+### `agent_tool(slug: 'str', resources: 'Any', *, name: 'str | None' = None, description: 'str | None' = None) -> 'StructuredTool'`
+
+The agent capability `slug` as a worker's tool: its input contract in, its output contract (or degrade value) out. `resources` is what its factory is given, as `ainvoke_agent(resources=)`.
 
 ### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None, ask_inline: 'bool' = True, tasks: 'bool' = True) -> 'Any'`
 

@@ -21,7 +21,9 @@ checkpointer, but starts with fresh records.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
+import time
 import uuid
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -127,7 +129,9 @@ class AgentDoor:
             # One saver for the door's life: a resume must find what the paused call checkpointed.
             self.checkpointer = InMemorySaver()
 
-    def _agent(self, context: RunScope, run_id: str) -> Any:
+    def _agent(self, context: RunScope, run_id: str, budget: Any = None) -> Any:
+        """The agent for one call of `run_id`. `budget` replaces the definition's for this run (a nested agent's
+        share of what its caller has left), and is kept with the run's records so its resume has it too."""
         from rag_wright.harness.budget import WhatTheRunSpent
         from rag_wright.harness.decisions import WhatTheRunDecided
         from rag_wright.harness.seen import WhatTheRunCalled
@@ -136,18 +140,24 @@ class AgentDoor:
         carried = self._carried.setdefault(thread_for(context, run_id), {
             "ledger": WhatTheRunDecided(points=self.definition.decision_points),
             "spent": WhatTheRunSpent(), "seen": WhatTheRunCalled()})
+        if budget is not None:
+            carried["budget"] = budget
+        records = {key: value for key, value in carried.items() if key != "budget"}
+        definition = (dataclasses.replace(self.definition, budget=carried["budget"]) if "budget" in carried
+                      else self.definition)
         named = {"worker": self.worker} if self.entry == "worker" else {}
-        return ENTRIES[self.entry](context, self.resources_for(context), self.settings, definition=self.definition,
-                                   model=self.model, checkpointer=self.checkpointer, store=self.store, **carried,
+        return ENTRIES[self.entry](context, self.resources_for(context), self.settings, definition=definition,
+                                   model=self.model, checkpointer=self.checkpointer, store=self.store, **records,
                                    **named)
 
     async def ask(self, context: RunScope, message: str, *, run_id: str | None = None,
-                  on_event: OnEvent | None = None) -> RunResult:
+                  on_event: OnEvent | None = None, budget: Any = None) -> RunResult:
         """Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is
-        told each event as it happens. Raises `RunBusy` when a call is working on `run_id` now."""
+        told each event as it happens; `budget` replaces the definition's for this run. Raises `RunBusy` when a call
+        is working on `run_id` now."""
         identity = run_id or uuid.uuid4().hex
         async with self._working(context, identity):
-            await self._start(context, identity, message, on_event)
+            await self._start(context, identity, message, on_event, budget)
         return await self._settled(context, identity)
 
     async def answer(self, context: RunScope, run_id: str, answer: Any, *,
@@ -164,7 +174,7 @@ class AgentDoor:
         `live` and `read`; a failure is kept as `live(...).error`."""
         identity = run_id or uuid.uuid4().hex
         await self._claim(context, identity)
-        self._in_background(context, identity, self._start(context, identity, message, None))
+        self._in_background(context, identity, self._start(context, identity, message, None, None))
         return identity
 
     async def resume(self, context: RunScope, run_id: str, answer: Any) -> str:
@@ -193,8 +203,9 @@ class AgentDoor:
 
     # --- the work, with and without a caller waiting on it ---------------------------------------------
 
-    async def _start(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None) -> None:
-        agent = self._agent(context, run_id)
+    async def _start(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None,
+                     budget: Any = None) -> None:
+        agent = self._agent(context, run_id, budget)
         if on_event is None:
             await start_run(agent, context, message=message, run_id=run_id, settings=self.settings,
                             accounting=self.accounting, skills=self.skills)
@@ -296,11 +307,49 @@ class AgentCapability:
         self._message_for = message_for or (lambda inputs: inputs.model_dump_json())
         self._read_output = read_output or self._report_or_answer
 
-    async def ask(self, inputs: Any, *, run_id: str | None = None) -> Any:
-        return self._turn(await self.door.ask(self.context, self._message_for(inputs), run_id=run_id))
+    async def ask(self, inputs: Any, *, run_id: str | None = None, limits: Any = None) -> Any:
+        """Run the agent on `inputs`, within `limits` when it is nested (ADR-0161): under the caller's scope, held to
+        what the caller has left of its model calls and its deadline, its spend reported for the caller to count."""
+        budget = self._budget_within(limits)
+        if budget == "spent":
+            return self._stopped(run_id, "budget")
+        return await self._within(limits, run_id, self.door.ask(self._context(limits), self._message_for(inputs),
+                                                                 run_id=run_id, budget=budget))
 
-    async def answer(self, run_id: str, answer: Any) -> Any:
-        return self._turn(await self.door.answer(self.context, run_id, answer))
+    async def answer(self, run_id: str, answer: Any, *, limits: Any = None) -> Any:
+        return await self._within(limits, run_id, self.door.answer(self._context(limits), run_id, answer))
+
+    def _context(self, limits: Any) -> Any:
+        return limits.scope if limits is not None and limits.scope is not None else self.context
+
+    def _budget_within(self, limits: Any) -> Any:
+        """This run's budget when a caller's remaining model calls are smaller than the definition's; `"spent"` when
+        they leave the agent too few to run at all."""
+        own = self.door.definition.budget
+        if limits is None or limits.model_calls is None or limits.model_calls >= own.model_calls:
+            return None
+        if limits.model_calls <= 2 * own.reserve:
+            return "spent"
+        return dataclasses.replace(own, model_calls=limits.model_calls)
+
+    async def _within(self, limits: Any, run_id: str | None, call: Any) -> Any:
+        from rag_wright.api import measure_usage
+        from rag_wright.harness.nesting import running_within
+
+        deadline = limits.deadline if limits is not None else None
+        with measure_usage() as usage, running_within(limits):
+            try:
+                result = await (asyncio.wait_for(call, max(0.0, deadline - time.time())) if deadline else call)
+            except TimeoutError:
+                return self._stopped(run_id, "deadline")
+        spent = {"model_calls": usage.calls, "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens}
+        return dataclasses.replace(self._turn(result), spent=spent)
+
+    @staticmethod
+    def _stopped(run_id: str | None, outcome: str) -> Any:
+        from rag_wright.api import AgentTurn
+
+        return AgentTurn(run_id or "", outcome=outcome)
 
     def _turn(self, result: RunResult) -> Any:
         from rag_wright.api import AgentTurn
