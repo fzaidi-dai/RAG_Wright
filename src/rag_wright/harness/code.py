@@ -30,6 +30,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.prebuilt import ToolRuntime
@@ -38,7 +39,7 @@ logger = logging.getLogger(__name__)
 
 Mode = Literal["react", "ptc", "codeact"]
 MODES: tuple[str, ...] = ("react", "ptc", "codeact")
-RUNTIMES: tuple[str, ...] = ("quickjs",)
+RUNTIMES: tuple[str, ...] = ("quickjs", "sandbox")
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,8 +47,11 @@ class CodeActing:
     """How a worker may act by writing code. The default is no code at all."""
 
     mode: Mode = "react"
-    #: Where the code runs: `quickjs`, JavaScript in-process with no ambient capabilities.
+    #: Where the code runs: `quickjs`, JavaScript in-process with no ambient capabilities, or `sandbox`, Python in the
+    #: named sandbox profile (`sandbox=`).
     runtime: str = "quickjs"
+    #: The sandbox profile a `sandbox` runtime runs in.
+    sandbox: str | None = None
     #: The most tool calls one program may make; the next one fails inside the program, which is told why.
     calls_per_program: int = 50
     #: How long one program may run.
@@ -60,6 +64,11 @@ class CodeActing:
             raise ValueError(f"code-acting mode {self.mode!r} is not one of {MODES}")
         if self.runtime not in RUNTIMES:
             raise ValueError(f"code-acting runtime {self.runtime!r} is not one of {RUNTIMES}")
+        if self.runtime == "sandbox" and not self.sandbox:
+            raise ValueError("a sandbox runtime names its profile: CodeActing(runtime='sandbox', sandbox=...)")
+        if self.runtime == "sandbox" and self.mode == "ptc":
+            raise ValueError("ptc in a sandbox needs Python to call the worker's tools, which the Python tool bridge "
+                             "brings; use codeact")
         if self.calls_per_program < 1 or self.timeout_s <= 0 or self.memory_mb < 1:
             raise ValueError("calls_per_program, timeout_s and memory_mb must be positive")
 
@@ -98,6 +107,8 @@ def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
     mode = code_mode_for(acting, profile)
     if mode == "react":
         return own
+    if acting.runtime == "sandbox":
+        return _sandboxed(own, acting)
     from langchain_quickjs import CodeInterpreterMiddleware
 
     middleware = list(own.get("middleware", []))
@@ -107,6 +118,60 @@ def with_its_code(spec: dict[str, Any], *, profile: Any) -> dict[str, Any]:
                                             memory_limit=acting.memory_mb * 1024 * 1024,
                                             max_ptc_calls=acting.calls_per_program)
     return {**own, "tools": [] if mode == "codeact" else tools, "middleware": [*middleware, interpreter]}
+
+
+def _sandboxed(spec: dict[str, Any], acting: CodeActing) -> dict[str, Any]:
+    """The worker with `run_python`, its programs run in one sandbox per dispatch of the named profile.
+
+    Until Python can call the worker's tools (the Python tool bridge), the worker keeps them as tools beside it.
+    """
+    from rag_wright.api import sandbox_profile
+    from rag_wright.harness.sandbox import SandboxedPython
+
+    profile = sandbox_profile(acting.sandbox or "")
+    tally = next((m for m in spec.get("middleware", []) if type(m).__name__ == "SpendTheRunBudget"), None)
+    python = SandboxedPython(profile, worker=spec["name"], spent=getattr(tally, "_spent", None))
+
+    async def run_python(code: str, runtime: ToolRuntime) -> dict:
+        run, dispatch = _dispatch_of(runtime.config)
+        return await python.run(code, run=run, dispatch=dispatch)
+
+    run_python.__annotations__["runtime"] = ToolRuntime
+    run_python.__doc__ = (f"Run a Python program in a sandbox ({_described(profile)}). Files the program writes "
+                          f"under /outputs are saved and their locations returned; files elsewhere stay for this "
+                          f"task's later programs. Returns its exit code, stdout, stderr and outputs.")
+    tool = StructuredTool.from_function(coroutine=run_python, name="run_python")
+    return {**spec, "tools": [*spec.get("tools", []), tool],
+            "middleware": [*spec.get("middleware", []), _CloseTheSandbox(python)]}
+
+
+def _described(profile: Any) -> str:
+    network = "no network" if profile.network == "blocked" else "network to " + ", ".join(profile.network)
+    gpu = f", a {profile.gpu} GPU" if profile.gpu else ""
+    return f"{profile.cpu:g} CPU, {profile.memory_mb} MB{gpu}, {network}, {profile.program_timeout_s}s a program"
+
+
+def _dispatch_of(config: Any) -> tuple[str, str]:
+    """The run (its thread) and this dispatch of the worker: the worker graph's own namespace, the same for every
+    node inside one dispatch and different for the next."""
+    configurable = (config or {}).get("configurable", {})
+    namespace = str(configurable.get("checkpoint_ns", ""))
+    parts = namespace.split("|")
+    return str(configurable.get("thread_id", "")), "|".join(parts[:-1]) if len(parts) > 1 else namespace
+
+
+class _CloseTheSandbox(AgentMiddleware):
+    """Closes the dispatch's sandbox when the worker's dispatch ends (snapshotting it first if the profile says so)."""
+
+    def __init__(self, python: Any) -> None:
+        super().__init__()
+        self._python = python
+
+    async def aafter_agent(self, state: Any, runtime: Any) -> None:
+        from langgraph.config import get_config
+
+        run, dispatch = _dispatch_of(get_config())
+        await self._python.close(run=run, dispatch=dispatch)
 
 
 def bridge(tool: BaseTool, middleware: list[Any]) -> BaseTool:
@@ -172,7 +237,5 @@ def _layer(middleware: Any, handler: Any) -> Any:
 
 
 def _wraps_tool_calls(middleware: Any) -> bool:
-    from langchain.agents.middleware import AgentMiddleware
-
     own = type(middleware).awrap_tool_call
     return own is not AgentMiddleware.awrap_tool_call

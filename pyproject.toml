@@ -83,6 +83,7 @@ mcp-tasks = [
 [dependency-groups]
 dev = [
     "fastapi>=0.141.1",
+    "google-cloud-storage>=3.17.3",
     "import-linter>=2.15",
     "modal>=1.5.3",
     "pytest>=8.0",
@@ -116,6 +117,7 @@ markers = [
     "rerank: opt-in live BGE-reranker cross-encoder (downloads the model); run with -m rerank",
     "ner: opt-in live spaCy NER model (en_core_web_sm); run with -m ner",
     "oauth: opt-in OAuth flow against a local Keycloak (RAG_TEST_KEYCLOAK_URL, default http://127.0.0.1:8180) and the hosted clients' published CIMD documents; run with -m oauth",
+    "sandbox: opt-in sandbox profiles on Modal (MODAL_TOKEN_ID/SECRET) with outputs to GCS (GOOGLE_APPLICATION_CREDENTIALS, RAG_TEST_SANDBOX_BUCKET); includes a one-minute L4 GPU run; run with -m sandbox",
     "valkey: opt-in test needing a local Valkey (RAG_TEST_VALKEY_URL, default redis://127.0.0.1:6380/0); run with -m valkey",
 ]
 
@@ -143,6 +145,7 @@ forbidden_modules = [
     "rag_wright.models",
     "rag_wright.ontology",
     "rag_wright.pack_sdk",
+    "rag_wright.sandboxes",
     "rag_wright.skills",
     "rag_wright.spans",
     "rag_wright.store",
@@ -165,6 +168,7 @@ source_modules = [
     "rag_wright.models",
     "rag_wright.ontology",
     "rag_wright.pack_sdk",
+    "rag_wright.sandboxes",
     "rag_wright.skills",
     "rag_wright.spans",
     "rag_wright.store",

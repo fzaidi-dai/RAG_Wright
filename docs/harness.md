@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-105 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+117 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -640,3 +640,30 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
   between its tools and `eval`. Prefer `codeact` for a worker whose work is a program.
 - Python in an isolated sandbox, with the libraries a profile installs, and RLM as a mode follow (the plan's AG-C2 to
   AG-C4).
+
+### Python in a sandbox profile
+
+`CodeActing(mode="codeact", runtime="sandbox", sandbox="<profile>")` gives the worker `run_python`: each program runs
+in a sandbox of the named profile, one sandbox per dispatch of the worker, shared by that dispatch's programs, tagged
+with the run and closed when the dispatch ends. A profile is registered once, by name:
+
+```python
+from rag_wright.harness import HostCopy, SandboxProfile, register_output_store, register_sandbox_profile
+
+register_output_store("renders", MyBucketStore())          # yours: put(key, bytes) -> where they now are
+register_sandbox_profile(SandboxProfile(
+    name="blender-4.2", provider="modal", dockerfile="images/blender.Dockerfile",  # the libraries
+    cpu=4, memory_mb=16384, gpu="L4", network="blocked", program_timeout_s=900,
+    keep_across_pause=True, outputs=HostCopy(store="renders", prefix="turntables")))
+```
+
+- **Outputs**: what a program writes under `/outputs` goes to your store with your credentials (`HostCopy`, under
+  `prefix/<run>/<worker>/`), and the worker is given where each file now is; no secret enters the sandbox. Mounting a
+  bucket instead (`BucketMount`) puts a key in the sandbox: scope it to one prefix.
+- **A provider's limits are checked when a profile is registered**: a GPU, a snapshot or a bucket mount it cannot give
+  is refused then. Modal is the first provider (`pip install rag-wright[modal]`); the image is built from the Dockerfile
+  and cached by content, so a changed Dockerfile is a new image.
+- **The network is blocked** unless the profile names domains. Seconds in the sandbox are the run's
+  (`TierSpend.sandbox_seconds`). `keep_across_pause` snapshots the sandbox when a dispatch ends and starts the worker's
+  next dispatch in the run from it, so a person's answer between them loses nothing.
+- Until sandboxed Python can call the worker's tools (the Python tool bridge), the worker keeps them as tools.

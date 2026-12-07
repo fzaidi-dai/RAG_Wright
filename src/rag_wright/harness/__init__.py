@@ -17,6 +17,9 @@ from rag_wright.harness.accounting import accounted_run
 from rag_wright.harness.agent import CHAT_MANAGER_PROMPT, build_chat_agent
 from rag_wright.harness.budget import RunSpend, TierSpend, WhatTheRunSpent
 from rag_wright.harness.code import CodeActing
+from rag_wright.api import (BucketMount, HostCopy, OutputStore, ProviderCapabilities, SandboxBackend, SandboxProfile,
+                            SandboxRun, SandboxSession, register_output_store, register_sandbox_backend,
+                            register_sandbox_profile, sandbox_profile)
 from rag_wright.harness.clarify import clarification_tool
 from rag_wright.harness.confirm import ConfirmTheView
 from rag_wright.harness.decisions import ANY_WORKER, DecisionPoint, RecordTheDecisions, WhatTheRunDecided
@@ -104,7 +107,10 @@ __all__ = [
     "worker_operations",
     "withhold", "DISPATCHES_PER_RUN",
     # workers and their reports; a worker that acts by writing code
-    "worker_spec", "CodeActing", "WorkerReport", "CANNOT_ASK", "DO_WHAT_WAS_ASKED", "build_worker",
+    "worker_spec", "CodeActing",
+    # where a worker's Python runs: named sandbox profiles over a provider
+    "SandboxProfile", "HostCopy", "BucketMount", "ProviderCapabilities", "SandboxRun", "SandboxSession", "SandboxBackend",
+    "OutputStore", "register_sandbox_profile", "register_sandbox_backend", "register_output_store", "sandbox_profile", "WorkerReport", "CANNOT_ASK", "DO_WHAT_WAS_ASKED", "build_worker",
     # human in the loop and the run's event stream
     "clarification_tool", "ConfirmTheView", "RunEvent", "translate", "what_was_finished",
     # failures and their bounds

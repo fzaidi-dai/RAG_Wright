@@ -154,9 +154,31 @@ A memory operation reached the store with no run context.
 
 **Raised rather than defaulted, and that is the entire point of this module.** The fallback it replaces is silent and its consequence is a merge, not an error — so this must be loud enough that nobody is tempted to widen it into a default.
 
-### `CodeActing(mode: 'Mode' = 'react', runtime: 'str' = 'quickjs', calls_per_program: 'int' = 50, timeout_s: 'float' = 10.0, memory_mb: 'int' = 64) -> None`
+### `CodeActing(mode: 'Mode' = 'react', runtime: 'str' = 'quickjs', sandbox: 'str | None' = None, calls_per_program: 'int' = 50, timeout_s: 'float' = 10.0, memory_mb: 'int' = 64) -> None`
 
 How a worker may act by writing code. The default is no code at all.
+
+### `SandboxProfile(name: 'str', provider: 'str' = 'modal', dockerfile: 'str | None' = None, python_packages: 'tuple[str, ...]' = (), cpu: 'float' = 1.0, memory_mb: 'int' = 1024, gpu: 'str | None' = None, network: "Literal['blocked'] | tuple[str, ...]" = 'blocked', timeout_s: 'int' = 600, idle_timeout_s: 'int' = 120, program_timeout_s: 'int' = 120, keep_across_pause: 'bool' = False, outputs: 'HostCopy | BucketMount | None' = None) -> None`
+
+Everything about where code runs. Registered by name; a worker names only the profile.
+
+### `HostCopy(store: 'str', prefix: 'str' = '') -> None`
+
+Outputs copied out by the harness to a registered `OutputStore`, under `prefix/<run>/<worker>/`.
+
+### `BucketMount(bucket: 'str', secret: 'str', endpoint_url: 'str | None' = None, key_prefix: 'str' = '', read_only: 'bool' = False) -> None`
+
+A bucket mounted at `/outputs`, through the provider (S3, or GCS's S3-compatible endpoint with HMAC keys).
+
+`secret` names a provider secret the product made (from its own `.env`), holding a key scoped to `key_prefix`.
+
+### `ProviderCapabilities(gpu: 'bool', snapshot: 'bool', bucket_mount: 'bool') -> None`
+
+What a provider can give a profile.
+
+### `SandboxRun(exit_code: 'int', stdout: 'str', stderr: 'str', timed_out: 'bool' = False) -> None`
+
+One command's result.
 
 ### `WorkerReport(*, status: str, need: str = '') -> None`
 
@@ -370,7 +392,7 @@ _(no docstring)_
 
 The model and tool calls since the person's latest message: what the budget holds each tier to.
 
-### `TierSpend(invocations: 'int' = 0, model_calls: 'int' = 0, tool_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, stopped_by_budget: 'bool' = False, dispatched: 'list[str]' = <factory>, refused: 'list[str]' = <factory>) -> None`
+### `TierSpend(invocations: 'int' = 0, model_calls: 'int' = 0, tool_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, sandbox_seconds: 'float' = 0.0, stopped_by_budget: 'bool' = False, dispatched: 'list[str]' = <factory>, refused: 'list[str]' = <factory>) -> None`
 
 What one tier spent in one run, every invocation of it together.
 
@@ -650,6 +672,36 @@ A product's own context type satisfies this by having the two members; it keeps 
 
 Where liveness is kept. Keys are opaque strings (a run's thread).
 
+### `SandboxSession: (**kwargs)`
+
+Base class for protocol classes.
+
+Protocol classes are defined as::
+
+class Proto(Protocol): def meth(self) -> int: ...
+
+Such classes are primarily used with static type checkers that recognize structural subtyping (static duck-typing).
+
+For example::
+
+class C: def meth(self) -> int: return 0
+
+def func(x: Proto) -> int: return x.meth()
+
+func(C()) # Passes static type check
+
+See PEP 544 for details. Protocol classes decorated with @typing.runtime_checkable act as simple-minded runtime protocols that check only the presence of given attributes, ignoring their type signatures. Protocol classes can be generic, they are defined as::
+
+class GenProto[T](Protocol): def meth(self) -> T: ...
+
+### `SandboxBackend: (**kwargs)`
+
+A provider: starts a sandbox for a profile, tagged, optionally from a snapshot.
+
+### `OutputStore: (**kwargs)`
+
+The product's store for what programs produce: `put` returns where the bytes now are.
+
 ## Type aliases
 
 ## Constants
@@ -923,6 +975,22 @@ A worker has no middleware and no subagents of its own, so letting the parent bu
 **`model_calls` and `tool_calls` cap one dispatch of this worker alone**: without them it has the harness's (`errors.MODEL_CALLS_PER_INVOCATION`, `TOOL_CALLS_PER_INVOCATION`). The run's own bound is `AgentDefinition.budget`.
 
 **`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is built, after every other middleware, and only on a model whose profile allows the mode.
+
+### `register_sandbox_profile(profile: 'SandboxProfile') -> 'None'`
+
+Register `profile`, refusing one its provider cannot run: an unknown provider, a GPU, a snapshot or a bucket mount it does not offer, or a `HostCopy` to a store nobody registered.
+
+### `register_sandbox_backend(provider: 'str', backend: 'Any') -> 'None'`
+
+Make `backend` the one that runs profiles naming `provider`.
+
+### `register_output_store(name: 'str', store: 'Any') -> 'None'`
+
+Register the product's `OutputStore` under the name `HostCopy(store=...)` gives.
+
+### `sandbox_profile(name: 'str') -> 'SandboxProfile'`
+
+_(no docstring)_
 
 ### `build_worker(spec: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, model_id: 'str | None' = None) -> 'Any'`
 

@@ -52,6 +52,8 @@ class TierSpend:
     tool_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    #: Seconds its programs ran in a sandbox (ADR-0161): the provider bills them, so they are the run's spend.
+    sandbox_seconds: float = 0.0
     #: Whether the run's budget stopped this tier (its model calls ended, or its tools were taken away).
     stopped_by_budget: bool = False
     #: The workers (or, from the chat-manager, the orchestrator) this tier dispatched, by name, in order (PS-86).

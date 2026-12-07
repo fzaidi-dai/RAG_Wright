@@ -13,7 +13,7 @@ import pathlib
 
 import pytest
 
-_OPT_IN = ("model", "store", "parse", "embed", "rerank", "ner", "valkey", "oauth")
+_OPT_IN = ("model", "store", "parse", "embed", "rerank", "ner", "valkey", "oauth", "sandbox")
 
 
 def _load_dotenv() -> None:

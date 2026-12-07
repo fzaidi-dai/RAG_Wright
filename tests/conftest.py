@@ -24,7 +24,7 @@ from rag_wright.capabilities.manifests import engine_capabilities, register_capa
 for _manifest in engine_capabilities():
     register_capability(_manifest)
 
-_LIVE_MARKERS = {"model", "store", "parse", "embed", "rerank", "ner", "valkey", "oauth"}
+_LIVE_MARKERS = {"model", "store", "parse", "embed", "rerank", "ner", "valkey", "oauth", "sandbox"}
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0", ""}
 
 

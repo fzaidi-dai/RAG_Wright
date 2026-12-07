@@ -58,6 +58,28 @@ Keyed by model id so swapping `jev-1.13` -> `jev-latest`, or Jev -> an on-prem L
 
 How a given model id must be driven for a forced structured-output call.
 
+### `SandboxProfile(name: 'str', provider: 'str' = 'modal', dockerfile: 'str | None' = None, python_packages: 'tuple[str, ...]' = (), cpu: 'float' = 1.0, memory_mb: 'int' = 1024, gpu: 'str | None' = None, network: "Literal['blocked'] | tuple[str, ...]" = 'blocked', timeout_s: 'int' = 600, idle_timeout_s: 'int' = 120, program_timeout_s: 'int' = 120, keep_across_pause: 'bool' = False, outputs: 'HostCopy | BucketMount | None' = None) -> None`
+
+Everything about where code runs. Registered by name; a worker names only the profile.
+
+### `HostCopy(store: 'str', prefix: 'str' = '') -> None`
+
+Outputs copied out by the harness to a registered `OutputStore`, under `prefix/<run>/<worker>/`.
+
+### `BucketMount(bucket: 'str', secret: 'str', endpoint_url: 'str | None' = None, key_prefix: 'str' = '', read_only: 'bool' = False) -> None`
+
+A bucket mounted at `/outputs`, through the provider (S3, or GCS's S3-compatible endpoint with HMAC keys).
+
+`secret` names a provider secret the product made (from its own `.env`), holding a key scoped to `key_prefix`.
+
+### `ProviderCapabilities(gpu: 'bool', snapshot: 'bool', bucket_mount: 'bool') -> None`
+
+What a provider can give a profile.
+
+### `SandboxRun(exit_code: 'int', stdout: 'str', stderr: 'str', timed_out: 'bool' = False) -> None`
+
+One command's result.
+
 ### `ModelRole(*values)`
 
 Which model does which job. The mapping to ids lives in config, not in capability code.
@@ -284,6 +306,36 @@ The value under the first column named `column` (exact match), or None.
 
 Callables you pass to the engine; any function with this signature conforms.
 
+### `SandboxSession: (**kwargs)`
+
+Base class for protocol classes.
+
+Protocol classes are defined as::
+
+class Proto(Protocol): def meth(self) -> int: ...
+
+Such classes are primarily used with static type checkers that recognize structural subtyping (static duck-typing).
+
+For example::
+
+class C: def meth(self) -> int: return 0
+
+def func(x: Proto) -> int: return x.meth()
+
+func(C()) # Passes static type check
+
+See PEP 544 for details. Protocol classes decorated with @typing.runtime_checkable act as simple-minded runtime protocols that check only the presence of given attributes, ignoring their type signatures. Protocol classes can be generic, they are defined as::
+
+class GenProto[T](Protocol): def meth(self) -> T: ...
+
+### `SandboxBackend: (**kwargs)`
+
+A provider: starts a sandbox for a profile, tagged, optionally from a snapshot.
+
+### `OutputStore: (**kwargs)`
+
+The product's store for what programs produce: `put` returns where the bytes now are.
+
 ### `Segmenter: (chunk_id: 'str', text: 'str', layout: 'Sequence[LayoutItem]') -> 'list[Span]'`
 
 chunk -> spans that tile its text. Sync (CPU). `layout` is the parse's layout overlapping the chunk (empty for a text-only source).
@@ -325,6 +377,18 @@ The semantic boundary-discovery seam: decide chunk boundaries as a partition of 
 ### `DocumentHook = typing.Callable[[typing.Any, typing.Any, list], typing.Awaitable[typing.Any]]`
 
 ## Constants
+
+### `OUTPUTS`
+
+str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
+
+Create a new string object from the given object. If encoding or errors is specified, then the object must expose a data buffer that will be decoded using the given encoding and error handler. Otherwise, returns the result of object.__str__() (if defined) or repr(object). encoding defaults to sys.getdefaultencoding(). errors defaults to 'strict'.
+
+### `WORK`
+
+str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
+
+Create a new string object from the given object. If encoding or errors is specified, then the object must expose a data buffer that will be decoded using the given encoding and error handler. Otherwise, returns the result of object.__str__() (if defined) or repr(object). encoding defaults to sys.getdefaultencoding(). errors defaults to 'strict'.
 
 ### `NOT_NULL`
 
@@ -413,6 +477,30 @@ The registered profile for a model id, or a safe default profile for an unregist
 ### `agent_chat_model(model: 'Optional[str]' = None, *, temperature: 'float' = 0.0, trace: 'bool' = True, **overrides: 'Any') -> 'BaseChatModel'`
 
 The chat model for an agent: `model` is an engine model id (a registered profile's key, or any served id); `None` takes the GENERAL role's model. `overrides` are the chat model's own settings (`timeout`, `max_retries`, `max_tokens`, `callbacks`, ...). Retries are the caller's to place: an agent harness usually keeps them in its middleware and passes `max_retries=0`. `trace=False` keeps the metering and emits no Langfuse generation, for a caller that emits its own (so a call is never traced twice).
+
+### `register_sandbox_profile(profile: 'SandboxProfile') -> 'None'`
+
+Register `profile`, refusing one its provider cannot run: an unknown provider, a GPU, a snapshot or a bucket mount it does not offer, or a `HostCopy` to a store nobody registered.
+
+### `register_sandbox_backend(provider: 'str', backend: 'Any') -> 'None'`
+
+Make `backend` the one that runs profiles naming `provider`.
+
+### `register_output_store(name: 'str', store: 'Any') -> 'None'`
+
+Register the product's `OutputStore` under the name `HostCopy(store=...)` gives.
+
+### `sandbox_profile(name: 'str') -> 'SandboxProfile'`
+
+_(no docstring)_
+
+### `sandbox_backend(provider: 'str') -> 'Any'`
+
+_(no docstring)_
+
+### `output_store(name: 'str') -> 'Any'`
+
+The `OutputStore` registered as `name`.
 
 ### `query_embedder(*, post: 'Callable[..., dict]' = post_json) -> 'Any'`
 
