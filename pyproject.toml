@@ -115,6 +115,7 @@ markers = [
     "embed: opt-in live BGE-M3 encode (downloads the model); run with -m embed",
     "rerank: opt-in live BGE-reranker cross-encoder (downloads the model); run with -m rerank",
     "ner: opt-in live spaCy NER model (en_core_web_sm); run with -m ner",
+    "oauth: opt-in OAuth flow against a local Keycloak (RAG_TEST_KEYCLOAK_URL, default http://127.0.0.1:8180) and the hosted clients' published CIMD documents; run with -m oauth",
     "valkey: opt-in test needing a local Valkey (RAG_TEST_VALKEY_URL, default redis://127.0.0.1:6380/0); run with -m valkey",
 ]
 

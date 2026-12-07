@@ -305,7 +305,7 @@ invoke an agent, and nothing outside the package may build one.
 `chat_manager`, or `orchestrator` for a caller that is itself an agent) is a setting, not code; a route, a job and an
 MCP server all depend on the door alone. `build_agent_mcp` serves the agent to other agents (questions asked inline
 or returned, long runs as progress, MCP tasks or `wait: false`), and `build_operations_mcp` serves chosen operations
-as typed tools beside it. The scope comes from the caller's token on every call. See `docs/harness.md` section 5.
+as typed tools beside it. The scope comes from the caller's token on every call; `auth=mcp_auth(McpAuth(...))` gives the OAuth 2.1 that Claude and ChatGPT require (an OIDC proxy over your provider, or a resource server behind one that speaks the MCP flow). See `docs/harness.md` section 5.
 
 ## Tiers: three, and the direct surface is a requirement
 

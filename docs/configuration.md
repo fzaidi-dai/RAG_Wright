@@ -178,6 +178,7 @@ operational detail.
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` / `RAG_TRACE_LEVEL` | tracing ([Observability](observability.md)) |
 | `RAG_EVAL_BACKEND` | `local` (default) or `langfuse`, for `arun_eval` ([Evals](evals.md)) |
 | `RAG_QUESTION_ENCODER` | `off` disables the harness's repeat detection |
+| `MCP_OAUTH_CLIENT_SECRET` / `MCP_OAUTH_SIGNING_KEY` | an agent's MCP server in `oidc_proxy` mode: its client secret at the OIDC provider, and the key it signs its own tokens and encrypts its OAuth state with (names set in `McpAuth`) |
 | `FASTMCP_DOCKET_URL` | the MCP task queue for an agent served with `build_agent_mcp`: `memory://` (default, one process) or a Valkey `redis://` URL shared by several processes |
 
 Secrets belong only in a gitignored `.env`.

@@ -86,6 +86,14 @@ docker run -d --name <your-product>-valkey -p 127.0.0.1:6380:6379 valkey/valkey:
 Then `FASTMCP_DOCKET_URL=redis://127.0.0.1:6380/0` and `AgentDoor(runs=ValkeyRuns("redis://127.0.0.1:6380/0"))`.
 The engine's own Valkey tests run with `-m valkey` against `RAG_TEST_VALKEY_URL` (default that URL).
 
+The engine's OAuth tests (`-m oauth`) sign in through a local Keycloak and fetch Claude Code's and ChatGPT's published
+client documents, so they need the internet too:
+
+```bash
+docker run -d --name rag-wright-keycloak -p 127.0.0.1:8180:8080 \
+  -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin quay.io/keycloak/keycloak:26.4 start-dev
+```
+
 ## Configure access
 
 Put connection details and secrets in a gitignored `.env`:

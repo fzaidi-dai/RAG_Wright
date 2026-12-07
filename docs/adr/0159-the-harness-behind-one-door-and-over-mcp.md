@@ -53,6 +53,17 @@ not an agent.
    to other agents is a decision. It mounts beside the agent's server. `ToolSurface` is unchanged, so no product's
    contract moves. The catalog's untyped `build_capability_mcp` stays for engine capabilities.
 
+8. **OAuth 2.1, by configuration (MCP-5).** `McpAuth` + `mcp_auth(config)` give the provider both servers take as
+   `auth=`, in one of two shapes. `resource_server`: an authorization server that speaks the MCP flow issues the
+   tokens and this server checks them (JWKS or a fixed key, issuer, audience = the exact MCP URL, expiry, scopes).
+   `oidc_proxy`: this server is the authorization server toward the MCP client (CIMD and DCR, PKCE S256, a consent
+   page, rotating one-time refresh tokens) and signs the person in through the product's OIDC provider; its state is
+   encrypted on Valkey when several processes serve. Requirements are Claude's and OpenAI's documented ones
+   (2026-12-07). FastMCP's proxy lacks RFC 9207, so the engine adds `iss` to every authorization response and
+   `authorization_response_iss_parameter_supported` to the metadata (ChatGPT's stable redirect needs both). The
+   hosted clients' redirect URIs are allowed by default. A server mounted away from `resource_url`'s path refuses to
+   start. Secrets come from environment variables the configuration names.
+
 ## Consequences
 
 - PS-33 stays separate: it registers a harness as a capability for the engine's own invokers. It can reuse this
@@ -61,4 +72,5 @@ not an agent.
   starts with fresh records. A served product passes a durable checkpointer.
 - Several server processes need three shared things: a durable checkpointer, `FASTMCP_DOCKET_URL` and a
   `ValkeyRuns`, on the same Valkey for the last two.
-- The workstream is complete with MCP-4.
+- The workstream is complete with MCP-5. A real connection from Claude or ChatGPT needs the server on a public HTTPS
+  URL; the live tests cover the same flow against a local Keycloak with Claude Code's and ChatGPT's real CIMD documents.

@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-102 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+105 public names; `AgentDefinition` has 20 fields (15 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -220,7 +220,32 @@ server.mount(build_operations_mcp(SURFACE, only={"desk.list_open_tickets"}, scop
 
 Each request builds the agent's own tools for the caller's scope (`SURFACE.build(context, resources, only=only)`), so
 a served tool is typed from its signature, answers as the agent's does, and has no scope parameter. `only` is
-required: which operations other agents may call is the product's decision. `scope_for` turns the request's access token
+required: which operations other agents may call is the product's decision.
+
+**OAuth, so Claude and ChatGPT can connect.** Both servers take `auth=mcp_auth(McpAuth(...))`:
+
+```python
+from rag_wright.harness import McpAuth, mcp_auth
+
+auth = mcp_auth(McpAuth(mode="oidc_proxy", resource_url="https://mcp.example.com/mcp",
+                        discovery_url="https://accounts.google.com/.well-known/openid-configuration",
+                        client_id="<your client id>", storage_url="redis://valkey:6379/0"))
+server = build_agent_mcp(door, scope_for=lambda token: context_from(token.claims), auth=auth)
+server.run(transport="http", path="/mcp")
+```
+
+- `oidc_proxy`: your server is the authorization server toward the MCP client and signs people in through your OIDC
+  provider (Google, Entra, Okta, Keycloak). It accepts Client ID Metadata Documents (Claude and ChatGPT prefer them)
+  and Dynamic Client Registration, requires PKCE, shows a consent page, rotates refresh tokens, and returns `iss` on
+  every authorization response (RFC 9207). Register `<base>/auth/callback` at your provider. Secrets come from
+  `MCP_OAUTH_CLIENT_SECRET` and `MCP_OAUTH_SIGNING_KEY` (names configurable).
+- `resource_server`: an authorization server that already speaks the MCP flow (Keycloak, Auth0, WorkOS) issues the
+  tokens; give its `issuer` and `jwks_uri`, and make it put `resource_url` in the token's audience.
+
+`resource_url` is the exact public URL of the MCP endpoint and every token's audience; serve the endpoint at its
+path. The redirect URIs of Claude, ChatGPT and loopback clients (Claude Code) are allowed by default
+(`DEFAULT_CLIENT_REDIRECTS`). `scope_for` receives the verified token: map its claims (`sub`, an organisation claim)
+to your scope. `scope_for` turns the request's access token
 (`None` without `auth`) into the run's scope on every call; no tool takes a scope (ADR-0159).
 
 ---

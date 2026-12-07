@@ -144,6 +144,10 @@ _(no docstring)_
 
 _(no docstring)_
 
+### `McpAuth(*, mode: Literal['resource_server', 'oidc_proxy'], resource_url: str, scopes: tuple[str, ...] = (), issuer: str | None = None, jwks_uri: str | None = None, public_key: str | None = None, other_authorization_servers: tuple[str, ...] = (), algorithm: str = 'RS256', discovery_url: str | None = None, client_id: str | None = None, client_secret_env: str = 'MCP_OAUTH_CLIENT_SECRET', signing_key_env: str = 'MCP_OAUTH_SIGNING_KEY', storage_url: str | None = None, redirect_uris: tuple[str, ...] = ('https://claude.ai/api/mcp/auth_callback', 'https://chatgpt.com/connector_platform_oauth_redirect', 'https://chatgpt.com/connector/oauth/*', 'http://localhost:*', 'http://127.0.0.1:*'), consent: Union[bool, Literal['remember']] = True, forward_resource: bool = True, extra_authorize_params: dict[str, str] = <factory>) -> None`
+
+How the agent's MCP server authenticates its callers. See the module docstring for the two modes.
+
 ### `MemoryWithoutTenancy`
 
 A memory operation reached the store with no run context.
@@ -656,6 +660,14 @@ str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
 
 Create a new string object from the given object. If encoding or errors is specified, then the object must expose a data buffer that will be decoded using the given encoding and error handler. Otherwise, returns the result of object.__str__() (if defined) or repr(object). encoding defaults to sys.getdefaultencoding(). errors defaults to 'strict'.
 
+### `DEFAULT_CLIENT_REDIRECTS`
+
+Built-in immutable sequence.
+
+If no argument is given, the constructor returns an empty tuple. If iterable is specified the tuple is initialized from iterable's items.
+
+If the argument is a tuple, the return value is the same object.
+
 ### `DISPATCHES_PER_RUN`
 
 int([x]) -> integer int(x, base=10) -> integer
@@ -791,6 +803,10 @@ Raises `ValueError` when `only` names an operation the surface does not expose.
 ### `envelope(result: 'RunResult | None', *, run_id: 'str | None' = None, live: 'Live | None' = None) -> 'dict[str, Any]'`
 
 What a caller is told about a run: its outcome (`"running"` while a call works on it), the answer when there is one, what it waits on, the tool results a run cut off after real work had finished, and the error its last attempt ended with. `result` is `None` for a run with nothing stored yet.
+
+### `mcp_auth(config: 'McpAuth') -> 'Any'`
+
+The FastMCP auth provider for `config`. Raises `KeyError` naming a secret's environment variable when unset.
 
 ### `build_chat_agent(context: 'RunScope', resources: 'Any', settings: 'Any', *, model: 'Any' = None, definition: 'Any', checkpointer: 'Any' = None, store: 'Any' = None, ledger: 'Any' = None, grading: 'Grading | None' = None, spent: 'WhatTheRunSpent | None' = None, seen: 'WhatTheRunCalled | None' = None) -> 'Any'`
 
