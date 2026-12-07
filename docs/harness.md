@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-117 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+118 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -183,7 +183,7 @@ orchestrator by configuration and changes nothing else:
 from rag_wright.harness import AgentDoor, build_agent_mcp
 
 door = AgentDoor(definition=DEFINITION, resources_for=lambda context: resources_for(context), settings=settings,
-                 entry=settings.agent_entry,          # "chat_manager" or "orchestrator" (`ENTRIES`)
+                 entry=settings.agent_entry,          # "chat_manager", "orchestrator" or "worker" (`ENTRIES`)
                  checkpointer=checkpointer, store=store)
 run = await door.ask(context, "Which tickets are open?")          # `answer(context, run_id, answer)`, `read(context, run_id)`
 
@@ -684,3 +684,40 @@ register_sandbox_profile(SandboxProfile(
   scope), and its value returned; a refused or failed call raises `tools.ToolError`, and a program may make at most
   `calls_per_program` of them. No network and no secret is needed in the sandbox for this. `mode="ptc"` keeps the
   worker's tools beside `run_python`; `mode="codeact"` leaves it only `run_python`.
+
+
+## 14. Your agent as a capability, invoked by name
+
+Register the agent as an `agent` capability (ADR-0161; the `authoring-a-capability` skill) and any caller invokes it
+by name through the engine API, with typed input and typed output, as it invokes a subgraph or a model:
+
+```python
+from rag_wright.harness import AgentCapability, AgentDoor
+
+
+def ticket_agent(resources):  # the manifest's impl_ref: (resources) -> port
+    door = AgentDoor(definition=DEFINITION, resources_for=lambda context: resources, settings=settings,
+                     entry="worker", worker="ticket_worker")   # or "orchestrator"; one door per process for resumes
+    return AgentCapability(door, context_from(resources), output=TicketFindings)
+```
+
+```python
+from rag_wright.api import ainvoke_agent
+
+result = await ainvoke_agent("ticket_triage", {"ticket": "Printer offline"}, resources=ws)
+if result.status == "suspended":                              # it asked a person; may_pause=True
+    result = await ainvoke_agent("ticket_triage", {}, resources=ws, run_id=result.run_id, answer="Floor 3")
+result.output                                                 # a TicketFindings, or the degrade value
+```
+
+- **The boundary is the manifest's** (`AgentBoundary`): the input is checked against `input_contract`; the output is
+  checked against `output_contract`, and an output that is missing or does not fit is `degraded`, with the manifest's
+  `degrade` value, never an exception. A pause from an agent that declares it may not pause is degraded too.
+- **`entry="worker"` runs one worker as the whole agent**: its typed report is the output. An `orchestrator` or
+  `chat_manager` entry answers in words; `AgentCapability` puts its last answer into the output contract with one
+  structured call through the model-profile seam (ADR-0045), or your own `read_output=`. `message_for=` turns the typed
+  input into the run's opening message (its JSON by default).
+- **The engine API never imports the harness**: `ainvoke_agent` reads any port with `ask(inputs, run_id=)` and
+  `answer(run_id, answer)` returning an `AgentTurn`; `AgentCapability` is the harness's.
+- Measured on `qwen3.8-27b-modal-or`: a worker entry returned its report as the output; an orchestrator entry paused,
+  was resumed by name with the answer, and its answer was put into the contract: 5 to 7 calls, about $0.003.

@@ -31,7 +31,8 @@ def _door(entry: str, *messages: AIMessage) -> AgentDoor:
                      entry=entry, model=scripted(*messages))
 
 
-@pytest.mark.parametrize("entry", sorted(ENTRIES))
+# a worker never asks a person (it reports a need, AR-16), so only the tiers that hold a conversation pause
+@pytest.mark.parametrize("entry", sorted(set(ENTRIES) - {"worker"}))
 async def test_EITHER_ENTRY_TIER_PAUSES_ON_A_QUESTION_AND_THE_ANSWER_FINISHES_THE_RUN(entry: str) -> None:
     door = _door(entry, *_asks_then_answers())
 

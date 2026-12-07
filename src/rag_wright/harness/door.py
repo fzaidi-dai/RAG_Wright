@@ -6,8 +6,8 @@ nothing else -- not on which tier the agent opens with, how a tier is built, or 
 paused and resumed halves.
 
 **Which tier opens a run is configuration, not code.** `entry` names it: `"chat_manager"` (the tier a person talks
-to, with the orchestrator beneath it) or `"orchestrator"` (the planning tier and its workers, for a caller that is
-itself an agent and has no conversation to hold). It is a string so a product's settings file can carry it, and it
+to, with the orchestrator beneath it), `"orchestrator"` (the planning tier and its workers, for a caller that is
+itself an agent and has no conversation to hold) or `"worker"` with `worker=` (one worker as the whole agent). It is a string so a product's settings file can carry it, and it
 is checked against `ENTRIES` when the door is made, not when the first run fails. Nothing else changes between the
 two: the same definition, workers, tools, budgets and scope.
 
@@ -52,8 +52,29 @@ def _orchestrator(*args: Any, **kwargs: Any) -> Any:
     return build_orchestrator(*args, **kwargs)
 
 
-#: The tiers a run may open with, by the name a product's configuration uses.
-ENTRIES: dict[str, Callable[..., Any]] = {"chat_manager": _chat_manager, "orchestrator": _orchestrator}
+def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, model: Any = None, checkpointer: Any = None,
+            store: Any = None, ledger: Any = None, spent: Any = None, seen: Any = None, worker: str) -> Any:
+    """One named worker as the whole agent (ADR-0161): built as the orchestrator builds it -- the run's call records
+    and budget -- and compiled standalone, then given the door's checkpointer and store and the definition's context
+    schema, so it is read back and resumed like any tier and carries the run's scope."""
+    from rag_wright.harness.budget import WhatTheRunSpent
+    from rag_wright.harness.seen import WhatTheRunCalled
+    from rag_wright.harness.workers import build_worker
+
+    specs = {spec["name"]: spec for spec in (factory(context, resources, ledger) for factory in definition.workers)}
+    if worker not in specs:
+        raise ValueError(f"no worker {worker!r} in this definition; its workers are {sorted(specs)}")
+    spec = (seen if seen is not None else WhatTheRunCalled()).keep_the_workers(specs[worker])
+    child = build_worker(spec, settings, model=model, model_id=None if model is not None else
+                         definition.model_id_for(settings), spent=spent if spent is not None else WhatTheRunSpent(),
+                         budget=definition.budget)
+    return child.copy(update={"checkpointer": checkpointer, "store": store,
+                              "context_schema": definition.context_schema})
+
+
+#: The tiers a run may open with, by the name a product's configuration uses. `worker` also takes the worker's name.
+ENTRIES: dict[str, Callable[..., Any]] = {"chat_manager": _chat_manager, "orchestrator": _orchestrator,
+                                          "worker": _worker}
 
 
 class NoSuchRun(LookupError):
@@ -78,6 +99,8 @@ class AgentDoor:
     settings: Any = None
     #: Which tier opens a run: a key of `ENTRIES`.
     entry: str = "chat_manager"
+    #: With `entry="worker"`, the worker that is the whole agent (checked against the definition on the first run).
+    worker: str | None = None
     #: The run's state between calls. **Pass a durable one when served**; the default keeps runs in this process.
     checkpointer: Any = None
     #: Memory and held results (the chat-manager's long-term memory; every tier's large results).
@@ -96,6 +119,8 @@ class AgentDoor:
     def __post_init__(self) -> None:
         if self.entry not in ENTRIES:
             raise ValueError(f"entry {self.entry!r} is not a tier a run can open with; choose one of {sorted(ENTRIES)}")
+        if (self.entry == "worker") != bool(self.worker):
+            raise ValueError("a worker entry names its worker (worker=...), and only a worker entry does")
         if self.checkpointer is None:
             from langgraph.checkpoint.memory import InMemorySaver
 
@@ -111,8 +136,10 @@ class AgentDoor:
         carried = self._carried.setdefault(thread_for(context, run_id), {
             "ledger": WhatTheRunDecided(points=self.definition.decision_points),
             "spent": WhatTheRunSpent(), "seen": WhatTheRunCalled()})
+        named = {"worker": self.worker} if self.entry == "worker" else {}
         return ENTRIES[self.entry](context, self.resources_for(context), self.settings, definition=self.definition,
-                                   model=self.model, checkpointer=self.checkpointer, store=self.store, **carried)
+                                   model=self.model, checkpointer=self.checkpointer, store=self.store, **carried,
+                                   **named)
 
     async def ask(self, context: RunScope, message: str, *, run_id: str | None = None,
                   on_event: OnEvent | None = None) -> RunResult:
@@ -252,3 +279,46 @@ def _finished(background: set[Any]) -> Callable[[Any], None]:
         if not task.cancelled() and task.exception() is not None:
             logger.warning("harness_background_run_failed", exc_info=task.exception())
     return done
+
+
+class AgentCapability:
+    """An `AgentDoor` as an agent capability's port (ADR-0161): what an agent's `impl_ref` factory returns, for
+    `rag_wright.api.ainvoke_agent`.
+
+    The typed input becomes the run's opening message (`message_for`, by default its JSON); the run's output is read
+    back as plain data for the output contract (`read_output`, by default the worker's report on a `worker` entry,
+    else the last answer put into `output` by `rag_wright.api.answer_as`).
+    """
+
+    def __init__(self, door: AgentDoor, context: RunScope, *, output: type, message_for: Callable[[Any], str] | None = None,
+                 read_output: Callable[[RunResult], dict | None] | None = None) -> None:
+        self.door, self.context, self.output = door, context, output
+        self._message_for = message_for or (lambda inputs: inputs.model_dump_json())
+        self._read_output = read_output or self._report_or_answer
+
+    async def ask(self, inputs: Any, *, run_id: str | None = None) -> Any:
+        return self._turn(await self.door.ask(self.context, self._message_for(inputs), run_id=run_id))
+
+    async def answer(self, run_id: str, answer: Any) -> Any:
+        return self._turn(await self.door.answer(self.context, run_id, answer))
+
+    def _turn(self, result: RunResult) -> Any:
+        from rag_wright.api import AgentTurn
+
+        waiting = result.waiting_on
+        outcome = str(result.outcome) if result.outcome is not None else None
+        if waiting is not None:
+            return AgentTurn(result.run_id, question=waiting.question, needs=waiting.needs, outcome=outcome)
+        return AgentTurn(result.run_id, output=self._read_output(result), outcome=outcome)
+
+    def _report_or_answer(self, result: RunResult) -> dict | None:
+        report = result.state.get("structured_response")
+        if report is not None:
+            return report.model_dump() if hasattr(report, "model_dump") else dict(report)
+        if self.door.entry == "worker":
+            return None  # a worker's output is its report; without one, nothing to convert
+        from rag_wright.api import answer_as
+
+        messages = result.state.get("messages") or []
+        return answer_as(self.output, str(messages[-1].content) if messages else "",
+                         model_id=self.door.definition.model_id_for(self.door.settings))

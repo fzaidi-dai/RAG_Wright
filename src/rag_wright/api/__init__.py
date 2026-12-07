@@ -76,7 +76,8 @@ from rag_wright.evals import (GoldImportError, GoldMapping, aload_gold_set, arun
                               score_ingestion, score_judgment, score_relational, score_retrieval)
 from rag_wright.ingestion.tables import table_rows
 from rag_wright.store.seam import NOT_NULL, Contains, KgEdge, KgNode, Range
-from rag_wright.api.invoke import ainvoke_model, ainvoke_subgraph, capability_index, invoke_model
+from rag_wright.api.invoke import (AgentResult, AgentTurn, ainvoke_agent, answer_as, ainvoke_model, ainvoke_subgraph,
+                                   capability_index, invoke_model)
 from rag_wright.api.kg import (aspan_search, entities_by_name, kg_count, kg_delete, kg_edges, kg_read, kg_update,
                                kg_write, span_positions, span_search)
 from rag_wright.capabilities.span_search import SpanHit
@@ -133,7 +134,7 @@ __all__ = [
     "tracing_on", "trace_level", "start_generation", "finish_generation", "flush_tracing",  # PS-32: own-generation emitters
     "register_capability",
     # G5: a product authors + loads its own pack through the API (no engine internals)
-    "CapabilityManifest", "agent_contracts", "load_pack", "engine_capabilities", "register_canonical_slugs", "canonical_capability_slugs",
+    "CapabilityManifest", "agent_contracts", "ainvoke_agent", "AgentResult", "AgentTurn", "answer_as", "load_pack", "engine_capabilities", "register_canonical_slugs", "canonical_capability_slugs",
     # ING-1 (ADR-0124): the ingestion hook contracts + the engine-enforced checks
     "LayoutItem", "LayoutKind", "Span", "SpanKind", "TaggedSpan", "Unit", "UnitExtraction", "IngestionContractError",
     "Segmenter", "SpanTagger", "UnitGrouper", "UnitRepresentative", "BoundaryDecider", "Extractor", "RecordWriter",

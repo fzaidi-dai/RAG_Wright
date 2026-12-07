@@ -24,7 +24,7 @@ from rag_wright.harness.clarify import clarification_tool
 from rag_wright.harness.confirm import ConfirmTheView
 from rag_wright.harness.decisions import ANY_WORKER, DecisionPoint, RecordTheDecisions, WhatTheRunDecided
 from rag_wright.harness.dispatch import DISPATCHES_PER_RUN
-from rag_wright.harness.door import ENTRIES, AgentDoor, NoSuchRun, NotWaiting, RunBusy
+from rag_wright.harness.door import ENTRIES, AgentCapability, AgentDoor, NoSuchRun, NotWaiting, RunBusy
 from rag_wright.harness.definition import (
     AgentDefinition,
     AgentPrompts,
@@ -94,7 +94,7 @@ __all__ = [
     "start_run", "resume_run", "stream_run", "stream_resume", "read_run", "RunResult", "RunOutcome", "outcome_of", "thread_for",
     "Pending",
     # one door over the agent, opened at a configured tier, and the same agent served over MCP
-    "AgentDoor", "ENTRIES", "NoSuchRun", "NotWaiting", "RunBusy", "build_agent_mcp", "build_operations_mcp", "envelope", "RUNNING",
+    "AgentDoor", "AgentCapability", "ENTRIES", "NoSuchRun", "NotWaiting", "RunBusy", "build_agent_mcp", "build_operations_mcp", "envelope", "RUNNING",
     # whether a run is still going, in one process or shared through Valkey
     "RunRegistry", "Live", "InMemoryRuns", "ValkeyRuns",
     # OAuth 2.1 for the MCP servers, by configuration

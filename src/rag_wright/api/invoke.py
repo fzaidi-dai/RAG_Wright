@@ -12,7 +12,10 @@ CALLER's `api.measure_usage()` (EP-API-5). Subgraph hardening (retry/dead-letter
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from pydantic import ValidationError
 
 from rag_wright.capabilities.invoke import capability_impl
 from rag_wright.api.workspace import WorkspaceHandle, use_workspace_models
@@ -91,6 +94,86 @@ async def ainvoke_model(name: str, inputs: dict, *, resources: WorkspaceHandle,
         return await _run()
     async with sem:
         return await _run()
+
+
+@dataclass(frozen=True)
+class AgentTurn:
+    """What an agent capability's port returns for one call (`ask` or `answer`): the run, the output it produced as
+    plain data (or `None`), and what it waits on a person for (or `None`). The harness's `AgentCapability` makes one;
+    the engine API reads it, so it never imports the harness."""
+
+    run_id: str
+    output: dict | None = None
+    question: str | None = None
+    needs: tuple[str, ...] = ()
+    #: The run's own word for how it ended (`complete`, `partial`, ...), for a caller to log.
+    outcome: str | None = None
+
+
+@dataclass(frozen=True)
+class AgentResult:
+    """An agent capability's result (ADR-0161). `done`: `output` is the output contract. `suspended`: it waits on a
+    person -- show `question`, then call `ainvoke_agent` again with this `run_id` and the `answer`. `degraded`: it
+    produced no output that fits its contract, and `output` is the manifest's degrade value (or `None`)."""
+
+    status: Literal["done", "suspended", "degraded"]
+    run_id: str
+    output: Any = None
+    question: str | None = None
+    needs: tuple[str, ...] = ()
+    outcome: str | None = None
+
+
+async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str | None = None,
+                        answer: Any = None) -> AgentResult:
+    """Invoke an agent capability by name (ADR-0161): `inputs` checked against its input contract, its `impl_ref`
+    factory `(resources) -> port` called, and its output checked against its output contract.
+
+    With `answer`, resumes the suspended run `run_id` (the agent must declare `may_pause`); `inputs` is then unused.
+    An output that is missing or does not fit is the graceful-degrade rule's: `degraded`, with the manifest's degrade
+    value, never an exception. A pause from an agent that declares it may not pause is degraded too.
+    """
+    from rag_wright.capabilities.manifests import MANIFEST_SPECS, agent_contracts
+
+    _validate(name, "agent")
+    boundary = MANIFEST_SPECS[name].agent
+    given, returned = agent_contracts(name)
+    if answer is not None and not run_id:
+        raise ValueError(f"an answer resumes a suspended run: pass its run_id to ainvoke_agent({name!r}, ...)")
+    if answer is not None and not boundary.may_pause:
+        raise ValueError(f"agent {name!r} does not pause (may_pause=False), so there is no run to answer")
+    port = capability_impl(name)(resources)
+    with traced_step(f"invoke:{name}"):
+        if answer is not None:
+            turn = await port.answer(run_id, answer)
+        else:
+            turn = await port.ask(given.model_validate(inputs), run_id=run_id)
+
+    degrade = returned.model_validate(boundary.degrade) if boundary.degrade is not None else None
+    if turn.question is not None:
+        if boundary.may_pause:
+            return AgentResult("suspended", turn.run_id, question=turn.question, needs=turn.needs,
+                               outcome=turn.outcome)
+        return AgentResult("degraded", turn.run_id, output=degrade, outcome="paused")
+    try:
+        return AgentResult("done", turn.run_id, output=returned.model_validate(turn.output), outcome=turn.outcome)
+    except ValidationError:
+        return AgentResult("degraded", turn.run_id, output=degrade, outcome=turn.outcome)
+
+
+def answer_as(contract: type, text: str, *, model_id: str) -> dict | None:
+    """`text`, an agent's answer in words, put into `contract`'s fields by one structured call through the
+    model-profile seam (client-side tag parsing, ADR-0045; flat contracts), as plain data; `None` when it cannot be."""
+    from rag_wright.models.tag_structured import build_tag_structured
+
+    if not text.strip():
+        return None
+    try:
+        converted = build_tag_structured(model_id, contract).invoke(
+            f"Restate this answer in the fields asked for, adding nothing it does not say:\n\n{text}")
+    except Exception:  # noqa: BLE001 - an answer that cannot be put in the contract is the degrade rule's
+        return None
+    return converted.model_dump() if converted is not None else None
 
 
 def _invocable_names() -> dict[str, str]:

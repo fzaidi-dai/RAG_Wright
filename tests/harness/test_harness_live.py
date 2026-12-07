@@ -12,6 +12,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from pydantic import BaseModel
 
 from rag_wright.api import measure_usage
 from rag_wright.harness import RunOutcome, build_chat_agent, read_run, resume_run, start_run
@@ -287,3 +288,76 @@ async def test_OPERATIONS_OVER_MCP_REACH_EACH_CALLERS_OWN_WORKSPACE_BESIDE_A_LIV
     assert (mine, theirs) == ({"entities": 3}, {"entities": 1}), (mine, theirs)
     assert asked["outcome"] == "complete", asked
     print(f"\nlive operations over MCP: acme {mine}, bolt {theirs}; agent: {asked['answer']!r}")
+
+
+class SwatchBrief(BaseModel):
+    request: str
+
+
+class SwatchesFound(BaseModel):
+    swatches: list[str]
+
+
+class SeasonConfirmed(BaseModel):
+    season: str
+
+
+def live_swatch_finder(resources):
+    """AG-2 live: a `worker`-entry agent capability's factory."""
+    from rag_wright.harness import AgentCapability, AgentDoor
+
+    door = AgentDoor(definition=dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL),
+                     resources_for=lambda context: _resources(), settings=SimpleNamespace(), entry="worker",
+                     worker="composition_worker")
+    return AgentCapability(door, _a_context(), output=SwatchesFound, message_for=lambda brief: brief.request)
+
+
+_PLANNER_DOOR: dict = {}
+
+
+def live_season_planner(resources):
+    """AG-2 live: an `orchestrator`-entry agent capability that pauses; one door, so its resume finds the run."""
+    from rag_wright.harness import AgentCapability, AgentDoor
+
+    door = _PLANNER_DOOR.setdefault("door", AgentDoor(
+        definition=dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL),
+        resources_for=lambda context: _resources(), settings=SimpleNamespace(), entry="orchestrator"))
+    return AgentCapability(door, _a_context(), output=SeasonConfirmed, message_for=lambda brief: brief.request)
+
+
+async def test_AN_AGENT_CAPABILITY_IS_INVOKED_BY_NAME_AND_PAUSES_AND_RESUMES(monkeypatch):
+    """AG-2 live (ADR-0161): two agent capabilities invoked by name through `rag_wright.api.ainvoke_agent`. A worker
+    entry returns its report as the typed output; an orchestrator entry pauses on a question, is resumed with the
+    answer, and its last answer is put into the output contract by one structured call."""
+    from rag_wright.api import CapabilityManifest, ainvoke_agent, register_canonical_slugs, register_capability
+    from rag_wright.capabilities import manifests, registry
+    from rag_wright.pack_sdk import AgentBoundary
+
+    monkeypatch.setattr(manifests, "MANIFEST_SPECS", {})
+    monkeypatch.setattr(registry, "_canonical_slugs", set(registry.ENGINE_CAPABILITY_SLUGS))
+    here = "tests.harness.test_harness_live"
+    for slug, factory, output, boundary in (
+            ("swatch_finder", "live_swatch_finder", "SwatchesFound",
+             {"entry": "worker", "worker": "composition_worker", "degrade": {"swatches": []}}),
+            ("season_planner", "live_season_planner", "SeasonConfirmed", {"may_pause": True})):
+        register_canonical_slugs([slug])
+        register_capability(CapabilityManifest(
+            slug=slug, kind="agent", display_name=slug, description="A fabric agent.",
+            representative_queries=("find swatches for a brief", "plan a season's swatches"),
+            impl_ref=f"{here}:{factory}",
+            agent=AgentBoundary(input_contract=f"{here}:SwatchBrief", output_contract=f"{here}:{output}", **boundary)))
+
+    with measure_usage() as usage:
+        found = await ainvoke_agent("swatch_finder", {"request": "Which compositions match a cotton poplin brief?"},
+                                    resources=None)
+        asked = await ainvoke_agent("season_planner", {"request": (
+            "Before doing anything else, call ask_the_user to ask me which season I mean. Do not call any other tool "
+            "and do not answer yet.")}, resources=None)
+        done = await ainvoke_agent("season_planner", {}, resources=None, run_id=asked.run_id, answer=(
+            "Spring/summer 2026. Reply with one short sentence confirming the season."))
+
+    print(f"\nlive agent capabilities: finder {found.status} {found.output}; planner asked {asked.question!r}, then "
+          f"{done.status} {done.output}; {usage.calls} calls, ${usage.cost_usd:.5f}")
+    assert found.status == "done" and isinstance(found.output, SwatchesFound), found
+    assert asked.status == "suspended" and asked.question, asked
+    assert done.status == "done" and re.search(r"2026|SS26|spring", done.output.season, re.I), done

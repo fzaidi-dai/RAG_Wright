@@ -43,7 +43,7 @@ optional `impl_ref`, and more) and registered under a canonical slug. A develope
 | `function` | a deterministic function other capabilities compose | imported directly |
 | `agent_skill` | authored SKILL.md knowledge loaded into an agent | loaded, not called |
 | `mcp_tool` | a capability exposed over MCP (Model Context Protocol) | served by an MCP server |
-| `agent` | a product's agent: several model calls chained by the model, behind typed input and output contracts (`AgentBoundary`) | registered with an `impl_ref` to its door; invoked by name next |
+| `agent` | a product's agent: several model calls chained by the model, behind typed input and output contracts (`AgentBoundary`) | `ainvoke_agent(name, inputs, resources=ws)`; suspended and resumed with `run_id` and `answer` |
 
 (The ARD format also defines a `dagster_asset` kind; the engine uses none.)
 

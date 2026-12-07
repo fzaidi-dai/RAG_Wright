@@ -58,7 +58,7 @@ What a paused run is waiting on: one `question` to show, and the `needs` behind 
 
 `kind` says which pause: `ask_the_user` (the chat-manager asked), `confirm_view` (the view moved) or `batched_needs` (the workers' needs, batched by the orchestrator, or several questions pending at once). `needs` is never empty: a single question is its own one need, so a product renders fields from it alone.
 
-### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None, runs: 'RunRegistry' = <factory>) -> None`
+### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', worker: 'str | None' = None, checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None, runs: 'RunRegistry' = <factory>) -> None`
 
 One product's agent, opened at the tier `entry` names, for any surface to drive.
 
@@ -85,6 +85,20 @@ Whether a call is working on the run now, and the error its last attempt ended w
 #### `AgentDoor.read(self, context: 'RunScope', run_id: 'str') -> 'RunResult'`
 
 Where a run got to. Raises `NoSuchRun` for no run by that id in this scope.
+
+### `AgentCapability(door: 'AgentDoor', context: 'RunScope', *, output: 'type', message_for: 'Callable[[Any], str] | None' = None, read_output: 'Callable[[RunResult], dict | None] | None' = None) -> 'None'`
+
+An `AgentDoor` as an agent capability's port (ADR-0161): what an agent's `impl_ref` factory returns, for `rag_wright.api.ainvoke_agent`.
+
+The typed input becomes the run's opening message (`message_for`, by default its JSON); the run's output is read back as plain data for the output contract (`read_output`, by default the worker's report on a `worker` entry, else the last answer put into `output` by `rag_wright.api.answer_as`).
+
+#### `AgentCapability.ask(self, inputs: 'Any', *, run_id: 'str | None' = None) -> 'Any'`
+
+_(no docstring)_
+
+#### `AgentCapability.answer(self, run_id: 'str', answer: 'Any') -> 'Any'`
+
+_(no docstring)_
 
 ### `NoSuchRun`
 
@@ -992,7 +1006,7 @@ Register the product's `OutputStore` under the name `HostCopy(store=...)` gives.
 
 _(no docstring)_
 
-### `build_worker(spec: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, model_id: 'str | None' = None) -> 'Any'`
+### `build_worker(spec: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, model_id: 'str | None' = None, spent: 'WhatTheRunSpent | None' = None, budget: 'RunBudget | None' = None) -> 'Any'`
 
 Compile ONE worker as a standalone agent, with no parent above it.
 

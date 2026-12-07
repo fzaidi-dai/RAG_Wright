@@ -182,6 +182,14 @@ Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
 The committed ARD authoring data for one capability (what registration cannot derive).
 
+### `AgentResult(status: "Literal['done', 'suspended', 'degraded']", run_id: 'str', output: 'Any' = None, question: 'str | None' = None, needs: 'tuple[str, ...]' = (), outcome: 'str | None' = None) -> None`
+
+An agent capability's result (ADR-0161). `done`: `output` is the output contract. `suspended`: it waits on a person -- show `question`, then call `ainvoke_agent` again with this `run_id` and the `answer`. `degraded`: it produced no output that fits its contract, and `output` is the manifest's degrade value (or `None`).
+
+### `AgentTurn(run_id: 'str', output: 'dict | None' = None, question: 'str | None' = None, needs: 'tuple[str, ...]' = (), outcome: 'str | None' = None) -> None`
+
+What an agent capability's port returns for one call (`ask` or `answer`): the run, the output it produced as plain data (or `None`), and what it waits on a person for (or `None`). The harness's `AgentCapability` makes one; the engine API reads it, so it never imports the harness.
+
 ### `LayoutItem(*, kind: Literal['title', 'heading', 'paragraph', 'list_item', 'table', 'caption', 'footnote', 'page_header', 'page_footer', 'code', 'formula', 'form', 'other'], text: str, start: int, end: int, level: Optional[int] = None, pages: list[int] = []) -> None`
 
 One layout element of the parsed document that overlaps a chunk, in CHUNK-relative offsets.
@@ -675,6 +683,16 @@ Register (or replace) one capability in the runtime ARD catalog. A product calls
 ### `agent_contracts(slug: 'str') -> 'tuple[type, type]'`
 
 An agent capability's input and output contracts, imported from its manifest's `module:attr` pointers.
+
+### `ainvoke_agent(name: 'str', inputs: 'dict', *, resources: 'Any', run_id: 'str | None' = None, answer: 'Any' = None) -> 'AgentResult'`
+
+Invoke an agent capability by name (ADR-0161): `inputs` checked against its input contract, its `impl_ref` factory `(resources) -> port` called, and its output checked against its output contract.
+
+With `answer`, resumes the suspended run `run_id` (the agent must declare `may_pause`); `inputs` is then unused. An output that is missing or does not fit is the graceful-degrade rule's: `degraded`, with the manifest's degrade value, never an exception. A pause from an agent that declares it may not pause is degraded too.
+
+### `answer_as(contract: 'type', text: 'str', *, model_id: 'str') -> 'dict | None'`
+
+`text`, an agent's answer in words, put into `contract`'s fields by one structured call through the model-profile seam (client-side tag parsing, ADR-0045; flat contracts), as plain data; `None` when it cannot be.
 
 ### `load_pack(module_name: 'str') -> 'None'`
 

@@ -390,7 +390,8 @@ def with_its_model(spec: dict[str, Any], settings: Any) -> dict[str, Any]:
 
 
 def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
-                 model_id: str | None = None) -> Any:
+                 model_id: str | None = None, spent: WhatTheRunSpent | None = None,
+                 budget: RunBudget | None = None) -> Any:
     """Compile ONE worker as a standalone agent, with no parent above it.
 
     **So a worker can be tested for what it is, not for what an orchestrator makes of it.** Until this
@@ -429,8 +430,9 @@ def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
     # **A model passed in is the worker's**, for a scripted test, so it wins over the worker's own `model_id`.
     if model is not None:
         spec = {key: value for key, value in spec.items() if key != "model_id"}
-    # **Held to a run's budget as a worker under an orchestrator is** (PS-80), so it compiles to the same graph.
-    spec = budgeted(spec, WhatTheRunSpent(), RunBudget())
+    # **Held to a run's budget as a worker under an orchestrator is** (PS-80), so it compiles to the same graph: the
+    # run's own tally and budget when it is the whole agent (`AgentDoor(entry="worker")`), fresh ones otherwise.
+    spec = budgeted(spec, spent if spent is not None else WhatTheRunSpent(), budget or RunBudget())
     # **Its code made into an interpreter last**, as `build_orchestrator` does, so a program's calls pass every middleware.
     spec = with_its_code(spec, profile=code_profile(model, model_id or spec.get("model_id")),
                          sub_model=sub_model_for(spec, model=model, model_id=model_id, settings=settings))
