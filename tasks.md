@@ -8,6 +8,8 @@ this file lists where the work is now and what is still open. The full task hist
 
 ## Now
 
+- **Active workstream:** MCP credits, `docs/specs/mcp-credits/plan.md` (ADR-0162): metered capabilities over MCP,
+  charged from prepaid credits the tenant buys on the product's portal. Next: CR-1 (metering).
 - **Last release:** `rag-wright` 0.22.0 (2026-12-07, PR #31). Release only when asked (`docs/releasing.md`).
 - **Last workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`, COMPLETE 2026-12-07 (ADR-0159): one door
   with the entry tier by configuration, the agent served over MCP (questions inline or returned; long runs as
@@ -17,7 +19,7 @@ this file lists where the work is now and what is still open. The full task hist
   (ADR-0160, ADR-0161): the chat-manager made chat-only (CM-1); code-acting modes (`react`, `ptc`, `codeact`, `rlm`)
   in QuickJS and in sandbox profiles on Modal and Daytona with a Python tool bridge (AG-C1 to AG-C5); the `agent`
   capability kind, invoked by name, nested, published to ARD and served over MCP (AG-1 to AG-4); the worked example
-  on public data and its eval (AG-5). No workstream is active; agree the next one first.
+  on public data and its eval (AG-5).
 - **Before it:** engine slimming, `docs/specs/engine-slimming/plan.md`, COMPLETE 2026-12-06 (findings in its
   `grounding-ledger.md`).
 
