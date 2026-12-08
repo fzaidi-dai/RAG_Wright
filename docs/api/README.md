@@ -170,6 +170,74 @@ Members: `RELEVANT` (`'relevant'`), `NOT_RELEVANT` (`'not_relevant'`), `UNCERTAI
 
 The structured test a retrieved span is judged against (issue 0023). `category` is primary (the kind of passage searched for, in the domain's own terms); `value_condition` is a narrower test within it (often absent or shared across a multi-condition search); `question` is CONTEXT ONLY -- in a multi-condition search it belongs to all conditions at once, so it must not by itself make a span relevant.
 
+### `InMemoryLedger() -> 'None'`
+
+A `CreditLedger` in this process's memory: for tests and a single process.
+
+#### `InMemoryLedger.balance(self, account: 'str') -> 'Balance'`
+
+_(no docstring)_
+
+#### `InMemoryLedger.grant(self, account: 'str', credits: 'int', *, key: 'str', detail: 'dict | None' = None) -> 'Balance'`
+
+_(no docstring)_
+
+#### `InMemoryLedger.hold(self, account: 'str', credits: 'int', *, key: 'str', run_id: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
+#### `InMemoryLedger.settle(self, key: 'str', credits: 'int', *, detail: 'dict | None' = None) -> 'int'`
+
+_(no docstring)_
+
+#### `InMemoryLedger.release(self, key: 'str') -> 'None'`
+
+_(no docstring)_
+
+#### `InMemoryLedger.history(self, account: 'str', *, limit: 'int' = 100) -> 'list[Entry]'`
+
+_(no docstring)_
+
+### `SqliteLedger(path: 'str | Path') -> 'None'`
+
+A durable `CreditLedger` in one SQLite file. Each write is one `BEGIN IMMEDIATE` transaction, which takes the file's write lock before it reads, so ledgers in several processes sharing the file never overdraw.
+
+#### `SqliteLedger.balance(self, account: 'str') -> 'Balance'`
+
+_(no docstring)_
+
+#### `SqliteLedger.grant(self, account: 'str', credits: 'int', *, key: 'str', detail: 'dict | None' = None) -> 'Balance'`
+
+_(no docstring)_
+
+#### `SqliteLedger.hold(self, account: 'str', credits: 'int', *, key: 'str', run_id: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
+#### `SqliteLedger.settle(self, key: 'str', credits: 'int', *, detail: 'dict | None' = None) -> 'int'`
+
+_(no docstring)_
+
+#### `SqliteLedger.release(self, key: 'str') -> 'None'`
+
+_(no docstring)_
+
+#### `SqliteLedger.history(self, account: 'str', *, limit: 'int' = 100) -> 'list[Entry]'`
+
+_(no docstring)_
+
+### `InsufficientCredits(account: 'str', available: 'int', needed: 'int') -> 'None'`
+
+A hold the account's available credits cannot cover.
+
+### `Balance(credits: 'int', held: 'int') -> None`
+
+An account's credits: all it has, what open holds reserve, and what is left to hold.
+
+### `Entry(account: 'str', kind: "Literal['grant', 'charge']", credits: 'int', key: 'str', at: 'datetime', run_id: 'str | None' = None, detail: 'dict[str, Any]' = <factory>) -> None`
+
+One movement on an account: a grant, or a settled charge.
+
 ### `UsageRecord(call_id: 'str', at: 'datetime', scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None', nested: 'bool', outcome: 'str', wall_ms: 'float', model_calls: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', calls_without_cost: 'int', sandbox_seconds: 'float', by_model: 'dict[str, dict[str, Any]]' = <factory>) -> None`
 
 What one call, or one segment of an agent run, spent.
@@ -377,6 +445,10 @@ A provider: starts a sandbox for a profile, tagged, optionally from a snapshot.
 ### `OutputStore: (**kwargs)`
 
 The product's store for what programs produce: `put` returns where the bytes now are.
+
+### `CreditLedger: (**kwargs)`
+
+Where an account's credits are kept. See the module docstring for the rules every implementation keeps.
 
 ### `UsageSink: (**kwargs)`
 
@@ -681,6 +753,10 @@ Record one model call into every active scope (a no-op when none is active, so i
 ### `record_sandbox_seconds(seconds: 'float') -> 'None'`
 
 Record seconds a program ran in a sandbox into every active scope (a no-op when none is active).
+
+### `check_ledger(make: 'Callable[[], CreditLedger]') -> 'None'`
+
+The rules every `CreditLedger` keeps, checked on fresh ledgers from `make`. Raises `AssertionError` naming the rule a ledger breaks; a product runs it on its own ledger in its tests.
 
 ### `metered(sink: 'UsageSink | None', *, scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None') -> 'AsyncIterator[Meter]'`
 

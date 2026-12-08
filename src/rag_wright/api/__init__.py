@@ -84,6 +84,8 @@ from rag_wright.api.kg import (aspan_search, entities_by_name, kg_count, kg_dele
 from rag_wright.capabilities.span_search import SpanHit
 from rag_wright.api.tracing import (finish_generation, flush_tracing, start_generation, trace_level, traced_run,
                                     traced_step, tracing_on)
+from rag_wright.api.credits import (Balance, CreditLedger, Entry, InMemoryLedger, InsufficientCredits, SqliteLedger,
+                                    check_ledger)
 from rag_wright.api.metering import USAGE_META, UsageRecord, UsageSink, caller_of, collected, meter_calls, metered, with_usage
 from rag_wright.api.usage import ModelUsage, UsageTotals, measure_usage, record_sandbox_seconds, record_usage
 from rag_wright.models.profiles import (DecisionModelProfile, ModelProfile, ModelRole, profile_for,
@@ -132,7 +134,8 @@ __all__ = [
     "find_blank_pages_with_text", "BlankPageText",  # PS-47: cached parses holding text a VLM invented for a blank page
     "agenerate_answer", "ajudge_spans", "EvidenceItem", "GeneratedAnswer", "AnswerKind",
     "RelevanceVerdict", "Relevance", "Condition",
-    "measure_usage", "record_usage", "record_sandbox_seconds", "UsageRecord", "UsageSink", "USAGE_META", "metered",
+    "measure_usage", "record_usage", "record_sandbox_seconds",
+    "CreditLedger", "InMemoryLedger", "SqliteLedger", "InsufficientCredits", "Balance", "Entry", "check_ledger", "UsageRecord", "UsageSink", "USAGE_META", "metered",
     "collected", "meter_calls", "with_usage", "caller_of", "UsageTotals", "ModelUsage", "traced_run", "traced_step",
     "tracing_on", "trace_level", "start_generation", "finish_generation", "flush_tracing",  # PS-32: own-generation emitters
     "register_capability",

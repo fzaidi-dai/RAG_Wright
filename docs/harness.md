@@ -569,6 +569,16 @@ each tool call. A record made inside another (a nested agent) is marked `nested`
 nested to count each call once. The caller is the access token's subject, or your run context's `caller` attribute
 when it has one. A sink that fails is logged and never fails the call.
 
+**Credits.** A capability may carry a price in credits (`pricing=Pricing(...)` on its manifest, optional). Credits
+are kept in a `CreditLedger`, per paying account (the tenant): `grant` on a purchase, `hold` the most a call can cost
+before it runs (refused with `InsufficientCredits` when the account cannot cover it), `settle` what it cost, or
+`release`. Every write is idempotent on its key, and no hold is granted past what is available, however many calls
+ask at once. `SqliteLedger(path)` is the engine's durable one (several processes may share its file) and
+`InMemoryLedger` the one for tests. **A product usually keeps credits in its own tenant database**: it implements the
+protocol there and runs `await check_ledger(make_ledger)` in its tests. Its `hold` must check and reserve in one
+transaction that locks the account (`SELECT ... FOR UPDATE` on the account row, or one conditional `UPDATE` of a
+stored balance), and a unique constraint on each write's key makes every write idempotent.
+
 ---
 
 ## 11. Large results, passed by reference
