@@ -21,6 +21,7 @@ from typing import Optional
 from rag_wright.capabilities.ard import (
     CALLABLE_KINDS,
     AgentBoundary,
+    Pricing,
     MEDIA_TYPE_BY_KIND,
     CapabilityInterface,
     EntryKind,
@@ -71,6 +72,8 @@ class CapabilityManifest:
     # ADR-0161: an `agent`'s boundary -- its contracts, pausing, degrade value, entry, mode and sandbox profile.
     # Required on an agent, refused on any other kind.
     agent: Optional[AgentBoundary] = None
+    # ADR-0162: what a call costs in the product's credits. Optional: a capability with none is served free.
+    pricing: Optional[Pricing] = None
 
     def __post_init__(self) -> None:
         # ING-5: fail where the manifest is written; `author()` would otherwise drop the bounds silently
@@ -85,6 +88,8 @@ class CapabilityManifest:
                              "`(resources) -> door`")
         if self.agent is not None and self.kind != "agent":
             raise ValueError(f"{self.slug!r}: only an agent carries a boundary (agent=...), not a {self.kind}")
+        if self.pricing is not None and self.kind not in CALLABLE_KINDS:
+            raise ValueError(f"{self.slug!r}: only a kind that is called carries a price; a {self.kind} is loaded")
 
 
 # One entry per capability, added at that capability's task. T15 registers the shared RLM method
@@ -332,6 +337,7 @@ def author(slug: str) -> RegistryEntry:
         skill_runtime=spec.skill_runtime,
         capability_interface=spec.capability_interface,
         agent=_with_schemas(slug, spec.agent),
+        pricing=spec.pricing,
         golden_eval_ref=spec.golden_eval_ref,
     )
 

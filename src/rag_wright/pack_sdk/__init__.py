@@ -22,7 +22,7 @@ from __future__ import annotations
 from rag_wright.capabilities.answer_generator import agenerate_answer as agenerate_answer_with_model
 from rag_wright.capabilities.answer_generator import answer_model_for
 from rag_wright.api.workspace import workspace_embedder
-from rag_wright.capabilities.ard import AgentBoundary, CapabilityInterface, ResponseBounds, SkillRuntime
+from rag_wright.capabilities.ard import AgentBoundary, CapabilityInterface, Pricing, ResponseBounds, SkillRuntime
 from rag_wright.capabilities.disambiguation import disambiguate
 from rag_wright.capabilities.document_parse import (
     INGEST_PARSE_DEADLINE_S,
@@ -120,6 +120,7 @@ __all__ = [
     # capability plumbing
     "capability_impl", "CapabilityRegistry", "ResponseBounds", "RLM_GRANTED_SUBAGENTS",
     "AgentBoundary",  # AG-1 (ADR-0161): an agent capability's boundary
+    "Pricing",  # CR-3 (ADR-0162): what a call costs in credits; optional
     "CapabilityInterface", "SkillRuntime",  # PS-38 (G23): the manifest's typed-interface and skill-runtime fields
     "workspace_embedder",  # PS-38 (G22): the workspace's query embedder, from its embedding profile
     # pack schema + concurrency

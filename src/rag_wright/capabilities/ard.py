@@ -139,6 +139,38 @@ class SkillRuntime(_ArdModel):
         return self
 
 
+class Pricing(_ArdModel):
+    """What one call of a capability costs, in the product's credits (ADR-0162). Optional on every capability: one
+    with no price is served free. A call is charged `per_call`, plus, when `metered`, its metered cost converted to
+    credits by the product (`credits_per_usd`), held between `minimum` and `maximum`. Before it runs a call is held
+    for `hold`, the most it can be charged, so it never overdraws."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid", strict=True)
+
+    unit: Literal["credit"] = "credit"
+    per_call: int = Field(default=0, ge=0)
+    metered: bool = False
+    #: The least a metered call is charged for its metered part.
+    minimum: int = Field(default=0, ge=0)
+    #: The most a metered call is charged for its metered part: what it is held for before it runs.
+    maximum: Optional[int] = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _chargeable(self) -> Pricing:
+        if self.metered and self.maximum is None:
+            raise ValueError("a metered price names its maximum, the most a call is held for before it runs")
+        if not self.metered and (self.maximum is not None or self.minimum):
+            raise ValueError("minimum and maximum bound a metered price; a fixed price is its per_call")
+        if self.maximum is not None and self.minimum > self.maximum:
+            raise ValueError(f"minimum {self.minimum} is more than maximum {self.maximum}")
+        return self
+
+    @property
+    def hold(self) -> int:
+        """The most one call can be charged."""
+        return self.per_call + (self.maximum or 0)
+
+
 class AgentBoundary(_ArdModel):
     """An agent capability's boundary (ADR-0161): what it takes and returns, and how it runs. Internal-only, never
     the ARD envelope; `agent` only (validated like `skill_runtime`). Contracts are `module:attr` pointers to Pydantic
@@ -265,6 +297,7 @@ class RegistryEntry(_ArdModel):
     # (to_camel), while the nested block keeps its snake_case keys (CapabilityInterface has no alias).
     capability_interface: Optional[CapabilityInterface] = None
     agent: Optional[AgentBoundary] = None  # the agent's boundary; agent only (ADR-0161)
+    pricing: Optional[Pricing] = None  # what a call costs in credits; optional, callable kinds only (ADR-0162)
     governance: GovernanceBlock
 
     @model_validator(mode="after")
@@ -285,6 +318,8 @@ class RegistryEntry(_ArdModel):
             raise ValueError(f"skill_runtime is only valid on an agent_skill, not {self.kind!r}")
         if (self.agent is not None) != (self.kind == "agent"):
             raise ValueError(f"an agent carries its boundary (agent=...), and only an agent does; this is {self.kind!r}")
+        if self.pricing is not None and self.kind not in CALLABLE_KINDS:
+            raise ValueError(f"only a kind that is called carries a price; a {self.kind!r} is not called")
         return self
 
 

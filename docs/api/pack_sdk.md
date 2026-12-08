@@ -220,6 +220,10 @@ Internal-only response bounds a callable entry declares (caps tool responses ~25
 
 An agent capability's boundary (ADR-0161): what it takes and returns, and how it runs. Internal-only, never the ARD envelope; `agent` only (validated like `skill_runtime`). Contracts are `module:attr` pointers to Pydantic models, strings like `impl_ref`, so the registry stays metadata (ADR-0003).
 
+### `Pricing(*, unit: Literal['credit'] = 'credit', perCall: Annotated[int, Ge(ge=0)] = 0, metered: bool = False, minimum: Annotated[int, Ge(ge=0)] = 0, maximum: Annotated[Optional[int], Ge(ge=0)] = None) -> None`
+
+What one call of a capability costs, in the product's credits (ADR-0162). Optional on every capability: one with no price is served free. A call is charged `per_call`, plus, when `metered`, its metered cost converted to credits by the product (`credits_per_usd`), held between `minimum` and `maximum`. Before it runs a call is held for `hold`, the most it can be charged, so it never overdraws.
+
 ### `CapabilityInterface(*, inputs: dict[str, str], outputs: dict[str, str], success_criterion: str) -> None`
 
 The governed typed I/O interface GraphWright's lowering checker verifies a realization against (GraphWright ADR-0030; our T43). A GraphWright VENDOR EXTENSION, not part of the ARD envelope: it rides on the `RegistryEntry` beside the internal governance blocks, so ARD-standard consumers ignore it. It is the DATA that flows between orchestration steps as named channels (the query, chunk references, the answer) — NOT the callable's config (model, keys, thresholds, top-k), which is deployment config.
