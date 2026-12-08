@@ -117,6 +117,11 @@ class AgentDoor:
     usage: Any = None
     #: What usage records name this agent: its capability slug, when it is one.
     name: str = "agent"
+    #: How its runs are charged (ADR-0162): a `rag_wright.api.Paywall`, with the run's `pricing` (a `Pricing`). A start
+    #: pays `per_call` and its metered cost, each resume its metered cost; a run the paying account cannot cover is
+    #: refused with `PaymentRequired` before it starts. Neither: free.
+    paywall: Any = None
+    pricing: Any = None
     #: Whether a run is still going. **Pass a `ValkeyRuns` when several server processes share the runs**; the
     #: default knows only this process's.
     runs: RunRegistry = field(default_factory=InMemoryRuns)
@@ -179,7 +184,8 @@ class AgentDoor:
         `live` and `read`; a failure is kept as `live(...).error`."""
         identity = run_id or uuid.uuid4().hex
         await self._claim(context, identity)
-        self._in_background(context, identity, self._start(context, identity, message, None, None))
+        reserved = await self._reserved(context, identity, starts=True)
+        self._in_background(context, identity, self._start(context, identity, message, None, None, reserved))
         return identity
 
     async def resume(self, context: RunScope, run_id: str, answer: Any) -> str:
@@ -190,7 +196,8 @@ class AgentDoor:
         except BaseException:
             await self.runs.end(thread_for(context, run_id))
             raise
-        self._in_background(context, run_id, self._resume(context, run_id, answer, None))
+        reserved = await self._reserved(context, run_id, starts=False)
+        self._in_background(context, run_id, self._resume(context, run_id, answer, None, reserved))
         return run_id
 
     async def live(self, context: RunScope, run_id: str) -> Live:
@@ -209,8 +216,8 @@ class AgentDoor:
     # --- the work, with and without a caller waiting on it ---------------------------------------------
 
     async def _start(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None,
-                     budget: Any = None) -> None:
-        async with self._metered(context, run_id):
+                     budget: Any = None, reserved: str | None = None) -> None:
+        async with self._metered(context, run_id, starts=True, reserved=reserved):
             await self._start_unmetered(context, run_id, message, on_event, budget)
 
     async def _start_unmetered(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None,
@@ -223,16 +230,29 @@ class AgentDoor:
         await _told(stream_run(agent, context, message=message, run_id=run_id, settings=self.settings,
                                accounting=self.accounting, skills=self.skills), on_event)
 
-    async def _resume(self, context: RunScope, run_id: str, answer: Any, on_event: OnEvent | None) -> None:
-        async with self._metered(context, run_id):
+    async def _resume(self, context: RunScope, run_id: str, answer: Any, on_event: OnEvent | None,
+                      reserved: str | None = None) -> None:
+        async with self._metered(context, run_id, starts=False, reserved=reserved):
             await self._resume_unmetered(context, run_id, answer, on_event)
 
-    def _metered(self, context: RunScope, run_id: str) -> Any:
-        """One run segment metered (ADR-0162): where the work runs, so a run in the background is counted fully."""
+    def _metered(self, context: RunScope, run_id: str, *, starts: bool, reserved: str | None = None) -> Any:
+        """One run segment metered and charged (ADR-0162): where the work runs, so a run in the background is counted
+        fully. `reserved` is its hold, when one was made before the work went to the background."""
         from rag_wright.api import metered
 
-        return metered(self.usage, scope=context.scope, caller=getattr(context, "caller", None), capability=self.name,
-                       run_id=run_id)
+        return metered(self.usage, scope=context, caller=getattr(context, "caller", None), capability=self.name,
+                       run_id=run_id, paywall=self.paywall, pricing=self.pricing, starts=starts, reserved=reserved)
+
+    async def _reserved(self, context: RunScope, run_id: str, *, starts: bool) -> str | None:
+        """Hold a background segment's credits now, so a run that cannot be paid for is refused at once (and its claim
+        released) rather than failing where nobody waits."""
+        from rag_wright.api import reserve
+
+        try:
+            return await reserve(self.paywall, self.pricing, scope=context, run_id=run_id, starts=starts)
+        except BaseException:
+            await self.runs.end(thread_for(context, run_id))
+            raise
 
     async def _resume_unmetered(self, context: RunScope, run_id: str, answer: Any, on_event: OnEvent | None) -> None:
         agent = self._agent(context, run_id)

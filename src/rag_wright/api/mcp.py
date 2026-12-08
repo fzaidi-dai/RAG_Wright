@@ -28,7 +28,8 @@ from typing import Any
 from fastmcp import FastMCP
 
 from rag_wright.api.invoke import AgentLimits, _index, ainvoke_agent, ainvoke_subgraph, aread_agent, invoke_model
-from rag_wright.api.metering import UsageSink, meter_calls
+from rag_wright.api.credits import Paywall
+from rag_wright.api.metering import UsageSink, credits_of, meter_calls
 from rag_wright.api.workspace import WorkspaceHandle
 
 _INVOKABLE_KINDS = ("subgraph", "model", "agent")
@@ -63,7 +64,8 @@ def scope_resolver(scope_for: Callable[[Any], Any] | None, auth: Any) -> Callabl
 
 def build_capability_mcp(slug: str, *, resources: WorkspaceHandle | None = None,
                          resources_for: Callable[[Any], Any] | None = None, scope_for: Callable[[Any], Any] | None = None,
-                         auth: Any = None, name: str | None = None, usage: UsageSink | None = None) -> FastMCP:
+                         auth: Any = None, name: str | None = None, usage: UsageSink | None = None,
+                         paywall: Paywall | None = None) -> FastMCP:
     """Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.
 
     The tool is named for the capability (its canonical slug -- stable + discoverable), titled with the manifest
@@ -76,22 +78,27 @@ def build_capability_mcp(slug: str, *, resources: WorkspaceHandle | None = None,
     An agent capability runs, is answered and is read back under the caller's scope.
 
     Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's
-    `_meta` under `USAGE_META`.
+    `_meta` under `USAGE_META`. With a `paywall`, a priced capability (its manifest's `pricing`) is charged from the
+    caller's credits, a call the caller cannot cover is refused with the paywall's top-up link, and a `credits` tool
+    reads the caller's balance.
 
     Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind, for both `resources` and
     `resources_for`, or for `auth` without `scope_for`."""
     return build_catalog_mcp([slug], resources=resources, resources_for=resources_for, scope_for=scope_for, auth=auth,
-                             name=name or f"rag-wright-{slug.replace('_', '-')}", usage=usage)
+                             name=name or f"rag-wright-{slug.replace('_', '-')}", usage=usage, paywall=paywall)
 
 
 def build_catalog_mcp(slugs: Iterable[str], *, resources: WorkspaceHandle | None = None,
                       resources_for: Callable[[Any], Any] | None = None, scope_for: Callable[[Any], Any] | None = None,
-                      auth: Any = None, name: str = "rag-wright-capabilities", usage: UsageSink | None = None) -> FastMCP:
+                      auth: Any = None, name: str = "rag-wright-capabilities", usage: UsageSink | None = None,
+                      paywall: Paywall | None = None) -> FastMCP:
     """`build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three)."""
     if resources is not None and resources_for is not None:
         raise ValueError("pass resources (one tenant) or resources_for (each caller's scope), not both")
     if auth is not None and scope_for is None:
         raise ValueError("a server with auth needs scope_for, to give each caller its scope")
+    if paywall is not None and scope_for is None:
+        raise ValueError("a server with a paywall needs scope_for, to know which account pays")
     specs = [_spec(slug) for slug in slugs]
     scope = scope_resolver(scope_for, auth)
 
@@ -104,9 +111,24 @@ def build_catalog_mcp(slugs: Iterable[str], *, resources: WorkspaceHandle | None
         f"`{spec.slug}`: {spec.description} Call it with an `inputs` object carrying the capability's inputs. "
         f"Example queries: {'; '.join(spec.representative_queries)}." for spec in specs))
     # every call metered (ADR-0162); `usage` receives the records
-    mcp.add_middleware(meter_calls(usage, scope_for=(lambda _token: scope()) if scope_for is not None else None))
+    priced = {spec.slug: spec.pricing for spec in specs if spec.pricing is not None}
+
+    def pricing_for(tool: str) -> Any:
+        """A capability's own tool starts its work; an agent's `_answer` resumes it; nothing else is priced."""
+        if tool in priced:
+            return priced[tool], True
+        answered = tool.removesuffix("_answer")
+        return (priced[answered], False) if tool != answered and answered in priced else None
+
+    mcp.add_middleware(meter_calls(usage, scope_for=(lambda _token: scope()) if scope_for is not None else None,
+                                   paywall=paywall, pricing_for=pricing_for))
     for spec in specs:
         (_agent_tools if spec.kind == "agent" else _capability_tool)(mcp, spec, bound)
+    if paywall is not None:
+        @mcp.tool(name="credits", description="Your credits: all you have, what running calls hold, what is available, "
+                                              "and where to buy more.")
+        async def credits() -> dict:
+            return await credits_of(paywall, scope())
     return mcp
 
 

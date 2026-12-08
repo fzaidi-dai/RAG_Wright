@@ -38,7 +38,8 @@ def test_A_CAPABILITY_WITH_NO_PRICE_IS_VALID_AND_ITS_CARD_CARRIES_NONE(catalog, 
 
 def test_A_PRICE_IS_PUBLISHED_ON_THE_CARD(catalog, tmp_path) -> None:
     card = _published(tmp_path, pricing=Pricing(per_call=5, metered=True, minimum=10, maximum=500))
-    assert card["pricing"] == {"perCall": 5, "metered": True, "minimum": 10, "maximum": 500, "unit": "credit"}
+    assert card["pricing"] == {"perCall": 5, "metered": True, "minimum": 10, "maximum": 500, "unit": "credit",
+                               "inputPer1K": 0, "outputPer1K": 0}
 
 
 def test_A_PRICE_THAT_CANNOT_BE_CHARGED_IS_REFUSED_WHEN_WRITTEN() -> None:
@@ -52,6 +53,8 @@ def test_A_PRICE_THAT_CANNOT_BE_CHARGED_IS_REFUSED_WHEN_WRITTEN() -> None:
         Pricing(per_call=5, maximum=10)  # a fixed price holds itself; a maximum is for a metered one
     with pytest.raises(ValidationError):
         Pricing(per_call=1.5)  # credits are whole numbers
+    with pytest.raises(ValidationError, match="token"):
+        Pricing(per_call=1, input_per_1k=2)  # token rates are part of a metered price
 
 
 def test_ONLY_A_KIND_THAT_IS_CALLED_CARRIES_A_PRICE() -> None:

@@ -50,7 +50,7 @@ over stdio (scenario 2, where nothing is charged). The chosen model is **prepaid
 
 ## Tasks
 
-CR-1: done 2026-12-08. CR-2: done 2026-12-08. CR-3: done 2026-12-08 (a price is optional). CR-4: done 2026-12-08. CR-5: in progress (a ledger per tenant: `ledger_for(scope)`, or one `ledger`).
+CR-1: done 2026-12-08. CR-2: done 2026-12-08. CR-3: done 2026-12-08 (a price is optional). CR-4: done 2026-12-08. CR-5: done 2026-12-08 (a ledger per tenant or one ledger; token prices; held before a run goes to the background). CR-6: next, waiting for the go-ahead.
 
 Each task: tests first, review then simplify, a live test, and our approval before the commit.
 

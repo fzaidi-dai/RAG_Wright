@@ -29,6 +29,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Protocol, runtime_checkable
 
+from rag_wright.api.credits import InsufficientCredits, Paywall, PaymentRequired, hold_for
 from rag_wright.models.usage import usage_scope
 
 logger = logging.getLogger(__name__)
@@ -103,12 +104,40 @@ class Meter:
     run_id: str | None
 
 
+async def reserve(paywall: Paywall | None, pricing: Any, *, scope: Any, run_id: str | None, starts: bool = True) -> str | None:
+    """Hold the most a priced call can cost, before it runs: its hold's key, or `None` when nothing is charged (no
+    paywall, no price, or work nested in a charged call). Raises `PaymentRequired` when the paying account cannot
+    cover it. `metered(..., reserved=key)` then charges that hold: a caller that hands the work to the background
+    reserves first, so a call that cannot be paid for is refused at once."""
+    if paywall is None or pricing is None or _INSIDE.get():
+        return None
+    key = uuid.uuid4().hex
+    try:
+        await paywall.ledger_of(scope).hold(paywall.account_for(scope), hold_for(pricing, starts=starts), key=key,
+                                            run_id=run_id)
+    except InsufficientCredits as refused:
+        raise PaymentRequired(refused, paywall.top_up_url) from None
+    return key
+
+
 @asynccontextmanager
-async def metered(sink: UsageSink | None, *, scope: tuple[str, ...], caller: str | None, capability: str,
-                  run_id: str | None) -> AsyncIterator[Meter]:
-    """Meter the work inside the block, and record it to `sink` (when given) and to the call's `collected()`."""
+async def metered(sink: UsageSink | None, *, scope: Any, caller: str | None, capability: str, run_id: str | None,
+                  paywall: Paywall | None = None, pricing: Any = None, starts: bool = True,
+                  reserved: str | None = None) -> AsyncIterator[Meter]:
+    """Meter the work inside the block, and record it to `sink` (when given) and to the call's `collected()`.
+
+    `scope` is the run's `RunScope` (or its `scope` tuple). With a `paywall` and a `pricing`, the work is charged
+    (CR-5): held for the most it can cost before it starts -- `PaymentRequired` when the paying account cannot cover
+    it, and nothing runs -- then settled for what it cost. `starts` says whether it starts a run (and pays
+    `per_call`) or resumes one; `reserved` is a hold `reserve` already made for this work. Work nested inside other
+    metered work is never charged: the outer call pays."""
     meter = Meter(run_id)
     nested = _INSIDE.get()
+    parts = tuple(getattr(scope, "scope", scope) or ())
+    key = reserved or await reserve(paywall, pricing, scope=scope, run_id=run_id, starts=starts)
+    charging = key is not None
+    if charging:
+        ledger = paywall.ledger_of(scope)
     inside = _INSIDE.set(True)
     at, began, outcome = datetime.now(UTC), time.monotonic(), "ok"
     try:
@@ -121,11 +150,18 @@ async def metered(sink: UsageSink | None, *, scope: tuple[str, ...], caller: str
     finally:
         _INSIDE.reset(inside)
         record = UsageRecord(
-            call_id=uuid.uuid4().hex, at=at, scope=tuple(scope), caller=caller, capability=capability,
+            call_id=key if charging else uuid.uuid4().hex, at=at, scope=parts, caller=caller, capability=capability,
             run_id=meter.run_id, nested=nested, outcome=outcome, wall_ms=(time.monotonic() - began) * 1000.0,
             model_calls=spent.calls, input_tokens=spent.input_tokens, output_tokens=spent.output_tokens,
             cost_usd=spent.cost_usd, calls_without_cost=spent.calls_without_cost,
             sandbox_seconds=spent.sandbox_seconds, by_model={name: asdict(per) for name, per in spent.by_model.items()})
+        if charging:
+            charged = paywall.charge(pricing, record, starts=starts, ok=outcome == "ok")
+            try:
+                await ledger.settle(key, charged, run_id=meter.run_id, detail={"capability": capability, "caller": caller,
+                                                          "cost_usd": record.cost_usd, "model_calls": record.model_calls})
+            except Exception:  # the work is done and stands; its hold stays open for the product to settle
+                logger.error("credit_settle_failed", extra={"key": key, "charged": charged}, exc_info=True)
         records = _COLLECTED.get()
         if records is not None:
             records.append(record)
@@ -148,34 +184,60 @@ def _MeterCalls() -> type:
 
     class MeterCalls(Middleware):
         """Meters every tool call a server serves: each one's record to `sink` and in the result's `_meta`.
-        `scope_for(access_token)` gives the call's scope (a `RunScope`); `None` records the scope as `()`."""
+        `scope_for(access_token)` gives the call's scope (a `RunScope`); `None` records the scope as `()`. With a
+        `paywall`, a tool `pricing_for(name)` prices -- `(Pricing, starts)` or `None` -- is charged, and one the
+        caller's account cannot cover is refused with the top-up link."""
 
-        def __init__(self, sink: UsageSink | None, *, scope_for: Callable[[Any], Any] | None = None) -> None:
-            self.sink, self.scope_for = sink, scope_for
+        def __init__(self, sink: UsageSink | None, *, scope_for: Callable[[Any], Any] | None = None,
+                     paywall: Paywall | None = None, pricing_for: Callable[[str], Any] | None = None) -> None:
+            self.sink, self.scope_for, self.paywall, self.pricing_for = sink, scope_for, paywall, pricing_for
 
         async def on_call_tool(self, context: Any, call_next: Any) -> Any:
             from fastmcp.server.dependencies import get_access_token
 
             token = get_access_token()
             try:
-                scope = tuple(self.scope_for(token).scope) if self.scope_for is not None else ()
+                scope = self.scope_for(token) if self.scope_for is not None else ()
             except PermissionError:
                 return await call_next(context)  # the tool refuses an unscoped caller itself; nothing ran
-            arguments = context.message.arguments or {}
+            name, arguments = context.message.name, context.message.arguments or {}
+            pricing, starts = (self.pricing_for(name) if self.pricing_for and self.paywall else None) or (None, True)
             with collected() as records:
-                async with metered(self.sink, scope=scope, caller=caller_of(token), capability=context.message.name,
-                                   run_id=arguments.get("run_id")) as meter:
-                    result = await call_next(context)
-                    started = getattr(result, "structured_content", None) or {}
-                    meter.run_id = meter.run_id or (started.get("run_id") if isinstance(started, dict) else None)
+                try:
+                    async with metered(self.sink, scope=scope, caller=caller_of(token), capability=name,
+                                       run_id=arguments.get("run_id"), paywall=self.paywall, pricing=pricing,
+                                       starts=starts) as meter:
+                        result = await call_next(context)
+                        started = getattr(result, "structured_content", None) or {}
+                        meter.run_id = meter.run_id or (started.get("run_id") if isinstance(started, dict) else None)
+                except PaymentRequired as refused:
+                    return payment_required(refused)
             return with_usage(result, records)
 
     return MeterCalls
 
 
-def meter_calls(sink: UsageSink | None, *, scope_for: Callable[[Any], Any] | None = None) -> Any:
-    """A FastMCP middleware that meters every tool call (see `metered`)."""
-    return _MeterCalls()(sink, scope_for=scope_for)
+def meter_calls(sink: UsageSink | None, *, scope_for: Callable[[Any], Any] | None = None,
+                paywall: Paywall | None = None, pricing_for: Callable[[str], Any] | None = None) -> Any:
+    """A FastMCP middleware that meters every tool call (see `metered`), and charges the priced ones."""
+    return _MeterCalls()(sink, scope_for=scope_for, paywall=paywall, pricing_for=pricing_for)
+
+
+def payment_required(refused: PaymentRequired) -> Any:
+    """A refused call as a tool error the client shows: the top-up link in its text and in its data."""
+    from mcp.types import TextContent
+
+    from fastmcp.tools.tool import ToolResult
+
+    return ToolResult(content=[TextContent(type="text", text=str(refused))],
+                      structured_content={"payment_required": refused.as_data()}, is_error=True)
+
+
+async def credits_of(paywall: Paywall, scope: Any) -> dict[str, Any]:
+    """The caller's credits, for a server's `credits` tool."""
+    balance = await paywall.ledger_of(scope).balance(paywall.account_for(scope))
+    return {"credits": balance.credits, "held": balance.held, "available": balance.available,
+            "top_up_url": paywall.top_up_url}
 
 
 def with_usage(result: Any, records: list[UsageRecord]) -> Any:

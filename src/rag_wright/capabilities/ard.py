@@ -141,15 +141,19 @@ class SkillRuntime(_ArdModel):
 
 class Pricing(_ArdModel):
     """What one call of a capability costs, in the product's credits (ADR-0162). Optional on every capability: one
-    with no price is served free. A call is charged `per_call`, plus, when `metered`, its metered cost converted to
-    credits by the product (`credits_per_usd`), held between `minimum` and `maximum`. Before it runs a call is held
-    for `hold`, the most it can be charged, so it never overdraws."""
+    with no price is served free. A call is charged `per_call`, plus, when `metered`, what it used: its providers'
+    cost converted by the product (`credits_per_usd`) and its tokens at `input_per_1k` and `output_per_1k` credits per
+    thousand (for a model that reports no cost, such as a self-hosted one), held between `minimum` and `maximum`.
+    Before it runs a call is held for `hold`, the most it can be charged, so it never overdraws."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid", strict=True)
 
     unit: Literal["credit"] = "credit"
     per_call: int = Field(default=0, ge=0)
     metered: bool = False
+    #: Credits per thousand input and output tokens, charged as part of a metered price.
+    input_per_1k: int = Field(default=0, ge=0)
+    output_per_1k: int = Field(default=0, ge=0)
     #: The least a metered call is charged for its metered part.
     minimum: int = Field(default=0, ge=0)
     #: The most a metered call is charged for its metered part: what it is held for before it runs.
@@ -159,8 +163,8 @@ class Pricing(_ArdModel):
     def _chargeable(self) -> Pricing:
         if self.metered and self.maximum is None:
             raise ValueError("a metered price names its maximum, the most a call is held for before it runs")
-        if not self.metered and (self.maximum is not None or self.minimum):
-            raise ValueError("minimum and maximum bound a metered price; a fixed price is its per_call")
+        if not self.metered and (self.maximum is not None or self.minimum or self.input_per_1k or self.output_per_1k):
+            raise ValueError("minimum, maximum and token rates belong to a metered price; a fixed price is its per_call")
         if self.maximum is not None and self.minimum > self.maximum:
             raise ValueError(f"minimum {self.minimum} is more than maximum {self.maximum}")
         return self

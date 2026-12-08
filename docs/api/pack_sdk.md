@@ -220,9 +220,9 @@ Internal-only response bounds a callable entry declares (caps tool responses ~25
 
 An agent capability's boundary (ADR-0161): what it takes and returns, and how it runs. Internal-only, never the ARD envelope; `agent` only (validated like `skill_runtime`). Contracts are `module:attr` pointers to Pydantic models, strings like `impl_ref`, so the registry stays metadata (ADR-0003).
 
-### `Pricing(*, unit: Literal['credit'] = 'credit', perCall: Annotated[int, Ge(ge=0)] = 0, metered: bool = False, minimum: Annotated[int, Ge(ge=0)] = 0, maximum: Annotated[Optional[int], Ge(ge=0)] = None) -> None`
+### `Pricing(*, unit: Literal['credit'] = 'credit', perCall: Annotated[int, Ge(ge=0)] = 0, metered: bool = False, inputPer1K: Annotated[int, Ge(ge=0)] = 0, outputPer1K: Annotated[int, Ge(ge=0)] = 0, minimum: Annotated[int, Ge(ge=0)] = 0, maximum: Annotated[Optional[int], Ge(ge=0)] = None) -> None`
 
-What one call of a capability costs, in the product's credits (ADR-0162). Optional on every capability: one with no price is served free. A call is charged `per_call`, plus, when `metered`, its metered cost converted to credits by the product (`credits_per_usd`), held between `minimum` and `maximum`. Before it runs a call is held for `hold`, the most it can be charged, so it never overdraws.
+What one call of a capability costs, in the product's credits (ADR-0162). Optional on every capability: one with no price is served free. A call is charged `per_call`, plus, when `metered`, what it used: its providers' cost converted by the product (`credits_per_usd`) and its tokens at `input_per_1k` and `output_per_1k` credits per thousand (for a model that reports no cost, such as a self-hosted one), held between `minimum` and `maximum`. Before it runs a call is held for `hold`, the most it can be charged, so it never overdraws.
 
 ### `CapabilityInterface(*, inputs: dict[str, str], outputs: dict[str, str], success_criterion: str) -> None`
 

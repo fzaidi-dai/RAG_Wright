@@ -6,7 +6,8 @@ An account's credits (the account is the paying tenant) move four ways:
 - `hold` reserves credits before a call runs, the most it can be charged (`Pricing.hold`). A hold is refused with
   `InsufficientCredits` when the account's available credits (its balance less its open holds) cannot cover it, so a
   call never runs on credits that are not there, however many calls ask at once.
-- `settle` charges a hold what the call cost, never more than was held, and frees the rest.
+- `settle` charges a hold what the call cost, never more than was held, and frees the rest; its `run_id`, when given,
+  names the run the charge belongs to (a call learns the run it started only as it ends).
 - `release` frees a hold without charging it (the call did not run, or cost nothing).
 
 **Every write is idempotent on its key.** A grant's key is the purchase (a Stripe event id), a hold's key is the call
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -75,7 +77,7 @@ class CreditLedger(Protocol):
 
     async def hold(self, account: str, credits: int, *, key: str, run_id: str | None = None) -> None: ...
 
-    async def settle(self, key: str, credits: int, *, detail: dict | None = None) -> int: ...
+    async def settle(self, key: str, credits: int, *, run_id: str | None = None, detail: dict | None = None) -> int: ...
 
     async def release(self, key: str) -> None: ...
 
@@ -133,7 +135,7 @@ class InMemoryLedger:
                 raise InsufficientCredits(account, available, credits)
             self._holds[key] = _Hold(account, credits, run_id)
 
-    async def settle(self, key: str, credits: int, *, detail: dict | None = None) -> int:
+    async def settle(self, key: str, credits: int, *, run_id: str | None = None, detail: dict | None = None) -> int:
         _whole(credits)
         async with self._lock:
             hold = self._holds[key]
@@ -142,7 +144,7 @@ class InMemoryLedger:
             hold.state, hold.charged = "settled", min(credits, hold.credits)
             if hold.charged:
                 self._entries.append(Entry(hold.account, "charge", hold.charged, key, datetime.now(UTC),
-                                           run_id=hold.run_id, detail=detail or {}))
+                                           run_id=run_id or hold.run_id, detail=detail or {}))
             return hold.charged
 
     async def release(self, key: str) -> None:
@@ -240,7 +242,7 @@ class SqliteLedger:
 
         await asyncio.to_thread(self._write, work)
 
-    async def settle(self, key: str, credits: int, *, detail: dict | None = None) -> int:
+    async def settle(self, key: str, credits: int, *, run_id: str | None = None, detail: dict | None = None) -> int:
         _whole(credits)
 
         def work(db: sqlite3.Connection) -> int:
@@ -248,7 +250,7 @@ class SqliteLedger:
                              (key,)).fetchone()
             if row is None:
                 raise KeyError(f"no hold {key!r}")
-            account, held, run_id, state, charged = row
+            account, held, held_run, state, charged = row
             if state != "open":
                 return charged
             charged = min(credits, held)
@@ -256,7 +258,8 @@ class SqliteLedger:
             if charged:
                 db.execute("INSERT INTO entries (account, kind, credits, key, at, run_id, detail) "
                            "VALUES (?, 'charge', ?, ?, ?, ?, ?)",
-                           (account, charged, key, datetime.now(UTC).isoformat(), run_id, json.dumps(detail or {})))
+                           (account, charged, key, datetime.now(UTC).isoformat(), run_id or held_run,
+                            json.dumps(detail or {})))
             return charged
 
         return await asyncio.to_thread(self._write, work)
@@ -309,7 +312,7 @@ async def check_ledger(make: Callable[[], CreditLedger]) -> None:
     assert (balance.credits, balance.held) == (75, 0), "a settle frees what it did not charge"
 
     await ledger.hold("acme", 10, key="call-3")
-    assert await ledger.settle("call-3", 50) == 10, "a settle never charges more than was held"
+    assert await ledger.settle("call-3", 50, run_id="run-3") == 10, "a settle never charges more than was held"
     await ledger.hold("acme", 10, key="call-4")
     await ledger.release("call-4")
     await ledger.release("call-4")
@@ -318,6 +321,7 @@ async def check_ledger(make: Callable[[], CreditLedger]) -> None:
 
     (latest, *_) = await ledger.history("acme")
     assert (latest.kind, latest.credits, latest.key) == ("charge", 10, "call-3"), "history is newest first"
+    assert latest.run_id == "run-3", "a settle names the run its call started"
     charge = next(e for e in await ledger.history("acme") if e.key == "call-1")
     assert charge.run_id == "run-1" and charge.detail == {"capability": "desk"}, "a charge keeps its run and detail"
 
@@ -340,3 +344,67 @@ async def check_ledger(make: Callable[[], CreditLedger]) -> None:
 
     held = await asyncio.gather(*(try_hold(n) for n in range(50)))
     assert sum(held) == 10, f"50 concurrent holds of 10 against 100 credits granted {sum(held)}; exactly 10 may be"
+
+
+# --- charging ------------------------------------------------------------------------------------------------
+
+
+class PaymentRequired(Exception):
+    """A priced call refused because the paying account cannot cover what it may cost."""
+
+    def __init__(self, refused: InsufficientCredits, top_up_url: str) -> None:
+        super().__init__(f"Not enough credits for this call: {refused.available} available, up to {refused.needed} "
+                         f"needed. Top up at {top_up_url}")
+        self.available, self.needed, self.top_up_url = refused.available, refused.needed, top_up_url
+
+    def as_data(self) -> dict[str, Any]:
+        return {"available": self.available, "needed": self.needed, "top_up_url": self.top_up_url}
+
+
+def _tenant(scope: Any) -> str:
+    """The paying account by default: the tenant, the first part of the run's scope (a `RunScope` or its tuple)."""
+    return getattr(scope, "scope", scope)[0]
+
+
+@dataclass(frozen=True)
+class Paywall:
+    """How a server or a door charges priced calls (ADR-0162). The product's settings, with no engine defaults:
+
+    - `ledger` (one for every tenant) or `ledger_for(scope)` (each tenant's own, in its own database);
+    - `credits_per_usd`: what one US dollar of metered cost is charged in credits;
+    - `top_up_url`: where a caller who has run out buys more (its portal), said in every refusal;
+    - `account_for(scope)`: the paying account, by default the tenant (`scope.scope[0]`).
+
+    A cost the providers did not report (`calls_without_cost`, a self-hosted model) is not charged in dollars: price
+    such capabilities by their tokens (`input_per_1k`, `output_per_1k`) or `per_call`."""
+
+    credits_per_usd: float
+    top_up_url: str
+    ledger: CreditLedger | None = None
+    ledger_for: Callable[[Any], CreditLedger] | None = None
+    account_for: Callable[[Any], str] = _tenant
+
+    def __post_init__(self) -> None:
+        if (self.ledger is None) == (self.ledger_for is None):
+            raise ValueError("a paywall takes ledger (one for every tenant) or ledger_for (each tenant's own)")
+        if self.credits_per_usd <= 0:
+            raise ValueError("credits_per_usd is how many credits a dollar of metered cost is charged; it must be > 0")
+
+    def ledger_of(self, scope: Any) -> CreditLedger:
+        return self.ledger if self.ledger is not None else self.ledger_for(scope)
+
+    def charge(self, pricing: Any, used: Any, *, starts: bool, ok: bool) -> int:
+        """What a call is charged: `per_call` when it starts a run and succeeds, plus, when metered, what it `used` (a
+        `UsageRecord`) in credits -- its cost at `credits_per_usd` and its tokens at the price's rates, rounded up --
+        between `minimum` (on a start) and `maximum`."""
+        fixed = pricing.per_call if starts and ok else 0
+        if not pricing.metered:
+            return fixed
+        metered = math.ceil(used.cost_usd * self.credits_per_usd + used.input_tokens * pricing.input_per_1k / 1000
+                            + used.output_tokens * pricing.output_per_1k / 1000)
+        return fixed + min(max(metered, pricing.minimum if starts else 0), pricing.maximum)
+
+
+def hold_for(pricing: Any, *, starts: bool) -> int:
+    """The most one call (a start) or one resume can be charged."""
+    return (pricing.per_call if starts else 0) + (pricing.maximum or 0)

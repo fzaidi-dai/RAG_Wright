@@ -88,7 +88,8 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
    several from one server with `build_catalog_mcp(slugs, ...)`; for many tenants pass `auth=`, `scope_for=` and
    `resources_for=` instead of `resources=`. Every call is metered (ADR-0162). A called kind may carry a price in
    the product's credits, `pricing=Pricing(...)` from `rag_wright.pack_sdk` (optional: none means free), published
-   on its card: `per_call` credits, and with `metered=True` the metered cost converted by the product, between
+   on its card: `per_call` credits, and with `metered=True` the metered cost converted by the product and the
+   tokens at `input_per_1k`/`output_per_1k` credits (for a self-hosted model, which reports no cost), between
    `minimum` and `maximum` (required, the most a call is held for). Write a bespoke FastMCP server only
    when you want a CURATED, typed tool signature instead of the generic opaque-`inputs` surface.
 

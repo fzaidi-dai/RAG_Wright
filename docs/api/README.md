@@ -170,6 +170,34 @@ Members: `RELEVANT` (`'relevant'`), `NOT_RELEVANT` (`'not_relevant'`), `UNCERTAI
 
 The structured test a retrieved span is judged against (issue 0023). `category` is primary (the kind of passage searched for, in the domain's own terms); `value_condition` is a narrower test within it (often absent or shared across a multi-condition search); `question` is CONTEXT ONLY -- in a multi-condition search it belongs to all conditions at once, so it must not by itself make a span relevant.
 
+### `Paywall(credits_per_usd: 'float', top_up_url: 'str', ledger: 'CreditLedger | None' = None, ledger_for: 'Callable[[Any], CreditLedger] | None' = None, account_for: 'Callable[[Any], str]' = _tenant) -> None`
+
+How a server or a door charges priced calls (ADR-0162). The product's settings, with no engine defaults:
+
+- `ledger` (one for every tenant) or `ledger_for(scope)` (each tenant's own, in its own database); - `credits_per_usd`: what one US dollar of metered cost is charged in credits; - `top_up_url`: where a caller who has run out buys more (its portal), said in every refusal; - `account_for(scope)`: the paying account, by default the tenant (`scope.scope[0]`).
+
+A cost the providers did not report (`calls_without_cost`, a self-hosted model) is not charged in dollars: price such capabilities by their tokens (`input_per_1k`, `output_per_1k`) or `per_call`.
+
+#### `Paywall.account_for(scope: 'Any') -> 'str'`
+
+The paying account by default: the tenant, the first part of the run's scope (a `RunScope` or its tuple).
+
+#### `Paywall.ledger_of(self, scope: 'Any') -> 'CreditLedger'`
+
+_(no docstring)_
+
+#### `Paywall.charge(self, pricing: 'Any', used: 'Any', *, starts: 'bool', ok: 'bool') -> 'int'`
+
+What a call is charged: `per_call` when it starts a run and succeeds, plus, when metered, what it `used` (a `UsageRecord`) in credits -- its cost at `credits_per_usd` and its tokens at the price's rates, rounded up -- between `minimum` (on a start) and `maximum`.
+
+### `PaymentRequired(refused: 'InsufficientCredits', top_up_url: 'str') -> 'None'`
+
+A priced call refused because the paying account cannot cover what it may cost.
+
+#### `PaymentRequired.as_data(self) -> 'dict[str, Any]'`
+
+_(no docstring)_
+
 ### `InMemoryLedger() -> 'None'`
 
 A `CreditLedger` in this process's memory: for tests and a single process.
@@ -186,7 +214,7 @@ _(no docstring)_
 
 _(no docstring)_
 
-#### `InMemoryLedger.settle(self, key: 'str', credits: 'int', *, detail: 'dict | None' = None) -> 'int'`
+#### `InMemoryLedger.settle(self, key: 'str', credits: 'int', *, run_id: 'str | None' = None, detail: 'dict | None' = None) -> 'int'`
 
 _(no docstring)_
 
@@ -214,7 +242,7 @@ _(no docstring)_
 
 _(no docstring)_
 
-#### `SqliteLedger.settle(self, key: 'str', credits: 'int', *, detail: 'dict | None' = None) -> 'int'`
+#### `SqliteLedger.settle(self, key: 'str', credits: 'int', *, run_id: 'str | None' = None, detail: 'dict | None' = None) -> 'int'`
 
 _(no docstring)_
 
@@ -754,21 +782,35 @@ Record one model call into every active scope (a no-op when none is active, so i
 
 Record seconds a program ran in a sandbox into every active scope (a no-op when none is active).
 
+### `payment_required(refused: 'PaymentRequired') -> 'Any'`
+
+A refused call as a tool error the client shows: the top-up link in its text and in its data.
+
+### `credits_of(paywall: 'Paywall', scope: 'Any') -> 'dict[str, Any]'`
+
+The caller's credits, for a server's `credits` tool.
+
+### `reserve(paywall: 'Paywall | None', pricing: 'Any', *, scope: 'Any', run_id: 'str | None', starts: 'bool' = True) -> 'str | None'`
+
+Hold the most a priced call can cost, before it runs: its hold's key, or `None` when nothing is charged (no paywall, no price, or work nested in a charged call). Raises `PaymentRequired` when the paying account cannot cover it. `metered(..., reserved=key)` then charges that hold: a caller that hands the work to the background reserves first, so a call that cannot be paid for is refused at once.
+
 ### `check_ledger(make: 'Callable[[], CreditLedger]') -> 'None'`
 
 The rules every `CreditLedger` keeps, checked on fresh ledgers from `make`. Raises `AssertionError` naming the rule a ledger breaks; a product runs it on its own ledger in its tests.
 
-### `metered(sink: 'UsageSink | None', *, scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None') -> 'AsyncIterator[Meter]'`
+### `metered(sink: 'UsageSink | None', *, scope: 'Any', caller: 'str | None', capability: 'str', run_id: 'str | None', paywall: 'Paywall | None' = None, pricing: 'Any' = None, starts: 'bool' = True, reserved: 'str | None' = None) -> 'AsyncIterator[Meter]'`
 
 Meter the work inside the block, and record it to `sink` (when given) and to the call's `collected()`.
+
+`scope` is the run's `RunScope` (or its `scope` tuple). With a `paywall` and a `pricing`, the work is charged (CR-5): held for the most it can cost before it starts -- `PaymentRequired` when the paying account cannot cover it, and nothing runs -- then settled for what it cost. `starts` says whether it starts a run (and pays `per_call`) or resumes one; `reserved` is a hold `reserve` already made for this work. Work nested inside other metered work is never charged: the outer call pays.
 
 ### `collected() -> 'Iterator[list[UsageRecord]]'`
 
 The records made inside the block (for a served call's `_meta`).
 
-### `meter_calls(sink: 'UsageSink | None', *, scope_for: 'Callable[[Any], Any] | None' = None) -> 'Any'`
+### `meter_calls(sink: 'UsageSink | None', *, scope_for: 'Callable[[Any], Any] | None' = None, paywall: 'Paywall | None' = None, pricing_for: 'Callable[[str], Any] | None' = None) -> 'Any'`
 
-A FastMCP middleware that meters every tool call (see `metered`).
+A FastMCP middleware that meters every tool call (see `metered`), and charges the priced ones.
 
 ### `with_usage(result: 'Any', records: 'list[UsageRecord]') -> 'Any'`
 
@@ -938,7 +980,7 @@ Score a saved report's outputs again (new scorers, thresholds or a corrected gol
 
 Every data row of every table in a parsed document (`parse_document` output), in document order.
 
-### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None) -> 'FastMCP'`
+### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None) -> 'FastMCP'`
 
 Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.
 
@@ -946,11 +988,11 @@ The tool is named for the capability (its canonical slug -- stable + discoverabl
 
 **Tenancy, as the harness's servers have it (ADR-0159).** One tenant: pass `resources`, the bound workspace. Many: pass `scope_for(access_token)` (a `RunScope`) and `resources_for(scope)`, and `auth` (a FastMCP auth provider): each call's scope comes from its token, never from an argument, and with `auth` a call without one is refused. An agent capability runs, is answered and is read back under the caller's scope.
 
-Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's `_meta` under `USAGE_META`.
+Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's `_meta` under `USAGE_META`. With a `paywall`, a priced capability (its manifest's `pricing`) is charged from the caller's credits, a call the caller cannot cover is refused with the paywall's top-up link, and a `credits` tool reads the caller's balance.
 
 Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind, for both `resources` and `resources_for`, or for `auth` without `scope_for`.
 
-### `build_catalog_mcp(slugs: 'Iterable[str]', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str' = 'rag-wright-capabilities', usage: 'UsageSink | None' = None) -> 'FastMCP'`
+### `build_catalog_mcp(slugs: 'Iterable[str]', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str' = 'rag-wright-capabilities', usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None) -> 'FastMCP'`
 
 `build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three).
 

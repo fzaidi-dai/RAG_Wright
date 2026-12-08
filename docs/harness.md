@@ -579,6 +579,29 @@ protocol there and runs `await check_ledger(make_ledger)` in its tests. Its `hol
 transaction that locks the account (`SELECT ... FOR UPDATE` on the account row, or one conditional `UPDATE` of a
 stored balance), and a unique constraint on each write's key makes every write idempotent.
 
+**Charging calls.** A `Paywall` charges priced calls from the caller's credits:
+
+```python
+from rag_wright.api import Paywall, SqliteLedger, build_capability_mcp
+
+paywall = Paywall(ledger=SqliteLedger("credits.db"), credits_per_usd=10_000,
+                  top_up_url="https://portal.example.com/credits")
+server = build_capability_mcp("plate_inspection_desk", auth=auth, scope_for=scope_for, resources_for=resources_for,
+                              paywall=paywall)
+```
+
+Pass `ledger_for=lambda scope: ...` instead of `ledger=` when each tenant's credits are in its own database. Before a
+priced call runs it is held for the most it can cost; when it ends it is charged `per_call` plus its metered cost in
+credits (rounded up, between `minimum` and `maximum`), and the rest is freed. A call the account cannot cover is
+refused before anything runs, as a tool error naming what is available, what was needed and the top-up link (also as
+`payment_required` in its data). An agent run is charged where the door runs it (`AgentDoor(paywall=, pricing=)` for
+the harness's own server): the start pays `per_call` and its metered cost, each resume its metered cost, so nothing
+is held while a person takes days to answer. A run started with `wait: false` (or `door.start`) is held for before it
+goes to the background, so one that cannot be paid for is refused at once. Work nested in a charged call is not charged again, a failed call pays what it spent
+but not its `per_call` price, and unpriced capabilities are free. Each server with a paywall has a `credits` tool.
+A cost the providers did not report (a self-hosted model) is not charged in dollars: price such capabilities by
+their tokens, `Pricing(metered=True, input_per_1k=..., output_per_1k=..., maximum=...)`, or with `per_call`.
+
 ---
 
 ## 11. Large results, passed by reference
