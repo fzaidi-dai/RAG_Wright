@@ -49,6 +49,8 @@ class UsageTotals:
     cost_usd: float = 0.0
     calls_without_cost: int = 0
     latency_ms_total: float = 0.0
+    #: Seconds programs ran in a sandbox (ADR-0161): the provider bills them, so they are spend as calls are.
+    sandbox_seconds: float = 0.0
     by_model: dict[str, ModelUsage] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
@@ -102,3 +104,10 @@ def record_usage(model: str, *, input_tokens: int = 0, output_tokens: int = 0,
     `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths."""
     for totals in _STACK.get():
         totals._add(model, input_tokens, output_tokens, cost, latency_ms)
+
+
+def record_sandbox_seconds(seconds: float) -> None:
+    """Record seconds a program ran in a sandbox into every active scope (a no-op when none is active)."""
+    for totals in _STACK.get():
+        with totals._lock:
+            totals.sandbox_seconds += float(seconds)

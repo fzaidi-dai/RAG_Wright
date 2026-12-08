@@ -27,6 +27,7 @@ from typing import Any
 from fastmcp import FastMCP
 
 from rag_wright.api.invoke import _index, ainvoke_agent, ainvoke_subgraph, aread_agent, invoke_model
+from rag_wright.api.metering import UsageSink, meter_calls
 from rag_wright.api.workspace import WorkspaceHandle
 
 _INVOKABLE_KINDS = ("subgraph", "model", "agent")
@@ -44,13 +45,15 @@ def _jsonable(obj: Any) -> Any:
     return obj
 
 
-def build_capability_mcp(slug: str, *, resources: WorkspaceHandle, name: str | None = None) -> FastMCP:
+def build_capability_mcp(slug: str, *, resources: WorkspaceHandle, name: str | None = None,
+                         usage: UsageSink | None = None) -> FastMCP:
     """Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.
 
     The tool is named for the capability (its canonical slug -- stable + discoverable), titled with the manifest
     display name, and described by the manifest description. It takes one `inputs` dict (the capability's input
     contract) and dispatches through the engine invoker over `resources` (the bound workspace), returning the result
-    as JSON. Only `subgraph`/`model` kinds are supported.
+    as JSON. Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's
+    `_meta` under `USAGE_META`.
 
     Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind."""
     idx = _index()
@@ -68,6 +71,7 @@ def build_capability_mcp(slug: str, *, resources: WorkspaceHandle, name: str | N
             f"{spec.description}\n\nCall `{slug}` with an `inputs` object carrying the capability's inputs. "
             f"Example queries: {'; '.join(spec.representative_queries)}."),
     )
+    mcp.add_middleware(meter_calls(usage))  # every call metered (ADR-0162); `usage` receives the records
     kind = spec.kind
     if kind == "agent":
         _agent_tools(mcp, slug, spec, resources)
@@ -126,6 +130,7 @@ def _agent_result(result: Any) -> dict:
             "question": result.question, "needs": list(result.needs), "outcome": result.outcome}
 
 
-def serve_capability_mcp(slug: str, *, resources: WorkspaceHandle, transport: str = "stdio") -> None:
+def serve_capability_mcp(slug: str, *, resources: WorkspaceHandle, transport: str = "stdio",
+                         usage: UsageSink | None = None) -> None:
     """Serve one catalogued capability as an MCP tool over `transport` (default stdio, so an agent can spawn it)."""
-    build_capability_mcp(slug, resources=resources).run(transport=transport)
+    build_capability_mcp(slug, resources=resources, usage=usage).run(transport=transport)

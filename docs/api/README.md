@@ -170,7 +170,15 @@ Members: `RELEVANT` (`'relevant'`), `NOT_RELEVANT` (`'not_relevant'`), `UNCERTAI
 
 The structured test a retrieved span is judged against (issue 0023). `category` is primary (the kind of passage searched for, in the domain's own terms); `value_condition` is a narrower test within it (often absent or shared across a multi-condition search); `question` is CONTEXT ONLY -- in a multi-condition search it belongs to all conditions at once, so it must not by itself make a span relevant.
 
-### `UsageTotals(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, by_model: 'dict[str, ModelUsage]' = <factory>, _lock: 'threading.Lock' = <factory>) -> None`
+### `UsageRecord(call_id: 'str', at: 'datetime', scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None', nested: 'bool', outcome: 'str', wall_ms: 'float', model_calls: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', calls_without_cost: 'int', sandbox_seconds: 'float', by_model: 'dict[str, dict[str, Any]]' = <factory>) -> None`
+
+What one call, or one segment of an agent run, spent.
+
+#### `UsageRecord.as_meta(self) -> 'dict[str, Any]'`
+
+The record as JSON-ready data.
+
+### `UsageTotals(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, sandbox_seconds: 'float' = 0.0, by_model: 'dict[str, ModelUsage]' = <factory>, _lock: 'threading.Lock' = <factory>) -> None`
 
 The usage accumulated within one `measure_usage()` block: top-level totals (calls, tokens, `cost_usd` for the calls whose cost is known, `calls_without_cost`, latency) + a per-model breakdown in `by_model`. Decision-model (Jev) calls and vision-OCR pages are counted too (OCR pages as calls without a cost).
 
@@ -370,6 +378,10 @@ A provider: starts a sandbox for a profile, tagged, optionally from a snapshot.
 
 The product's store for what programs produce: `put` returns where the bytes now are.
 
+### `UsageSink: (**kwargs)`
+
+Where usage records go: the product's ledger, a queue, a log.
+
 ### `Segmenter: (chunk_id: 'str', text: 'str', layout: 'Sequence[LayoutItem]') -> 'list[Span]'`
 
 chunk -> spans that tile its text. Sync (CPU). `layout` is the parse's layout overlapping the chunk (empty for a text-only source).
@@ -427,6 +439,12 @@ Create a new string object from the given object. If encoding or errors is speci
 ### `NOT_NULL`
 
 `NOT_NULL`: the sentinel for a `kg_edges` filter value meaning `<field> IS NOT NULL` (instead of an equality/membership match), e.g. `edge_where={"dimension": NOT_NULL}`.
+
+### `USAGE_META`
+
+str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str
+
+Create a new string object from the given object. If encoding or errors is specified, then the object must expose a data buffer that will be decoded using the given encoding and error handler. Otherwise, returns the result of object.__str__() (if defined) or repr(object). encoding defaults to sys.getdefaultencoding(). errors defaults to 'strict'.
 
 ### `MAX_AGENT_DEPTH`
 
@@ -660,6 +678,30 @@ Accumulate the model usage of every engine call made inside the block; read the 
 
 Record one model call into every active scope (a no-op when none is active, so it is safe to call on every model call regardless of tracing). `cost=None` means the backend surfaced no cost (counted as `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths.
 
+### `record_sandbox_seconds(seconds: 'float') -> 'None'`
+
+Record seconds a program ran in a sandbox into every active scope (a no-op when none is active).
+
+### `metered(sink: 'UsageSink | None', *, scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None') -> 'AsyncIterator[Meter]'`
+
+Meter the work inside the block, and record it to `sink` (when given) and to the call's `collected()`.
+
+### `collected() -> 'Iterator[list[UsageRecord]]'`
+
+The records made inside the block (for a served call's `_meta`).
+
+### `meter_calls(sink: 'UsageSink | None', *, scope_for: 'Callable[[Any], Any] | None' = None) -> 'Any'`
+
+A FastMCP middleware that meters every tool call (see `metered`).
+
+### `with_usage(result: 'Any', records: 'list[UsageRecord]') -> 'Any'`
+
+A FastMCP `ToolResult` (or plain data) with `records` in its `_meta`.
+
+### `caller_of(token: 'Any') -> 'str | None'`
+
+Who an access token belongs to: its subject, else its client id; `None` for no token.
+
 ### `traced_run(*, document_id: 'Optional[str]' = None, job_id: 'Optional[str]' = None, name: 'Optional[str]' = None, metadata: 'Optional[dict[str, Any]]' = None) -> 'Iterator[None]'`
 
 Group every generation emitted inside the block under one trace/session -- the caller's correlation id (job/document). A no-op unless tracing is on. Flushes on exit so a short-lived run's spans are sent.
@@ -820,10 +862,10 @@ Score a saved report's outputs again (new scorers, thresholds or a corrected gol
 
 Every data row of every table in a parsed document (`parse_document` output), in document order.
 
-### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle', name: 'str | None' = None) -> 'FastMCP'`
+### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle', name: 'str | None' = None, usage: 'UsageSink | None' = None) -> 'FastMCP'`
 
 Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.
 
-The tool is named for the capability (its canonical slug -- stable + discoverable), titled with the manifest display name, and described by the manifest description. It takes one `inputs` dict (the capability's input contract) and dispatches through the engine invoker over `resources` (the bound workspace), returning the result as JSON. Only `subgraph`/`model` kinds are supported.
+The tool is named for the capability (its canonical slug -- stable + discoverable), titled with the manifest display name, and described by the manifest description. It takes one `inputs` dict (the capability's input contract) and dispatches through the engine invoker over `resources` (the bound workspace), returning the result as JSON. Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's `_meta` under `USAGE_META`.
 
 Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind.

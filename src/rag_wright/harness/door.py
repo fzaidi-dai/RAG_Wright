@@ -112,6 +112,11 @@ class AgentDoor:
     #: `{published path: text}`: the product's authored skills, seeded into every run.
     skills: dict[str, str] | None = None
     accounting: Any = None
+    #: Where each run segment's `UsageRecord` goes (ADR-0162): a `rag_wright.api.UsageSink`. Every segment is metered
+    #: whether or not one is given; a served call returns its segments' records in its `_meta`.
+    usage: Any = None
+    #: What usage records name this agent: its capability slug, when it is one.
+    name: str = "agent"
     #: Whether a run is still going. **Pass a `ValkeyRuns` when several server processes share the runs**; the
     #: default knows only this process's.
     runs: RunRegistry = field(default_factory=InMemoryRuns)
@@ -205,6 +210,11 @@ class AgentDoor:
 
     async def _start(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None,
                      budget: Any = None) -> None:
+        async with self._metered(context, run_id):
+            await self._start_unmetered(context, run_id, message, on_event, budget)
+
+    async def _start_unmetered(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None,
+                               budget: Any) -> None:
         agent = self._agent(context, run_id, budget)
         if on_event is None:
             await start_run(agent, context, message=message, run_id=run_id, settings=self.settings,
@@ -214,6 +224,17 @@ class AgentDoor:
                                accounting=self.accounting, skills=self.skills), on_event)
 
     async def _resume(self, context: RunScope, run_id: str, answer: Any, on_event: OnEvent | None) -> None:
+        async with self._metered(context, run_id):
+            await self._resume_unmetered(context, run_id, answer, on_event)
+
+    def _metered(self, context: RunScope, run_id: str) -> Any:
+        """One run segment metered (ADR-0162): where the work runs, so a run in the background is counted fully."""
+        from rag_wright.api import metered
+
+        return metered(self.usage, scope=context.scope, caller=getattr(context, "caller", None), capability=self.name,
+                       run_id=run_id)
+
+    async def _resume_unmetered(self, context: RunScope, run_id: str, answer: Any, on_event: OnEvent | None) -> None:
         agent = self._agent(context, run_id)
         if on_event is None:
             await resume_run(agent, context, answer=answer, run_id=run_id, settings=self.settings,

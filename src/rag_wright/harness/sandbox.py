@@ -19,7 +19,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from rag_wright.api import OUTPUTS, WORK, BucketMount, HostCopy, SandboxProfile, output_store, sandbox_backend
+from rag_wright.api import (OUTPUTS, WORK, BucketMount, HostCopy, SandboxProfile, output_store, record_sandbox_seconds,
+                            sandbox_backend)
 
 #: How much of a program's output the model is shown.
 SHOWN_CHARS = 4000
@@ -92,8 +93,10 @@ class SandboxedPython:
             result = await opened.session.run(["python", path], timeout_s=self.profile.program_timeout_s,
                                               answer=_answering(tools, calls) if tools is not None else None)
         finally:
+            seconds = time.monotonic() - began
+            record_sandbox_seconds(seconds)  # the call's meter (ADR-0162), beside the run's tally
             if self.spent is not None:
-                self.spent.of(run).of(self.worker).sandbox_seconds += time.monotonic() - began
+                self.spent.of(run).of(self.worker).sandbox_seconds += seconds
         return {"exit_code": result.exit_code, "timed_out": result.timed_out,
                 "stdout": result.stdout[-SHOWN_CHARS:], "stderr": result.stderr[-SHOWN_CHARS // 2:],
                 "outputs": await self._outputs(opened, run)}

@@ -36,6 +36,8 @@ from typing import Any
 
 from fastmcp import Context
 
+from rag_wright.api import collected, meter_calls, with_usage
+
 from rag_wright.harness.door import AgentDoor, NoSuchRun
 from rag_wright.harness.events import RunEvent, _results_in
 from rag_wright.harness.liveness import Live
@@ -150,18 +152,22 @@ def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], na
         """Ask the agent something. Pass a previous `run_id` to continue that conversation, and `wait: false` to have
         the run go on in the background (follow it with `status`)."""
         context = scope()
-        if not wait:
-            return await status_of(context, await door.start(context, message, run_id=run_id))
-        return await settled(await door.ask(context, message, run_id=run_id, on_event=_progress(ctx)), ctx)
+        with collected() as records:
+            if not wait:
+                return with_usage(await status_of(context, await door.start(context, message, run_id=run_id)), [])
+            done = await settled(await door.ask(context, message, run_id=run_id, on_event=_progress(ctx)), ctx)
+        return with_usage(done, records)
 
     @mcp.tool(task=as_task)
     async def answer(run_id: str, answer: str, ctx: Context, wait: bool = True) -> dict:
         """Answer the question a run is waiting on (`waiting_on.question`), and let it go on; `wait: false` lets it go
         on in the background."""
         context = scope()
-        if not wait:
-            return await status_of(context, await door.resume(context, run_id, answer))
-        return await settled(await door.answer(context, run_id, answer, on_event=_progress(ctx)), ctx)
+        with collected() as records:
+            if not wait:
+                return with_usage(await status_of(context, await door.resume(context, run_id, answer)), [])
+            done = await settled(await door.answer(context, run_id, answer, on_event=_progress(ctx)), ctx)
+        return with_usage(done, records)
 
     @mcp.tool
     async def status(run_id: str) -> dict:
@@ -175,7 +181,8 @@ def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], na
 
 
 def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], RunScope],
-                         resources_for: Callable[[Any], Any], name: str = "operations", auth: Any = None) -> Any:
+                         resources_for: Callable[[Any], Any], name: str = "operations", auth: Any = None,
+                         usage: Any = None) -> Any:
     """The product's operations `only` (names on `surface.exposed_names`) as typed MCP tools, for a caller that wants
     an operation itself rather than the agent.
 
@@ -186,6 +193,9 @@ def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], 
     another agent, is a write no person of this product confirmed). Mount it beside the agent with
     `agent_server.mount(operations_server, namespace=...)`.
 
+    Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` (a `rag_wright.api.UsageSink`) when given,
+    and back in the result's `_meta`.
+
     Raises `ValueError` when `only` names an operation the surface does not expose.
     """
     from fastmcp import FastMCP
@@ -195,7 +205,9 @@ def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], 
     if unknown:
         raise ValueError(f"not exposed by this tool surface: {sorted(unknown)}")
     mcp = FastMCP(name=name, auth=auth)
-    mcp.add_provider(_SurfaceTools(surface, wanted, _scope_resolver(scope_for, auth), resources_for))
+    scope = _scope_resolver(scope_for, auth)
+    mcp.add_middleware(meter_calls(usage, scope_for=lambda _token: scope()))  # every call metered (ADR-0162)
+    mcp.add_provider(_SurfaceTools(surface, wanted, scope, resources_for))
     return mcp
 
 

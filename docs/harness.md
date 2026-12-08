@@ -542,6 +542,33 @@ resumed = await resume_run(build_chat_agent(context, resources, settings, defini
 
 Like the ledger and the tally, it lives in the process that holds it: a resume in another process starts with none.
 
+### What a served call spent: usage records
+
+Every call served over MCP is metered (ADR-0162), whether or not anything is charged for it. Each call -- or, for an
+agent, each segment of a run (its start, or a resume after a pause) -- makes a `UsageRecord`: its scope, caller,
+capability, `run_id`, model calls, tokens, the providers' cost (`cost_usd`, with `calls_without_cost` kept apart),
+sandbox seconds and wall time. It is returned in the result's `_meta` under `USAGE_META`, and sent to your
+`UsageSink` when you give one:
+
+```python
+from rag_wright.api import UsageRecord
+from rag_wright.harness import AgentDoor
+
+
+class Ledger:
+    async def record(self, record: UsageRecord) -> None:
+        ...  # your own store: a table, a queue
+
+
+door = AgentDoor(definition=definition, resources_for=resources_for, usage=Ledger(), name="plate_inspection_desk")
+```
+
+An agent run is metered where the door runs it, so a run started with `wait: false` or as an MCP task is counted as
+fully as one the caller waits on. `build_capability_mcp(..., usage=)` and `build_operations_mcp(..., usage=)` meter
+each tool call. A record made inside another (a nested agent) is marked `nested`; sum the records that are not
+nested to count each call once. The caller is the access token's subject, or your run context's `caller` attribute
+when it has one. A sink that fails is logged and never fails the call.
+
 ---
 
 ## 11. Large results, passed by reference

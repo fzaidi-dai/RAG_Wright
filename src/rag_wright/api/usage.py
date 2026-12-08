@@ -19,9 +19,9 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Iterator
 
-from rag_wright.models.usage import ModelUsage, UsageTotals, record_usage, usage_scope
+from rag_wright.models.usage import ModelUsage, UsageTotals, record_sandbox_seconds, record_usage, usage_scope
 
-__all__ = ["measure_usage", "record_usage", "UsageTotals", "ModelUsage"]
+__all__ = ["measure_usage", "record_usage", "record_sandbox_seconds", "UsageTotals", "ModelUsage"]
 
 
 @contextmanager
