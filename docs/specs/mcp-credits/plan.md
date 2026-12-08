@@ -50,7 +50,7 @@ over stdio (scenario 2, where nothing is charged). The chosen model is **prepaid
 
 ## Tasks
 
-CR-1: done 2026-12-08. CR-2: in progress.
+CR-1: done 2026-12-08. CR-2: done 2026-12-08. CR-3: in progress (a price is optional: a capability with none is not an error).
 
 Each task: tests first, review then simplify, a live test, and our approval before the commit.
 

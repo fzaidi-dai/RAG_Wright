@@ -89,8 +89,9 @@ Discovery is `capability_index()` (a flat `slug -> kind + description` listing) 
   is used only where it earns its place.
 - **An MCP tool never takes a tenant from the model.** A tool never accepts a tenant, database or scope as an
   argument, because the model fills arguments and a tenant argument is a cross-tenant read one token away. The
-  workspace is bound when the server is built (`build_capability_mcp(slug, resources=ws)`), and a guard test fails
-  the build if any tool takes such an argument (ADR-0099). Tenancy itself is the product's policy.
+  workspace is bound when the server is built (`build_capability_mcp(slug, resources=ws)`), or per call from the
+  caller's access token (`scope_for=` and `resources_for=`, with `auth=`), and a guard test fails the build if any
+  tool takes such an argument (ADR-0099). Tenancy itself is the product's policy.
 
 ## The two seams
 

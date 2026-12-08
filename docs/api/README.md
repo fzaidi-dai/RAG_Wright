@@ -746,9 +746,9 @@ With `answer`, resumes the suspended run `run_id` (the agent must declare `may_p
 
 `limits` is what a nesting caller passes down (a harness worker's `agent_tool` does): past `MAX_AGENT_DEPTH` the call is degraded (`too_deep`) without running; the port is given the limits to run within.
 
-### `aread_agent(name: 'str', run_id: 'str', *, resources: 'Any') -> 'AgentResult'`
+### `aread_agent(name: 'str', run_id: 'str', *, resources: 'Any', limits: 'AgentLimits | None' = None) -> 'AgentResult'`
 
-Where an agent capability's run `run_id` got to, read back as `ainvoke_agent` would have returned it: for a caller that started it and comes back later (the MCP `status` tool). The port must have a `read`.
+Where an agent capability's run `run_id` got to, read back as `ainvoke_agent` would have returned it: for a caller that started it and comes back later (the MCP `status` tool). The port must have a `read`. `limits.scope` reads it under that scope, as it was run (a run of another scope is not found).
 
 ### `answer_as(contract: 'type', text: 'str', *, model_id: 'str') -> 'dict | None'`
 
@@ -862,10 +862,22 @@ Score a saved report's outputs again (new scorers, thresholds or a corrected gol
 
 Every data row of every table in a parsed document (`parse_document` output), in document order.
 
-### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle', name: 'str | None' = None, usage: 'UsageSink | None' = None) -> 'FastMCP'`
+### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None) -> 'FastMCP'`
 
 Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.
 
-The tool is named for the capability (its canonical slug -- stable + discoverable), titled with the manifest display name, and described by the manifest description. It takes one `inputs` dict (the capability's input contract) and dispatches through the engine invoker over `resources` (the bound workspace), returning the result as JSON. Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's `_meta` under `USAGE_META`.
+The tool is named for the capability (its canonical slug -- stable + discoverable), titled with the manifest display name, and described by the manifest description. It takes one `inputs` dict (the capability's input contract) and dispatches through the engine invoker, returning the result as JSON.
 
-Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind.
+**Tenancy, as the harness's servers have it (ADR-0159).** One tenant: pass `resources`, the bound workspace. Many: pass `scope_for(access_token)` (a `RunScope`) and `resources_for(scope)`, and `auth` (a FastMCP auth provider): each call's scope comes from its token, never from an argument, and with `auth` a call without one is refused. An agent capability runs, is answered and is read back under the caller's scope.
+
+Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's `_meta` under `USAGE_META`.
+
+Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind, for both `resources` and `resources_for`, or for `auth` without `scope_for`.
+
+### `build_catalog_mcp(slugs: 'Iterable[str]', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str' = 'rag-wright-capabilities', usage: 'UsageSink | None' = None) -> 'FastMCP'`
+
+`build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three).
+
+### `scope_resolver(scope_for: 'Callable[[Any], Any] | None', auth: 'Any') -> 'Callable[[], Any]'`
+
+The call's scope, from its access token, for every tool of a server (`None` with no `scope_for`).

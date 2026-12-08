@@ -761,7 +761,10 @@ result.output                                                 # a TicketFindings
   with its contracts as JSON Schema beside their pointers, so a reader knows what it takes and returns without your
   code. `build_capability_mcp(slug, resources=ws)` serves it over MCP: `<slug>` takes the input contract as typed
   arguments, `<slug>_answer` answers a suspended run (an agent that may pause), `<slug>_status` reads a run back, and
-  each returns `{status, run_id, output, question, needs, outcome}`. A long run keeps the door's own MCP server
+  each returns `{status, run_id, output, question, needs, outcome}`. Served to many tenants, it takes
+  `auth=`, `scope_for(access_token)` and `resources_for(scope)` as the harness's servers do: each call runs, is
+  answered and is read back under the caller's scope, so one tenant cannot read another's run.
+  `build_catalog_mcp(slugs, ...)` serves several capabilities from one server. A long run keeps the door's own MCP server
   (`build_agent_mcp`: progress, MCP tasks, background runs). Measured on `qwen3.8-27b-modal-or`: the planner served
   over MCP paused, was read back, and finished on the answer in 3 calls ($0.0014).
 - Measured on `qwen3.8-27b-modal-or`: a worker entry returned its report as the output; an orchestrator entry paused,

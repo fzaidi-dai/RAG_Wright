@@ -340,9 +340,9 @@ class AgentCapability:
     async def answer(self, run_id: str, answer: Any, *, limits: Any = None) -> Any:
         return await self._within(limits, run_id, self.door.answer(self._context(limits), run_id, answer))
 
-    async def read(self, run_id: str) -> Any:
-        """Where the run got to, as a turn (`rag_wright.api.aread_agent`)."""
-        return self._turn(await self.door.read(self.context, run_id))
+    async def read(self, run_id: str, *, limits: Any = None) -> Any:
+        """Where the run got to, as a turn (`rag_wright.api.aread_agent`), under `limits.scope` when given."""
+        return self._turn(await self.door.read(self._context(limits), run_id))
 
     def _context(self, limits: Any) -> Any:
         return limits.scope if limits is not None and limits.scope is not None else self.context

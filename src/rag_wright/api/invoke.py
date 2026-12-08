@@ -185,9 +185,10 @@ async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str 
     return _result(boundary, returned, turn)
 
 
-async def aread_agent(name: str, run_id: str, *, resources: Any) -> AgentResult:
+async def aread_agent(name: str, run_id: str, *, resources: Any, limits: AgentLimits | None = None) -> AgentResult:
     """Where an agent capability's run `run_id` got to, read back as `ainvoke_agent` would have returned it: for a
-    caller that started it and comes back later (the MCP `status` tool). The port must have a `read`."""
+    caller that started it and comes back later (the MCP `status` tool). The port must have a `read`. `limits.scope`
+    reads it under that scope, as it was run (a run of another scope is not found)."""
     from rag_wright.capabilities.manifests import MANIFEST_SPECS, agent_contracts
 
     _validate(name, "agent")
@@ -195,7 +196,7 @@ async def aread_agent(name: str, run_id: str, *, resources: Any) -> AgentResult:
     port = capability_impl(name)(resources)
     if not hasattr(port, "read"):
         raise NotImplementedError(f"agent {name!r}'s port cannot read a run back (it has no read)")
-    return _result(MANIFEST_SPECS[name].agent, returned, await port.read(run_id))
+    return _result(MANIFEST_SPECS[name].agent, returned, await port.read(run_id, limits=limits))
 
 
 def _result(boundary: Any, returned: type, turn: AgentTurn) -> AgentResult:

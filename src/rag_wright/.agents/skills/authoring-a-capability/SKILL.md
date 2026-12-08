@@ -84,7 +84,9 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
    one is not done.
 
 4b. **MCP exposure** (optional): any invokable capability (subgraph or model) is already an MCP tool with zero extra
-   code via `build_capability_mcp(slug, resources=ws)` (on `rag_wright.api`; it refuses the other kinds). Write a bespoke FastMCP server only
+   code via `build_capability_mcp(slug, resources=ws)` (on `rag_wright.api`; it refuses the other kinds), or
+   several from one server with `build_catalog_mcp(slugs, ...)`; for many tenants pass `auth=`, `scope_for=` and
+   `resources_for=` instead of `resources=`. Every call is metered (ADR-0162). Write a bespoke FastMCP server only
    when you want a CURATED, typed tool signature instead of the generic opaque-`inputs` surface.
 
 ## Per-kind specifics

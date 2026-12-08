@@ -36,7 +36,7 @@ from typing import Any
 
 from fastmcp import Context
 
-from rag_wright.api import collected, meter_calls, with_usage
+from rag_wright.api import collected, meter_calls, scope_resolver, with_usage
 
 from rag_wright.harness.door import AgentDoor, NoSuchRun
 from rag_wright.harness.events import RunEvent, _results_in
@@ -100,21 +100,6 @@ async def _asked_inline(door: AgentDoor, scope: Callable[[], RunScope], result: 
     return result
 
 
-def _scope_resolver(scope_for: Callable[[Any], RunScope], auth: Any) -> Callable[[], RunScope]:
-    """The call's scope, from its access token, for every tool of a server."""
-    from fastmcp.server.dependencies import get_access_token
-
-    def scope() -> RunScope:
-        token = get_access_token()
-        if auth is not None and token is None:
-            # **No token is no scope.** A transport without auth, or a task whose snapshot did not restore (FastMCP
-            # treats that as non-fatal), reaches here with `None`; resolving it would hand the call some default scope.
-            raise PermissionError("this server requires an authenticated caller, and the call carried no token")
-        return scope_for(token)
-
-    return scope
-
-
 def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], name: str = "agent",
                     instructions: str | None = None, auth: Any = None, ask_inline: bool = True,
                     tasks: bool = True) -> Any:
@@ -130,7 +115,7 @@ def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], na
         "`wait: false` (the outcome is then `running`) and followed with `status`."))
     as_task = TaskConfig(mode="optional") if tasks else None
 
-    scope = _scope_resolver(scope_for, auth)
+    scope = scope_resolver(scope_for, auth)
 
     async def status_of(context: RunScope, run_id: str) -> dict:
         live = await door.live(context, run_id)
@@ -205,7 +190,7 @@ def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], 
     if unknown:
         raise ValueError(f"not exposed by this tool surface: {sorted(unknown)}")
     mcp = FastMCP(name=name, auth=auth)
-    scope = _scope_resolver(scope_for, auth)
+    scope = scope_resolver(scope_for, auth)
     mcp.add_middleware(meter_calls(usage, scope_for=lambda _token: scope()))  # every call metered (ADR-0162)
     mcp.add_provider(_SurfaceTools(surface, wanted, scope, resources_for))
     return mcp
