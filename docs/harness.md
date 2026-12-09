@@ -617,6 +617,11 @@ The endpoint answers 400 to a payload Stripe did not sign and 500 (logged, so St
 account or a Price with no `credits`. Pass `ledger_for=lambda account: ...` when each tenant's credits are in its own
 database.
 
+**The worked example** is `examples/paid_desk.py`: the plate inspection desk (section 14) priced at 5 credits a call
+plus its metered cost, served over HTTP with a `SqliteLedger`, the paywall, the `credits` tool, Stripe's webhook and
+a `/buy` link that opens Checkout for the account (standing in for the product's portal). Run in a Stripe sandbox, a
+purchase with the test card grants the package's credits and each call is charged from them.
+
 ---
 
 ## 11. Large results, passed by reference

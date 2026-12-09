@@ -50,7 +50,7 @@ over stdio (scenario 2, where nothing is charged). The chosen model is **prepaid
 
 ## Tasks
 
-CR-1: done 2026-12-08. CR-2: done 2026-12-08. CR-3: done 2026-12-08 (a price is optional). CR-4: done 2026-12-08. CR-5: done 2026-12-08 (a ledger per tenant or one ledger; token prices; held before a run goes to the background). CR-6: done 2026-12-09 (Stripe Checkout purchases granted from the signed webhook, once per session; live in a sandbox). CR-7: done 2026-12-09 (typed inputs; progress, MCP tasks and wait:false on the direct server, each charged once). CR-8: done 2026-12-09 (an MCP front for a remote backend: the skill section and its template, run by a test). CR-9: next.
+CR-1: done 2026-12-08. CR-2: done 2026-12-08. CR-3: done 2026-12-08 (a price is optional). CR-4: done 2026-12-08. CR-5: done 2026-12-08 (a ledger per tenant or one ledger; token prices; held before a run goes to the background). CR-6: done 2026-12-09 (Stripe Checkout purchases granted from the signed webhook, once per session; live in a sandbox). CR-7: done 2026-12-09 (typed inputs; progress, MCP tasks and wait:false on the direct server, each charged once). CR-8: done 2026-12-09 (an MCP front for a remote backend: the skill section and its template, run by a test). CR-9: done 2026-12-09 (examples/paid_desk.py; live: refused, bought in a Stripe sandbox, called and charged 55). Workstream complete.
 
 Each task: tests first, review then simplify, a live test, and our approval before the commit.
 

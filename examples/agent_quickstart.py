@@ -168,8 +168,9 @@ def inspection_desk(resources: Any) -> AgentCapability:
                            message_for=lambda asked: asked.question)
 
 
-def register() -> None:
-    """What a product's pack does at start-up: name the slug, then register its manifest."""
+def register(pricing: Any = None) -> None:
+    """What a product's pack does at start-up: name the slug, then register its manifest (with a `Pricing`, when the
+    product charges for it: `examples/paid_desk.py`)."""
     register_canonical_slugs([SLUG])
     register_capability(CapabilityManifest(
         slug=SLUG, kind="agent", display_name="Plate inspection desk",
@@ -179,7 +180,8 @@ def register() -> None:
         impl_ref=f"{HERE}:inspection_desk",
         agent=AgentBoundary(input_contract=f"{HERE}:InspectionQuestion", output_contract=f"{HERE}:InspectionAnswer",
                             may_pause=True, entry="orchestrator", code_mode="codeact",
-                            degrade={"answer": "", "value": None})))
+                            degrade={"answer": "", "value": None}),
+        pricing=pricing))
 
 
 async def ask(question: str, resources: Any = None) -> Any:
