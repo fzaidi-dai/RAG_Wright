@@ -8,14 +8,14 @@ this file lists where the work is now and what is still open. The full task hist
 
 ## Now
 
-- **Active workstream:** MCP credits, `docs/specs/mcp-credits/plan.md` (ADR-0162): metered capabilities over MCP,
+- **Last workstream:** MCP credits, `docs/specs/mcp-credits/plan.md` (ADR-0162): metered capabilities over MCP,
   charged from prepaid credits the tenant buys on the product's portal. CR-1 to CR-9 (metering, tenancy, prices, ledger, paywall, Stripe purchases, long runs on the direct server, an MCP front for a remote backend, the paid desk example) COMPLETE 2026-12-09; 0.23.0 waits for TexWright to migrate.
 - **Last release:** `rag-wright` 0.22.0 (2026-12-07, PR #31). Release only when asked (`docs/releasing.md`).
-- **Last workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`, COMPLETE 2026-12-07 (ADR-0159): one door
+- **Earlier workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`, COMPLETE 2026-12-07 (ADR-0159): one door
   with the entry tier by configuration, the agent served over MCP (questions inline or returned; long runs as
   progress, MCP tasks or background runs with liveness on Valkey) the product's operations as typed MCP tools,
   and OAuth 2.1 by configuration for Claude and ChatGPT (MCP-5).
-- **Last workstream:** agent capabilities (PS-33), `docs/specs/agent-capabilities/plan.md`, COMPLETE 2026-12-07
+- **Earlier workstream:** agent capabilities (PS-33), `docs/specs/agent-capabilities/plan.md`, COMPLETE 2026-12-07
   (ADR-0160, ADR-0161): the chat-manager made chat-only (CM-1); code-acting modes (`react`, `ptc`, `codeact`, `rlm`)
   in QuickJS and in sandbox profiles on Modal and Daytona with a Python tool bridge (AG-C1 to AG-C5); the `agent`
   capability kind, invoked by name, nested, published to ARD and served over MCP (AG-1 to AG-4); the worked example
