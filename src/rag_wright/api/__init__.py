@@ -88,6 +88,7 @@ from rag_wright.api.credits import (Balance, CreditLedger, Entry, InMemoryLedger
                                     Paywall, SqliteLedger, check_ledger)
 from rag_wright.api.metering import (USAGE_META, UsageRecord, UsageSink, caller_of, collected, credits_of, meter_calls, metered,
                                      payment_required, reserve, with_usage)
+from rag_wright.api.purchases import Purchase, PurchaseError, StripePurchases, stripe_webhook
 from rag_wright.api.usage import ModelUsage, UsageTotals, measure_usage, record_sandbox_seconds, record_usage
 from rag_wright.models.profiles import (DecisionModelProfile, ModelProfile, ModelRole, profile_for,
                                       register_decision_profile, register_model_profile)
@@ -136,7 +137,7 @@ __all__ = [
     "agenerate_answer", "ajudge_spans", "EvidenceItem", "GeneratedAnswer", "AnswerKind",
     "RelevanceVerdict", "Relevance", "Condition",
     "measure_usage", "record_usage", "record_sandbox_seconds",
-    "CreditLedger", "Paywall", "PaymentRequired", "payment_required", "credits_of", "reserve", "InMemoryLedger", "SqliteLedger", "InsufficientCredits", "Balance", "Entry", "check_ledger", "UsageRecord", "UsageSink", "USAGE_META", "metered",
+    "CreditLedger", "Paywall", "PaymentRequired", "payment_required", "credits_of", "reserve", "InMemoryLedger", "SqliteLedger", "InsufficientCredits", "Balance", "Entry", "check_ledger", "StripePurchases", "stripe_webhook", "Purchase", "PurchaseError", "UsageRecord", "UsageSink", "USAGE_META", "metered",
     "collected", "meter_calls", "with_usage", "caller_of", "UsageTotals", "ModelUsage", "traced_run", "traced_step",
     "tracing_on", "trace_level", "start_generation", "finish_generation", "flush_tracing",  # PS-32: own-generation emitters
     "register_capability",

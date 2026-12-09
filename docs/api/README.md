@@ -266,6 +266,26 @@ An account's credits: all it has, what open holds reserve, and what is left to h
 
 One movement on an account: a grant, or a settled charge.
 
+### `StripePurchases(api_key: 'str', webhook_secret: 'str', ledger: 'CreditLedger | None' = None, ledger_for: 'Callable[[str], CreditLedger] | None' = None, account_for: 'Callable[[Any], str | None]' = _reference, client: 'Any' = None) -> None`
+
+The product's Stripe settings. `api_key` (a restricted `rk_test_`/`rk_live_` key: Checkout Sessions read) and `webhook_secret` (`whsec_`) come from the product's environment, never code. `ledger` (one for every tenant) or `ledger_for(account)` (each tenant's own); `account_for(session)` (the session as a dict) names the paying account, by default the session's `client_reference_id`.
+
+#### `StripePurchases.account_for(session: 'Any') -> 'str | None'`
+
+_(no docstring)_
+
+#### `StripePurchases.fulfil(self, payload: 'bytes', signature: 'str | None') -> 'Purchase | None'`
+
+Grant a paid Checkout Session's credits. Raises `stripe.SignatureVerificationError` on a payload Stripe did not sign (or that is not JSON), `PurchaseError` on one the settings cannot fulfil; returns None for an event that grants nothing.
+
+### `Purchase(account: 'str', credits: 'int', session_id: 'str', balance: 'Balance') -> None`
+
+Purchase(account: 'str', credits: 'int', session_id: 'str', balance: 'Balance')
+
+### `PurchaseError`
+
+A paid session the product's settings cannot turn into credits: no account, or a Price without `credits`.
+
 ### `UsageRecord(call_id: 'str', at: 'datetime', scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None', nested: 'bool', outcome: 'str', wall_ms: 'float', model_calls: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', calls_without_cost: 'int', sandbox_seconds: 'float', by_model: 'dict[str, dict[str, Any]]' = <factory>) -> None`
 
 What one call, or one segment of an agent run, spent.
@@ -797,6 +817,10 @@ Hold the most a priced call can cost, before it runs: its hold's key, or `None` 
 ### `check_ledger(make: 'Callable[[], CreditLedger]') -> 'None'`
 
 The rules every `CreditLedger` keeps, checked on fresh ledgers from `make`. Raises `AssertionError` naming the rule a ledger breaks; a product runs it on its own ledger in its tests.
+
+### `stripe_webhook(purchases: 'StripePurchases') -> 'Callable[[Any], Awaitable[Any]]'`
+
+A Starlette endpoint for Stripe's webhook: 400 for an unsigned payload (Stripe does not retry it as valid), 500 for a purchase the settings cannot fulfil (logged; Stripe retries it once fixed), else 200.
 
 ### `metered(sink: 'UsageSink | None', *, scope: 'Any', caller: 'str | None', capability: 'str', run_id: 'str | None', paywall: 'Paywall | None' = None, pricing: 'Any' = None, starts: 'bool' = True, reserved: 'str | None' = None) -> 'AsyncIterator[Meter]'`
 

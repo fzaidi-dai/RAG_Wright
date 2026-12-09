@@ -82,6 +82,9 @@ mcp-tasks = [
 daytona = [
     "daytona[v0-sdk]>=2,<3",
 ]
+payments = [
+    "stripe>=17.1.0",
+]
 
 [dependency-groups]
 dev = [

@@ -50,7 +50,7 @@ over stdio (scenario 2, where nothing is charged). The chosen model is **prepaid
 
 ## Tasks
 
-CR-1: done 2026-12-08. CR-2: done 2026-12-08. CR-3: done 2026-12-08 (a price is optional). CR-4: done 2026-12-08. CR-5: done 2026-12-08 (a ledger per tenant or one ledger; token prices; held before a run goes to the background). CR-6: next, waiting for the go-ahead.
+CR-1: done 2026-12-08. CR-2: done 2026-12-08. CR-3: done 2026-12-08 (a price is optional). CR-4: done 2026-12-08. CR-5: done 2026-12-08 (a ledger per tenant or one ledger; token prices; held before a run goes to the background). CR-6: done 2026-12-09 (Stripe Checkout purchases granted from the signed webhook, once per session; live in a sandbox). CR-7: next.
 
 Each task: tests first, review then simplify, a live test, and our approval before the commit.
 
@@ -85,7 +85,7 @@ Not needed before CR-6. The steps, so they are ready:
    Customers write, Prices read, Products read, Webhook endpoints read. The key starts `rk_test_`. (The standard
    `sk_test_` key also works; the restricted one limits what a leaked key can do.)
 5. **Install the Stripe CLI and log in:** `brew install stripe/stripe-cli/stripe`, then `stripe login` (pick the
-   sandbox). Then `stripe listen --forward-to localhost:<port>/stripe/webhook` prints a webhook signing secret
+   sandbox). Then `stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded --forward-to localhost:<port>/stripe/webhook` prints a webhook signing secret
    `whsec_...` and forwards events to the local server.
 6. **Put the secrets in `.env`** (never anywhere else): `STRIPE_SECRET_KEY=rk_test_...`,
    `STRIPE_WEBHOOK_SECRET=whsec_...`. Tell me only that they are set; never paste them in the chat.

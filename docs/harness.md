@@ -602,6 +602,21 @@ but not its `per_call` price, and unpriced capabilities are free. Each server wi
 A cost the providers did not report (a self-hosted model) is not charged in dollars: price such capabilities by
 their tokens, `Pricing(metered=True, input_per_1k=..., output_per_1k=..., maximum=...)`, or with `per_call`.
 
+**Buying credits.** Credits are bought on the product's portal with Stripe Checkout (the `payments` extra): one Stripe
+Price per package, each with metadata `credits` (what it buys), and the paying account in the Checkout Session's
+`client_reference_id`. `StripePurchases` grants them from Stripe's webhook, once per session however often Stripe
+delivers it; a payment that settles later is granted when it succeeds:
+
+```python
+purchases = StripePurchases(api_key=os.environ["STRIPE_SECRET_KEY"],
+                            webhook_secret=os.environ["STRIPE_WEBHOOK_SECRET"], ledger=paywall.ledger)
+mcp.custom_route("/stripe/webhook", methods=["POST"])(stripe_webhook(purchases))
+```
+
+The endpoint answers 400 to a payload Stripe did not sign and 500 (logged, so Stripe retries) to a session with no
+account or a Price with no `credits`. Pass `ledger_for=lambda account: ...` when each tenant's credits are in its own
+database.
+
 ---
 
 ## 11. Large results, passed by reference
