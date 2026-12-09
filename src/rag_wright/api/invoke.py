@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 from dataclasses import dataclass
+from collections.abc import Callable
 from typing import Any, Literal
 
 from pydantic import ValidationError
@@ -151,7 +152,8 @@ class AgentResult:
 
 
 async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str | None = None,
-                        answer: Any = None, limits: AgentLimits | None = None) -> AgentResult:
+                        answer: Any = None, limits: AgentLimits | None = None,
+                        on_event: Callable[[Any], Any] | None = None) -> AgentResult:
     """Invoke an agent capability by name (ADR-0161): `inputs` checked against its input contract, its `impl_ref`
     factory `(resources) -> port` called, and its output checked against its output contract.
 
@@ -160,7 +162,8 @@ async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str 
     value, never an exception. A pause from an agent that declares it may not pause is degraded too.
 
     `limits` is what a nesting caller passes down (a harness worker's `agent_tool` does): past `MAX_AGENT_DEPTH` the
-    call is degraded (`too_deep`) without running; the port is given the limits to run within.
+    call is degraded (`too_deep`) without running; the port is given the limits to run within. `on_event` is told
+    each of the run's events as it happens (the port must take it: the harness's `AgentCapability` does).
     """
     from rag_wright.capabilities.manifests import MANIFEST_SPECS, agent_contracts
 
@@ -177,11 +180,12 @@ async def ainvoke_agent(name: str, inputs: dict, *, resources: Any, run_id: str 
         return AgentResult("degraded", run_id or "", output=degrade, outcome="too_deep")
     within = dataclasses.replace(limits, chain=(*limits.chain, name))
     port = capability_impl(name)(resources)
+    told = {"on_event": on_event} if on_event is not None else {}
     with traced_step(f"invoke:{name}"):
         if answer is not None:
-            turn = await port.answer(run_id, answer, limits=within)
+            turn = await port.answer(run_id, answer, limits=within, **told)
         else:
-            turn = await port.ask(given.model_validate(inputs), run_id=run_id, limits=within)
+            turn = await port.ask(given.model_validate(inputs), run_id=run_id, limits=within, **told)
     return _result(boundary, returned, turn)
 
 

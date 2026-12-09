@@ -75,7 +75,7 @@ def recording(*replies: Any) -> tuple[Any, list[list[str]]]:
             offered.append([])
             return self
 
-    return Recording(messages=_Script(replies)), offered
+    return Recording(messages=_Script(replies), disable_streaming=True), offered
 
 
 def _call(name: str, args: dict, ident: str) -> AIMessage:

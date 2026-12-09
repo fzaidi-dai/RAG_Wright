@@ -348,17 +348,20 @@ class AgentCapability:
         self._message_for = message_for or (lambda inputs: inputs.model_dump_json())
         self._read_output = read_output or self._report_or_answer
 
-    async def ask(self, inputs: Any, *, run_id: str | None = None, limits: Any = None) -> Any:
+    async def ask(self, inputs: Any, *, run_id: str | None = None, limits: Any = None,
+                  on_event: OnEvent | None = None) -> Any:
         """Run the agent on `inputs`, within `limits` when it is nested (ADR-0161): under the caller's scope, held to
-        what the caller has left of its model calls and its deadline, its spend reported for the caller to count."""
+        what the caller has left of its model calls and its deadline, its spend reported for the caller to count.
+        `on_event` is told each run event as it happens."""
         budget = self._budget_within(limits)
         if budget == "spent":
             return self._stopped(run_id, "budget")
         return await self._within(limits, run_id, self.door.ask(self._context(limits), self._message_for(inputs),
-                                                                 run_id=run_id, budget=budget))
+                                                                 run_id=run_id, budget=budget, on_event=on_event))
 
-    async def answer(self, run_id: str, answer: Any, *, limits: Any = None) -> Any:
-        return await self._within(limits, run_id, self.door.answer(self._context(limits), run_id, answer))
+    async def answer(self, run_id: str, answer: Any, *, limits: Any = None, on_event: OnEvent | None = None) -> Any:
+        return await self._within(limits, run_id, self.door.answer(self._context(limits), run_id, answer,
+                                                                    on_event=on_event))
 
     async def read(self, run_id: str, *, limits: Any = None) -> Any:
         """Where the run got to, as a turn (`rag_wright.api.aread_agent`), under `limits.scope` when given."""

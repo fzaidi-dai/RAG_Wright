@@ -9,7 +9,7 @@ this file lists where the work is now and what is still open. The full task hist
 ## Now
 
 - **Active workstream:** MCP credits, `docs/specs/mcp-credits/plan.md` (ADR-0162): metered capabilities over MCP,
-  charged from prepaid credits the tenant buys on the product's portal. CR-1 to CR-6 (metering, tenancy, prices, ledger, paywall, Stripe purchases) done; next: CR-7.
+  charged from prepaid credits the tenant buys on the product's portal. CR-1 to CR-7 (metering, tenancy, prices, ledger, paywall, Stripe purchases, long runs on the direct server) done; next: CR-8.
 - **Last release:** `rag-wright` 0.22.0 (2026-12-07, PR #31). Release only when asked (`docs/releasing.md`).
 - **Last workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`, COMPLETE 2026-12-07 (ADR-0159): one door
   with the entry tier by configuration, the agent served over MCP (questions inline or returned; long runs as

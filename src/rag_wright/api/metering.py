@@ -185,23 +185,26 @@ def _MeterCalls() -> type:
     class MeterCalls(Middleware):
         """Meters every tool call a server serves: each one's record to `sink` and in the result's `_meta`.
         `scope_for(access_token)` gives the call's scope (a `RunScope`); `None` records the scope as `()`. With a
-        `paywall`, a tool `pricing_for(name)` prices -- `(Pricing, starts)` or `None` -- is charged, and one the
+        `paywall`, a tool `pricing_for(name, arguments)` prices -- `(Pricing, starts)` or `None` -- is charged, and one the
         caller's account cannot cover is refused with the top-up link."""
 
         def __init__(self, sink: UsageSink | None, *, scope_for: Callable[[Any], Any] | None = None,
-                     paywall: Paywall | None = None, pricing_for: Callable[[str], Any] | None = None) -> None:
+                     paywall: Paywall | None = None, pricing_for: Callable[[str, dict], Any] | None = None) -> None:
             self.sink, self.scope_for, self.paywall, self.pricing_for = sink, scope_for, paywall, pricing_for
 
         async def on_call_tool(self, context: Any, call_next: Any) -> Any:
             from fastmcp.server.dependencies import get_access_token
 
+            if _submitted_as_task(context):
+                return await call_next(context)  # nothing runs here: the tool meters itself in the task worker
             token = get_access_token()
             try:
                 scope = self.scope_for(token) if self.scope_for is not None else ()
             except PermissionError:
                 return await call_next(context)  # the tool refuses an unscoped caller itself; nothing ran
             name, arguments = context.message.name, context.message.arguments or {}
-            pricing, starts = (self.pricing_for(name) if self.pricing_for and self.paywall else None) or (None, True)
+            priced = self.pricing_for(name, arguments) if self.pricing_for and self.paywall else None
+            pricing, starts = priced or (None, True)
             with collected() as records:
                 try:
                     async with metered(self.sink, scope=scope, caller=caller_of(token), capability=name,
@@ -217,8 +220,16 @@ def _MeterCalls() -> type:
     return MeterCalls
 
 
+def _submitted_as_task(context: Any) -> bool:
+    """Whether the call is an MCP task: answered with a task handle at once, its tool run later by the task worker."""
+    try:
+        return bool(context.fastmcp_context.request_context.experimental.is_task)
+    except (AttributeError, LookupError):
+        return False
+
+
 def meter_calls(sink: UsageSink | None, *, scope_for: Callable[[Any], Any] | None = None,
-                paywall: Paywall | None = None, pricing_for: Callable[[str], Any] | None = None) -> Any:
+                paywall: Paywall | None = None, pricing_for: Callable[[str, dict], Any] | None = None) -> Any:
     """A FastMCP middleware that meters every tool call (see `metered`), and charges the priced ones."""
     return _MeterCalls()(sink, scope_for=scope_for, paywall=paywall, pricing_for=pricing_for)
 

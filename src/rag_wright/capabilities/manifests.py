@@ -74,6 +74,9 @@ class CapabilityManifest:
     agent: Optional[AgentBoundary] = None
     # ADR-0162: what a call costs in the product's credits. Optional: a capability with none is served free.
     pricing: Optional[Pricing] = None
+    # CR-7: a `subgraph`/`model`'s input contract, a "module:attr" pointer to a Pydantic model. Optional: with one,
+    # its MCP tool takes typed inputs (the contract's JSON Schema) and refuses inputs that do not fit.
+    input_contract: Optional[str] = None
 
     def __post_init__(self) -> None:
         # ING-5: fail where the manifest is written; `author()` would otherwise drop the bounds silently
@@ -90,6 +93,9 @@ class CapabilityManifest:
             raise ValueError(f"{self.slug!r}: only an agent carries a boundary (agent=...), not a {self.kind}")
         if self.pricing is not None and self.kind not in CALLABLE_KINDS:
             raise ValueError(f"{self.slug!r}: only a kind that is called carries a price; a {self.kind} is loaded")
+        if self.input_contract is not None and self.kind not in ("subgraph", "model"):
+            raise ValueError(f"{self.slug!r}: input_contract is for a subgraph or a model; an agent declares its "
+                             f"contracts on its boundary, and a {self.kind} takes no inputs from the invoker")
 
 
 # One entry per capability, added at that capability's task. T15 registers the shared RLM method
@@ -351,23 +357,30 @@ def _with_schemas(slug: str, boundary: Optional[AgentBoundary]) -> Optional[Agen
                                        "output_schema": returned.model_json_schema()})
 
 
+def input_contract(slug: str) -> type | None:
+    """A `subgraph`/`model` capability's input contract, imported from its manifest's pointer (`None` for none)."""
+    ref = MANIFEST_SPECS[slug].input_contract
+    return None if ref is None else _contract(slug, ref)
+
+
 def agent_contracts(slug: str) -> tuple[type, type]:
     """An agent capability's input and output contracts, imported from its manifest's `module:attr` pointers."""
+    spec = MANIFEST_SPECS.get(slug)
+    if spec is None or spec.agent is None:
+        raise KeyError(f"{slug!r} is not a registered agent capability")
+    return _contract(slug, spec.agent.input_contract), _contract(slug, spec.agent.output_contract)
+
+
+def _contract(slug: str, ref: str) -> type:
     from importlib import import_module
 
     from pydantic import BaseModel
 
-    spec = MANIFEST_SPECS.get(slug)
-    if spec is None or spec.agent is None:
-        raise KeyError(f"{slug!r} is not a registered agent capability")
-    resolved = []
-    for ref in (spec.agent.input_contract, spec.agent.output_contract):
-        module, _, attr = ref.partition(":")
-        contract = getattr(import_module(module), attr)
-        if not (isinstance(contract, type) and issubclass(contract, BaseModel)):
-            raise TypeError(f"{slug!r}: {ref!r} is not a Pydantic model")
-        resolved.append(contract)
-    return resolved[0], resolved[1]
+    module, _, attr = ref.partition(":")
+    contract = getattr(import_module(module), attr)
+    if not (isinstance(contract, type) and issubclass(contract, BaseModel)):
+        raise TypeError(f"{slug!r}: {ref!r} is not a Pydantic model")
+    return contract
 
 
 def publish(slug: str, *, root: Optional[Path] = None) -> Path:

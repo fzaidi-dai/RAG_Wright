@@ -92,11 +92,11 @@ An `AgentDoor` as an agent capability's port (ADR-0161): what an agent's `impl_r
 
 The typed input becomes the run's opening message (`message_for`, by default its JSON); the run's output is read back as plain data for the output contract (`read_output`, by default the worker's report on a `worker` entry, else the last answer put into `output` by `rag_wright.api.answer_as`).
 
-#### `AgentCapability.ask(self, inputs: 'Any', *, run_id: 'str | None' = None, limits: 'Any' = None) -> 'Any'`
+#### `AgentCapability.ask(self, inputs: 'Any', *, run_id: 'str | None' = None, limits: 'Any' = None, on_event: 'OnEvent | None' = None) -> 'Any'`
 
-Run the agent on `inputs`, within `limits` when it is nested (ADR-0161): under the caller's scope, held to what the caller has left of its model calls and its deadline, its spend reported for the caller to count.
+Run the agent on `inputs`, within `limits` when it is nested (ADR-0161): under the caller's scope, held to what the caller has left of its model calls and its deadline, its spend reported for the caller to count. `on_event` is told each run event as it happens.
 
-#### `AgentCapability.answer(self, run_id: 'str', answer: 'Any', *, limits: 'Any' = None) -> 'Any'`
+#### `AgentCapability.answer(self, run_id: 'str', answer: 'Any', *, limits: 'Any' = None, on_event: 'OnEvent | None' = None) -> 'Any'`
 
 _(no docstring)_
 

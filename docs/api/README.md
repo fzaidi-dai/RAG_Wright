@@ -302,7 +302,7 @@ The usage accumulated within one `measure_usage()` block: top-level totals (call
 
 Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
-### `CapabilityManifest(slug: 'str', kind: 'EntryKind', display_name: 'str', description: 'str', representative_queries: 'tuple[str, ...]', tags: 'tuple[str, ...]' = (), requires: 'tuple[str, ...]' = (), skill_runtime: 'Optional[SkillRuntime]' = None, golden_eval_ref: 'Optional[str]' = None, response_bounds: 'Optional[ResponseBounds]' = None, capability_interface: 'Optional[CapabilityInterface]' = None, impl_ref: 'Optional[str]' = None, agent: 'Optional[AgentBoundary]' = None, pricing: 'Optional[Pricing]' = None) -> None`
+### `CapabilityManifest(slug: 'str', kind: 'EntryKind', display_name: 'str', description: 'str', representative_queries: 'tuple[str, ...]', tags: 'tuple[str, ...]' = (), requires: 'tuple[str, ...]' = (), skill_runtime: 'Optional[SkillRuntime]' = None, golden_eval_ref: 'Optional[str]' = None, response_bounds: 'Optional[ResponseBounds]' = None, capability_interface: 'Optional[CapabilityInterface]' = None, impl_ref: 'Optional[str]' = None, agent: 'Optional[AgentBoundary]' = None, pricing: 'Optional[Pricing]' = None, input_contract: 'Optional[str]' = None) -> None`
 
 The committed ARD authoring data for one capability (what registration cannot derive).
 
@@ -832,7 +832,7 @@ Meter the work inside the block, and record it to `sink` (when given) and to the
 
 The records made inside the block (for a served call's `_meta`).
 
-### `meter_calls(sink: 'UsageSink | None', *, scope_for: 'Callable[[Any], Any] | None' = None, paywall: 'Paywall | None' = None, pricing_for: 'Callable[[str], Any] | None' = None) -> 'Any'`
+### `meter_calls(sink: 'UsageSink | None', *, scope_for: 'Callable[[Any], Any] | None' = None, paywall: 'Paywall | None' = None, pricing_for: 'Callable[[str, dict], Any] | None' = None) -> 'Any'`
 
 A FastMCP middleware that meters every tool call (see `metered`), and charges the priced ones.
 
@@ -880,13 +880,13 @@ Register (or replace) one capability in the runtime ARD catalog. A product calls
 
 An agent capability's input and output contracts, imported from its manifest's `module:attr` pointers.
 
-### `ainvoke_agent(name: 'str', inputs: 'dict', *, resources: 'Any', run_id: 'str | None' = None, answer: 'Any' = None, limits: 'AgentLimits | None' = None) -> 'AgentResult'`
+### `ainvoke_agent(name: 'str', inputs: 'dict', *, resources: 'Any', run_id: 'str | None' = None, answer: 'Any' = None, limits: 'AgentLimits | None' = None, on_event: 'Callable[[Any], Any] | None' = None) -> 'AgentResult'`
 
 Invoke an agent capability by name (ADR-0161): `inputs` checked against its input contract, its `impl_ref` factory `(resources) -> port` called, and its output checked against its output contract.
 
 With `answer`, resumes the suspended run `run_id` (the agent must declare `may_pause`); `inputs` is then unused. An output that is missing or does not fit is the graceful-degrade rule's: `degraded`, with the manifest's degrade value, never an exception. A pause from an agent that declares it may not pause is degraded too.
 
-`limits` is what a nesting caller passes down (a harness worker's `agent_tool` does): past `MAX_AGENT_DEPTH` the call is degraded (`too_deep`) without running; the port is given the limits to run within.
+`limits` is what a nesting caller passes down (a harness worker's `agent_tool` does): past `MAX_AGENT_DEPTH` the call is degraded (`too_deep`) without running; the port is given the limits to run within. `on_event` is told each of the run's events as it happens (the port must take it: the harness's `AgentCapability` does).
 
 ### `aread_agent(name: 'str', run_id: 'str', *, resources: 'Any', limits: 'AgentLimits | None' = None) -> 'AgentResult'`
 
@@ -1004,7 +1004,7 @@ Score a saved report's outputs again (new scorers, thresholds or a corrected gol
 
 Every data row of every table in a parsed document (`parse_document` output), in document order.
 
-### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None) -> 'FastMCP'`
+### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True) -> 'FastMCP'`
 
 Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.
 
@@ -1012,11 +1012,11 @@ The tool is named for the capability (its canonical slug -- stable + discoverabl
 
 **Tenancy, as the harness's servers have it (ADR-0159).** One tenant: pass `resources`, the bound workspace. Many: pass `scope_for(access_token)` (a `RunScope`) and `resources_for(scope)`, and `auth` (a FastMCP auth provider): each call's scope comes from its token, never from an argument, and with `auth` a call without one is refused. An agent capability runs, is answered and is read back under the caller's scope.
 
-Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's `_meta` under `USAGE_META`. With a `paywall`, a priced capability (its manifest's `pricing`) is charged from the caller's credits, a call the caller cannot cover is refused with the paywall's top-up link, and a `credits` tool reads the caller's balance.
+Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, and back in the result's `_meta` under `USAGE_META`. With a `paywall`, a priced capability (its manifest's `pricing`) is charged from the caller's credits, a call the caller cannot cover is refused with the paywall's top-up link, and a `credits` tool reads the caller's balance. A run started with `wait: false` is held for before it goes to the background (so one the caller cannot cover is refused at once) and charged when it ends. `tasks=False` serves no tool as an MCP task.
 
 Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind, for both `resources` and `resources_for`, or for `auth` without `scope_for`.
 
-### `build_catalog_mcp(slugs: 'Iterable[str]', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str' = 'rag-wright-capabilities', usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None) -> 'FastMCP'`
+### `build_catalog_mcp(slugs: 'Iterable[str]', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str' = 'rag-wright-capabilities', usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True) -> 'FastMCP'`
 
 `build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three).
 

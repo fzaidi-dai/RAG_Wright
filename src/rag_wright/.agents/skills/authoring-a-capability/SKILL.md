@@ -86,7 +86,10 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
 4b. **MCP exposure** (optional): any invokable capability (subgraph or model) is already an MCP tool with zero extra
    code via `build_capability_mcp(slug, resources=ws)` (on `rag_wright.api`; it refuses the other kinds), or
    several from one server with `build_catalog_mcp(slugs, ...)`; for many tenants pass `auth=`, `scope_for=` and
-   `resources_for=` instead of `resources=`. Every call is metered (ADR-0162). A called kind may carry a price in
+   `resources_for=` instead of `resources=`. Its tool takes one `inputs` object; name the capability's input
+   contract on its manifest, `input_contract="my_pack.contracts:TagRequest"` (a Pydantic model; subgraph or model
+   only, optional), and the tool publishes that JSON Schema and refuses inputs that do not fit before anything runs.
+   Every call is metered (ADR-0162). A called kind may carry a price in
    the product's credits, `pricing=Pricing(...)` from `rag_wright.pack_sdk` (optional: none means free), published
    on its card: `per_call` credits, and with `metered=True` the metered cost converted by the product and the
    tokens at `input_per_1k`/`output_per_1k` credits (for a self-hosted model, which reports no cost), between
@@ -151,7 +154,8 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
 - **Invoked by name** with `rag_wright.api.ainvoke_agent(slug, inputs, resources=ws)`: `done`, `suspended` (resume with
   `run_id` and `answer`) or `degraded`. The factory returns `rag_wright.harness.AgentCapability(door, context,
   output=...)` over an `AgentDoor` (`docs/harness.md` section 14). `publish(slug)` writes its card with the contracts
-  as JSON Schema; `build_capability_mcp(slug, resources=ws)` serves it (`<slug>`, `<slug>_answer`, `<slug>_status`).
+  as JSON Schema; `build_capability_mcp(slug, resources=ws)` serves it (`<slug>`, `<slug>_answer`, `<slug>_status`),
+  with MCP progress, MCP tasks and `wait: false` for a long run.
 
 ### mcp_tool — a capability exposed over MCP
 - A distinct ARD identity (`<slug>_mcp`) for the same underlying capability exposed as a cross-agent MCP tool.

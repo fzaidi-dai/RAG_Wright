@@ -219,7 +219,7 @@ def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], 
     prices = dict(pricing or {})
     # every call metered, and the priced ones charged (ADR-0162)
     mcp.add_middleware(meter_calls(usage, scope_for=lambda _token: scope(), paywall=paywall,
-                                   pricing_for=lambda tool: (prices[tool], True) if tool in prices else None))
+                                   pricing_for=lambda tool, _arguments: (prices[tool], True) if tool in prices else None))
     mcp.add_provider(_SurfaceTools(surface, wanted, scope, resources_for))
     _credits_tool(mcp, paywall, scope)
     return mcp
