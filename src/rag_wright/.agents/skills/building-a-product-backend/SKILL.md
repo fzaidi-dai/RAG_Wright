@@ -119,6 +119,22 @@ agent's own tools for the caller's scope, so the MCP tool is typed from the oper
 as the agent's does, with no scope parameter. `only` is required and is your placement decision, write or not; mount
 it beside the agent's server (`build_agent_mcp`). Your routes stay as they are, for the UI.
 
+**When the backend already runs somewhere else, put an MCP front on it instead** (ADR-0162, scenario 3): a small
+server that turns the backend's OpenAPI document into MCP tools and keeps nothing of its own. Start from
+`templates/mcp_front.py` in this skill (its test runs it against a local backend), which does the three things a
+front must:
+
+- **Forward the caller's own token** on every backend request. The backend authorizes and scopes the call as it does
+  for the UI, so tenancy stays in one place; the front holds no service credential and has no scope parameter.
+- **Pass the backend's answer and spend through.** The run envelope comes back as the tool's data, unchanged. The
+  backend reports what a call spent in an `X-Usage` header (from `measure_usage()` around the operation); the front
+  counts it into the call's meter, so the usage record carries the backend's real model calls, tokens and cost.
+- **Meter and charge at the front** (`meter_calls`, with a `Paywall` and a price per tool): a caller who cannot pay
+  is refused with the top-up link before the backend is called, and a priced call is charged what it spent.
+
+Expose only the routes an agent should call (`route_maps=` or `mcp_names=`); a route that writes follows the same
+placement rule as above.
+
 ## The API is the product, so make the claim CHECKABLE
 
 Saying "the API is the product" changes nothing. Two ratchets do:
