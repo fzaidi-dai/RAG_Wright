@@ -4,6 +4,42 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.22.0...0.23.0) (2026-12-09)
+
+
+### Features
+
+* **AG-1:** the agent capability kind, with its typed boundary on the manifest (ADR-0161, ADR-0041) ([b975ab0](https://github.com/fzaidi-dai/RAG_Wright/commit/b975ab0948e9840688e1ff434bef1c160750451d))
+* **AG-2:** agent capabilities invoked by name; the worker entry; suspend and resume (ADR-0161) ([2c51d67](https://github.com/fzaidi-dai/RAG_Wright/commit/2c51d67de0a47379afd6742ccfc874c61ebb3cf0))
+* **AG-3:** harnesses nest; limits down, spend and questions up, depth-capped (ADR-0161) ([2650046](https://github.com/fzaidi-dai/RAG_Wright/commit/26500466a7764cfa3e22f3bf163a55fbd946bdf4))
+* **AG-4:** agent cards published with their contracts; agent capabilities served over MCP (ADR-0161) ([653ce1e](https://github.com/fzaidi-dai/RAG_Wright/commit/653ce1e41414958a4505f68e6541f90946328547))
+* **AG-5:** a worked agent capability on public data, its live eval; a program's call always runs (ADR-0161) ([bb3921b](https://github.com/fzaidi-dai/RAG_Wright/commit/bb3921ba82d8777fed912f95393453942ae6c76f))
+* **AG-C1:** a worker may act by writing code, in QuickJS, with every call the run's (ADR-0161) ([c0447ce](https://github.com/fzaidi-dai/RAG_Wright/commit/c0447cef6f044d4510200f78e4d2eff71773d474))
+* **AG-C2:** sandbox profiles and the Modal backend; a worker may run Python in one (ADR-0161) ([6aeb51c](https://github.com/fzaidi-dai/RAG_Wright/commit/6aeb51c4c3451b9023f5c7ceee942fadc9a70787))
+* **AG-C3:** sandboxed Python calls the worker's tools through the host (ADR-0161) ([3b99ba8](https://github.com/fzaidi-dai/RAG_Wright/commit/3b99ba885a533d1f4c910d1f63540457afe2d861))
+* **AG-C4:** RLM as a code-acting mode; one llm_query shared with the engine's RLM; KI-1 lock lifted (ADR-0161) ([4143bdf](https://github.com/fzaidi-dai/RAG_Wright/commit/4143bdf2df7c8ea09e88d5ba971f207d05e7e655))
+* **AG-C5:** Daytona as the second sandbox provider, by profile alone (ADR-0161) ([8521eed](https://github.com/fzaidi-dai/RAG_Wright/commit/8521eed060f0c72e0d06861bd28f7fcf54769b58))
+* **CM-1:** the chat-manager talks, delegates and relays; every operation is a worker's (ADR-0160) ([636656f](https://github.com/fzaidi-dai/RAG_Wright/commit/636656fc2ae6bce1abaed6357ca57c3942dfc50c))
+* **CR-1:** every call served over MCP is metered to a usage record (ADR-0162) ([f6d9572](https://github.com/fzaidi-dai/RAG_Wright/commit/f6d9572f4af049048d92bce575528bef07ad0f0f))
+* **CR-2:** the direct capability server serves many tenants and many capabilities (ADR-0162) ([4a48133](https://github.com/fzaidi-dai/RAG_Wright/commit/4a481339e6dde511106626c2e070bdf6d0931639))
+* **CR-3:** an optional price in credits on a capability, published on its card (ADR-0162) ([7b9ef3f](https://github.com/fzaidi-dai/RAG_Wright/commit/7b9ef3f246a1c5c81f06afbc42a88e74a5d62873))
+* **CR-4:** the credit ledger, its SQLite and in-memory forms and its conformance check (ADR-0162) ([aee4127](https://github.com/fzaidi-dai/RAG_Wright/commit/aee4127dab29bea9bc457d5e36fbacdc5f48892c))
+* **CR-5:** charge each MCP call from prepaid credits, refusing before it runs (ADR-0162) ([d8dbb32](https://github.com/fzaidi-dai/RAG_Wright/commit/d8dbb32091b8f1f68bdce531147a23da657a9def))
+* **CR-6:** credits bought with Stripe Checkout, granted from its signed webhook (ADR-0162) ([58fcaba](https://github.com/fzaidi-dai/RAG_Wright/commit/58fcaba85f344e1f1600f3f4a620500b08a53830))
+* **CR-7:** typed inputs and long agent runs on the direct capability server (ADR-0162) ([afcc9ed](https://github.com/fzaidi-dai/RAG_Wright/commit/afcc9ed05aa271b4b6e1be5da1dad9886db944f3))
+* **CR-8:** an MCP front for a remote product backend, as a skill section and template (ADR-0162) ([2805d87](https://github.com/fzaidi-dai/RAG_Wright/commit/2805d873db0364bf7a44f2c86cdb0ea91403a28d))
+* **CR-9:** the plate desk sold by the call, end to end; MCP credits complete (ADR-0162) ([0e45d3f](https://github.com/fzaidi-dai/RAG_Wright/commit/0e45d3f77dd40b5755fe446ce2e857fae8d6b7ef))
+* **MCP-1:** the harness behind one door, entry tier by configuration, served over MCP ([129905d](https://github.com/fzaidi-dai/RAG_Wright/commit/129905d5171c63633c8e2e6b11a77d7e8f8132c4))
+* **MCP-2:** ask an MCP client inline when it can be asked ([e360c72](https://github.com/fzaidi-dai/RAG_Wright/commit/e360c7223760ec6988166efc652323f7efc6a560))
+* **MCP-3:** long runs over MCP: progress, MCP tasks, background runs, liveness on Valkey ([18d9e39](https://github.com/fzaidi-dai/RAG_Wright/commit/18d9e39c081cbd48fefa51f7e37a8d5af54944aa))
+* **MCP-4:** a product's operations as typed MCP tools beside its agent ([df39cc9](https://github.com/fzaidi-dai/RAG_Wright/commit/df39cc9e73a80040f0bc50a1e8d31d3d31d9ed2a))
+* **MCP-5:** OAuth 2.1 for the MCP servers, by configuration, for Claude and ChatGPT ([beae3c4](https://github.com/fzaidi-dai/RAG_Wright/commit/beae3c41d5237e25db01dc769e1e123991781f97))
+
+
+### Bug Fixes
+
+* **sandboxes:** Daytona close waits for the delete; live suites check nothing is left running (ADR-0161) ([aa12739](https://github.com/fzaidi-dai/RAG_Wright/commit/aa1273979b1e93bfe5bf5815750bf9a52caa3f14))
+
 ## [0.22.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.21.0...0.22.0) (2026-12-06)
 
 
