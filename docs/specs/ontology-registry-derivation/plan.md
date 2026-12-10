@@ -89,6 +89,38 @@ ifcOWL and BOT (the built asset) are candidates for a second, structural slice; 
 - **Schema import:** a public procurement schema (or the TED RDF's shape) into the proposal; exact-match metrics.
 - Across all: repeatability across runs, calls, tokens and cost per document.
 
+**The gold as built (OD-2):** the 60 notices support 135 of the 1,707 labelled gold terms (20 classes, 24 properties,
+91 CPV work types: a label in the text, or a code a notice is classified under); a third of each kind is held out (45
+terms) by a salted hash, and the derivation run is given the rest as its seed. ePO's `_restrictions` modules are in
+the gold for their domains and ranges. Proposals are matched to gold terms by the three-step matcher below.
+
+**The matcher (OD-2, `rag_wright.ontology.matching`).** One matcher serves the eval as its ruler and the
+Consolidate and Link stages. A single embedding cut was tried first and rejected: BGE-M3 scored true paraphrases 0.63
+to 0.93 and wrong pairs up to 0.74, so no cut separates them. Three steps instead, a fuzzy score never deciding alone
+(ADR-0013):
+1. a lemma key (simplemma, chosen over spaCy for having no language-pack download; a key two terms share decides
+   nothing, e.g. "defines Reviewer" / "specifies Reviewer");
+2. BGE-M3 ranks candidates by label + definition against the wording's label + description (top 5);
+3. Jev judges each candidate's relation (same, broader, narrower, related, unrelated); one `same` at 0.8 or above
+   merges, two are ambiguous and merge with neither, everything else goes to review (a `broader` one is a parent).
+
+Measured on the matcher gold: the official eForms-to-ePO mapping's one-hop pairs with the eForms SDK's descriptions,
+labelled (a first pass by the model, reviewed by the user) and grown by every probe below into 190 business-term /
+ePO-term relations (`tests/ontology_derivation/gold/matcher/`):
+
+| Step / variant | Result |
+|---|---|
+| key | 13 of 62 `same` pairs (business terms rarely differ from ePO labels by plurals only) |
+| BGE-M3 top 5, label only / label + definition / + the wording's description | 0.76 / 0.85 / 0.94 |
+| Jev, choose one or none | picks 43 of 53; with the right term removed, a wrong choice 35 of 62 (31 not the same concept) |
+| Jev, five relations | merges at 0.8: 30 right, 0 wrong of 78 |
+| ... with "a wording naming an attribute is the property recording it" | at 0.8: 48 right, 2 wrong of 78; at 0.7: 58, 3 |
+| ... outcomes in reverse order | 86% of answers agree; merges about the same |
+| DeepSeek V4 Pro, five relations, same questions (before the attribute rule) | 31 right, 0 wrong; 4 failed parses; 304 s and about $0.30 against Jev's 10 s and $0.01 |
+| live gate (`test_ontology_eval_live.py`) | 45 right, 2 wrong of 83 |
+
+Jev is the judge (fast, calibrated, cheap); the cut is 0.8. Measured by `scripts/measure_ontology_matcher.py`.
+
 **Second domain:** TexWright, in its own repo, as real augmentation of its pack (no gold, reviewed by people).
 
 **Baseline:** OntoCast 0.6.7 run in isolation (its derive-into-one-seed and augment experiments, about $4) before the
@@ -101,7 +133,7 @@ One at a time, each with its approval gate and a live test.
 | Id | Task | Verify | Status |
 |---|---|---|---|
 | OD-1 | Confirm the licences and pin the releases of ePO, CPV and TED; fetch a small, fixed TED notice set (X/N progress) | licences recorded in this plan; the fetch is repeatable | done: `scripts/fetch_ontology_derivation_gold.py`, `tests/ontology_derivation/` |
-| OD-2 | The gold set and the eval: the proposal contract, `score_*` for terms, duplicates, attachment and schema proposals; the hold-out split | the eval runs on a hand-made proposal and scores it as expected |
+| OD-2 | The gold set and the eval: the proposal contract, `score_*` for terms, duplicates, attachment and schema proposals; the hold-out split | the eval runs on a hand-made proposal and scores it as expected | done: `rag_wright.contracts.ontology_derivation`, `rag_wright.evals.ontology`, `rag_wright.ontology.matching` |
 | OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval |
 | OD-4 | Propose + Ground | hermetic tests; live on 10 notices |
 | OD-5 | Consolidate | hermetic tests; live cluster report |

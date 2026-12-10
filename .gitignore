@@ -51,3 +51,6 @@ graphify-out/
 
 # Scratch working directory (verification prep, etc.)
 temp/
+
+# Ontology derivation matcher measurements (OD-2): evaluation outputs, never committed
+eval_outputs/

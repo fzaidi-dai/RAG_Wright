@@ -1,0 +1,191 @@
+bt_id,business_term,epo_term,relation,source,reviewed_by
+BT-01,Procedure Legal Basis,hasLegalBasis,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis,hasLegalBasisDescription,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (Description),hasLegalBasis,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (Description),hasLegalBasisDescription,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (ID),hasLegalBasis,same,decision-model probe v2 (OD-2): the legal-basis code is what the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (ID),hasLegalBasisDescription,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (ID) Schemename,hasLegalBasis,related,"decision-model probe v2 (OD-2): the scheme of the code, not the legal basis",claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (ID) Schemename,hasLegalBasisDescription,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (NoID Description),hasLegalBasis,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (NoID Description),hasLegalBasisDescription,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-02,Notice Type,hasNoticeType,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-03,Form Type,hasFormType,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-04,Procedure Identifier,announcesProcedure,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-05,Notice Dispatch Date,hasDispatchDate,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-05,Notice Dispatch Date,hasESenderDispatchDate,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-05,Notice Dispatch Time,hasDispatchDate,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-05,Notice Dispatch Time,hasESenderDispatchDate,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-06,Strategic Procurement,StrategicProcurement,same,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-06,Strategic Procurement,fulfillsStrategicProcurement,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-105,Procedure Type,Procedure,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-105,Procedure Type,hasProcedureType,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-106,Procedure Accelerated,isAccelerated,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-115,GPA Coverage,isCoveredByGPA,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-119,Dynamic Purchasing System Termination,concernsLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-119,Dynamic Purchasing System Termination,isDPSTerminated,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-13,Additional Information Deadline,hasAdditionalInformationDeadline,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-13,Additional Information Deadline,hasReceiptDeadline,unrelated,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-1351,Procedure Accelerated Justification,hasAcceleratedProcedureJustification,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-1351,Procedure Accelerated Justification,hasJustification,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-13713,Result Lot Identifier,concernsLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-13713,Result Lot Identifier Schemename,concernsLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-13713,Result Lot Identifier Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+BT-13714,Tender Lot Identifier,isSubjectToGrouping,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-13714,Tender Lot Identifier,isSubmittedForLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-13714,Tender Lot Identifier Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+BT-13714,Tender Lot Identifier Schemename,isSubmittedForLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-140,Change Reason Code,hasChangeJustification,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-140,Change Reason Code,hasChangeReasonDescription,related,"decision-model probe v3 (OD-2): the reason's text, not its code",claude (first pass); reviewed by the user 2026-12-10
+BT-140,Change Reason Code,hasModificationJustification,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-141,Change Description,ChangeInformation,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-141,Change Description,hasChangeDescription,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-142,Winner Chosen,Winner,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-142,Winner Chosen,hasAwardStatus,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-144,Not Awarded Reason,hasAwardJustification,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-144,Not Awarded Reason,hasNonAwardJustification,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-145,Contract Conclusion Date,hasContractConclusionDate,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-1451,Winner Decision Date,AwardDecision,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-1451,Winner Decision Date,hasAwardDecisionDate,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-15,Documents URL,hasPublicAccessURL,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-15,Documents URL,hasURL,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-165,Winner Size,hasBusinessSize,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-171,Tender Rank,concernsTender,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-171,Tender Rank,hasAwardRank,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-171,Tender Rank,providesRankToTender,same,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-191,Country Origin,hasCountryOfOrigin,same,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-191,Country Origin,hasItemCountryOfOrigin,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-193,Tender Variant,hasVariantPermission,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-193,Tender Variant,isVariant,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-300,Additional Information,QSNotice-D25,unrelated,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-300,Additional Information,hasAdditionalInformation,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-3202,Contract Tender ID (Reference),includesTender,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-3202,Contract Tender ID (Reference) Schemename,includesTender,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-500,Organisation Name,concernsOrganisation,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-500,Organisation Name,hasLegalName,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-502,Contact Point,hasContactName,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-502,Contact Point,hasFax,unrelated,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-505,Internet Address,hasEndpointIdentifier,unrelated,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-505,Internet Address,hasInternetAddress,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-508,Buyer Profile URL,hasBuyerProfile,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-556,Group Framework Value Lot Identifier,setsGroupingContextForLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-556,Group Framework Value Lot Identifier Schemename,setsGroupingContextForLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-615,Documents Restricted URL,hasRestrictedAccessURL,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-615,Documents Restricted URL,isProcurementDocumentRestricted,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-634,Procurement Relaunch,CompetitionNotice,unrelated,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-634,Procurement Relaunch,concernsLot,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-634,Procurement Relaunch,concernsProcedure,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-634,Procurement Relaunch,isToBeRelaunched,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-635,Buyer Review Requests Count,hasNumberOfReviewRequests,same,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-635,Buyer Review Requests Count,hasReviewIrregularityCount,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-636,Buyer Review Requests Irregularity Type,hasAllegedIrregularityType,same,decision-model probe v2 (OD-2): the irregularity a review request alleges,claude (first pass); reviewed by the user 2026-12-10
+BT-636,Buyer Review Requests Irregularity Type,hasIrregularityType,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-702,Notice Official Language,hasOfficialLanguage,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-706,Winner Owner Nationality,hasNationality,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-707,Documents Restricted Justification,hasDocumentRestrictionJustification,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-707,Documents Restricted Justification,isProcurementDocumentRestricted,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-712,Buyer Review Complainants (Number),ReviewRequestSummary,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-712,Buyer Review Complainants (Number),hasTotalNumberOfComplainants,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-718,Change Procurement Documents,ChangeInformation,broader,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-718,Change Procurement Documents,isProcurementDocumentChanged,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-719,Change Procurement Documents Date,hasProcurementDocumentChangeDate,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-719,Change Procurement Documents Date,isProcurementDocumentChanged,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-723,Vehicle Category,specifiesCleanVehicleDirectiveVehicleCategory,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-726,Suitable For SMEs,hasBusinessSize,unrelated,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-726,Suitable For SMEs,isSMESuitable,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-735,CVD Contract Type,specifiesCleanVehicleDirectiveContractType,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-739,Contact Fax,hasFax,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-746,Winner Listed,Winner,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-746,Winner Listed,isListedCompany,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-756,PIN Competition Termination,concernsProcedure,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-756,PIN Competition Termination,isCompetitionTerminated,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-757,Notice Version,hasVersion,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasAbnormallyLowTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasEEAReceivedTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasElectronicTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasInadmissibleTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasMediumTenderPerLots,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasNonEEAReceivedTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedMicroTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedParticipationRequests,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedSmallTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedTenders,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasSMEReceivedTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasUnverifiedTenders,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-762,Change Reason Description,hasChangeJustification,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-762,Change Reason Description,hasChangeReasonDescription,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-773,Subcontracting,hasSubcontracting,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-791,Review Irregularity Type,hasAllegedIrregularityType,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-791,Review Irregularity Type,hasConfirmedIrregularityType,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-791,Review Irregularity Type,hasIrregularityType,same,decision-model probe v3 (OD-2): the irregularity type the review concerns,claude (first pass); reviewed by the user 2026-12-10
+BT-792,Review Remedy Type,providesRulingOnRemedy,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-792,Review Remedy Type,providesRulingOnRemedy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+BT-792,Review Remedy Type,requestsRemedyType,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-794,Review URL,hasAccessURL,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-796,Review Request Withdrawn,isWithdrawn,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-797,Review Request Withdrawn Date,hasWithdrawalDate,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-798,Review Request Withdrawn Reasons,hasWithdrawalReason,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-799,Review Body Type,hasReviewBodyType,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-88,Procedure Features,ProcedureTerm,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-88,Procedure Features,hasMainFeature,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-94,Recurrence,hasRecurrenceDescription,related,decision-model probe (OD-2),claude (first pass); reviewed by the user 2026-12-10
+BT-94,Recurrence,isRecurrent,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+BT-95,Recurrence Description,hasRecurrenceDescription,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+OPP-010,Notice Publication Number,hasNoticePublicationNumber,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+OPP-010,Notice Publication Number Schemename,hasNoticePublicationNumber,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-010,Notice Publication Number Schemename,hasScheme,same,"decision-model probe v3 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPP-011,OJEU Identifier,hasOJSIssueNumber,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+OPP-011,OJEU Identifier Schemename,hasOJSIssueNumber,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-011,OJEU Identifier Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPP-012,OJEU Publication Date,hasPublicationDate,same,"official mapping, labelled same",claude (first pass); reviewed by the user 2026-12-10
+OPP-050,Buyers Group Lead Indicator,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-050,Buyers Group Lead Indicator,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-050,Buyers Group Lead Indicator,refersToRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-051,Awarding CPB Buyer Indicator,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-051,Awarding CPB Buyer Indicator,isAwardedByCPB,same,decision-model probe v2 (OD-2): whether a central purchasing body awards,claude (first pass); reviewed by the user 2026-12-10
+OPP-051,Awarding CPB Buyer Indicator,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-051,Awarding CPB Buyer Indicator,refersToRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-052,Acquiring CPB Buyer Indicator,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-052,Acquiring CPB Buyer Indicator,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPP-052,Acquiring CPB Buyer Indicator,refersToRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-100,Framework Notice Identifier,announcesContract,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-100,Framework Notice Identifier,followsRulesSetBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-156,Vehicle Numeric,hasCleanVehicles,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-156,Vehicle Numeric,hasTotalVehicles,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-156,Vehicle Numeric,hasZeroEmissionVehicles,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Buyer Technical Identifier Reference,hasBuyerItemID,unrelated,"decision-model probe v2 (OD-2): an organisation reference, not an item identifier",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Buyer Technical Identifier Reference,hasCustomerReference,unrelated,"decision-model probe v3 (OD-2): an organisation reference, not a customer reference",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Buyer Technical Identifier Reference,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Buyer Technical Identifier Reference Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Buyer Technical Identifier Reference Schemename,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Service Provider Technical Identifier Reference,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Service Provider Technical Identifier Reference Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Service Provider Technical Identifier Reference Schemename,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Tenderer ID Reference,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Tenderer ID Reference Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Tenderer ID Reference Schemename,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Additional Info Provider Technical Identifier Reference,refersToPlannedPart,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Document Provider Technical Identifier Reference,refersToPlannedPart,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Financing Party (ID reference),playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Financing Party (ID reference) Schemename,hasScheme,same,"decision-model probe v3 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Financing Party (ID reference) Schemename,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Mediator Technical Identifier Reference,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Mediator Technical Identifier Reference Schemename,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Mediator Technical Identifier Reference Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Payer Party (ID reference),playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Payer Party (ID reference) Schemename,hasScheme,same,"decision-model probe v3 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Payer Party (ID reference) Schemename,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Info Provider Technical Identifier Reference,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Info Provider Technical Identifier Reference Schemename,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Organization Technical Identifier Reference,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Organization Technical Identifier Reference Schemename,announcesRole,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Subcontractor ID Reference,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Subcontractor ID Reference Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Subcontractor ID Reference Schemename,playedBy,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-302,Beneficial Owner Reference,hasBeneficialOwner,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-302,Beneficial Owner Reference,isBeneficialOwnerOf,related,"decision-model probe v2 (OD-2): the inverse link, from the owner to the organisation",claude (first pass); reviewed by the user 2026-12-10
+OPT-302,Beneficial Owner Reference Schemename,hasBeneficialOwner,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-302,Beneficial Owner Reference Schemename,hasScheme,same,"decision-model probe v3 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10
+OPT-315,Contract Identifier Reference,hasLotReference,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-315,Contract Identifier Reference Schemename,hasLotReference,related,"official mapping, labelled related",claude (first pass); reviewed by the user 2026-12-10
+OPT-315,Contract Identifier Reference Schemename,hasScheme,same,"decision-model probe v2 (OD-2): the scheme name of an identifier, which the property records",claude (first pass); reviewed by the user 2026-12-10

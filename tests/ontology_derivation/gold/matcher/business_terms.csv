@@ -1,0 +1,440 @@
+bt_id,name,description
+BG-1,Notice,Basic information about the notice.
+BG-100,Communication,"General information about communication with the buyer(s). This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-101,Procurement documents,"Information about the procurement documents. This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-102,Submission terms,"Information about submission terms of the tender, request to participate, or expression of interest. This information may differ per lot."
+BG-125,Previous planning,"Information about a prior information notice or another similar notice related to this notice. This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-137,Procedure lot result,Information about the result of the procurement procedure. This information differs per lot.
+BG-180,Subcontracting,Information regarding the parts of the contract that the contractor will subcontract to third parties.
+BG-2,Purpose,"Information about the purpose of the procurement procedure. This information shall be given for the whole procurement procedure and, if they exist, also per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-261,Classification,"Information about the classification(s) describing the purchase. The common procurement vocabulary (CPV) classification type shall be used. Additionally, other classifications may be added in the future."
+BG-3,Buyer,Additional information about the buyer.
+BG-310,Contract,"Information about the contract between a buyer and a winner following a tender. In case of voluntary-ex ante transparency notices and design contest result notices, information about the decision of the evaluation committee or the jury, respectively. This information may differ per tender."
+BG-320,Tender,"Information about a tender. This information differs per lot. In cases such as design contests, some framework agreements, competitive dialogues and innovation partnerships, this information may also differ per organisation."
+BG-330,Group lot award,"Tenderers may submit tenders not only for individual lots, but also for the groups of lots given here. The buyer may then compare the tenders submitted for groups of lots with those for individual lots and evaluate which option best fulfils the award criteria. Each group of lots must have clear award criteria."
+BG-36,Duration,"Information about the duration of the contract, framework agreement, dynamic purchasing system or qualification system. This must include any options and renewals. This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-38,Award criterion,Information about the award criterion.
+BG-4,Winner,"Additional information about the winner, tenderer or subcontractor."
+BG-44,Prize,"Information about the value and rank of a prize for a winner in a design contest, innovation partnership or competitive dialogue (e.g. ""10,000 EUR - 1st place"", ""5,000 EUR - 2nd place"")."
+BG-541,Award criterion number,Information about a number linked to an award criterion.
+BG-556,Group framework maximum value,"Information about the maximum value which can be spent, in a framework agreement, within a group of lots. This information may be provided when the maximum value of a group of lots is lower than the sum of values of individual lots (e.g. when the same budget is shared for several lots). These are maximum values as calculated on the basis of the winner’s tender or winners’ tenders."
+BG-557,Group framework estimated maximum value,Information about the maximum value which may be spent in a framework agreement within a group of lots. This information can be provided when the maximum value of a group of lots is lower than the sum of values of individual lots in this group (e.g. when the same budget is shared for several lots).
+BG-6,Procedure,Information about the procurement procedure.
+BG-61,EU funds,Information about Union funds used to finance the procurement. This information may differ per lot.
+BG-611,Contract EU funds,"Information about Union funds used to finance the contract. The most concrete information must be given (e.g. about concrete projects, not just operational programs.)"
+BG-612,Buyer review summary,"Summary information about the requests the buyer received to review any of its decisions (e.g. the technical specifications, award decision), as set out in Council Directive 89/665/EEC and Council Directive 92/13/EEC, and about the complainants that submitted the requests. This information may differ per lot."
+BG-613,Buyer review requests,"Information about the number and type of requests the buyer received to review any of its decisions (e.g. the technical specifications, award decision)."
+BG-614,EU funds information,"Information about European Union funds that will be used to finance the procedure. The most concrete information must be given (e.g. about concrete projects, not just operational programmes.)"
+BG-681,,The list of IPI Measures that were applied to this tender.
+BG-7,Notice result,"Information about all the results of the procurement procedure or, if they exist, individual lots announced in this notice."
+BG-700,Grounds for exclusion and selection criteria,Information about the exclusion grounds and selection criteria used for this procurement procedure.
+BG-701,Exclusion grounds,"The brief description of criteria regarding the personal situation of tenderers that may lead to their exclusion. This shall include a list of all such criteria and indicate required information (e.g. self-declaration, documentation). This may also include specific national exclusion grounds."
+BG-702,Selection criteria,Information about the selection criteria (or criterion). All criteria must be listed. This information may differ per lot.
+BG-703,Organisation,"Information about the organisation. This information may differ per lot, per contract, per tender, etc. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-704,Reward and jury,Information about the rewards and the jury in a design contest. This information may differ per lot.
+BG-705,Other requirements,"Information about any other requirements for participation in the procedure and terms governing the future contract. The requirements shall include a description of methods according to which they will be verified. This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-706,Techniques,"Information about the use of sets of techniques such as framework agreements without reopening of competition, framework agreements with reopening of competition, dynamic purchasing systems, and electronic auctions. This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-707,Award criteria,Information about the award criteria. This information may differ per lot.
+BG-708,Place of performance,"Information about the main location of works in case of works, main place of delivery or performance in case of supplies and services. If the place of performance covers several NUTS 3 areas (e.g. a highway, a national network of job centres), then all relevant codes shall be given. This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-709,Second stage,Information about the second stage of a two-stage procedure. This information may differ per lot.
+BG-710,Additional information,"Additional information, which may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-711,Contract terms,"Information about the terms governing the future contract. This information may differ per lot. In case of a prior information notice used only for information, this information may differ per part of the notice that may later become a lot or a self-standing procedure."
+BG-712,Received submissions,Information about the types of tenders or requests to participate received.
+BG-713,Strategic procurement,Information about strategic procurement. This information may differ per section of the notice.
+BG-714,CVD information,Information about the contracts and vehicles in the scope of the CVD
+BG-7141,CVD vehicles,Details about the vehicles in the scope of the CVD
+BG-715,Review body,
+BG-716,Review,
+BG-72,Selection criteria second stage invite number,Information about a number linked to the selection criteria (or criterion) used for selecting the candidates to be invited for the second stage of the procedure.
+BG-77,Modification,"Information about modifications of the contract (e.g. additional works, services or supplies). This information may differ per section of the previous notice."
+BG-8,Not immediately published,Information about fields not intended for immediate publication. This information may differ per field.
+BG-810,,Information on the energy efficiency of the products selected in BT-811.
+BG-9,Change,Information about changes to the notice. This information may differ per section of the previous notice.
+BT-01,Legal basis,"The legal basis (e.g. a Union or national legal act) under which the procurement procedure takes place or, in case of prior information notices, under which the procurement procedure(s) will take place."
+BT-02,Notice type,The type of notice according to procurement legislation.
+BT-03,Form type,The type of form according to procurement legislation.
+BT-04,Procedure identifier,"The European Public Procurement Procedure Identifier, a unique identifier of a procurement procedure. Including this identifier in all published versions of this notice (e.g. published on TED, national publication portals, regional publication portals) allows unique identification of procurement procedures around the Union."
+BT-05,Notice dispatch date,The date and time when the notice has been sent for publication by the buyer.
+BT-06,Aim of strategic procurement,"The procurement procedure aims at reducing the environmental impacts of the procurement, fulfilling social objectives and/or buying an innovative work, supply or service."
+BT-08,Role of organisation,"The role of the organisation in the procurement procedure (e.g. buyer, winner). A notice shall contain all organisations in the procedure that have the role of a buyer, a winner, a review body, a buyer acquiring supplies and/or services intended for other buyers, a buyer awarding public contracts or concluding framework agreements for works, supplies or services intended for other buyers."
+BT-09,Applicable cross-border law,The applicable law when buyers from different countries procure together within one procurement procedure.
+BT-10,Activity of the contracting authority,The main activity of the contracting authority.
+BT-105,Type of procedure,The type of procurement procedure (e.g. according to the types given in the Public Procurement Directives mentioned in the recitals of this Act).
+BT-106,The procedure is accelerated,The time limit for receipt of requests to participate or of tenders in this procedure can be reduced due to a state of urgency.
+BT-109,Justification for the duration of the framework agreement,The justification for exceptional cases when the duration of framework agreements exceeds the legal limits.
+BT-11,Legal type of the buyer,"The type of buyer according to procurement legislation (e.g. central government authority, body governed by public law, public undertaking)."
+BT-111,Additional buyer coverage,"Any additional categories of buyers participating in the framework agreement and not mentioned by name (e.g. ""all hospitals in the Tuscany region"")."
+BT-1118,Approximate value of the framework agreements,"The approximate value to be spent within the framework agreement(s) announced in this notice over its/their whole duration, in all lots, including options and renewals, as calculated on the basis of the winner’s tender or winners’ tenders."
+BT-113,Maximum number of participants,The maximum number of participants in the framework agreement.
+BT-115,The procurement is covered by the Government Procurement Agreement (GPA),The procurement is covered by the Government Procurement Agreement (GPA).
+BT-118,Maximum value of the framework agreements in this notice,"The maximum value which can be spent within the framework agreement(s) announced in this notice over its/their whole duration, in all lots, including options and renewals, as calculated on the basis of the winner’s tender or winners’ tenders."
+BT-119,The dynamic purchasing system is terminated,"The dynamic purchasing system is terminated. No further contracts, besides those published in this notice, will be awarded in the dynamic purchasing system. This field can be used even if no contracts are awarded in the contract award notice."
+BT-120,The buyer reserves the right to award the contract on the basis of the initial tenders without any further negotiations,The buyer reserves the right to award the contract on the basis of the initial tenders without any further negotiations.
+BT-122,Description,Any additional information about the electronic auction.
+BT-123,An electronic auction is held at the following address,The internet address of the electronic auction.
+BT-124,URL,Electronic communication requires the use of tools and devices that are not generally available. The uniform resource locator (e.g. the web address) which gives unrestricted and full direct access to these tools and devices.
+BT-125,Identifier of the previous notice,The identifier of a prior information notice or another similar notice related to this notice.
+BT-1251,Identifier of the part of the previous notice,The identifier of a part of a prior information notice or another similar notice related to this notice.
+BT-1252,Identifier of the previous procedure that justifies direct award,"An identifier of a previous procedure that justifies the use of a procedure which allows directly awarding contracts, i.e. justifying a procedure that does not require publishing a call for competition in the Official Journal of the European Union."
+BT-127,Estimated date of publication of a contract notice within this procedure,The estimated date of publication of a contract notice within this procedure.
+BT-13,Deadline for requesting additional information,The time limit for requesting additional information about the procurement procedure.
+BT-130,Estimated date of dispatch of the invitations to submit tenders,The estimated date of dispatch of the invitations to submit tenders in two (or more) stage procedures.
+BT-131,Deadline for receipt of tenders,The time limit for receipt of tenders.
+BT-1311,Deadline for receipt of requests to participate,The time limit for receipt of requests to participate.
+BT-132,Opening date,The date and time for the public opening of tenders.
+BT-133,Place,"The place (e.g. physical address, URL) where the tenders will be publicly opened."
+BT-134,Additional information,"Further information about the public opening of tenders. (For example, who may participate in the opening and whether any authorisation is needed.)"
+BT-135,Other justification,"The justification for using a procedure which allows directly awarding contracts, i.e. a procedure that does not require publishing a call for competition in the Official Journal of the European Union."
+BT-1351,Justification for the accelerated procedure,The justification for using an accelerated procedure.
+BT-136,Justification for direct award,"A justification for using a procedure which allows directly awarding contracts, i.e. a procedure that does not require publishing a call for competition in the Official Journal of the European Union."
+BT-137,Lot,
+BT-1371,Previous planning lot identifier,
+BT-13710,Award criteria lot identifier,
+BT-13711,Techniques lot identifier,
+BT-13712,Communication lot identifier,
+BT-13713,Result lot ldentifier,
+BT-13714,Identifier of lot or group of lots,
+BT-13715,Additional information lot ID,
+BT-13716,Section identifier,An identifier of one or more sections within the changed notice. The information in the change section refers to this section or these sections.
+BT-13717,Terms lot identifier,
+BT-13718,Documents lot identifier,
+BT-13719,Submission lot identifier,
+BT-1372,Place of performance lot identifier,
+BT-13720,Organisation notice section identifier,An identifier of one or more sections within this notice. The information in the organisation section refers to this section or these sections.
+BT-13721,Strategic procurement notice section identifier,An identifier of one or more sections within this notice. The information in the strategic procurement section refers to this section or these sections.
+BT-13722,Buyer review lot identifier,
+BT-1373,Duration lot identifier,
+BT-1374,Funds lot identifier,
+BT-1375,Lots included,An identifier of a lot within the procedure that is part of a group of lots for which one tender can be submitted and evaluated.
+BT-1376,Second stage lot identifier,
+BT-1377,Rewards lot ldentifier,
+BT-1378,Selection lot identifier,
+BT-1379,Requirements lot identifier,
+BT-14,Access to certain procurement documents is restricted,The access to certain procurement documents is restricted.
+BT-140,Main reason for change,The main reason for the change in the notice compared to the original notice.
+BT-141,Description of changes,The description of changes in the notice compared to the original notice.
+BT-142,Winner selection status,Whether a winner was chosen.
+BT-144,The reason why a winner was not chosen,The reason for not choosing a winner.
+BT-145,Date of the conclusion of the contract,"The date when the contract was concluded. Typically, this is the date when the last contractual party signed the contract. However, if no contract is signed, then the date of contract conclusion may correspond to other dates (e.g. the date when the buyer notified the winning tenderer). The date of contract conclusion is always later than the end of the standstill period and the moment when any evidence submitted by the winner has been verified."
+BT-1451,Date on which the winner was chosen,The date of the official decision choosing the winning tender.
+BT-15,Address of the procurement documents,"The internet address for accessing (the non-restricted part of) the procurement documents. For all notices except prior information notices, the address shall give access that is direct (i.e. the exact webpage with the documents, not a general website), unrestricted (e.g. no registration), full (i.e. the procurement documents are complete) and free of charge and the documents shall be available already at the time of the publication of the notice."
+BT-150,Identifier of the contract,"An identifier of the contract or, in case of voluntary-ex ante transparency notices and design contest result notices, of the decision. The information in the contract section refers to this contract or decision."
+BT-1501,Section identifier,An identifier of one or more sections within a previous notice within the procedure. The information in the modification section refers to this section or these sections.
+BT-151,Address of the contract,The uniform resource locator (e.g. the web address) of the contract.
+BT-156,Maximum value of the framework agreements in this group of lots,"It is the re-calculated maximum value likely to be spent for a group of lots within the procedure. This information can be provided when the maximum value of a group of lots is lower than the sum of values of individual lots (e.g. when the same budget is shared for several lots). The value covers all contracts to be awarded within a framework agreement over its whole duration, including options and renewals. The value is re-calculated on the basis of the winner’s tender or winners’ tenders."
+BT-1561,Re-estimated value of the framework agreements within a group of lots,"The value likely to be spent, within a framework agreement, for a group of lots. This information can be provided when the value likely to be spent for a group of lots is lower than the sum of values likely to be spent for individual lots (e.g. when the same budget is shared for several lots). The value covers all contracts to be awarded within a framework agreement over its whole duration, including options and renewals. The re-estimated value is the value likely to be spent, as re-estimated on the basis of the winner’s tender or winners’ tenders."
+BT-157,Maximum value of the framework agreement within the group of lots,"The maximum value which may be spent in a framework agreement within a group of lots. This information can be provided when the maximum value of a group of lots is lower than the sum of maximum values of individual lots in this group (e.g. when the same budget is shared for several lots). Maximum value means a value covering all contracts to be awarded within a framework agreement over its whole duration, including options and renewals."
+BT-16,Department,The name of a part of an organisation (e.g. the relevant department of a large buyer).
+BT-160,Estimated revenue coming from the buyer who granted the concession,The estimated revenue coming from the buyer who granted the concession (e.g. prizes and payments).
+BT-161,Value of all contracts awarded in this notice,"The value of all contracts awarded in this notice, including options and renewals."
+BT-162,Estimated revenue coming from the users of the concession,The estimated revenue coming from the users of the concession (e.g. fees and fines).
+BT-163,Method used for calculating the estimated value of the concession,The description of the method used for calculating the estimated value of the concession and any other relevant information concerning the value of the concession.
+BT-165,Size of the economic operator,"The size of the winner, tenderer or subcontractor (e.g. micro enterprise, small enterprise, medium enterprise)."
+BT-17,Electronic submission,"Whether economic operators are required, allowed, or not allowed to submit tenders, requests to participate, or expressions of interest electronically."
+BT-171,Rank in the list of winners,"The position of the tender (i.e. whether the tender ended up first, second, third, etc.) in a design contest, a framework agreement with multiple winners (e.g. cascades), an innovation partnership, a competitive dialogue, or another procedure."
+BT-1711,The tender was ranked,"The tender was ranked. (This is not the rank itself, but only whether the ranking took place)."
+BT-18,Address for submission,"The internet address for submission of tenders, requests to participate, or expressions of interest by electronic means. The address shall be as direct as possible (ideally a dedicated address for the electronic submission, not just a general website)."
+BT-19,Justification for why electronic submission is not possible,"The justification for electronic submission of tenders, requests to participate, or expressions of interest not being possible."
+BT-191,Country of origin of the product or the service,A country of origin of the product or the service.
+BT-193,The tender is a variant,The tender is a variant.
+BT-195,Field to publish later,"Identifier of the field that shall not be immediately published. Only fields concerning the Result value and groups of fields concerning the Tender and Procedure Lot Result can be unpublished. In the case of the European Parliament and Council Directive 2014/25/EU, the award criteria, the procurement procedure, certain dates and in certain cases information about the nature and quantity of a service can be unpublished as well."
+BT-196,Justification for publishing later,The justification for not immediately publishing a field and for the choice of a later date at which it can be published.
+BT-197,Justification code,The justification for not immediately publishing a field.
+BT-198,Date of when this will be published,The later date at which the originally unpublished field shall be published.
+BT-200,Reason for modification,The main reason for modifying the contract.
+BT-201,Description,The description of the main reason for modifying the contract.
+BT-202,Description of modifications,The summary of the contract modification(s).
+BT-21,Title,The name of the procurement procedure or lot.
+BT-22,Internal identifier,The internal identifier used for files regarding the procurement procedure or lot before a procedure identifier is given (e.g. coming from the buyer's document management system or procurement planning system).
+BT-23,Main nature of the contract,"The main nature (e.g. works) of what is being bought. In case of mixed procurement (e.g. a procedure for both works and services), the main nature may be, for example, the one with the highest estimated value. This information shall be given for the whole procedure."
+BT-24,Description,"The description of the nature and quantity of what is being bought or of the needs and requirements that shall be met in this procedure or lot. In case of a modification notice, the description of the procurement before and after the modification."
+BT-25,Quantity,The number of units required.
+BT-26,Classification type,The type of classification describing the purchase (e.g. the CPV).
+BT-262,Main classification,The code from the classification that best characterises the purchase.
+BT-263,Additional classification,An additional code from the classification that also characterises the purchase.
+BT-27,Estimated value excluding VAT,"The estimated value of the procurement procedure or lot, over its whole duration, including options and renewals."
+BT-271,Maximum value of the framework agreement,"The maximum value of the framework agreement for the procurement procedure or lot, over its whole duration, including options and renewals. This value covers all contracts to be awarded within the framework agreement."
+BT-300,Additional information,Any further information not mentioned in other sections of the notice.
+BT-31,Maximum number of lots for which one tenderer can submit tenders,The maximum number of lots for which one tenderer can submit tenders.
+BT-3201,Tender identifier,An identifier of a tender. The information in the tender section refers to this tender.
+BT-3202,Contract tender identifier,An identifier of the tender or another result that led to this contract.
+BT-33,Maximum number of lots for which contracts can be awarded to one tenderer,The maximum number of lots for which contract(s) can be awarded to one tenderer.
+BT-330,Group of lots,The identifier of a group of lots in the procedure.
+BT-36,Duration,"The (estimated) period from the start to the end of the contract, framework agreement, dynamic purchasing system or qualification system. This shall include any options and renewals."
+BT-40,The criteria will be used to select the candidates to be invited for the second stage of the procedure,The criteria (or criterion) will (only) be used to select the candidates to be invited for the second stage of the procedure (if a maximum number of candidates was set).
+BT-41,Any service contract following the contest will be awarded to one of the winners of the contest,Any service contract following the contest will be awarded to one of the winners of the contest.
+BT-42,The decision of the jury is binding on the buyer,The decision of the jury is binding on the buyer.
+BT-44,Place receiving the prize,"The place (e.g. first place, second place) in a design contest, innovation partnership or competitive dialogue that receives the prize."
+BT-45,Additional information,"Further information about follow-up contracts, prizes and payments (for example non-monetary prizes, payments given for participation)."
+BT-46,Members of the jury,A name of the jury member.
+BT-47,Participants already selected,"A name of an already selected participant. A participant could have been selected already at the time of the publication of the design contest notice because, for example, the information about the participation of a world-renowned architect is intended to promote the contest amongst other potential participants."
+BT-50,Minimum number of candidates to be invited for the second stage of the procedure,The minimum number of candidates to be invited for the second stage of the procedure.
+BT-500,Official name,The official name of the organisation.
+BT-501,Registration number,An identifier of the organisation. All of the organisation's identifiers shall be given.
+BT-5010,Identifier of EU funds,"An identifier of the Union programme used to at least partially finance the contract. The most concrete information must be given (e.g. the unique European identification number of the relevant programme when available, for example the CCI number for CPR funds, or grant agreement number, national identifier, project acronym, contract number)."
+BT-5011,Identifier of EU funds,"An identifier of the Union programme used to at least partially finance the contract. The most concrete information must be given (e.g. grant agreement number, national identifier, project acronym, contract number)"
+BT-502,Contact point,"The name of the department or other contact point for communicating with the organisation. To avoid unnecessary processing of personal data, the contact point shall allow the identification of a physical person only when necessary (in the sense of European Parliament and Council Regulation (EU) 2016/679 and European Parliament and Council Regulation (EU) 2018/1725)."
+BT-503,Telephone,"The telephone number for contacting the organisation. To avoid unnecessary processing of personal data, the telephone number shall allow the identification of a physical person only when necessary (in the sense of the Regulation (EU) 2016/679 and Regulation (EU) 2018/1725)."
+BT-505,Internet address,The website of the organisation.
+BT-506,Email,"The email address for contacting the organisation. To avoid unnecessary processing of personal data, the email address shall allow the identification of a physical person only when necessary (in the sense of the Regulation (EU) 2016/679 and Regulation (EU) 2018/1725)."
+BT-507,Country subdivision (NUTS),The location according to the common classification of territorial units for statistics (NUTS) of the organisation's physical address. The NUTS3 classification code shall be used.
+BT-5071,Country subdivision (NUTS),The location according to the common classification of territorial units for statistics (NUTS). The NUTS3 classification code shall be used.
+BT-508,Buyer profile,"The website where the buyer publishes information regarding procurement procedures (e.g. notices, procurement documents)."
+BT-509,Information exchange endpoint (URL),The organisation's uniform resource locator for exchange of data and documents.
+BT-51,Maximum number of candidates to be invited for the second stage of the procedure,The maximum number of candidates to be invited for the second stage of the procedure.
+BT-510,Postal address,"The name of the street, road, avenue, etc., of the organisation's physical address and further identification (e.g. building number)."
+BT-5101,Postal address,"The name of the street, road, avenue, etc., of the place of performance and further identification (e.g. building number)."
+BT-512,Postcode,The post code of the organisation's physical address.
+BT-5121,Postcode,The postcode of the place of performance.
+BT-513,Town,"The name of the locality (city, town, or village) of the organisation's physical address."
+BT-5131,Town,"The name of the locality (city, town, or village) of the place of performance."
+BT-514,Country,The country of the organisation's physical address.
+BT-5141,Country,The country of the place of performance.
+BT-52,"The procedure will take place in successive stages. At each stage, some participants may be eliminated","The procedure will take place in successive stages. In each stage, some participants may be eliminated."
+BT-53,Options,The buyer reserves the right (not an obligation) for additional purchases from the contractor (while the contract is valid).
+BT-531,Additional nature of the contract,"The nature (e.g. services) of what is being bought, additional to Main Nature."
+BT-536,Start date,"The (estimated) date when the contract, framework agreement, dynamic purchasing system or qualification system will start."
+BT-537,Duration end date,"The (estimated) date when the contract, framework agreement, dynamic purchasing system or qualification system will finish."
+BT-538,Other duration,"The duration is unknown, unlimited, etc."
+BT-539,Type,"Whether the criterion concerns the price, the cost, or a non-price non-cost attribute of the tender. (Price is the acquisition price; cost is any other non-price monetary criterion.)"
+BT-54,Description of the options,The description of the options.
+BT-540,Description,The description of the award criterion.
+BT-541,Award criterion number,A number linked to an award criterion.
+BT-5421,Number is a type of weight,Whether the number linked to an award criterion is a type of weight (e.g. a percentage).
+BT-5422,Number is a fixed value,"Whether the number linked to an award criterion is a fixed value (e.g. a fixed price, a fixed cost)."
+BT-5423,Number is a type of threshold,"Whether the number linked to an award criterion is a type of threshold (e.g. a minimum score, a maximum number of tenders with the highest score passing)."
+BT-543,Description of the method to be used if weighting cannot be expressed by criteria,"The mathematical equation or any other description used for complicated weighing of criteria (e.g. non-linear weighing, the analytic hierarchy process) when a weighing cannot be expressed per criterion."
+BT-553,Value of subcontracting,The estimated value of the part of the contract that the contractor will subcontract to third parties.
+BT-554,Description,The description of the part of the contract that the contractor will subcontract to third parties.
+BT-555,Percentage of subcontracting,The estimated percentage of the contract that the contractor will subcontract to third parties compared to the whole contract.
+BT-556,Group framework value lot identifier,An identifier of a lot within the procedure that is part of a group of lots whose maximum value is lower than the sum of maximum values of individual lots (e.g. when the same budget is shared for several lots). These are maximum values as calculated on the basis of the winner’s tender or winners’ tenders.
+BT-557,Group framework estimated maximum value lot identifier,An identifier of a lot within the procedure that is part of a group of lots whose maximum value is lower than the sum of individual maximum values of all the lots together (e.g. when the same budget is shared for several lots).
+BT-57,Other information about renewals,Any other information about the renewal(s).
+BT-578,Security clearance is required,A security clearance is required.
+BT-58,Maximum renewals,"The maximum number of times the contract can be renewed. By renewing, the buyer reserves the right (i.e. not an obligation) to renew the contract (i.e. extend its duration) without a new procurement procedure. For example, a contract may be valid for one year and the buyer may keep a possibility to renew it (e.g. once, twice) for another three months, if he is content with the services he received."
+BT-60,The procurement is at least partially financed by European Union funds,The procurement is at least partially financed by Union funds such as the European Structural and Investment Funds or grants awarded by the Union.
+BT-610,Activity of the contracting entity,The main activity of the contracting entity.
+BT-6110,Further details of EU funds,Further information about the Union programme or project used at least partially finance the procurement.
+BT-6140,Further details of EU funds,Further information about the Union programme or project used at least partially finance the procurement.
+BT-615,Information about restricted documents is available at,The internet address with information on accessing the restricted (part of the) procurement documents.
+BT-625,Unit,"The unit which the good, service, or work comes in, for example hours or kilograms."
+BT-63,Variants,"Whether tenderers are required, allowed, or not allowed to submit tenders which fulfil the buyer's needs differently than as proposed in the procurement documents. Further conditions for submitting variant tenders are in the procurement documents."
+BT-630,Deadline for receipt of expressions of interest,The time limit for receipt of expressions of interest.
+BT-631,Estimated date of dispatch of the invitations to confirm interest,The estimated date of dispatch of the invitations to confirm interest.
+BT-632,Name,The name of the electronic tool or device used for electronic communication.
+BT-633,The organisation is a natural person,The organisation is a natural person.
+BT-634,This cancelled or unsuccessful procedure or lot will be relaunched,This cancelled or unsuccessful procedure or lot will be relaunched.
+BT-635,Number of buyer review requests,The number of requests the buyer received to review any of its decisions.
+BT-636,Type of alleged irregularity,The type of irregularity alleged in the review requests.
+BT-64,Minimum percentage of the contract value that the contractor must subcontract,The minimum percentage of the contract value that the contractor must subcontract using the competitive procedure described in Title III of European Parliament and Council Directive 2009/81/EC.
+BT-644,Value of the prize,"The value of the prize, if any, for the winner of a design contest, innovation partnership or competitive dialogue"
+BT-65,An obligation to be met by the tenderer concerning subcontracting,An obligation to be met by the tenderer concerning subcontracting.
+BT-651,Obligatory indication of subcontracting,The information about subcontracting that must be indicated in the tender.
+BT-660,Re-estimated value of the framework agreement,"The value likely to be spent within a framework agreement over its whole duration, including options and renewals, as re-estimated on the basis of the winner’s tender or winners’ tenders."
+BT-661,There is a maximum number of candidates to be invited for the second stage of the procedure,There is a maximum number of candidates to be invited for the second stage of the procedure.
+BT-67,Description,"The brief description of criteria regarding the personal situation of tenderers that may lead to their exclusion. This shall include a list of all such criteria and indicate required information (e.g. self-declaration, documentation). This may also include specific national exclusion grounds."
+BT-681,Foreign Subsidies Regulation,"The Foreign Subsidies Regulation (FSR) (EU) 2022/2560, in line with Article 28 thereof, is applicable to this procurement procedure."
+BT-682,Foreign subsidies measures,Measures applied under the Foreign Subsidies Regulation (EU) 2022/2560.
+BT-684,IPI measures applicable,Measures under the International Procurement Instrument (IPI) Regulation (EU) 2022/1031 are applicable to this procurement procedure
+BT-685,Specific IPI measure,Information on the IPI measure applicable to this tender
+BT-686,Number of tender applications that fall under this IPI measure,"Number of requests to participate and tenders to which this IPI measure was applied, in the case of a public contract; number of requests to participate and projects, in the case of a design contest."
+BT-687,Exception to the application of the IPI measure,Exception from the application of the IPI measure
+BT-688,Overriding reasons relating to the public interest,A description and justification for the application of overriding reasons relating to the public interest
+BT-70,Conditions relating to the performance of the contract,"The main information about the performance of the contract (e.g. intermediary deliverables, compensation for damages, intellectual property rights)."
+BT-701,Notice identifier/version,"The European Public Procurement Notice Identifier of this notice. Including this identifier in all published version of this notice (e.g. TED, national publication portals, regional publication portals) allows unique identification of procurement notices around the Union."
+BT-702,Languages in which this notice is officially available,The language(s) in which this notice is officially available. These linguistic versions are equally legally valid.
+BT-706,Nationality of the owner,"The nationality (or nationalities) of the beneficiary owner(s) of the winner, tenderer, or subcontractor as published in the register(s) established by European Parliament and Council Directive (EU) 2018/843. If such a register does not exist (e.g. in case of contractors established outside the Union) then equivalent information from other sources."
+BT-707,Justification for restricting access to certain procurement documents,The justification for restricting access to certain procurement documents.
+BT-708,Languages in which the procurement documents are officially available,The language(s) in which the procurement documents are officially available. These linguistic versions are equally legally valid.
+BT-709,Maximum value of the framework agreement,"The maximum value which can be spent within a framework agreement over its whole duration, including options and renewals, as calculated on the basis of the winner’s tender or winners’ tenders."
+BT-71,Reserved participation,"Whether participation is reserved for specific organisations (e.g. sheltered workshops, organisations pursuing a public service mission)."
+BT-710,Value of the lowest admissible tender,"Value of the admissible tender with the lowest value. A tender shall be considered admissible where it has been submitted by a tenderer, who has not been excluded and who meets the selection criteria, and when it is in conformity with the technical specifications without being irregular (e.g. received late, having an abnormally low price or cost) or unacceptable or unsuitable. Only tenders for which it has been verified if they are admissible or inadmissible may be taken into account."
+BT-711,Value of the highest admissible tender,"Value of the admissible tender with the highest value. A tender shall be considered admissible where it has been submitted by a tenderer, who has not been excluded and who meets the selection criteria, and when it is in conformity with the technical specifications without being irregular (e.g. received late, having an abnormally low price or cost) or unacceptable or unsuitable. Only tenders for which it has been verified if they are admissible or inadmissible may be taken into account."
+BT-712,Number of complainants,"The number of organisations that requested the buyer to review any of its decisions (e.g. the technical specifications, award decision)."
+BT-715,Total number of vehicles,"The number of all vehicles (regardless of whether clean or not) falling within the scope of Directive 2009/33/EC. These vehicles have either been purchased, leased, rented, hired-purchased or their use has been contractually committed to for the provision of a purchased service falling within the scope of the Directive 2009/33/EC."
+BT-716,Number of clean vehicles,"The number of clean vehicles as defined by and falling within the scope of Directive 2009/33/EC. These vehicles have either been purchased, leased, rented, hired-purchased, or their use has been contractually committed to for the provision of a purchased service falling within the scope of Directive 2009/33/EC."
+BT-717,The procurement falls within the scope of the European Parliament and Council 2009/33/EC (Clean Vehicles Directive – CVD),The procurement falls within the scope of the European Parliament and Council 2009/33/EC (Clean Vehicles Directive – CVD).
+BT-718,The procurement documents were changed on,The procurement documents have changed.
+BT-719,Change date of the procurement documents,The date and time when the procurement documents have changed.
+BT-720,Value of the tender,"The value of the tender or another result, including options and renewals. In case of the modification notice, the value of the modification."
+BT-721,Title,"The name of the contract or, in case of voluntary-ex ante transparency notices and design contest result notices, of the decision."
+BT-722,Name of EU-financed project or programme,The programme of the Union funds used to at least partially finance the contract.
+BT-7220,EU funds programme,The programme of the Union funds used to at least partially finance the contract.
+BT-723,Category of vehicle,"The category of vehicle falling within the scope of Directive 2009/33/EC, including: Light-duty vehicles (M1, M2, N1); Bus (M3); Truck (N2, N3); M1; M2; N1; N2; N3."
+BT-724,Ad hoc communication tool is used,Electronic communication requires the use of tools and devices that are not generally available.
+BT-725,Number of zero-emission heavy-duty vehicles,"The number of zero-emission heavy-duty vehicles as defined by and falling within the scope of Directive 2009/33/EC. These vehicles have either been purchased, leased, rented, hired-purchased or their use has been contractually committed to for the provision of a purchased service falling within the scope of Directive 2009/33/EC."
+BT-726,This procurement is also suitable for small and medium-sized enterprises (SMEs),The buyer emphasizes that this procurement is also suitable for small and medium enterprises (SMEs).
+BT-727,Other restrictions on the place of performance,"There are other restrictions on the place of performance (e.g. ""anywhere in the European Economic Area"", ""anywhere in the given country"")."
+BT-728,Additional information,Additional information about the place of performance.
+BT-729,Maximum percentage of the contract value that the contractor may subcontract,The maximum percentage of the contract value that the contractor must subcontract using the competitive procedure described in Title III of Directive 2009/81/EC.
+BT-730,Subcontracting value is known,The buyer knows at least the estimated value of the part of the contract that the contractor will subcontract to third parties.
+BT-731,Subcontracting percentage is known,The buyer knows at least the estimated percentage of the contract that the contractor will subcontract to third parties compared to the whole contract.
+BT-732,Description,"Additional information about the security clearance (e.g. which level of security clearance is required, which team members must have it, whether it is necessary already for accessing the procurement documents or only for contract execution)."
+BT-733,Justification for not indicating the weighting of the award criteria,"The justification for only indicating the award criteria's order of importance, not their weighing."
+BT-734,Name,The name of the award criterion.
+BT-735,The CVD legal basis to establish which category of procurement procedure applies,"The CVD legal basis to establish which category of contract types (purchase, lease, rent, hired-purchase, public service contracts and service contracts according to table 1 CVD) applies."
+BT-736,The execution of the contract must be performed within the framework of sheltered employment programmes,Whether the execution of the contract must be performed in the framework of sheltered employment programmes.
+BT-737,Languages in which the procurement documents (or their parts) are unofficially available,"The language(s) in which the procurement documents (or their parts) are unofficially available. These linguistic versions are not an official translation, they are provided only for information."
+BT-738,Preferred publication date,The preferred date of publication of the notice on TED (e.g. to avoid publication during a national holiday).
+BT-739,Fax,"The fax number for contacting the organisation. To avoid unnecessary processing of personal data, the fax number shall allow the identification of a physical person only when necessary (in the sense of the Regulation (EU) 2016/679 and Regulation (EU) 2018/1725)."
+BT-740,The buyer is a contracting entity,The buyer is a contracting entity.
+BT-743,Electronic invoicing,"Whether the buyer will require, allow or not allow electronic invoices."
+BT-744,Advanced or qualified electronic signature or seal (as defined in Regulation (EU) No 910/2014) is required,Advanced or qualified electronic signature or seal (as defined in European Parliament and Council Regulation (EU) No 910/2014) is required.
+BT-745,Description,"The description of how to submit tenders, requests to participate, or expressions of interest non-electronically."
+BT-746,The winner is listed on a regulated market,"The nationality (or nationalities) of the beneficiary owner(s) of the winner, tenderer, or subcontractor is not published in the register(s) established by Directive (EU) 2018/843, because the winner is listed on a regulated market (e.g. a stock exchange) that ensures adequate transparency in line with anti-money laundering legislation."
+BT-747,Type,"The criteria (or criterion) concern(s), for example, economic and financial standing or technical and professional ability."
+BT-748,Use of this criterion,"The criteria (or criterion) of the given type are (is) used, unused, or (in case of prior information notice used as a call for competition or to reduce time limits) the use is not yet known."
+BT-749,Name,The name of the selection criteria (or criterion).
+BT-75,Description of the financial guarantee,"The description of the financial guarantee required from the tenderer when submitting a tender. The guarantee can take the form of, for example, a payment to the buyer or a document from a bank. Typically, the guarantee would be forfeit when a tenderer has won the contract but then refused to sign it."
+BT-750,Description,"The brief description of the selection criteria (or criterion), including minimum requirements, required information (e.g. self-declaration, documentation) and how the criteria or criterion will be used to select candidates to be invited for the second stage of the procedure (if a maximum number of candidates was set)."
+BT-751,A guarantee is required,A guarantee is required.
+BT-752,Selection criteria second stage invite number,A number linked to the selection criteria (or criterion).
+BT-7531,Number is a type of weight,Whether the number linked to a selection criterion (or selection criteria) is a type of weight (e.g. a percentage).
+BT-7532,Number is a type of threshold,"Whether the number linked to a selection criterion (or selection criteria) is a type of threshold (e.g. a minimum score, a maximum number of tenders with the highest score passing)."
+BT-754,The use of accessibility criteria for persons with disabilities in the technical specifications,The use of accessibility criteria for persons with disabilities in the technical specifications.
+BT-755,Justification,The justification for not including accessibility criteria even though the procurement is intended for use by natural persons.
+BT-756,Call for competition is terminated,"The prior information notice used as a call for competition (or a specific lot) is terminated. No further contracts, besides those published in this notice, will be awarded following this prior information notice used as a call for competition. This field can be used even if no contracts are awarded in the contract award notice."
+BT-757,Notice version,"The version of the notice. This helps, for example, to keep track of versions of notices or changes to notices before publication."
+BT-758,Version of the previous notice to be changed,"The reference to the version of the previous notice that should be changed. This helps, for example, to keep track of versions of notices or changes to notices before publication."
+BT-759,Number of tenders or requests to participate received,Number of tenders or requests to participate received. Tenders including variants or multiple tenders submitted (for one lot) by the same tenderer should be counted as one tender.
+BT-76,Legal form that must be taken by a group of tenderers that is awarded a contract,The legal form that must be taken by a group of tenderers that is awarded a contract.
+BT-760,Type of received submissions,"The type of tenders or requests to participate received. The total number of tenders received shall be given. When a notice does not fall under Directive 2009/81/EC and is not about social or other specific services, the number of tenders received from micro, small and medium enterprises; the number of tenders received from tenderers registered in other European Economic Area countries and the number of tenders received from tenderers registered in countries outside of the European Economic Area shall also be given. All tenders shall be counted, regardless of whether they are admissible or inadmissible. For tenders submitted by a group of tenderers (e.g. a consortium), the tender shall be counted in the relevant category (e.g. SME) if the majority of the work is expected to be done by tenderers which fall within this category (e.g. they are SMEs)."
+BT-761,A certain legal form must be taken by a group of tenderers that is awarded a contract,A certain legal form must be taken by a group of tenderers that is awarded a contract.
+BT-762,Description,The description of the main reason for the change in the notice compared to the original notice.
+BT-763,The tenderer must submit tenders for all lots,The tenderer must submit tenders for all lots.
+BT-764,Electronic catalogue,"Whether it is required, allowed or not allowed to submit (parts of) tenders as electronic catalogues."
+BT-765,Framework agreement is involved,"Whether a framework agreement with, without, or with and without the reopening of competition is involved."
+BT-766,Dynamic purchasing system is involved,"Whether a dynamic purchasing system is involved and, in case of central purchasing bodies, whether it may be used by buyers not listed in this notice."
+BT-767,An electronic auction is used,An electronic auction is used.
+BT-768,The contract is awarded within a framework agreement,The contract is awarded within a framework agreement.
+BT-769,Tenderers may submit more than one tender,Tenderers may submit more than one tender (for a given lot).
+BT-77,Financial arrangement,The main information about financing and payment and/or reference to any provisions that govern them.
+BT-770,Subrole of the organisation,"The sub-role of the organisation in the procurement procedure (e.g. group leader, organisation providing additional information about the procurement procedure)."
+BT-771,Tenderer-related information that can be supplemented after the submission deadline,Whether tenderer-related information can be supplemented even after the submission deadline.
+BT-772,Additional information,Description of the tenderer-related information that can be supplemented even after the submission deadline.
+BT-773,Subcontracting,Whether at least a part of the contract will be subcontracted.
+BT-774,Approach to reducing environmental impacts,"A process to procure goods, services and works with reduced environmental impact throughout their life cycle."
+BT-775,Social objective promoted,"A social objective promoted by the works, supplies or services (e.g. fair working conditions)."
+BT-776,Innovative objective,"An indication that the object of the procurement is the R&D (i.e. research, development, testing) and / or the purchase of innovative solutions (i.e. innovative works, supplies or services)."
+BT-777,Description,"Description of how the procurement procedure is aiming at reducing the environmental impacts of the procurement, fulfilling social objectives and/or buying an innovative work, supply or service."
+BT-778,There is a maximum number of participants in the framework agreement,There is a maximum number of participants in the framework agreement.
+BT-779,Tender payment value,
+BT-78,Deadline for obtaining security clearance,The time limit by which tenderers who do not hold a security clearance may obtain it.
+BT-780,Tender payment value additional information,
+BT-781,Duration additional information,
+BT-782,Tender penalties,
+BT-783,Review request or decision,Whether the information concerns a review request or a review decision.
+BT-784,Review identifier,"An identifier of a review request or a review decision. When appealed to a higher review body instance, a review requests must receive a new identifier."
+BT-785,Review previous identifier,An identifier of the review request(s) that led to this decision or a review decision that is being appealed by this review request. Review decision which was initiated by the review body (“ex officio”) are not preceded by a review request.
+BT-786,Review notice section identifier,An identifier of one or more sections within this notice. The information in the review section refers to this section or these sections.
+BT-787,Review date,The date and time when the review request was submitted or the review decision was taken.
+BT-788,Review title,The name of the review request or review decision.
+BT-789,Review description,The description of the review request or review decision or any other additional information.
+BT-79,The names and professional qualifications of the staff assigned to perform the contract must be given,Whether the names and professional qualifications of the staff assigned to perform the contract must be given.
+BT-790,Review decision type,"The decision type (e.g. accepted, rejected because the complainant did not have legal standing)."
+BT-791,Review irregularity type,The type of irregularity alleged in the review request or confirmed in the review decision.
+BT-792,Review remedy type,"The remedy (e.g. interim measure, damages) requested in the review request or applied by the review decision."
+BT-793,Review remedy value,"The value of the remedy (e.g. damages, fines)."
+BT-794,Review URL,The uniform resource locator (e.g. the web address) of the documents concerning the review request or a review decision.
+BT-795,Review request fee,The fee paid for lodging the review request.
+BT-796,Review request withdrawn,The review request was withdrawn.
+BT-797,Date of review request withdrawal,The date and time when the request for review was withdrawn.
+BT-798,Reasons for review request withdrawal,The reasons for withdrawing the request for review.
+BT-799,Review body type,
+BT-800,Deadline for receipt of answers,
+BT-801,A non-disclosure agreement is required,A non-disclosure agreement is required.
+BT-802,Additional information about the non-disclosure agreement,Additional information about the non-disclosure agreement.
+BT-803,Notice dispatch date (eSender),The date and time the notice was transmitted electronically by the eSender to the Publications Office of the European Union
+BT-804,Review technical identifier,
+BT-805,Green Procurement Criteria,"The procurement procedure includes the use of established green public procurement criteria (selection criteria, technical specifications, award criteria and contract performance clauses), at national, Union or other level, if applicable."
+BT-806,Source of grounds for exclusion,"Where the exclusions grounds are defined, for example, the procurement documents or in ESPD."
+BT-807,Identifier of review body,
+BT-808,Identifier of review applicant,
+BT-809,Selection criteria,The criteria (or criterion).
+BT-810,EED applicable,The Energy Efficiency Directive (EED) (EU) 2023/1791 is applicable for this procurement procedure.
+BT-811,EED list,"List of products, works and services covered by the Energy Labelling Directive, by the Ecodesign Directive, by Union green public procurement criteria, by Regulation 2020/740. For reporting purposes, buildings covered by the obligation in Article 7 EED are also included"
+BT-812,Energy efficiency label,"Energy efficiency labels that are provided for the products (A+++, A++, A+, A, B, C, D)."
+BT-813,Energy efficiency consumption in kWh/year,"The value of Energy consumption in kWh/year for products for which no label exists, and energy savings in kWh/year for services, buildings or works. For products please report the yearly energy consumption of the product. For services, works and buildings please report the yearly energy savings."
+BT-814,Energy savings in kWh/year,"The unit of the energy efficiency number, for example, kWh/year."
+BT-815,Energy efficiency quantity,"The quantity provided or estimated. For products please report the number of products. For buildings, please report the useful floor area in m2. For works or services no value is needed"
+BT-821,Source of selection criteria,"Where the selection criteria are defined, for example, the procurement documents or in ESPD"
+BT-88,Main features of the procedure,"The main features of the procedure (e.g. description of the individual stage(s)) and information about where the full rules for the procedure can be found. This information shall be given when the procedure is not one of those mentioned in the procurement Directives. This can be the case for example for concessions, for social and other specific services, and in case of voluntary publication of procurement procedures below the EU procurement thresholds."
+BT-92,Electronic ordering will be used,Electronic ordering will be used.
+BT-93,Electronic payment will be used,Electronic payment will be used.
+BT-94,This is a recurrent procurement,"Procurement whose purpose is likely to also be included in another procedure in the foreseeable future. (For example, a regularly re-tendered municipal service. This does not include awarding multiple contracts within a single qualification system, framework agreement, or a dynamic purchasing system.)"
+BT-95,Description,Any additional information about recurrence (e.g. estimated timing).
+BT-97,Languages in which tenders or requests to participate may be submitted,"A language in which tenders, requests to participate, or expressions of interest may be submitted."
+BT-98,Deadline until which the tender must remain valid,"The period, from the tender submission deadline, for which tenders must remain valid."
+BT-99,Information about review deadlines,The description of the time limits for review procedures.
+OPP-010,Notice publication number,
+OPP-011,OJ S issue number,
+OPP-012,Publication date,
+OPP-020,Contract duration is extended due to essential assets necessary for the provision of the service,
+OPP-021,List of assets used for the provision of the public services,
+OPP-022,Significance of the essential assets provided in relation to the overall assets needed for the provision of the public services,
+OPP-023,Predominant use of assets,
+OPP-030,Contract conditions code,
+OPP-031,Contract conditions description (other than revenue allocation),
+OPP-032,Revenues allocation,
+OPP-033,Penalties and rewards code,
+OPP-034,Penalties and rewards description,
+OPP-035,Code for revenues allocation of ticket sales,
+OPP-040,Nature of the transport services,
+OPP-050,Group leader,
+OPP-051,"Central purchasing body awarding public contracts or concluding framework agreements for works, supplies or services intended for other buyers",
+OPP-052,Central purchasing body acquiring supplies and/or services intended for other buyers,
+OPP-070,Notice subtype,
+OPP-080,Kilometres of public passenger transport services,
+OPP-090,Previous notice,
+OPP-100,This notice contains information relevant to,
+OPP-105,Sector of activity,
+OPP-110,Town,
+OPP-111,Postcode,
+OPP-112,Country,
+OPP-113,Date of registration,
+OPP-120,Name of publication,
+OPP-121,Title of the announcement,
+OPP-122,URL of the announcement,
+OPP-123,Date of publication of the announcement,
+OPP-124,Issue of the publication,
+OPP-130,Additional information,
+OPP-131,Sender's email address,
+OPT-001,UBL version ID (UBL),
+OPT-002,Customisation ID (UBL),
+OPT-030,Provided service type,
+OPT-050,Document status,
+OPT-060,Execution requirement code,
+OPT-070,Execution is reserved to a particular profession. Reference to the legal basis,
+OPT-071,Quality target code,
+OPT-072,Quality target description,
+OPT-080,EED consumption metric,The specified metric is about yearly energy consumption
+OPT-081,EED savings metric,The specified metric is about yearly energy savings
+OPT-090,Buyer categories,
+OPT-100,Notice that created the framework agreement,
+OPT-110,Web address of tax legislation,
+OPT-111,Tax legislation document ID,
+OPT-112,Environmental legislation document ID,
+OPT-113,Employment legislation document ID,
+OPT-120,Web address of environmental legislation,
+OPT-130,Web address of employment legislation,
+OPT-140,Procurement documents ID,
+OPT-150,Subcontracting is allowed,
+OPT-155,Vehicle type,
+OPT-156,Number of vehicles,
+OPT-160,Ultimate beneficial owner,
+OPT-170,Leader of tendering party,
+OPT-200,Organisation technical ID (ORG-XXX),
+OPT-201,Touch point technical ID (TPO-XXX),
+OPT-202,UBO technical ID (UBO-XXX),
+OPT-210,Tendering party technical ID (TPA-XXX),
+OPT-211,Name of the tendering party,
+OPT-300,Organisation filling this role,
+OPT-301,Organisation or specific contact point,
+OPT-302,Organisation filling this role,
+OPT-310,Tendering party,
+OPT-315,Reference to the contract,
+OPT-316,Technical ID of the contract,
+OPT-320,Technical ID of a received tender,
+OPT-321,Technical ID of the tender,
+OPT-322,Technical ID of the lot result (RES-XXX),
+OPT-999,Dummy tender award date,

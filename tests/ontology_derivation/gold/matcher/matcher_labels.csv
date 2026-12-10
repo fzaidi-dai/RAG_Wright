@@ -1,0 +1,137 @@
+bt_id,business_term,epo_property,label,reason,reviewed_by
+BT-01,Procedure Legal Basis,hasLegalBasis,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (Description),hasLegalBasisDescription,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (ID),hasLegalBasisDescription,related,"the scheme ID of the legal basis, not its description",claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (ID) Schemename,hasLegalBasisDescription,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+BT-01,Procedure Legal Basis (NoID Description),hasLegalBasisDescription,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-02,Notice Type,hasNoticeType,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-03,Form Type,hasFormType,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-04,Procedure Identifier,announcesProcedure,related,"an identifier of the procedure, mapped onto the notice's link to it",claude (first pass); reviewed by the user 2026-12-10
+BT-05,Notice Dispatch Date,hasESenderDispatchDate,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-05,Notice Dispatch Time,hasESenderDispatchDate,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-06,Strategic Procurement,fulfillsStrategicProcurement,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-105,Procedure Type,hasProcedureType,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-106,Procedure Accelerated,isAccelerated,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-115,GPA Coverage,isCoveredByGPA,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-119,Dynamic Purchasing System Termination,concernsLot,related,"the lot the termination concerns, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-119,Dynamic Purchasing System Termination,isDPSTerminated,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-13,Additional Information Deadline,hasAdditionalInformationDeadline,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-1351,Procedure Accelerated Justification,hasAcceleratedProcedureJustification,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-13713,Result Lot Identifier,concernsLot,related,"the lot a result concerns, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-13713,Result Lot Identifier Schemename,concernsLot,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+BT-13714,Tender Lot Identifier,isSubjectToGrouping,related,a grouping link,claude (first pass); reviewed by the user 2026-12-10
+BT-13714,Tender Lot Identifier,isSubmittedForLot,related,"the lot identifier, mapped onto the submission link",claude (first pass); reviewed by the user 2026-12-10
+BT-13714,Tender Lot Identifier Schemename,isSubmittedForLot,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+BT-140,Change Reason Code,hasChangeJustification,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-141,Change Description,hasChangeDescription,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-142,Winner Chosen,hasAwardStatus,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-144,Not Awarded Reason,hasNonAwardJustification,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-145,Contract Conclusion Date,hasContractConclusionDate,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-1451,Winner Decision Date,hasAwardDecisionDate,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-15,Documents URL,hasPublicAccessURL,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-165,Winner Size,hasBusinessSize,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-171,Tender Rank,concernsTender,related,"the tender a rank concerns, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-171,Tender Rank,hasAwardRank,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-191,Country Origin,hasItemCountryOfOrigin,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-193,Tender Variant,isVariant,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-300,Additional Information,hasAdditionalInformation,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-3202,Contract Tender ID (Reference),includesTender,related,"an identifier reference to a tender, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-3202,Contract Tender ID (Reference) Schemename,includesTender,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+BT-500,Organisation Name,hasLegalName,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-502,Contact Point,hasContactName,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-505,Internet Address,hasInternetAddress,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-508,Buyer Profile URL,hasBuyerProfile,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-556,Group Framework Value Lot Identifier,setsGroupingContextForLot,related,"a lot reference, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-556,Group Framework Value Lot Identifier Schemename,setsGroupingContextForLot,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+BT-615,Documents Restricted URL,hasRestrictedAccessURL,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-634,Procurement Relaunch,concernsLot,related,"the lot a relaunch concerns, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-634,Procurement Relaunch,concernsProcedure,related,"the procedure a relaunch concerns, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-634,Procurement Relaunch,isToBeRelaunched,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-635,Buyer Review Requests Count,hasReviewIrregularityCount,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-636,Buyer Review Requests Irregularity Type,hasIrregularityType,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-702,Notice Official Language,hasOfficialLanguage,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-706,Winner Owner Nationality,hasNationality,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-707,Documents Restricted Justification,hasDocumentRestrictionJustification,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-712,Buyer Review Complainants (Number),hasTotalNumberOfComplainants,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-718,Change Procurement Documents,isProcurementDocumentChanged,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-719,Change Procurement Documents Date,hasProcurementDocumentChangeDate,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-723,Vehicle Category,specifiesCleanVehicleDirectiveVehicleCategory,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-726,Suitable For SMEs,isSMESuitable,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-735,CVD Contract Type,specifiesCleanVehicleDirectiveContractType,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-739,Contact Fax,hasFax,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-746,Winner Listed,isListedCompany,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-756,PIN Competition Termination,concernsProcedure,related,"the procedure a termination concerns, a link",claude (first pass); reviewed by the user 2026-12-10
+BT-756,PIN Competition Termination,isCompetitionTerminated,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-757,Notice Version,hasVersion,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasAbnormallyLowTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasEEAReceivedTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasElectronicTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasInadmissibleTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasMediumTenderPerLots,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasNonEEAReceivedTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedMicroTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedParticipationRequests,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedSmallTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasReceivedTenders,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasSMEReceivedTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-759,Received Submissions Count,hasUnverifiedTenders,related,"one sub-count of the submissions count, not the count itself",claude (first pass); reviewed by the user 2026-12-10
+BT-762,Change Reason Description,hasChangeReasonDescription,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-773,Subcontracting,hasSubcontracting,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-787,Review Date,hasDecisionDate,absent,the property is not in ePO 5.2 (renamed since ePO 4.0),claude (first pass); reviewed by the user 2026-12-10
+BT-791,Review Irregularity Type,hasAllegedIrregularityType,related,one specialisation (alleged) of a type used for both alleged and confirmed,claude (first pass); reviewed by the user 2026-12-10
+BT-791,Review Irregularity Type,hasConfirmedIrregularityType,related,one specialisation (confirmed) of a type used for both alleged and confirmed,claude (first pass); reviewed by the user 2026-12-10
+BT-792,Review Remedy Type,providesRulingOnRemedy,related,"the ruling on a remedy, not the remedy type requested",claude (first pass); reviewed by the user 2026-12-10
+BT-792,Review Remedy Type,requestsRemedyType,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-794,Review URL,hasAccessURL,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-796,Review Request Withdrawn,isWithdrawn,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-797,Review Request Withdrawn Date,hasWithdrawalDate,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-798,Review Request Withdrawn Reasons,hasWithdrawalReason,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-799,Review Body Type,hasReviewBodyType,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-88,Procedure Features,hasMainFeature,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-94,Recurrence,isRecurrent,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+BT-95,Recurrence Description,hasRecurrenceDescription,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+OPP-010,Notice Publication Number,hasNoticePublicationNumber,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+OPP-010,Notice Publication Number Schemename,hasNoticePublicationNumber,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+OPP-011,OJEU Identifier,hasOJSIssueNumber,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+OPP-011,OJEU Identifier Schemename,hasOJSIssueNumber,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+OPP-012,OJEU Publication Date,hasPublicationDate,same,the business term names the concept the property records,claude (first pass); reviewed by the user 2026-12-10
+OPP-050,Buyers Group Lead Indicator,announcesRole,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-050,Buyers Group Lead Indicator,playedBy,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-050,Buyers Group Lead Indicator,refersToRole,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-051,Awarding CPB Buyer Indicator,announcesRole,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-051,Awarding CPB Buyer Indicator,playedBy,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-051,Awarding CPB Buyer Indicator,refersToRole,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-052,Acquiring CPB Buyer Indicator,announcesRole,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-052,Acquiring CPB Buyer Indicator,playedBy,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPP-052,Acquiring CPB Buyer Indicator,refersToRole,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPT-100,Framework Notice Identifier,announcesContract,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPT-100,Framework Notice Identifier,followsRulesSetBy,related,an indicator or reference mapped onto a role or contract link,claude (first pass); reviewed by the user 2026-12-10
+OPT-156,Vehicle Numeric,hasCleanVehicles,related,one sub-count of the vehicle numbers,claude (first pass); reviewed by the user 2026-12-10
+OPT-156,Vehicle Numeric,hasTotalVehicles,related,one sub-count of the vehicle numbers,claude (first pass); reviewed by the user 2026-12-10
+OPT-156,Vehicle Numeric,hasZeroEmissionVehicles,related,one sub-count of the vehicle numbers,claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Buyer Technical Identifier Reference,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Buyer Technical Identifier Reference Schemename,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Service Provider Technical Identifier Reference,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Service Provider Technical Identifier Reference Schemename,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Tenderer ID Reference,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-300,Tenderer ID Reference Schemename,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Additional Info Provider Technical Identifier Reference,refersToPlannedPart,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Document Provider Technical Identifier Reference,refersToPlannedPart,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Financing Party (ID reference),playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Financing Party (ID reference) Schemename,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Mediator Technical Identifier Reference,announcesRole,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Mediator Technical Identifier Reference Schemename,announcesRole,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Payer Party (ID reference),playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Payer Party (ID reference) Schemename,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Info Provider Technical Identifier Reference,announcesRole,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Info Provider Technical Identifier Reference Schemename,announcesRole,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Organization Technical Identifier Reference,announcesRole,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Review Organization Technical Identifier Reference Schemename,announcesRole,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Subcontractor ID Reference,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-301,Subcontractor ID Reference Schemename,playedBy,related,"an identifier reference mapped onto an agent, role or part link",claude (first pass); reviewed by the user 2026-12-10
+OPT-302,Beneficial Owner Reference,hasBeneficialOwner,related,"an identifier reference to the owner, a link",claude (first pass); reviewed by the user 2026-12-10
+OPT-302,Beneficial Owner Reference Schemename,hasBeneficialOwner,related,a scheme name,claude (first pass); reviewed by the user 2026-12-10
+OPT-310,Tendering Party ID Reference,isSubmitedBy,absent,the property is not in ePO 5.2 (renamed since ePO 4.0),claude (first pass); reviewed by the user 2026-12-10
+OPT-310,Tendering Party ID Reference Schemename,isSubmitedBy,absent,the property is not in ePO 5.2 (renamed since ePO 4.0),claude (first pass); reviewed by the user 2026-12-10
+OPT-315,Contract Identifier Reference,hasLotReference,related,a contract identifier reference mapped onto a lot link,claude (first pass); reviewed by the user 2026-12-10
+OPT-315,Contract Identifier Reference Schemename,hasLotReference,related,a contract identifier reference mapped onto a lot link,claude (first pass); reviewed by the user 2026-12-10

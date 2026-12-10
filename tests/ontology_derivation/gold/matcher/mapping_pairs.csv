@@ -1,0 +1,137 @@
+bt_id,business_term,epo_property
+BT-01,Procedure Legal Basis,hasLegalBasis
+BT-01,Procedure Legal Basis (Description),hasLegalBasisDescription
+BT-01,Procedure Legal Basis (ID),hasLegalBasisDescription
+BT-01,Procedure Legal Basis (ID) Schemename,hasLegalBasisDescription
+BT-01,Procedure Legal Basis (NoID Description),hasLegalBasisDescription
+BT-02,Notice Type,hasNoticeType
+BT-03,Form Type,hasFormType
+BT-04,Procedure Identifier,announcesProcedure
+BT-05,Notice Dispatch Date,hasESenderDispatchDate
+BT-05,Notice Dispatch Time,hasESenderDispatchDate
+BT-06,Strategic Procurement,fulfillsStrategicProcurement
+BT-105,Procedure Type,hasProcedureType
+BT-106,Procedure Accelerated,isAccelerated
+BT-115,GPA Coverage,isCoveredByGPA
+BT-119,Dynamic Purchasing System Termination,concernsLot
+BT-119,Dynamic Purchasing System Termination,isDPSTerminated
+BT-13,Additional Information Deadline,hasAdditionalInformationDeadline
+BT-1351,Procedure Accelerated Justification,hasAcceleratedProcedureJustification
+BT-13713,Result Lot Identifier,concernsLot
+BT-13713,Result Lot Identifier Schemename,concernsLot
+BT-13714,Tender Lot Identifier,isSubjectToGrouping
+BT-13714,Tender Lot Identifier,isSubmittedForLot
+BT-13714,Tender Lot Identifier Schemename,isSubmittedForLot
+BT-140,Change Reason Code,hasChangeJustification
+BT-141,Change Description,hasChangeDescription
+BT-142,Winner Chosen,hasAwardStatus
+BT-144,Not Awarded Reason,hasNonAwardJustification
+BT-145,Contract Conclusion Date,hasContractConclusionDate
+BT-1451,Winner Decision Date,hasAwardDecisionDate
+BT-15,Documents URL,hasPublicAccessURL
+BT-165,Winner Size,hasBusinessSize
+BT-171,Tender Rank,concernsTender
+BT-171,Tender Rank,hasAwardRank
+BT-191,Country Origin,hasItemCountryOfOrigin
+BT-193,Tender Variant,isVariant
+BT-300,Additional Information,hasAdditionalInformation
+BT-3202,Contract Tender ID (Reference),includesTender
+BT-3202,Contract Tender ID (Reference) Schemename,includesTender
+BT-500,Organisation Name,hasLegalName
+BT-502,Contact Point,hasContactName
+BT-505,Internet Address,hasInternetAddress
+BT-508,Buyer Profile URL,hasBuyerProfile
+BT-556,Group Framework Value Lot Identifier,setsGroupingContextForLot
+BT-556,Group Framework Value Lot Identifier Schemename,setsGroupingContextForLot
+BT-615,Documents Restricted URL,hasRestrictedAccessURL
+BT-634,Procurement Relaunch,concernsLot
+BT-634,Procurement Relaunch,concernsProcedure
+BT-634,Procurement Relaunch,isToBeRelaunched
+BT-635,Buyer Review Requests Count,hasReviewIrregularityCount
+BT-636,Buyer Review Requests Irregularity Type,hasIrregularityType
+BT-702,Notice Official Language,hasOfficialLanguage
+BT-706,Winner Owner Nationality,hasNationality
+BT-707,Documents Restricted Justification,hasDocumentRestrictionJustification
+BT-712,Buyer Review Complainants (Number),hasTotalNumberOfComplainants
+BT-718,Change Procurement Documents,isProcurementDocumentChanged
+BT-719,Change Procurement Documents Date,hasProcurementDocumentChangeDate
+BT-723,Vehicle Category,specifiesCleanVehicleDirectiveVehicleCategory
+BT-726,Suitable For SMEs,isSMESuitable
+BT-735,CVD Contract Type,specifiesCleanVehicleDirectiveContractType
+BT-739,Contact Fax,hasFax
+BT-746,Winner Listed,isListedCompany
+BT-756,PIN Competition Termination,concernsProcedure
+BT-756,PIN Competition Termination,isCompetitionTerminated
+BT-757,Notice Version,hasVersion
+BT-759,Received Submissions Count,hasAbnormallyLowTenders
+BT-759,Received Submissions Count,hasEEAReceivedTenders
+BT-759,Received Submissions Count,hasElectronicTenders
+BT-759,Received Submissions Count,hasInadmissibleTenders
+BT-759,Received Submissions Count,hasMediumTenderPerLots
+BT-759,Received Submissions Count,hasNonEEAReceivedTenders
+BT-759,Received Submissions Count,hasReceivedMicroTenders
+BT-759,Received Submissions Count,hasReceivedParticipationRequests
+BT-759,Received Submissions Count,hasReceivedSmallTenders
+BT-759,Received Submissions Count,hasReceivedTenders
+BT-759,Received Submissions Count,hasSMEReceivedTenders
+BT-759,Received Submissions Count,hasUnverifiedTenders
+BT-762,Change Reason Description,hasChangeReasonDescription
+BT-773,Subcontracting,hasSubcontracting
+BT-787,Review Date,hasDecisionDate
+BT-791,Review Irregularity Type,hasAllegedIrregularityType
+BT-791,Review Irregularity Type,hasConfirmedIrregularityType
+BT-792,Review Remedy Type,providesRulingOnRemedy
+BT-792,Review Remedy Type,requestsRemedyType
+BT-794,Review URL,hasAccessURL
+BT-796,Review Request Withdrawn,isWithdrawn
+BT-797,Review Request Withdrawn Date,hasWithdrawalDate
+BT-798,Review Request Withdrawn Reasons,hasWithdrawalReason
+BT-799,Review Body Type,hasReviewBodyType
+BT-88,Procedure Features,hasMainFeature
+BT-94,Recurrence,isRecurrent
+BT-95,Recurrence Description,hasRecurrenceDescription
+OPP-010,Notice Publication Number,hasNoticePublicationNumber
+OPP-010,Notice Publication Number Schemename,hasNoticePublicationNumber
+OPP-011,OJEU Identifier,hasOJSIssueNumber
+OPP-011,OJEU Identifier Schemename,hasOJSIssueNumber
+OPP-012,OJEU Publication Date,hasPublicationDate
+OPP-050,Buyers Group Lead Indicator,announcesRole
+OPP-050,Buyers Group Lead Indicator,playedBy
+OPP-050,Buyers Group Lead Indicator,refersToRole
+OPP-051,Awarding CPB Buyer Indicator,announcesRole
+OPP-051,Awarding CPB Buyer Indicator,playedBy
+OPP-051,Awarding CPB Buyer Indicator,refersToRole
+OPP-052,Acquiring CPB Buyer Indicator,announcesRole
+OPP-052,Acquiring CPB Buyer Indicator,playedBy
+OPP-052,Acquiring CPB Buyer Indicator,refersToRole
+OPT-100,Framework Notice Identifier,announcesContract
+OPT-100,Framework Notice Identifier,followsRulesSetBy
+OPT-156,Vehicle Numeric,hasCleanVehicles
+OPT-156,Vehicle Numeric,hasTotalVehicles
+OPT-156,Vehicle Numeric,hasZeroEmissionVehicles
+OPT-300,Buyer Technical Identifier Reference,playedBy
+OPT-300,Buyer Technical Identifier Reference Schemename,playedBy
+OPT-300,Service Provider Technical Identifier Reference,playedBy
+OPT-300,Service Provider Technical Identifier Reference Schemename,playedBy
+OPT-300,Tenderer ID Reference,playedBy
+OPT-300,Tenderer ID Reference Schemename,playedBy
+OPT-301,Additional Info Provider Technical Identifier Reference,refersToPlannedPart
+OPT-301,Document Provider Technical Identifier Reference,refersToPlannedPart
+OPT-301,Financing Party (ID reference),playedBy
+OPT-301,Financing Party (ID reference) Schemename,playedBy
+OPT-301,Mediator Technical Identifier Reference,announcesRole
+OPT-301,Mediator Technical Identifier Reference Schemename,announcesRole
+OPT-301,Payer Party (ID reference),playedBy
+OPT-301,Payer Party (ID reference) Schemename,playedBy
+OPT-301,Review Info Provider Technical Identifier Reference,announcesRole
+OPT-301,Review Info Provider Technical Identifier Reference Schemename,announcesRole
+OPT-301,Review Organization Technical Identifier Reference,announcesRole
+OPT-301,Review Organization Technical Identifier Reference Schemename,announcesRole
+OPT-301,Subcontractor ID Reference,playedBy
+OPT-301,Subcontractor ID Reference Schemename,playedBy
+OPT-302,Beneficial Owner Reference,hasBeneficialOwner
+OPT-302,Beneficial Owner Reference Schemename,hasBeneficialOwner
+OPT-310,Tendering Party ID Reference,isSubmitedBy
+OPT-310,Tendering Party ID Reference Schemename,isSubmitedBy
+OPT-315,Contract Identifier Reference,hasLotReference
+OPT-315,Contract Identifier Reference Schemename,hasLotReference

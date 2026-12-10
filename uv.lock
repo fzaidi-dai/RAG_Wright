@@ -3637,6 +3637,7 @@ dependencies = [
     { name = "langfuse" },
     { name = "langgraph" },
     { name = "mcp" },
+    { name = "numpy" },
     { name = "olefile" },
     { name = "openai" },
     { name = "openpyxl" },
@@ -3647,6 +3648,7 @@ dependencies = [
     { name = "rdflib" },
     { name = "requests" },
     { name = "sentence-transformers" },
+    { name = "simplemma" },
     { name = "transformers" },
 ]
 
@@ -3705,6 +3707,7 @@ requires-dist = [
     { name = "mcp", specifier = ">=1.28.1" },
     { name = "mlx-vlm", marker = "extra == 'ocr-bench'", specifier = ">=0.3.9" },
     { name = "modal", marker = "extra == 'modal'", specifier = ">=1.5.3" },
+    { name = "numpy", specifier = ">=2" },
     { name = "ocrmac", marker = "extra == 'ocr-bench'", specifier = ">=1.0.1" },
     { name = "olefile", specifier = ">=0.47" },
     { name = "onnxruntime", marker = "extra == 'ocr-bench'", specifier = ">=1.29.0" },
@@ -3718,6 +3721,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.34.2" },
     { name = "scikit-image", marker = "extra == 'ocr-bench'", specifier = ">=0.26.0" },
     { name = "sentence-transformers", specifier = ">=6.1.0" },
+    { name = "simplemma", specifier = ">=2.0.0" },
     { name = "spacy", marker = "extra == 'ner'", specifier = ">=3.8.14" },
     { name = "stripe", marker = "extra == 'payments'", specifier = ">=17.1.0" },
     { name = "transformers", specifier = ">=5.4,<5.9" },
@@ -4153,6 +4157,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b0/d4/bfa032f961103eba93de583b161f0e6a5b63cebb8f2c7d0c6e6efe1e3d2e/simple_websocket-1.1.0.tar.gz", hash = "sha256:7939234e7aa067c534abdab3a9ed933ec9ce4691b0713c78acb195560aa52ae4", size = 17300, upload-time = "2024-10-10T22:39:31.412Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/52/59/0782e51887ac6b07ffd1570e0364cf901ebc36345fea669969d2084baebb/simple_websocket-1.1.0-py3-none-any.whl", hash = "sha256:4af6069630a38ed6c561010f0e11a5bc0d4ca569b36306eb257cd9a192497c8c", size = 13842, upload-time = "2024-10-10T22:39:29.645Z" },
+]
+
+[[package]]
+name = "simplemma"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/bf/c5f923da5eb468c6d4a86c6b3250ef92470a0d31bb51cd7d2fbbea22b7c0/simplemma-2.0.0.tar.gz", hash = "sha256:03f9ba792aa51ebbe18a78fc3138c0c0087d81b284eefa534f6f2015233dcb8d", size = 19084504, upload-time = "2026-08-12T13:48:07.179Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e2/e4/078d18631ce1c012af0f25e753f473745c0b139757334175a76d6b910c82/simplemma-2.0.0-py3-none-any.whl", hash = "sha256:db33b15f5aed6485a748ce34d1f510ca760af2633289ab9a8493e2afa785c352", size = 18954708, upload-time = "2026-08-12T13:47:55.162Z" },
 ]
 
 [[package]]

@@ -1,12 +1,16 @@
 """OD-1: fetch the ontology derivation gold set (docs/specs/ontology-registry-derivation/plan.md).
 
-Three openly reusable EU sources, written under `tests/ontology_derivation/gold/`:
+Openly reusable EU sources, written under `tests/ontology_derivation/gold/`:
 
 - the eProcurement Ontology (ePO) at a pinned release, its core, notice and access modules (EUPL 1.2);
 - the CPV (Common Procurement Vocabulary) division 45, construction work, as SKOS, from the Publications Office's
   SPARQL endpoint (Regulation (EC) No 213/2008; reuse under Commission Decision 2011/833/EU);
 - a fixed set of English construction contract notices from TED (Tenders Electronic Daily), through its anonymous
   Search API (reuse under Commission Decision 2011/833/EU).
+- the official eForms-to-ePO mapping's one-hop rows (a business term mapped straight onto one ePO property),
+  `OP-TED/ted-rdf-mapping-eforms` at a pinned commit (EUPL 1.2): candidate same-concept pairs for the matcher, which
+  a person labels in `matcher_labels.csv` (never written here). With them, every business term's English
+  description from the eForms SDK at a pinned tag (CC BY 4.0).
 
     uv run python scripts/fetch_ontology_derivation_gold.py --select   # choose the notices once, write the manifest
     uv run python scripts/fetch_ontology_derivation_gold.py            # fetch exactly what the manifest names
@@ -16,6 +20,9 @@ The manifest pins every source and the sha256 of every file written, so a re-fet
 
 from __future__ import annotations
 
+import csv
+import io
+import re
 import argparse
 import hashlib
 import json
@@ -30,7 +37,14 @@ MANIFEST = GOLD / "manifest.json"
 
 EPO_RELEASE = "v5.2.0"
 EPO_MODULES = ("ePO_core", "eNotice", "eAccess")
-EPO_URL = "https://raw.githubusercontent.com/OP-TED/ePO/{tag}/implementation/{m}/owl_ontology/{m}.ttl"
+EPO_URL = "https://raw.githubusercontent.com/OP-TED/ePO/{tag}/implementation/{m}/owl_ontology/{f}.ttl"
+
+MAPPING_COMMIT = "97670fdcabcd705eae8bc6df36bafd28c2acc2aa"
+MAPPING_PACKAGE = "package_eforms_sdk1.13_epo4.0"
+SDK_TAG = "1.13.0"
+SDK_TERMS_URL = "https://raw.githubusercontent.com/OP-TED/eForms-SDK/{tag}/translations/business-term_en.xml"
+MAPPING_URL = ("https://raw.githubusercontent.com/OP-TED/ted-rdf-mapping-eforms/{commit}/mappings/{package}/"
+               "transformation/conceptual_mappings.xlsx")
 
 SPARQL = "https://publications.europa.eu/webapi/rdf/sparql"
 CPV_DIVISION = "45"
@@ -98,15 +112,49 @@ def select(client: httpx.Client) -> list[str]:
     return chosen
 
 
+def _business_terms(xml: bytes) -> bytes:
+    """Every business term's English name and description (eForms SDK, CC BY 4.0), as CSV."""
+    import xml.etree.ElementTree as ET
+
+    entries = {e.get("key"): (e.text or "").strip() for e in ET.fromstring(xml).iter("entry")}
+    ids = sorted({k.rsplit("|", 1)[1] for k in entries if k.startswith("business-term|")})
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["bt_id", "name", "description"])
+    writer.writerows((i, entries.get(f"business-term|name|{i}", ""), entries.get(f"business-term|description|{i}", ""))
+                     for i in ids)
+    return out.getvalue().encode()
+
+
+def _one_hop_pairs(workbook: bytes) -> bytes:
+    """The mapping rows that put a business term straight onto one ePO property (`?this epo:X ?value .`), as CSV."""
+    import openpyxl
+
+    rows = list(openpyxl.load_workbook(io.BytesIO(workbook), read_only=True)["Rules"].iter_rows(values_only=True))
+    header = rows[0]
+    name, bt, path = header.index("Name"), header.index("BT ID"), header.index("Property Path")
+    pairs = set()
+    for row in rows[1:]:
+        hop = re.fullmatch(r"\?this epo:(\w+) \?value \.", str(row[path] or "").strip())
+        if row[name] and hop:
+            pairs.add((str(row[bt] or ""), str(row[name]).strip(), hop.group(1)))
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(["bt_id", "business_term", "epo_property"])
+    writer.writerows(sorted(pairs))
+    return out.getvalue().encode()
+
+
 def fetch(client: httpx.Client, notices: list[str]) -> dict[str, str]:
     """Write every gold file; returns each file's sha256, keyed by its path under GOLD."""
     GOLD.mkdir(parents=True, exist_ok=True)
     written: dict[str, bytes] = {}
-    for i, module in enumerate(EPO_MODULES, 1):
-        reply = client.get(EPO_URL.format(tag=EPO_RELEASE, m=module))
+    epo_files = [(m, f) for m in EPO_MODULES for f in (m, f"{m}_restrictions")]  # classes; domains and ranges
+    for i, (module, name) in enumerate(epo_files, 1):
+        reply = client.get(EPO_URL.format(tag=EPO_RELEASE, m=module, f=name))
         reply.raise_for_status()
-        written[f"epo/{module}.ttl"] = reply.content
-        log(f"[epo] {i}/{len(EPO_MODULES)} {module} ({len(reply.content):,} bytes)")
+        written[f"epo/{name}.ttl"] = reply.content
+        log(f"[epo] {i}/{len(epo_files)} {name} ({len(reply.content):,} bytes)")
     reply = client.get(SPARQL, params={"query": CPV_QUERY}, headers={"Accept": "text/turtle"})
     reply.raise_for_status()
     written[f"cpv/cpv_{CPV_DIVISION}.ttl"] = reply.content
@@ -117,6 +165,14 @@ def fetch(client: httpx.Client, notices: list[str]) -> dict[str, str]:
         for notice in _search(client, f"publication-number IN ({' '.join(batch)})", limit=len(batch)):
             by_number[notice["publication-number"]] = _english(notice)
         log(f"[ted] {len(by_number)}/{len(notices)} notices")
+    reply = client.get(MAPPING_URL.format(commit=MAPPING_COMMIT, package=MAPPING_PACKAGE))
+    reply.raise_for_status()
+    written["matcher/mapping_pairs.csv"] = _one_hop_pairs(reply.content)
+    log(f"[mapping] 1/1 {MAPPING_PACKAGE} ({len(reply.content):,} bytes)")
+    reply = client.get(SDK_TERMS_URL.format(tag=SDK_TAG))
+    reply.raise_for_status()
+    written["matcher/business_terms.csv"] = _business_terms(reply.content)
+    log(f"[sdk] 1/1 eForms SDK {SDK_TAG} business terms ({len(reply.content):,} bytes)")
     lines = [json.dumps(by_number[number], ensure_ascii=False, sort_keys=True) for number in notices]
     written["ted/notices.jsonl"] = ("\n".join(lines) + "\n").encode()
     for path, data in written.items():
