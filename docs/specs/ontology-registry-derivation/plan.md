@@ -202,6 +202,66 @@ Carried to OD-7: typing concepts against properties (the corpus's "Certification
 subtract factored matches. Carried to OD-12: composing values in the seed's naming pattern, most of the values still
 missed (Earthmoving work against "Earthworks", Boiler installation work against "Boiler" + "Installation").
 
+**Outside-in analysis (2026-12-10).** After OD-7a, three studies compared the method with others:
+- OntoCast v0.9.3's source and prompts;
+- about 30 papers from 2024 to 2026;
+- about 20 open-source tools.
+
+The reports are summarised here; the full ones were working notes.
+
+Findings:
+- **The proposer never saw the seed.** OntoCast, OntoExtend (2026, the closest published work), EDC, TrustGraph and
+  OntoLearner's retrieval learner all give the generator the relevant part of the existing ontology:
+  - OntoCast gives it a list of up to 400 seed terms, and the seed as Turtle cut to about 4000 triples;
+  - OntoExtend retrieves the top 20 elements per competency question and adds a convention directive.
+
+  This is the likeliest cause of most OD-6 misses: compound value names follow a convention the proposer never saw,
+  and the seed models some things as properties.
+- **Parent choice is not pushed to the most specific parent.** LORex asks for the most granular category, checks the
+  path to the root and allows "not found". Dong et al. place a concept on a (parent, child) edge. FoodTaxo also
+  decides which existing children move under the new term. Each of them shows the candidate parent's parents and
+  children; enriching candidates this way gave more than 30 points.
+- **Matching on definitions** (EDC, GenOM), not on labels.
+- **One termhood test at every stage.** OntoCast uses it when planning, writing and merging terms: can one name its
+  instances, would a second document use it, is a distinction a property value. OntoCast also flags terms without a
+  model: labels with digits or four or more words, sibling classes differing by one word, a hierarchy too deep. Its
+  merge step can generalise a term or demote it to a property value, not only keep or reject it.
+- **Checking loops gated by deterministic findings,** with fixes applied one at a time and undone when they make
+  things worse. OntoCast measured that regenerating a whole unit introduces new defects.
+- **A plan pass over the whole document, and competency questions as a scope filter.**
+- **The evaluation is the standard taxonomy-expansion protocol** (hide, rediscover, reattach). It is stricter than
+  most papers', which hand the system the held-out term and score placement only. For comparison:
+  - LLMs4OL 2025 corpus-to-ontology F1 ranged from 0.40 to 0.83 by domain;
+  - published placement reaches about 0.30 even at top 10.
+
+  The studies did not recommend reporting top-1 exact attachment alone.
+
+**What the method keeps.** No other system checks a proposal against a verbatim span of the text; Ground is a
+precision advantage. The read-only seed with corpus-level consolidation is what lets documents run in parallel;
+OntoCast writes its catalog after each document and must run them one at a time.
+
+**OD-7 re-sequenced (2026-12-10).** The five steps first proposed were reviewed against the findings once more. The
+review added:
+- **leakage and copying guards** in OD-7b;
+- **generality:** conventions are shown, never hand-written;
+- **measuring before changing parent choice:** the eval additions move ahead;
+- **two findings first left out:** definitions and structure in Link's match prompt;
+- **the derive case,** which no step measured;
+- **overfitting to the 31 held-out terms,** and a noise floor;
+- **the second-domain run,** first proposed and then dropped by mistake.
+
+| Step | What | Verify |
+|---|---|---|
+| OD-7b | **Show the seed to Propose.** Embed each unit (BGE-M3) and retrieve its top-k seed terms. Add the siblings of each retrieved term (a few each), so the seed's naming conventions show by example. Write them as a compact term sheet (label, kind, parent chain, domain to range, one-line definition) under a generic instruction: reuse a term's exact label when the text names it in any words; name a new term the way its siblings are named; propose as a property what the ontology models as a property. No convention is written by hand, so no domain word enters the code and the step carries to another domain. A proposal whose label equals exactly one seed label is a reuse before any judge call. Guards: the sheet is built from the seed alone (the held-out terms never reach a prompt; the live gate asserts it); a reused label still needs its quote in the unit (Ground). | hermetic tests; live: recall and recall_exact against OD-7a. Diagnostics: the share of candidates that echo a seed label, and whether the factored matches turn exact (if they do, OD-12 is dropped). |
+| OD-7c | **Measure placement properly** (no model calls). Report alongside top-1 exact attachment: top-k, graded (Wu & Palmer over the seed's hierarchy), and leaf and inner terms apart. Check whether ePO has an earlier release, so a gold of the terms curators added between releases can be built (CPV is understood to have only its 2008 release; to verify). | hermetic tests; re-scored OD-7b output |
+| OD-7d | **Parent choice as ranking.** Show the candidate parent with its parents, siblings and children, and the term's definition. Ask for the most granular parent that fits, with "not found" allowed. Check the path up to the root. Show the same structure in Link's covered-or-new match prompt. This replaces "votes, then the judge's broader". | hermetic tests; live: attachment (all OD-7c views) and duplicates |
+| OD-7e | **One termhood test.** The same literal questions in Propose and Judge. The model-free flags before Judge. Judge's actions grow to generalise, and demote to a property value. | the 50-term sample first (no Propose re-run), then live precision |
+| OD-7f | **Confirm, not tune.** With the code frozen: a derive run (no seed) for the derive bar; a second hold-out salt; a repeat run for the noise floor (one term is 0.032 of recall; Jev flips about 3% of answers); a second domain. | the go/no-go table |
+
+Later, by what OD-7f leaves: a plan pass over the whole document; a checking loop gated by deterministic findings;
+competency questions. Precision rests on one reviewer, Claude, a first pass. A model as the second reviewer would be
+circular, so that limit is stated, not hidden.
+
 **Go/no-go (bars agreed 2026-12-10):** after OD-7 these decide whether OD-8 onward proceeds.
 
 | Measure | Bar |
