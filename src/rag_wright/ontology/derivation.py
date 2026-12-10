@@ -3,7 +3,10 @@
 **Propose.** One structured call per unit (client-side tag parsing, ADR-0045), all units concurrently: the classes,
 properties and values the unit's text names, each with a short definition, the verbatim quote it rests on, and its
 parent, domain and range BY LABEL (resolved to terms later, in Consolidate and Link). A unit whose call fails yields
-nothing; the others still count.
+nothing; the others still count. Given a seed (OD-7b), each unit's prompt also carries a term sheet: the seed classes,
+values and properties nearest to it, with parents, domain and range and some siblings, so the proposer reuses the
+seed's labels and names new terms the way the seed does (OntoCast, OntoExtend and EDC show the generator the existing
+ontology; OD-6's misses were mostly the seed's naming conventions).
 
 **Ground.** The quote must occur in the unit (case and runs of whitespace ignored); the span it starts in becomes the
 candidate's evidence, and a candidate whose quote is not there is dropped as `quote_not_in_unit`, never silently. No
@@ -44,6 +47,7 @@ import re
 from collections import Counter
 from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence
 
+import numpy as np
 from pydantic import BaseModel
 
 from rag_wright.contracts.ingestion import Unit
@@ -87,9 +91,18 @@ For each term give its label (singular, as the domain would name it), a one-sent
 from the text that names it (copied exactly, at most 20 words), and, when the text shows them, its parent (the label
 of the broader class or value it is a kind of), and for a property its domain and range (labels). Leave out names of
 particular people, organisations, places and documents: they are facts, not terms.
-
+{sheet}
 Text:
 {text}"""
+
+_SHEET = """
+The domain's ontology already has these terms (the ones nearest to this text, with some of their siblings):
+{lines}
+List every term the text names, whether or not it is above. When the text names one of them, in any words, give
+that term with its label exactly as above, but only when it means exactly what the text says, never a broader one.
+Name a new term the way its siblings above are named. Propose as a property what the ontology above records as a
+property.
+"""
 
 
 def _structured(structured: Optional[Structured]) -> Structured:
@@ -99,24 +112,87 @@ def _structured(structured: Optional[Structured]) -> Structured:
     return build_tag_structured
 
 
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text.lower()))
+
+
+def _line(term: Term, by_id: Mapping[str, Term]) -> str:
+    """One term of the sheet: label (kind), its parent chain (two levels) or its domain and range, and its
+    definition unless it adds no word to the labels already shown."""
+    def labels(ids: Sequence[str]) -> str:
+        return ", ".join(by_id[i].label for i in ids if i in by_id)
+
+    if family(term.kind) == "property":
+        value = "a value" if term.kind == "datatype_property" else "anything"
+        shape = f": {labels(term.domain) or 'anything'} -> {labels(term.range) or value}"
+    else:
+        chain, at = [], term
+        while at.parents and at.parents[0] in by_id and len(chain) < 2:
+            at = by_id[at.parents[0]]
+            chain.append(at.label)
+        shape = f", a kind of {' < '.join(chain)}" if chain else ""
+    line = f"- {term.label} ({term.kind}){shape}"
+    return line + (f". {term.definition[:160]}" if _words(term.definition) - _words(line) else "")
+
+
+def seed_sheets(units: Sequence[Unit], seed: Sequence[Term], embed: Embed, *, k: int, siblings: int) -> list[str]:
+    """Per unit, the term sheet Propose reads: the `k` seed classes, the `k` values and the `k` properties nearest to
+    it, chosen apart so one kind never crowds out another (a term's score is its best cosine over the unit's spans,
+    so a document's subject does not crowd out the rest), and for each class or value up to `siblings` other
+    children of its first parent, nearest first, so the seed's naming shows by example."""
+    def rows(texts: list[str]) -> np.ndarray:
+        m = np.array(embed(texts), dtype=float)
+        return m / np.linalg.norm(m, axis=1, keepdims=True)
+
+    by_id = {t.id: t for t in seed}
+    children: dict[str, list[int]] = {}
+    for i, t in enumerate(seed):
+        if t.parents:
+            children.setdefault(t.parents[0], []).append(i)
+    group = [t.kind if family(t.kind) == "concept" else "property" for t in seed]
+    groups = [np.array([i for i, g in enumerate(group) if g == name], dtype=int) for name in ("class", "value",
+                                                                                              "property")]
+    terms = rows([f"{t.label}: {t.definition}" for t in seed])
+    spans = [[s.text for s in u.spans if s.text.strip()] or [u.text] for u in units]
+    vectors = rows([text for texts in spans for text in texts])
+    sheets, at = [], 0
+    for texts in spans:
+        score = (vectors[at:at + len(texts)] @ terms.T).max(axis=0)
+        at += len(texts)
+        shown: dict[int, None] = {}
+        for members in groups:
+            for i in members[np.argsort(-score[members])][:k]:
+                shown[int(i)] = None
+                kin = [j for j in children.get(seed[i].parents[0], []) if j != i] if seed[i].parents else []
+                for j in sorted(kin, key=lambda j: -score[j])[:siblings]:
+                    shown[j] = None
+        sheets.append(_SHEET.format(lines="\n".join(_line(seed[i], by_id) for i in shown)))
+    return sheets
+
+
 async def propose_terms(units: Sequence[Unit], *, model: Optional[str] = None, concurrency: int = 8,
-                        structured: Optional[Structured] = None) -> list[CandidateTerm]:
-    """Propose: every candidate term in every unit, in unit order."""
+                        structured: Optional[Structured] = None, seed: Sequence[Term] = (),
+                        embed: Optional[Embed] = None, k: int = 10, siblings: int = 3) -> list[CandidateTerm]:
+    """Propose: every candidate term in every unit, in unit order. With a `seed` (and its `embed`), each unit's
+    prompt carries its term sheet (`seed_sheets`, OD-7b), so the proposer reuses seed labels and follows the seed's
+    naming; the sheet is built from `seed` alone, so a term held out of it never reaches a prompt."""
     from rag_wright.models.profiles import ModelRole, model_for
 
     build, sem = _structured(structured), asyncio.Semaphore(concurrency)
     model_id = model or model_for(ModelRole.STRUCTURED_REASONING)
+    sheets = seed_sheets(units, seed, embed, k=k, siblings=siblings) if seed and embed else [""] * len(units)
 
-    async def one(unit: Unit) -> list[CandidateTerm]:
+    async def one(unit: Unit, sheet: str) -> list[CandidateTerm]:
         async with sem:
             try:
-                reply = await build(model_id, Proposals, label="od4-propose").ainvoke(_PROPOSE.format(text=unit.text))
+                reply = await build(model_id, Proposals, label="od4-propose").ainvoke(
+                    _PROPOSE.format(text=unit.text, sheet=sheet))
             except Exception:  # a failed unit yields nothing; the run goes on (it is logged, never an answer)
                 logger.warning("propose failed for unit %s", unit.index, exc_info=True)
                 return []
         return [CandidateTerm(unit_index=unit.index, **c.model_dump()) for c in reply.candidates]
 
-    return [c for found in await asyncio.gather(*(one(u) for u in units)) for c in found]
+    return [c for found in await asyncio.gather(*(one(u, s) for u, s in zip(units, sheets))) for c in found]
 
 
 def _squash(text: str) -> str:

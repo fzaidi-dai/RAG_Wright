@@ -72,14 +72,18 @@ def unique_keys(terms: Sequence["Term"], *, lang: str = "en") -> dict[tuple[str,
 
 @dataclass(frozen=True)
 class Term:
-    """A term to match against: its id (an IRI), kind, label and definition, and for a value the value set (SKOS
-    scheme) it belongs to."""
+    """A term to match against: its id (an IRI), kind, label and definition, for a value the value set (SKOS
+    scheme) it belongs to, and the ids of its parents and, for a property, of its domain and range (shown to
+    Propose, OD-7b; the matcher reads label and definition only)."""
 
     id: str
     kind: str
     label: str
     definition: str = ""
     scheme: str = ""
+    parents: tuple[str, ...] = ()
+    domain: tuple[str, ...] = ()
+    range: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -157,7 +157,8 @@ def gold_terms(gold: OntologyGold) -> list[Term]:
         broader = [gold.terms[p].labels[0] for p in sorted(t.parents) if p in gold.terms]
         return t.definition or (f"A kind of {', '.join(broader)}." if broader else "")
 
-    return [Term(iri, t.kind, t.labels[0], described(t), t.scheme or "") for iri, t in gold.terms.items()]
+    return [Term(iri, t.kind, t.labels[0], described(t), t.scheme or "", tuple(sorted(t.parents)),
+                 tuple(sorted(t.domain)), tuple(sorted(t.range))) for iri, t in gold.terms.items()]
 
 
 def _wordings(proposal: OntologyProposal) -> list[Wording]:
