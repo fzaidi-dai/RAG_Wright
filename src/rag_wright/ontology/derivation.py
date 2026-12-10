@@ -16,6 +16,14 @@ three-step matcher (`rag_wright.ontology.matching`), so no fuzzy score merges al
 lemma keys are equal are one term; then each term is matched against the OTHER terms (BGE-M3 finds candidates, the
 judge says `same`, one `same` at `merge_at` or above merges), and merges chain (A with B and B with C is one term).
 
+**Link.** Each consolidated term against a read-only seed, through the same matcher: one the matcher merges with a
+seed term is `covered` (a proposed synonym); one the judge called `same` below the cut, or `same` twice, is
+`uncertain` (review); every other one is NEW, minted under the run's own namespace (the seed is never written),
+its parent from a seed term first (its label vote, by key, then the candidate the judge called `broader`) and only then
+from another new term, its domain and range from its votes the same way, and its value set (`in_scheme`) from the
+seed value set its parent belongs to, through new parents too (OD-6: a vote naming a generic new wrapper, "associated
+works", had hidden the seed parent the judge found).
+
 Propose's model comes from the engine's `STRUCTURED_REASONING` role unless named; `structured` (default
 `build_tag_structured`) is injectable for tests; Consolidate's `embed` and `judge` are injected (BGE-M3 and
 `jev_judge()` in the engine).
@@ -33,9 +41,11 @@ from typing import Any, Callable, Mapping, Optional, Sequence
 from pydantic import BaseModel
 
 from rag_wright.contracts.ingestion import Unit
-from rag_wright.contracts.ontology_derivation import (CandidateTerm, ConsolidatedTerm, DroppedCandidate, Evidence,
+from rag_wright.contracts.ontology_derivation import (CandidateTerm, ConsolidatedTerm, CoveredTerm,
+                                                      DroppedCandidate, Evidence, OntologyProposal, ProposedTerm,
                                                       TermKind)
-from rag_wright.ontology.matching import Embed, Judge, Term, TermMatcher, Wording, family, term_key
+from rag_wright.ontology.matching import (Embed, Judge, Match, Term, TermMatcher, Wording, family, term_key,
+                                          unique_keys)
 
 logger = logging.getLogger(__name__)
 Structured = Callable[..., Any]
@@ -60,9 +70,13 @@ class Proposals(BaseModel):
 
 _PROPOSE = """Read the text below and list every term of its domain it names, for an ontology of that domain:
 - a class: a kind of thing (for example a kind of document, party, item or procedure);
-- an object_property: a relation between two kinds of thing;
-- a datatype_property: an attribute a thing has (a date, an amount, a code, a name);
-- a value: one member of a closed set of values (a category, a type or a status the text picks from a known list).
+- a value: a category from a classification or closed list the domain uses (a type, a status, a kind of product,
+  work or service a thing is filed under);
+- an object_property: a relation the text states between two kinds of thing (who issues what, what belongs to what);
+- a datatype_property: an attribute the text gives a thing (a date, a duration, an amount, a count, a code, a name).
+Properties are as important as classes: for every fact the text states about a thing ("an order's delivery date is",
+"the item is supplied by", "the period lasts four years"), list the property it is a value of, with its domain (the
+kind of thing that has it) and, for a relation, its range.
 For each term give its label (singular, as the domain would name it), a one-sentence definition, the verbatim quote
 from the text that names it (copied exactly, at most 20 words), and, when the text shows them, its parent (the label
 of the broader class or value it is a kind of), and for a property its domain and range (labels). Leave out names of
@@ -201,4 +215,88 @@ async def consolidate_terms(candidates: Sequence[CandidateTerm], *, document_of:
     return sorted(terms, key=lambda t: (-t.support_documents, -t.support_units, t.label))
 
 
-__all__ = ["Proposals", "consolidate_terms", "ground_terms", "propose_terms"]
+def _local_name(label: str, taken: set[str]) -> str:
+    """A label as an IRI local name (its words joined, each capitalised), made unique among `taken`."""
+    name = "".join(w[:1].upper() + w[1:] for w in re.findall(r"[A-Za-z0-9]+", label)) or "Term"
+    unique, n = name, 1
+    while unique in taken:
+        n += 1
+        unique = f"{name}_{n}"
+    taken.add(unique)
+    return unique
+
+
+def _evidence_of(term: ConsolidatedTerm, limit: int = 5) -> list[Evidence]:
+    return [m.evidence for m in term.members if m.evidence is not None][:limit]
+
+
+async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *, namespace: str, embed: Embed,
+                     judge: Judge, k: int = 5, merge_at: float = 0.8, lang: str = "en") -> OntologyProposal:
+    """Link: the proposal these terms make against `seed` (covered, uncertain and new terms). Conflicts (the corpus
+    using a seed term against its definition) need a judgement of meaning and are left to Judge and review: a shared
+    key is not one (OD-6: the class "Contractor" and the property "specifies Contractor" share a key, as a class and
+    its property normally do)."""
+    proposal = OntologyProposal(namespace=namespace)
+    to_match = list(terms)
+    matches: dict[str, Match] = {}
+    if to_match and seed:
+        matcher = TermMatcher(seed, embed=embed, judge=judge, k=k, merge_at=merge_at, lang=lang)
+        found = await matcher.match([Wording(t.id, t.kind, t.label, t.definition) for t in to_match])
+        matches = {m.wording: m for m in found}
+    new: list[ConsolidatedTerm] = []
+    for t in to_match:
+        m = matches.get(t.id)
+        if m is not None and m.term is not None:
+            proposal.covered.append(CoveredTerm(seed_term=m.term, label=t.label, evidence=_evidence_of(t)))
+        elif m is not None and any(rel == "same" for rel, _ in m.relations.values()):
+            proposal.uncertain.append(ProposedTerm(id=t.id, kind=t.kind, label=t.label, alt_labels=t.alt_labels,
+                                                   definition=t.definition or None, evidence=_evidence_of(t)))
+        else:
+            new.append(t)
+    taken: set[str] = set()
+    ids = {t.id: namespace + _local_name(t.label, taken) for t in new}
+    seed_keys = unique_keys(seed, lang=lang)
+    new_keys: dict[tuple[str, str], str] = {}
+    for t in new:
+        new_keys.setdefault((family(t.kind), term_key(t.label, lang=lang)), ids[t.id])
+
+    seed_by_id = {t.id: t for t in seed}
+
+    def resolve(votes: dict[str, int], fam: str, keys: dict[tuple[str, str], str]) -> list[str]:
+        out = []
+        for label in votes:  # most voted first
+            ref = keys.get((fam, term_key(label, lang=lang)))
+            if ref and ref not in out:
+                out.append(ref)
+        return out
+
+    def parent_of(t: ConsolidatedTerm) -> Optional[str]:
+        """A seed parent first (a vote, then the candidate the judge called broader), then another new term."""
+        broader = [tid for tid, (rel, _) in matches[t.id].relations.items() if rel == "broader"] if t.id in matches \
+            else []
+        ranked = resolve(t.parent, "concept", seed_keys) + broader[:1] + resolve(t.parent, "concept", new_keys)
+        return ranked[0] if ranked else None
+
+    parents = {t.id: parent_of(t) for t in new}
+    by_new_id = {ids[t.id]: t.id for t in new}
+
+    def scheme_of(ref: Optional[str], seen: frozenset = frozenset()) -> Optional[str]:
+        """The value set a term joins through its parent: a seed parent's scheme, or its new parent's, transitively."""
+        if ref is None or ref in seen:
+            return None
+        if ref in seed_by_id:
+            return seed_by_id[ref].scheme or None
+        own = by_new_id.get(ref)
+        return scheme_of(parents.get(own), seen | {ref}) if own else None
+
+    for t in new:
+        proposal.new_terms.append(ProposedTerm(
+            id=ids[t.id], kind=t.kind, label=t.label, alt_labels=t.alt_labels, definition=t.definition or None,
+            parent=parents[t.id], in_scheme=scheme_of(parents[t.id]),
+            domain=resolve(t.domain, "concept", seed_keys) or resolve(t.domain, "concept", new_keys),
+            range=resolve(t.range, "concept", seed_keys) or resolve(t.range, "concept", new_keys),
+            evidence=_evidence_of(t)))
+    return proposal
+
+
+__all__ = ["Proposals", "consolidate_terms", "ground_terms", "link_terms", "propose_terms"]

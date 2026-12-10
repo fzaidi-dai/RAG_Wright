@@ -8,7 +8,7 @@ import pytest
 
 from rag_wright.ontology.derivation import consolidate_terms, ground_terms, propose_terms
 from rag_wright.ontology.matching import jev_judge, term_key
-from tests.ontology_derivation.test_propose_ground_live import _units
+from tests.ontology_derivation.procurement import _units
 
 pytestmark = [pytest.mark.model, pytest.mark.embed]
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -114,7 +113,7 @@ def test_THE_KEY_LEMMATISES_AND_JOINS_BUT_DECIDES_ONLY_A_UNIQUE_KEY() -> None:
     terms = [Term("x:definesReviewer", "object_property", "defines Reviewer"),
              Term("x:specifiesReviewer", "object_property", "specifies Reviewer"), Term("x:Lot", "class", "Lot")]
     matcher = TermMatcher(terms, embed=lambda t: [[1.0, 0.0]] * len(t), judge=None)
-    assert matcher._unique == {("class", "lot"): "x:Lot"}, "the two Reviewer properties share a key: it decides nothing"
+    assert matcher._unique == {("concept", "lot"): "x:Lot"}, "the two Reviewer properties share a key: it decides nothing"
 
 
 VECTORS = {"Lot of a contract: ": [1.0, 0.1], "Lot: a part": [1.0, 0.0], "Contract: an agreement": [0.9, 0.4],
@@ -148,18 +147,44 @@ async def test_THE_JUDGE_MERGES_ONE_SAME_ABOVE_THE_CUT_AND_NEVER_TWO() -> None:
 GOLD = Path(__file__).parent / "gold"
 
 
-def test_THE_PROCUREMENT_GOLD_IS_THE_SUPPORTED_SUBSET_WITH_A_THIRD_HELD_OUT() -> None:
-    manifest = json.loads((GOLD / "manifest.json").read_text())
-    graph = rdflib.Graph()
-    for path in sorted(manifest["sha256"]):
-        if path.endswith(".ttl"):
-            graph.parse(GOLD / path)
-    notices = [json.loads(line) for line in (GOLD / "ted" / "notices.jsonl").read_text().splitlines()]
-    prose = [json.dumps({k: v for k, v in n.items() if k != "classification-cpv"}) for n in notices]
-    cited = {f"http://data.europa.eu/cpv/cpv/{c}" for n in notices for c in n["classification-cpv"]}
-    gold = build_ontology_gold(graph, prose, also_supported=cited)
+def test_THE_PROCUREMENT_GOLD_IS_THE_TEXT_SUPPORTED_SUBSET_WITH_A_THIRD_HELD_OUT() -> None:
+    from tests.ontology_derivation.procurement import graph, procurement_gold, text_supported_codes
+
+    gold = procurement_gold()
     kinds = {k: sum(gold.terms[i].kind == k for i in gold.supported) for k in ("class", "value")}
-    assert kinds["class"] >= 20 and kinds["value"] >= 90
+    assert kinds["class"] >= 10 and kinds["value"] == len(text_supported_codes()) >= 60
     assert 0.3 <= len(gold.held_out) / len(gold.supported) <= 0.36
-    seed = seed_graph(graph, gold)
-    assert not {str(s) for s in seed.subjects()} & gold.held_out
+    assert not {str(s) for s in seed_graph(graph(), gold).subjects()} & gold.held_out
+
+
+def test_A_COMPOUND_VALUE_IS_FOUND_FACTORED_WHEN_TWO_PROPOSED_TERMS_COVER_ITS_WORDS() -> None:
+    ttl = f"""@prefix ex: <{EX}> . @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+    ex:Works a skos:Concept ; skos:prefLabel "Construction work" .
+    ex:School a skos:Concept ; skos:prefLabel "Construction work for school buildings" ; skos:broader ex:Works .
+    ex:Airport a skos:Concept ; skos:prefLabel "Construction work for airports" ; skos:broader ex:Works ."""
+    graph = rdflib.Graph().parse(data=ttl, format="turtle")
+    gold = build_ontology_gold(graph, ["construction work for school buildings construction work for airports"],
+                               hold_out=1.0)
+    gold = type(gold)(gold.terms, gold.supported, gold.held_out - {EX + "Works"}, gold.seed_namespaces)
+    proposal = OntologyProposal(namespace="http://derived.example/", new_terms=[
+        _term("n1", "value", "Construction works"), _term("n2", "class", "special school building")],
+        covered=[CoveredTerm(seed_term=EX + "Works", label="building works")])
+    result = score_ontology_proposal(gold, proposal, matches=key_matches(gold, proposal), recall=0,
+                                     non_duplicate=0, attachment=0)
+    assert result.diagnostics["recall_exact"] == 0.0, "neither compound was proposed whole"
+    assert result.gate["recall"] == 0.5 and result.diagnostics["factored"] == [
+        "Construction work for school buildings"], "airports: no proposed term names an airport"
+
+
+def test_A_TERM_WITHOUT_A_DEFINITION_IS_DESCRIBED_BY_ITS_BROADER_TERM_FOR_MATCHING() -> None:
+    from rag_wright.evals.ontology import gold_terms
+
+    _, gold = _gold()
+    paving = next(t for t in gold_terms(gold) if t.id == EX + "Tender")
+    assert paving.definition == "A kind of Procedure."
+
+
+def test_A_TERM_THE_CORPUS_USES_ONLY_IN_ANOTHER_SENSE_IS_NOT_SUPPORTED() -> None:
+    graph = rdflib.Graph().parse(data=TTL, format="turtle")
+    gold = build_ontology_gold(graph, CORPUS, not_supported=[EX + "Fund"])
+    assert EX + "Fund" not in gold.supported and EX + "Lot" in gold.supported

@@ -13,7 +13,10 @@ run is given.
 `TermMatcher` (`await match_proposal(gold, proposal, matcher)`, `rag_wright.ontology.matching`), or from its first,
 deterministic step alone (`key_matches`). It gates:
 
-  recall          held-out terms the proposal rediscovered as new terms;
+  recall          held-out terms the proposal rediscovered as new terms, or found FACTORED: a concept whose words
+                  two proposed terms (new or covered) cover between them, the parts of a compound such as
+                  "Construction work for school buildings" (decided 2026-12-10, OD-6); `recall_exact` reports
+                  rediscovery alone beside it;
   non_duplicate   new terms that are not a term the seed already has (a duplicate should have been `covered`);
   attachment      of the rediscovered terms' gold relations, those proposed correctly (a reference to another new
                   term counts through the gold term that term rediscovered);
@@ -109,13 +112,15 @@ def _namespace(iri: str) -> str:
 
 
 def build_ontology_gold(graph: Graph, corpus: Iterable[str], *, hold_out: float = 1 / 3, salt: str = "od-2",
-                        also_supported: Iterable[str] = ()) -> OntologyGold:
+                        also_supported: Iterable[str] = (), not_supported: Iterable[str] = ()) -> OntologyGold:
     """The gold: every labelled term of `graph`, the ones `corpus` supports, and a deterministic hold-out of
-    `hold_out` of the supported terms of each kind."""
+    `hold_out` of the supported terms of each kind. `not_supported` removes terms whose label occurs in the corpus
+    only in another sense (a word in an organisation's name), as a reviewed text-support check decided."""
     terms = _terms(graph)
     text = f" {normalise(' '.join(corpus))} "
     supported = {iri for iri, t in terms.items() if any(f" {normalise(x)} " in text for x in t.labels if normalise(x))}
     supported |= set(also_supported) & set(terms)
+    supported -= set(not_supported)
     held: set[str] = set()
     for _, kind in _KINDS:
         pool = sorted((i for i in supported if terms[i].kind == kind),
@@ -145,8 +150,14 @@ def seed_graph(graph: Graph, gold: OntologyGold) -> Graph:
 
 
 def gold_terms(gold: OntologyGold) -> list[Term]:
-    """The gold's terms as the matcher reads them (label and definition)."""
-    return [Term(iri, t.kind, t.labels[0], t.definition) for iri, t in gold.terms.items()]
+    """The gold's terms as the matcher reads them: label and definition; a term with no definition (a CPV code has
+    only a label) is described by its broader terms, "A kind of <broader>.", so the embedder has more than a label
+    to place it by (OD-6: undefined value-set terms ranked below generic classes as parent candidates)."""
+    def described(t: GoldTerm) -> str:
+        broader = [gold.terms[p].labels[0] for p in sorted(t.parents) if p in gold.terms]
+        return t.definition or (f"A kind of {', '.join(broader)}." if broader else "")
+
+    return [Term(iri, t.kind, t.labels[0], described(t), t.scheme or "") for iri, t in gold.terms.items()]
 
 
 def _wordings(proposal: OntologyProposal) -> list[Wording]:
@@ -178,6 +189,33 @@ async def match_proposal(gold: OntologyGold, proposal: OntologyProposal,
     """All three steps (the matcher must be built over `gold_terms(gold)`, with `merge_at=EVAL_MERGE_AT` when it is
     the eval's ruler): each new term's matched gold term."""
     return {m.wording: m.term for m in await matcher.match(_wordings(proposal))}
+
+
+_FILLER = {"for", "of", "and", "or", "the", "a", "an", "in", "on", "to", "with"}
+
+
+def _words(label: str) -> frozenset[str]:
+    from rag_wright.ontology.matching import term_key
+
+    return frozenset(term_key(w) for w in re.findall(r"\w+", label.lower()) if w not in _FILLER)
+
+
+def _factored(gold: OntologyGold, proposal: OntologyProposal, missed: Iterable[str]) -> set[str]:
+    """Missed concepts whose content words (lemma keys, filler words out) are covered by at most TWO proposed terms
+    (new or covered): "Construction work for school buildings" by "Construction works" and "special school building".
+    It credits a deriver that found a compound's parts but not the seed's compound name for them (OD-6)."""
+    parts = {_words(label) for t in proposal.new_terms for label in (t.label, *t.alt_labels)}
+    parts |= {_words(c.label) for c in proposal.covered}
+    out = set()
+    for iri in missed:
+        term = gold.terms[iri]
+        if family(term.kind) != "concept":
+            continue
+        need = _words(term.labels[0])
+        useful = [w for w in parts if w & need]
+        if any(need <= w for w in useful) or any(need <= a | b for i, a in enumerate(useful) for b in useful[i + 1:]):
+            out.add(iri)
+    return out
 
 
 def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
@@ -221,6 +259,7 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
                 errors.append(f"{term.label}.{relation}: {sorted(map(str, resolved))} not within {sorted(expected)}")
 
     found = set(rediscovered.values())
+    factored = _factored(gold, proposal, gold.held_out - found)
     by_kind = {k: sorted(i for i in gold.held_out if gold.terms[i].kind == k) for _, k in _KINDS}
     vertex_names = [s.vertex_name for s in proposal.schema_proposals]
     schema_ok = [s.term in by_id and vertex_names.count(s.vertex_name) == 1
@@ -232,7 +271,7 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
     covered_wrong = [c.seed_term for c in proposal.covered if c.seed_term not in gold.seed_terms]
 
     gate = {
-        "recall": len(found) / len(gold.held_out) if gold.held_out else None,
+        "recall": (len(found) + len(factored)) / len(gold.held_out) if gold.held_out else None,
         "non_duplicate": 1 - len(duplicates) / len(proposal.new_terms) if proposal.new_terms else None,
         "attachment": right / (right + wrong) if right + wrong else None,
         "seed_untouched": 1.0 if untouched else 0.0,
@@ -243,6 +282,8 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
     return ScorerResult(scorer=name, passed=passed, gate=gate, thresholds=thresholds, diagnostics={
         "held_out": len(gold.held_out), "supported": len(gold.supported), "new_terms": len(proposal.new_terms),
         "recall_by_kind": {k: (sum(i in found for i in v) / len(v) if v else None) for k, v in by_kind.items()},
+        "recall_exact": len(found) / len(gold.held_out) if gold.held_out else None,
+        "factored": sorted(gold.terms[i].labels[0] for i in factored),
         "missed": sorted(gold.terms[i].labels[0] for i in gold.held_out - found)[:50],
         "duplicates": duplicates[:50], "for_review": unmatched[:100], "attachment_errors": errors[:50],
         "covered": len(proposal.covered), "covered_not_in_seed": covered_wrong[:50],

@@ -43,8 +43,11 @@ _LEADING = {"has", "is", "refers", "to", "uses", "defines", "specifies", "provid
 
 
 def family(kind: str) -> str:
-    """Object and datatype properties compare with each other; classes and values each with their own."""
-    return "property" if kind.endswith("property") else kind
+    """What compares with what: properties (object and datatype) with each other, and CONCEPTS (classes and values)
+    with each other. Classes and values are one family because a proposer's choice between them is unreliable
+    (OD-6: work types the seed holds as values were proposed as classes, so a class/value split hid every match);
+    which kind a concept is, is decided apart (Judge)."""
+    return "property" if kind.endswith("property") else "concept"
 
 
 def term_key(label: str, *, lang: str = "en") -> str:
@@ -69,12 +72,14 @@ def unique_keys(terms: Sequence["Term"], *, lang: str = "en") -> dict[tuple[str,
 
 @dataclass(frozen=True)
 class Term:
-    """A term to match against: its id (an IRI), kind, label and definition."""
+    """A term to match against: its id (an IRI), kind, label and definition, and for a value the value set (SKOS
+    scheme) it belongs to."""
 
     id: str
     kind: str
     label: str
     definition: str = ""
+    scheme: str = ""
 
 
 @dataclass(frozen=True)

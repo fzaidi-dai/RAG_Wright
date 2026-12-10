@@ -163,12 +163,44 @@ One at a time, each with its approval gate and a live test.
 | OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval | done: build, not adopt; grounded and smoke-run, full runs dropped (see Baseline) |
 | OD-4 | Propose + Ground | hermetic tests; live on 10 notices | done: `rag_wright.ontology.derivation` (Propose; Ground deterministic) |
 | OD-5 | Consolidate | hermetic tests; live cluster report | done: `consolidate_terms` (key groups, then the matcher with Jev at 0.8) |
-| OD-6 | Link (the augment case) | duplicate rate and attachment accuracy on the hold-out split, live |
-| OD-7 | Judge + Critique | live, against OD-3's baseline |
+| OD-6 | Link (the augment case) | duplicate rate and attachment accuracy on the hold-out split, live | done: `link_terms`; see "OD-6 results" |
+| OD-7 | Judge + Critique; and the gaps OD-6 carried (see "OD-6 results") | live, against the go/no-go bars |
 | OD-8 | Emit: additions `.ttl` and schema proposals | the emitted pack loads with `load_kg_schema`; proposals map onto `eng:` declarations |
 | OD-9 | The deterministic schema importer | exact-match eval, no model |
 | OD-10 | Review export/import; registration as `ontology_registry_derivation` (manifest, ARD) | round-trip test; the authoring conformance suite |
 | OD-11 | Docs (`docs/domain-adaptation/`, a skill section) and a worked example | doc-reference test; the example runs |
+| OD-12 | Follow the seed's conventions: compose new values in a seed value set's naming pattern ("<object> construction work") from the parts the corpus names (option A, deferred 2026-12-10) | factored recall turns exact |
+
+**OD-6 results (approved 2026-12-10).** The augment pipeline end to end (Propose, Ground, Consolidate, Link) on all
+60 notices, scored on the hold-out with the eval ruler, after five live runs and an error analysis
+(`scripts/analyse_od6_misses.py` over the stage outputs the gate writes to `eval_outputs/od6/`):
+
+| Measure | Result | Bar |
+|---|---|---|
+| Recall (exact or factored) | 0.484 (exact 0.258: classes 0.75, values 0.21, properties 0) | >= 0.75 |
+| Not a duplicate of a seed term | 0.978 | >= 0.90 |
+| Attachment | 0.273 (11 relations) | >= 0.70 |
+| Seed untouched; schema valid | 1.0; 1.0 | 1.0 |
+
+What the runs changed:
+- **One concept family.** Classes and values are matched as one family; a proposer's choice between them hid every
+  match against the seed's values (recall 0.044 to 0.222).
+- **No key-based conflicts.** A class and a property sharing a key is normal ("Contractor", "specifies Contractor").
+- **Seed parents first; value sets inherited.** A new term takes a seed parent (its vote, then the judge's
+  `broader`) before another new term, and joins its parent's value set.
+- **Text support (option a).** The gold asks only for terms the text Propose reads names in their sense
+  (`gold/text_support.csv`, reviewed): cited CPV codes the text names (72 of 91), and lexically supported terms used in
+  their sense (21 of 44; the rest occurred only in the notice record's field names, or in another sense, such as
+  "Fund" in an organisation's name). The gold is 93 supported terms, 31 held out.
+- **Factored matches (option B).** A compound value counts as found when two proposed terms cover its words
+  ("Construction work" and "special school building" for "Construction work for school buildings"); `recall_exact`
+  is reported beside it.
+- **Undefined value-set terms** (CPV codes) are described by their broader term for matching.
+
+Carried to OD-7: typing concepts against properties (the corpus's "Certification", "provides" against ePO's
+`has Certification`, `provides Documentation`); choosing parents and value sets (attachment); the analysis script to
+subtract factored matches. Carried to OD-12: composing values in the seed's naming pattern, most of the values still
+missed (Earthmoving work against "Earthworks", Boiler installation work against "Boiler" + "Installation").
 
 **Go/no-go (bars agreed 2026-12-10):** after OD-7 these decide whether OD-8 onward proceeds.
 
