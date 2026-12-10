@@ -1,0 +1,4112 @@
+@prefix rdf:	<http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix skos:	<http://www.w3.org/2004/02/skos/core#> .
+<http://data.europa.eu/cpv/cpv/45112300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Infill and land-reclamation work"@en .
+@prefix ns2:	<http://data.europa.eu/cpv/> .
+<http://data.europa.eu/cpv/cpv/45112300>	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112000> ;
+	skos:notation	"45112300" .
+<http://data.europa.eu/cpv/cpv/45112310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Infill work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112300> ;
+	skos:notation	"45112310" .
+<http://data.europa.eu/cpv/cpv/45112320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Land-reclamation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112300> ;
+	skos:notation	"45112320" .
+<http://data.europa.eu/cpv/cpv/45112330>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Site-reclamation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112300> ;
+	skos:notation	"45112330" .
+<http://data.europa.eu/cpv/cpv/45112340>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Soil-decontamination work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112300> ;
+	skos:notation	"45112340" .
+<http://data.europa.eu/cpv/cpv/45112350>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Reclamation of waste land"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112300> ;
+	skos:notation	"45112350" .
+<http://data.europa.eu/cpv/cpv/45112360>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Land rehabilitation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112300> ;
+	skos:notation	"45112360" .
+<http://data.europa.eu/cpv/cpv/45112700>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112000> ;
+	skos:notation	"45112700" .
+<http://data.europa.eu/cpv/cpv/45112710>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for green areas"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112710" .
+<http://data.europa.eu/cpv/cpv/45112711>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for parks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112711" .
+<http://data.europa.eu/cpv/cpv/45112712>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for gardens"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112712" .
+<http://data.europa.eu/cpv/cpv/45112713>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for roof gardens"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112713" .
+<http://data.europa.eu/cpv/cpv/45112714>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for cemeteries"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112714" .
+<http://data.europa.eu/cpv/cpv/45112720>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for sports grounds and recreational areas"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112720" .
+<http://data.europa.eu/cpv/cpv/45112721>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for golf courses"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112721" .
+<http://data.europa.eu/cpv/cpv/45112722>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for riding areas"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112722" .
+<http://data.europa.eu/cpv/cpv/45112723>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for playgrounds"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112723" .
+<http://data.europa.eu/cpv/cpv/45112730>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for roads and motorways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112730" .
+<http://data.europa.eu/cpv/cpv/45112740>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landscaping work for airports"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112700> ;
+	skos:notation	"45112740" .
+<http://data.europa.eu/cpv/cpv/45212200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for sports facilities"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212000> ;
+	skos:notation	"45212200" .
+<http://data.europa.eu/cpv/cpv/45212300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for art and cultural buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212000> ;
+	skos:notation	"45212300" .
+<http://data.europa.eu/cpv/cpv/45212400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Accommodation and restaurant buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212000> ;
+	skos:notation	"45212400" .
+<http://data.europa.eu/cpv/cpv/45212500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Kitchen or restaurant conversion"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212000> ;
+	skos:notation	"45212500" .
+<http://data.europa.eu/cpv/cpv/45212600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pavilion construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212000> ;
+	skos:notation	"45212600" .
+<http://data.europa.eu/cpv/cpv/45232000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ancillary works for pipelines and cables"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45230000> ;
+	skos:notation	"45232000" .
+<http://data.europa.eu/cpv/cpv/45232400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewer construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232000> ;
+	skos:notation	"45232400" .
+<http://data.europa.eu/cpv/cpv/45232410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewerage work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232410" .
+<http://data.europa.eu/cpv/cpv/45232411>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foul-water piping construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232411" .
+<http://data.europa.eu/cpv/cpv/45232420>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewage work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232420" .
+<http://data.europa.eu/cpv/cpv/45232421>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewage treatment works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232421" .
+<http://data.europa.eu/cpv/cpv/45232422>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sludge-treatment works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232422" .
+<http://data.europa.eu/cpv/cpv/45232423>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewage pumping stations construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232423" .
+<http://data.europa.eu/cpv/cpv/45232424>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewage outfall construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232424" .
+<http://data.europa.eu/cpv/cpv/45232430>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water-treatment work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232430" .
+<http://data.europa.eu/cpv/cpv/45232431>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wastewater pumping station"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232431" .
+<http://data.europa.eu/cpv/cpv/45232440>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for sewage pipes"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232440" .
+<http://data.europa.eu/cpv/cpv/45232450>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drainage construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232450" .
+<http://data.europa.eu/cpv/cpv/45232451>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drainage and surface works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232451" .
+<http://data.europa.eu/cpv/cpv/45232452>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drainage works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232452" .
+<http://data.europa.eu/cpv/cpv/45232453>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drains construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232453" .
+<http://data.europa.eu/cpv/cpv/45232454>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Rain-water basin construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232454" .
+<http://data.europa.eu/cpv/cpv/45232460>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sanitary works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232460" .
+<http://data.europa.eu/cpv/cpv/45232470>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Waste transfer station"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232400> ;
+	skos:notation	"45232470" .
+<http://data.europa.eu/cpv/cpv/45234210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cable-supported transport systems with cabins"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234200> ;
+	skos:notation	"45234210" .
+<http://data.europa.eu/cpv/cpv/45234220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for ski lifts"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234200> ;
+	skos:notation	"45234220" .
+<http://data.europa.eu/cpv/cpv/45234230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for chair lifts"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234200> ;
+	skos:notation	"45234230" .
+<http://data.europa.eu/cpv/cpv/45234240>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Funicular railway system"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234200> ;
+	skos:notation	"45234240" .
+<http://data.europa.eu/cpv/cpv/45234250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Teleferic construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234200> ;
+	skos:notation	"45234250" .
+<http://data.europa.eu/cpv/cpv/45235000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for airfields, runways and manoeuvring surfaces"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45230000> ;
+	skos:notation	"45235000" .
+<http://data.europa.eu/cpv/cpv/45236000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45230000> ;
+	skos:notation	"45236000" .
+<http://data.europa.eu/cpv/cpv/45237000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Stage construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45230000> ;
+	skos:notation	"45237000" .
+<http://data.europa.eu/cpv/cpv/45240000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for water projects"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45200000> ;
+	skos:notation	"45240000" .
+<http://data.europa.eu/cpv/cpv/45248000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for hydro-mechanical structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45248000" .
+<http://data.europa.eu/cpv/cpv/45248100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Canal locks construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45248000> ;
+	skos:notation	"45248100" .
+<http://data.europa.eu/cpv/cpv/45248200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dry docks construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45248000> ;
+	skos:notation	"45248200" .
+<http://data.europa.eu/cpv/cpv/45248300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for floating docks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45248000> ;
+	skos:notation	"45248300" .
+<http://data.europa.eu/cpv/cpv/45248400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landing stages construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45248000> ;
+	skos:notation	"45248400" .
+<http://data.europa.eu/cpv/cpv/45248500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Movable barrages construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45248000> ;
+	skos:notation	"45248500" .
+<http://data.europa.eu/cpv/cpv/45262500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Masonry and bricklaying work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262500" .
+<http://data.europa.eu/cpv/cpv/45262510>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Stonework"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262500> ;
+	skos:notation	"45262510" .
+<http://data.europa.eu/cpv/cpv/45262511>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Stone carving"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262500> ;
+	skos:notation	"45262511" .
+<http://data.europa.eu/cpv/cpv/45262512>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dressed stonework"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262500> ;
+	skos:notation	"45262512" .
+<http://data.europa.eu/cpv/cpv/45262520>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bricklaying work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262500> ;
+	skos:notation	"45262520" .
+<http://data.europa.eu/cpv/cpv/45262521>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Facing brickwork"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262500> ;
+	skos:notation	"45262521" .
+<http://data.europa.eu/cpv/cpv/45262522>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Masonry work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262500> ;
+	skos:notation	"45262522" .
+<http://data.europa.eu/cpv/cpv/45300000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Building installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45000000> ;
+	skos:notation	"45300000" .
+<http://data.europa.eu/cpv/cpv/45316000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation work of illumination and signalling systems"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45310000> ;
+	skos:notation	"45316000" .
+<http://data.europa.eu/cpv/cpv/45316200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of signalling equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316000> ;
+	skos:notation	"45316200" .
+<http://data.europa.eu/cpv/cpv/45316210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of traffic monitoring equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316200> ;
+	skos:notation	"45316210" .
+<http://data.europa.eu/cpv/cpv/45316211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of illuminated road signs"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316200> ;
+	skos:notation	"45316211" .
+<http://data.europa.eu/cpv/cpv/45316212>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of traffic lights"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316200> ;
+	skos:notation	"45316212" .
+<http://data.europa.eu/cpv/cpv/45316213>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of traffic guidance equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316200> ;
+	skos:notation	"45316213" .
+<http://data.europa.eu/cpv/cpv/45316220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of airport signalling equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316200> ;
+	skos:notation	"45316220" .
+<http://data.europa.eu/cpv/cpv/45316230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of port signalling equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316200> ;
+	skos:notation	"45316230" .
+<http://data.europa.eu/cpv/cpv/45330000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Plumbing and sanitary works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45300000> ;
+	skos:notation	"45330000" .
+<http://data.europa.eu/cpv/cpv/45331000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Heating, ventilation and air-conditioning installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45330000> ;
+	skos:notation	"45331000" .
+<http://data.europa.eu/cpv/cpv/45331100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Central-heating installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331000> ;
+	skos:notation	"45331100" .
+<http://data.europa.eu/cpv/cpv/45331110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Boiler installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331100> ;
+	skos:notation	"45331110" .
+<http://data.europa.eu/cpv/cpv/45331200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ventilation and air-conditioning installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331000> ;
+	skos:notation	"45331200" .
+<http://data.europa.eu/cpv/cpv/45331210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ventilation installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331200> ;
+	skos:notation	"45331210" .
+<http://data.europa.eu/cpv/cpv/45331211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Outdoor ventilation installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331200> ;
+	skos:notation	"45331211" .
+<http://data.europa.eu/cpv/cpv/45331220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Air-conditioning installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331200> ;
+	skos:notation	"45331220" .
+<http://data.europa.eu/cpv/cpv/45331221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Partial air-conditioning installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331200> ;
+	skos:notation	"45331221" .
+<http://data.europa.eu/cpv/cpv/45331230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation work of cooling equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331200> ;
+	skos:notation	"45331230" .
+<http://data.europa.eu/cpv/cpv/45331231>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation work of refrigeration equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45331200> ;
+	skos:notation	"45331231" .
+<http://data.europa.eu/cpv/cpv/45332000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Plumbing and drain-laying work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45330000> ;
+	skos:notation	"45332000" .
+<http://data.europa.eu/cpv/cpv/45333000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gas-fitting installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45330000> ;
+	skos:notation	"45333000" .
+<http://data.europa.eu/cpv/cpv/45432000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Floor-laying and covering, wall-covering and wall-papering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45430000> ;
+	skos:notation	"45432000" .
+<http://data.europa.eu/cpv/cpv/45432100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Floor laying and covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432000> ;
+	skos:notation	"45432100" .
+<http://data.europa.eu/cpv/cpv/45432110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Floor-laying work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432110" .
+<http://data.europa.eu/cpv/cpv/45432111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Laying work of flexible floor coverings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432111" .
+<http://data.europa.eu/cpv/cpv/45432112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Laying of paving"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432112" .
+<http://data.europa.eu/cpv/cpv/45432113>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Parquet flooring"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432113" .
+<http://data.europa.eu/cpv/cpv/45432114>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wood flooring work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432114" .
+<http://data.europa.eu/cpv/cpv/45432120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"False floor installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432120" .
+<http://data.europa.eu/cpv/cpv/45432121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Computer floors"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432121" .
+<http://data.europa.eu/cpv/cpv/45432130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Floor-covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432100> ;
+	skos:notation	"45432130" .
+<http://data.europa.eu/cpv/cpv/45442210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Galvanizing works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442200> ;
+	skos:notation	"45442210" .
+<http://data.europa.eu/cpv/cpv/45450000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Other building completion work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45400000> ;
+	skos:notation	"45450000" .
+<http://data.europa.eu/cpv/cpv/45454000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Restructuring work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45450000> ;
+	skos:notation	"45454000" .
+<http://data.europa.eu/cpv/cpv/45454100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Restoration work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45454000> ;
+	skos:notation	"45454100" .
+<http://data.europa.eu/cpv/cpv/45500000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Hire of construction and civil engineering machinery and equipment with operator"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45000000> ;
+	skos:notation	"45500000" .
+<http://data.europa.eu/cpv/cpv/45510000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Hire of cranes with operator"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45500000> ;
+	skos:notation	"45510000" .
+<http://data.europa.eu/cpv/cpv/45520000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Hire of earthmoving equipment with operator"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45500000> ;
+	skos:notation	"45520000" .
+<http://data.europa.eu/cpv/cpv/45223000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Structures construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45220000> ;
+	skos:notation	"45223000" .
+<http://data.europa.eu/cpv/cpv/45233200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Various surface works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233000> ;
+	skos:notation	"45233200" .
+<http://data.europa.eu/cpv/cpv/45233210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Surface work for highways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233210" .
+<http://data.europa.eu/cpv/cpv/45233220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Surface work for roads"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233220" .
+<http://data.europa.eu/cpv/cpv/45233221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road-surface painting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233221" .
+<http://data.europa.eu/cpv/cpv/45233222>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Paving and asphalting works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233222" .
+<http://data.europa.eu/cpv/cpv/45233223>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Carriageway resurfacing works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233223" .
+<http://data.europa.eu/cpv/cpv/45233224>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dual carriageway construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233224" .
+<http://data.europa.eu/cpv/cpv/45233225>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Single carriageway construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233225" .
+<http://data.europa.eu/cpv/cpv/45233226>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Access road construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233226" .
+<http://data.europa.eu/cpv/cpv/45233227>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Slip road construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233227" .
+<http://data.europa.eu/cpv/cpv/45233228>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Surface coating construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233228" .
+<http://data.europa.eu/cpv/cpv/45233229>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Verge maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233229" .
+<http://data.europa.eu/cpv/cpv/45233250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Surfacing work except for roads"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233250" .
+<http://data.europa.eu/cpv/cpv/45233251>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Resurfacing works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233251" .
+<http://data.europa.eu/cpv/cpv/45233252>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Surface work for streets"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233252" .
+<http://data.europa.eu/cpv/cpv/45233253>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Surface work for footpaths"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233253" .
+<http://data.europa.eu/cpv/cpv/45233260>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pedestrian ways construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233260" .
+<http://data.europa.eu/cpv/cpv/45233261>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pedestrian overpass construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233261" .
+<http://data.europa.eu/cpv/cpv/45233262>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pedestrian zone construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233262" .
+<http://data.europa.eu/cpv/cpv/45233270>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Parking-lot-surface painting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233270" .
+<http://data.europa.eu/cpv/cpv/45233280>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Erection of road-barriers"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233280" .
+<http://data.europa.eu/cpv/cpv/45233290>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of road signs"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233290" .
+<http://data.europa.eu/cpv/cpv/45233291>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of bollards"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233291" .
+<http://data.europa.eu/cpv/cpv/45233292>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of safety equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233292" .
+<http://data.europa.eu/cpv/cpv/45233293>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of street furniture"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233293" .
+<http://data.europa.eu/cpv/cpv/45233294>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of road signals"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233200> ;
+	skos:notation	"45233294" .
+<http://data.europa.eu/cpv/cpv/45233300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foundation work for highways, roads, streets and footpaths"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233000> ;
+	skos:notation	"45233300" .
+<http://data.europa.eu/cpv/cpv/45233310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foundation work for highways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233300> ;
+	skos:notation	"45233310" .
+<http://data.europa.eu/cpv/cpv/45233320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foundation work for roads"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233300> ;
+	skos:notation	"45233320" .
+<http://data.europa.eu/cpv/cpv/45233330>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foundation work for streets"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233300> ;
+	skos:notation	"45233330" .
+<http://data.europa.eu/cpv/cpv/45233340>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foundation work for footpaths"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233300> ;
+	skos:notation	"45233340" .
+<http://data.europa.eu/cpv/cpv/45236210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for children's play area"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236200> ;
+	skos:notation	"45236210" .
+<http://data.europa.eu/cpv/cpv/45236220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for zoo"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236200> ;
+	skos:notation	"45236220" .
+<http://data.europa.eu/cpv/cpv/45236230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for gardens"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236200> ;
+	skos:notation	"45236230" .
+<http://data.europa.eu/cpv/cpv/45236250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for parks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236200> ;
+	skos:notation	"45236250" .
+<http://data.europa.eu/cpv/cpv/45236290>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Repair work on recreational areas"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236200> ;
+	skos:notation	"45236290" .
+<http://data.europa.eu/cpv/cpv/45247100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for waterways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247000> ;
+	skos:notation	"45247100" .
+<http://data.europa.eu/cpv/cpv/45247110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Canal construction"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247100> ;
+	skos:notation	"45247110" .
+<http://data.europa.eu/cpv/cpv/45247111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Irrigation channel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247100> ;
+	skos:notation	"45247111" .
+<http://data.europa.eu/cpv/cpv/45247112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drainage canal construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247100> ;
+	skos:notation	"45247112" .
+<http://data.europa.eu/cpv/cpv/45247120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Waterways except canals"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247100> ;
+	skos:notation	"45247120" .
+<http://data.europa.eu/cpv/cpv/45247130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Aqueduct construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247100> ;
+	skos:notation	"45247130" .
+<http://data.europa.eu/cpv/cpv/45253000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for chemical-processing plant"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45250000> ;
+	skos:notation	"45253000" .
+<http://data.europa.eu/cpv/cpv/45254000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for mining and manufacturing"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45250000> ;
+	skos:notation	"45254000" .
+<http://data.europa.eu/cpv/cpv/45259000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Repair and maintenance of plant"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45250000> ;
+	skos:notation	"45259000" .
+<http://data.europa.eu/cpv/cpv/45259100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wastewater-plant repair and maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45259000> ;
+	skos:notation	"45259100" .
+<http://data.europa.eu/cpv/cpv/45259200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Purification-plant repair and maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45259000> ;
+	skos:notation	"45259200" .
+<http://data.europa.eu/cpv/cpv/45259300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Heating-plant repair and maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45259000> ;
+	skos:notation	"45259300" .
+<http://data.europa.eu/cpv/cpv/45259900>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Plant upgrade work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45259000> ;
+	skos:notation	"45259900" .
+<http://data.europa.eu/cpv/cpv/45260000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof works and other special trade construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45200000> ;
+	skos:notation	"45260000" .
+<http://data.europa.eu/cpv/cpv/45261100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof-framing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261000> ;
+	skos:notation	"45261100" .
+<http://data.europa.eu/cpv/cpv/45261200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof-covering and roof-painting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261000> ;
+	skos:notation	"45261200" .
+<http://data.europa.eu/cpv/cpv/45261300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flashing and guttering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261000> ;
+	skos:notation	"45261300" .
+<http://data.europa.eu/cpv/cpv/45261400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sheeting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261000> ;
+	skos:notation	"45261400" .
+<http://data.europa.eu/cpv/cpv/45261410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof insulation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261400> ;
+	skos:notation	"45261410" .
+<http://data.europa.eu/cpv/cpv/45261420>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Waterproofing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261400> ;
+	skos:notation	"45261420" .
+<http://data.europa.eu/cpv/cpv/45313000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lift and escalator installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45310000> ;
+	skos:notation	"45313000" .
+<http://data.europa.eu/cpv/cpv/45313200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Escalator installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45313000> ;
+	skos:notation	"45313200" .
+<http://data.europa.eu/cpv/cpv/45313210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Travelator installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45313200> ;
+	skos:notation	"45313210" .
+<http://data.europa.eu/cpv/cpv/45333100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gas regulation equipment installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45333000> ;
+	skos:notation	"45333100" .
+<http://data.europa.eu/cpv/cpv/45333200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gas meter installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45333000> ;
+	skos:notation	"45333200" .
+<http://data.europa.eu/cpv/cpv/45442110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Painting work of buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442100> ;
+	skos:notation	"45442110" .
+<http://data.europa.eu/cpv/cpv/45442120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Painting and protective-coating work of structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442100> ;
+	skos:notation	"45442120" .
+<http://data.europa.eu/cpv/cpv/45442121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Painting work of structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442100> ;
+	skos:notation	"45442121" .
+<http://data.europa.eu/cpv/cpv/45442180>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Repainting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442100> ;
+	skos:notation	"45442180" .
+<http://data.europa.eu/cpv/cpv/45442190>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Paint-stripping work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442100> ;
+	skos:notation	"45442190" .
+<http://data.europa.eu/cpv/cpv/45120000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Test drilling and boring work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45100000> ;
+	skos:notation	"45120000" .
+<http://data.europa.eu/cpv/cpv/45121000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Test drilling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45120000> ;
+	skos:notation	"45121000" .
+<http://data.europa.eu/cpv/cpv/45122000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Test boring work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45120000> ;
+	skos:notation	"45122000" .
+<http://data.europa.eu/cpv/cpv/45211310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bathrooms construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211300> ;
+	skos:notation	"45211310" .
+<http://data.europa.eu/cpv/cpv/45211320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Porches construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211300> ;
+	skos:notation	"45211320" .
+<http://data.europa.eu/cpv/cpv/45211340>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Multi-dwelling buildings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211300> ;
+	skos:notation	"45211340" .
+<http://data.europa.eu/cpv/cpv/45211341>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flats construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211300> ;
+	skos:notation	"45211341" .
+<http://data.europa.eu/cpv/cpv/45211350>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Multi-functional buildings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211300> ;
+	skos:notation	"45211350" .
+<http://data.europa.eu/cpv/cpv/45211360>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Urban development construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211300> ;
+	skos:notation	"45211360" .
+<http://data.europa.eu/cpv/cpv/45211370>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction works for saunas"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211300> ;
+	skos:notation	"45211370" .
+<http://data.europa.eu/cpv/cpv/45214310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Vocational college construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214300> ;
+	skos:notation	"45214310" .
+<http://data.europa.eu/cpv/cpv/45214320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Technical college construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214300> ;
+	skos:notation	"45214320" .
+<http://data.europa.eu/cpv/cpv/45223710>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Motorway service area construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223700> ;
+	skos:notation	"45223710" .
+<http://data.europa.eu/cpv/cpv/45223720>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Petrol/gas stations construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223700> ;
+	skos:notation	"45223720" .
+<http://data.europa.eu/cpv/cpv/45100000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Site preparation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45000000> ;
+	skos:notation	"45100000" .
+<http://data.europa.eu/cpv/cpv/45110000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Building demolition and wrecking work and earthmoving work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45100000> ;
+	skos:notation	"45110000" .
+<http://data.europa.eu/cpv/cpv/45111000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Demolition, site preparation and clearance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45110000> ;
+	skos:notation	"45111000" .
+<http://data.europa.eu/cpv/cpv/45111100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Demolition work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111000> ;
+	skos:notation	"45111100" .
+<http://data.europa.eu/cpv/cpv/45111200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Site preparation and clearance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111000> ;
+	skos:notation	"45111200" .
+<http://data.europa.eu/cpv/cpv/45111210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Blasting and associated rock-removal work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111210" .
+<http://data.europa.eu/cpv/cpv/45111211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Blasting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111211" .
+<http://data.europa.eu/cpv/cpv/45111212>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Rock-removal work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111212" .
+<http://data.europa.eu/cpv/cpv/45111213>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Site-clearance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111213" .
+<http://data.europa.eu/cpv/cpv/45111214>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Blast-clearing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111214" .
+<http://data.europa.eu/cpv/cpv/45111220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Scrub-removal work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111220" .
+<http://data.europa.eu/cpv/cpv/45111230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ground-stabilisation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111230" .
+<http://data.europa.eu/cpv/cpv/45111240>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ground-drainage work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111240" .
+<http://data.europa.eu/cpv/cpv/45111250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ground investigation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111250" .
+<http://data.europa.eu/cpv/cpv/45111260>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Site-preparation work for mining"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111260" .
+<http://data.europa.eu/cpv/cpv/45111290>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Primary works for services"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111290" .
+<http://data.europa.eu/cpv/cpv/45111291>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Site-development work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111200> ;
+	skos:notation	"45111291" .
+<http://data.europa.eu/cpv/cpv/45111300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dismantling works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111000> ;
+	skos:notation	"45111300" .
+<http://data.europa.eu/cpv/cpv/45111310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dismantling works for military installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111300> ;
+	skos:notation	"45111310" .
+<http://data.europa.eu/cpv/cpv/45111320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dismantling works for security installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45111300> ;
+	skos:notation	"45111320" .
+<http://data.europa.eu/cpv/cpv/45112000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Excavating and earthmoving work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45110000> ;
+	skos:notation	"45112000" .
+<http://data.europa.eu/cpv/cpv/45113000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Siteworks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45110000> ;
+	skos:notation	"45113000" .
+<http://data.europa.eu/cpv/cpv/45212100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work of leisure facilities"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212000> ;
+	skos:notation	"45212100" .
+<http://data.europa.eu/cpv/cpv/45212110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Leisure centre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212110" .
+<http://data.europa.eu/cpv/cpv/45212120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Theme park construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212120" .
+<http://data.europa.eu/cpv/cpv/45212130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Amusement park construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212130" .
+<http://data.europa.eu/cpv/cpv/45212140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Recreation installation"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212140" .
+<http://data.europa.eu/cpv/cpv/45212150>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cinema construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212150" .
+<http://data.europa.eu/cpv/cpv/45212160>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Casino construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212160" .
+<http://data.europa.eu/cpv/cpv/45212170>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Entertainment building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212170" .
+<http://data.europa.eu/cpv/cpv/45212171>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Entertainment centre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212171" .
+<http://data.europa.eu/cpv/cpv/45212172>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Recreation centre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212172" .
+<http://data.europa.eu/cpv/cpv/45212180>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ticket offices construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212180" .
+<http://data.europa.eu/cpv/cpv/45212190>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sun-protection works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212100> ;
+	skos:notation	"45212190" .
+<http://data.europa.eu/cpv/cpv/45213200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for warehouses and industrial buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213000> ;
+	skos:notation	"45213200" .
+<http://data.europa.eu/cpv/cpv/45213210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cold-storage installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213210" .
+<http://data.europa.eu/cpv/cpv/45213220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for warehouses"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213220" .
+<http://data.europa.eu/cpv/cpv/45213221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Warehouse stores construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213221" .
+<http://data.europa.eu/cpv/cpv/45213230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Abattoir construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213230" .
+<http://data.europa.eu/cpv/cpv/45213240>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Agricultural buildings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213240" .
+<http://data.europa.eu/cpv/cpv/45213241>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Barn construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213241" .
+<http://data.europa.eu/cpv/cpv/45213242>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cowsheds construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213242" .
+<http://data.europa.eu/cpv/cpv/45213250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for industrial buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213250" .
+<http://data.europa.eu/cpv/cpv/45213251>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Industrial units construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213251" .
+<http://data.europa.eu/cpv/cpv/45213252>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Workshops construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213252" .
+<http://data.europa.eu/cpv/cpv/45213260>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Stores depot construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213260" .
+<http://data.europa.eu/cpv/cpv/45213270>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction works for recycling station"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213270" .
+<http://data.europa.eu/cpv/cpv/45213280>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction works for compost facility"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213200> ;
+	skos:notation	"45213280" .
+<http://data.europa.eu/cpv/cpv/45220000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Engineering works and construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45200000> ;
+	skos:notation	"45220000" .
+<http://data.europa.eu/cpv/cpv/45221000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for bridges and tunnels, shafts and subways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45220000> ;
+	skos:notation	"45221000" .
+<http://data.europa.eu/cpv/cpv/45221200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for tunnels, shafts and subways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221000> ;
+	skos:notation	"45221200" .
+<http://data.europa.eu/cpv/cpv/45221210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Covered or partially-covered excavations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221210" .
+<http://data.europa.eu/cpv/cpv/45221211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Underpass"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221211" .
+<http://data.europa.eu/cpv/cpv/45221213>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Covered or partially-covered railway excavations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221213" .
+<http://data.europa.eu/cpv/cpv/45221214>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Covered or partially-covered road excavations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221214" .
+<http://data.europa.eu/cpv/cpv/45221220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Culverts"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221220" .
+<http://data.europa.eu/cpv/cpv/45221230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Shafts"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221230" .
+<http://data.europa.eu/cpv/cpv/45221240>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for tunnels"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221240" .
+<http://data.europa.eu/cpv/cpv/45221241>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road tunnel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221241" .
+<http://data.europa.eu/cpv/cpv/45221242>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway tunnel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221242" .
+<http://data.europa.eu/cpv/cpv/45221243>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pedestrian tunnel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221243" .
+<http://data.europa.eu/cpv/cpv/45221244>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Canal tunnel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221244" .
+<http://data.europa.eu/cpv/cpv/45221245>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Under-river tunnel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221245" .
+<http://data.europa.eu/cpv/cpv/45221246>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Undersea tunnel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221246" .
+<http://data.europa.eu/cpv/cpv/45221247>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Tunnelling works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221247" .
+<http://data.europa.eu/cpv/cpv/45221248>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Tunnel linings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221248" .
+<http://data.europa.eu/cpv/cpv/45221250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Underground work other than tunnels, shafts and subways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221200> ;
+	skos:notation	"45221250" .
+<http://data.europa.eu/cpv/cpv/45222000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for engineering works except bridges, tunnels, shafts and subways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45220000> ;
+	skos:notation	"45222000" .
+<http://data.europa.eu/cpv/cpv/45222100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Waste-treatment plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45222000> ;
+	skos:notation	"45222100" .
+<http://data.europa.eu/cpv/cpv/45222200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Engineering work for military installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45222000> ;
+	skos:notation	"45222200" .
+<http://data.europa.eu/cpv/cpv/45222300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Engineering work for security installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45222000> ;
+	skos:notation	"45222300" .
+<http://data.europa.eu/cpv/cpv/45230000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for pipelines, communication and power lines, for highways, roads, airfields and railways; flatwork"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45200000> ;
+	skos:notation	"45230000" .
+<http://data.europa.eu/cpv/cpv/45231000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for pipelines, communication and power lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45230000> ;
+	skos:notation	"45231000" .
+<http://data.europa.eu/cpv/cpv/45231100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"General construction work for pipelines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231000> ;
+	skos:notation	"45231100" .
+<http://data.europa.eu/cpv/cpv/45231200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for oil and gas pipelines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231000> ;
+	skos:notation	"45231200" .
+<http://data.europa.eu/cpv/cpv/45231300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for water and sewage pipelines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231000> ;
+	skos:notation	"45231300" .
+<http://data.europa.eu/cpv/cpv/45231400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for electricity power lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231000> ;
+	skos:notation	"45231400" .
+<http://data.europa.eu/cpv/cpv/45231500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Compressed-air pipeline work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231000> ;
+	skos:notation	"45231500" .
+<http://data.europa.eu/cpv/cpv/45231600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for communication lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231000> ;
+	skos:notation	"45231600" .
+<http://data.europa.eu/cpv/cpv/45233000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction, foundation and surface works for highways, roads"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45230000> ;
+	skos:notation	"45233000" .
+<http://data.europa.eu/cpv/cpv/45233100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for highways, roads"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233000> ;
+	skos:notation	"45233100" .
+<http://data.europa.eu/cpv/cpv/45233110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Motorway construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233110" .
+<http://data.europa.eu/cpv/cpv/45233120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233120" .
+<http://data.europa.eu/cpv/cpv/45233121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Main road construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233121" .
+<http://data.europa.eu/cpv/cpv/45233122>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ring road construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233122" .
+<http://data.europa.eu/cpv/cpv/45233123>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Secondary road construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233123" .
+<http://data.europa.eu/cpv/cpv/45233124>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Trunk road construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233124" .
+<http://data.europa.eu/cpv/cpv/45233125>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road junction construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233125" .
+<http://data.europa.eu/cpv/cpv/45233126>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Grade-separated junction construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233126" .
+<http://data.europa.eu/cpv/cpv/45233127>	rdf:type	skos:Concept ;
+	skos:prefLabel	"T-junction construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233127" .
+<http://data.europa.eu/cpv/cpv/45233128>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roundabout construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233128" .
+<http://data.europa.eu/cpv/cpv/45233129>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Crossroad construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233129" .
+<http://data.europa.eu/cpv/cpv/45233130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for highways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233130" .
+<http://data.europa.eu/cpv/cpv/45233131>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for elevated highways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233131" .
+<http://data.europa.eu/cpv/cpv/45233139>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Highway maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233139" .
+<http://data.europa.eu/cpv/cpv/45233140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roadworks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233140" .
+<http://data.europa.eu/cpv/cpv/45233141>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road-maintenance works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233141" .
+<http://data.europa.eu/cpv/cpv/45233142>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road-repair works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233142" .
+<http://data.europa.eu/cpv/cpv/45233144>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Overpass construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233144" .
+<http://data.europa.eu/cpv/cpv/45233150>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Traffic-calming works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233150" .
+<http://data.europa.eu/cpv/cpv/45233160>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Paths and other metalled surfaces"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233160" .
+<http://data.europa.eu/cpv/cpv/45233161>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Footpath construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233161" .
+<http://data.europa.eu/cpv/cpv/45233162>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cycle path construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45233100> ;
+	skos:notation	"45233162" .
+<http://data.europa.eu/cpv/cpv/45234000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for railways and cable transport systems"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45230000> ;
+	skos:notation	"45234000" .
+<http://data.europa.eu/cpv/cpv/45234100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234000> ;
+	skos:notation	"45234100" .
+<http://data.europa.eu/cpv/cpv/45234110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Intercity railway works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234110" .
+<http://data.europa.eu/cpv/cpv/45234111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"City railway construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234111" .
+<http://data.europa.eu/cpv/cpv/45234112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway depot construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234112" .
+<http://data.europa.eu/cpv/cpv/45234113>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Demolition of tracks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234113" .
+<http://data.europa.eu/cpv/cpv/45234114>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway embankment construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234114" .
+<http://data.europa.eu/cpv/cpv/45234115>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway signalling works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234115" .
+<http://data.europa.eu/cpv/cpv/45234116>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Track construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234116" .
+<http://data.europa.eu/cpv/cpv/45234120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Urban railway works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234120" .
+<http://data.europa.eu/cpv/cpv/45234121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Tramway works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234121" .
+<http://data.europa.eu/cpv/cpv/45234122>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Underground railway works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234122" .
+<http://data.europa.eu/cpv/cpv/45234123>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Partially underground railway works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234123" .
+<http://data.europa.eu/cpv/cpv/45234124>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Underground passenger railway transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234124" .
+<http://data.europa.eu/cpv/cpv/45234125>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Underground railway station"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234125" .
+<http://data.europa.eu/cpv/cpv/45234126>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Tramline construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234126" .
+<http://data.europa.eu/cpv/cpv/45234127>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Tramway depot construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234127" .
+<http://data.europa.eu/cpv/cpv/45234128>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Tramway platforms construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234128" .
+<http://data.europa.eu/cpv/cpv/45234129>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Urban railway track construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234129" .
+<http://data.europa.eu/cpv/cpv/45234130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ballast construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234130" .
+<http://data.europa.eu/cpv/cpv/45234140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Level crossing construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234140" .
+<http://data.europa.eu/cpv/cpv/45234160>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Catenary's construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234160" .
+<http://data.europa.eu/cpv/cpv/45234170>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Locomotive-substations construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234170" .
+<http://data.europa.eu/cpv/cpv/45234180>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for railways workshop"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234180" .
+<http://data.europa.eu/cpv/cpv/45234181>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for rail track sectioning cabins"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234100> ;
+	skos:notation	"45234181" .
+<http://data.europa.eu/cpv/cpv/45234200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cable-supported transport systems"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45234000> ;
+	skos:notation	"45234200" .
+<http://data.europa.eu/cpv/cpv/45246000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"River regulation and flood control works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45246000" .
+<http://data.europa.eu/cpv/cpv/45246400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flood-prevention works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45246000> ;
+	skos:notation	"45246400" .
+<http://data.europa.eu/cpv/cpv/45246410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flood-defences maintenance works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45246400> ;
+	skos:notation	"45246410" .
+<http://data.europa.eu/cpv/cpv/45250000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction works for plants, mining and manufacturing and for buildings relating to the oil and gas industry"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45200000> ;
+	skos:notation	"45250000" .
+<http://data.europa.eu/cpv/cpv/45251000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction works for power plants and heating plants"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45250000> ;
+	skos:notation	"45251000" .
+<http://data.europa.eu/cpv/cpv/45251200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Heating plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251000> ;
+	skos:notation	"45251200" .
+<http://data.europa.eu/cpv/cpv/45251220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cogeneration plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251200> ;
+	skos:notation	"45251220" .
+<http://data.europa.eu/cpv/cpv/45251230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Steam-generation plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251200> ;
+	skos:notation	"45251230" .
+<http://data.europa.eu/cpv/cpv/45251240>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Landfill-gas electricity generating plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251200> ;
+	skos:notation	"45251240" .
+<http://data.europa.eu/cpv/cpv/45251250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"District-heating plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251200> ;
+	skos:notation	"45251250" .
+<http://data.europa.eu/cpv/cpv/45252000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction works for sewage treatment plants, purification plants and refuse incineration plants"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45250000> ;
+	skos:notation	"45252000" .
+<http://data.europa.eu/cpv/cpv/45252100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewage-treatment plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252000> ;
+	skos:notation	"45252100" .
+<http://data.europa.eu/cpv/cpv/45252110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Mobile plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252110" .
+<http://data.europa.eu/cpv/cpv/45252120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water-treatment plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252120" .
+<http://data.europa.eu/cpv/cpv/45252121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sedimentation installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252121" .
+<http://data.europa.eu/cpv/cpv/45252122>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewage digesters"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252122" .
+<http://data.europa.eu/cpv/cpv/45252123>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Screening installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252123" .
+<http://data.europa.eu/cpv/cpv/45252124>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dredging and pumping works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252124" .
+<http://data.europa.eu/cpv/cpv/45252125>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Rock-dumping work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252125" .
+<http://data.europa.eu/cpv/cpv/45252126>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drinking-water treatment plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252126" .
+<http://data.europa.eu/cpv/cpv/45252127>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wastewater treatment plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252127" .
+<http://data.europa.eu/cpv/cpv/45252130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sewage plant equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252130" .
+<http://data.europa.eu/cpv/cpv/45252140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sludge-dewatering plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252140" .
+<http://data.europa.eu/cpv/cpv/45252150>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Coal-handling plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252100> ;
+	skos:notation	"45252150" .
+<http://data.europa.eu/cpv/cpv/45252200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Purification plant equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252000> ;
+	skos:notation	"45252200" .
+<http://data.europa.eu/cpv/cpv/45252210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water purification plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252200> ;
+	skos:notation	"45252210" .
+<http://data.europa.eu/cpv/cpv/45252300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Refuse-incineration plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45252000> ;
+	skos:notation	"45252300" .
+<http://data.europa.eu/cpv/cpv/45255000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for the oil and gas industry"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45250000> ;
+	skos:notation	"45255000" .
+<http://data.europa.eu/cpv/cpv/45255100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for production platforms"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255100" .
+<http://data.europa.eu/cpv/cpv/45255110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wells construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255100> ;
+	skos:notation	"45255110" .
+<http://data.europa.eu/cpv/cpv/45255120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Platforms facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255100> ;
+	skos:notation	"45255120" .
+<http://data.europa.eu/cpv/cpv/45255121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Topside facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255100> ;
+	skos:notation	"45255121" .
+<http://data.europa.eu/cpv/cpv/45262100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Scaffolding work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262100" .
+<http://data.europa.eu/cpv/cpv/45262110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Scaffolding dismantling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262100> ;
+	skos:notation	"45262110" .
+<http://data.europa.eu/cpv/cpv/45262120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Scaffolding erection work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262100> ;
+	skos:notation	"45262120" .
+<http://data.europa.eu/cpv/cpv/45310000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45300000> ;
+	skos:notation	"45310000" .
+<http://data.europa.eu/cpv/cpv/45315000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical installation work of heating and other electrical building-equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45310000> ;
+	skos:notation	"45315000" .
+<http://data.europa.eu/cpv/cpv/45315100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical engineering installation works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45315000> ;
+	skos:notation	"45315100" .
+<http://data.europa.eu/cpv/cpv/45315200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Turbine works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45315000> ;
+	skos:notation	"45315200" .
+<http://data.europa.eu/cpv/cpv/45315300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electricity supply installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45315000> ;
+	skos:notation	"45315300" .
+<http://data.europa.eu/cpv/cpv/45315400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"High voltage installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45315000> ;
+	skos:notation	"45315400" .
+<http://data.europa.eu/cpv/cpv/45315500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Medium-voltage installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45315000> ;
+	skos:notation	"45315500" .
+<http://data.europa.eu/cpv/cpv/45315600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Low-voltage installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45315000> ;
+	skos:notation	"45315600" .
+<http://data.europa.eu/cpv/cpv/45315700>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Switching station installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45315000> ;
+	skos:notation	"45315700" .
+<http://data.europa.eu/cpv/cpv/45430000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Floor and wall covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45400000> ;
+	skos:notation	"45430000" .
+<http://data.europa.eu/cpv/cpv/45431000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Tiling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45430000> ;
+	skos:notation	"45431000" .
+<http://data.europa.eu/cpv/cpv/45431100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Floor-tiling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45431000> ;
+	skos:notation	"45431100" .
+<http://data.europa.eu/cpv/cpv/45431200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wall-tiling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45431000> ;
+	skos:notation	"45431200" .
+<http://data.europa.eu/cpv/cpv/45440000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Painting and glazing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45400000> ;
+	skos:notation	"45440000" .
+<http://data.europa.eu/cpv/cpv/45442000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Application work of protective coatings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45440000> ;
+	skos:notation	"45442000" .
+<http://data.europa.eu/cpv/cpv/45442100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Painting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442000> ;
+	skos:notation	"45442100" .
+<http://data.europa.eu/cpv/cpv/45442200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Application work of anti-corrosive coatings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442000> ;
+	skos:notation	"45442200" .
+<http://data.europa.eu/cpv/cpv/45442300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Surface-protection work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45442000> ;
+	skos:notation	"45442300" .
+<http://data.europa.eu/cpv/cpv/45213100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for commercial buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213000> ;
+	skos:notation	"45213100" .
+<http://data.europa.eu/cpv/cpv/45213110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Shop buildings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213110" .
+<http://data.europa.eu/cpv/cpv/45213111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Shopping centre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213111" .
+<http://data.europa.eu/cpv/cpv/45213112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Shop units construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213112" .
+<http://data.europa.eu/cpv/cpv/45213120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Post office construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213120" .
+<http://data.europa.eu/cpv/cpv/45213130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bank construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213130" .
+<http://data.europa.eu/cpv/cpv/45213140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Market construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213140" .
+<http://data.europa.eu/cpv/cpv/45213141>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Covered market construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213141" .
+<http://data.europa.eu/cpv/cpv/45213142>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Open-air market construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213142" .
+<http://data.europa.eu/cpv/cpv/45213150>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Office block construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213100> ;
+	skos:notation	"45213150" .
+<http://data.europa.eu/cpv/cpv/45222110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Waste disposal site construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45222100> ;
+	skos:notation	"45222110" .
+<http://data.europa.eu/cpv/cpv/45231510>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Compressed-air pipeline work for mailing system"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231500> ;
+	skos:notation	"45231510" .
+<http://data.europa.eu/cpv/cpv/45236100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for miscellaneous sports installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236000> ;
+	skos:notation	"45236100" .
+<http://data.europa.eu/cpv/cpv/45236200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for recreation installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236000> ;
+	skos:notation	"45236200" .
+<http://data.europa.eu/cpv/cpv/45236300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for cemeteries"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236000> ;
+	skos:notation	"45236300" .
+<http://data.europa.eu/cpv/cpv/45243000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Coastal-defence works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45243000" .
+<http://data.europa.eu/cpv/cpv/45243100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cliff-protection works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243000> ;
+	skos:notation	"45243100" .
+<http://data.europa.eu/cpv/cpv/45243110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cliff-stabilisation works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243100> ;
+	skos:notation	"45243110" .
+<http://data.europa.eu/cpv/cpv/45247000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for dams, canals, irrigation channels and aqueducts"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45247000" .
+<http://data.europa.eu/cpv/cpv/45247200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for dams and similar fixed structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247000> ;
+	skos:notation	"45247200" .
+<http://data.europa.eu/cpv/cpv/45247210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dam construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247200> ;
+	skos:notation	"45247210" .
+<http://data.europa.eu/cpv/cpv/45247211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dam wall construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247200> ;
+	skos:notation	"45247211" .
+<http://data.europa.eu/cpv/cpv/45247212>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dam-reinforcement works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247200> ;
+	skos:notation	"45247212" .
+<http://data.europa.eu/cpv/cpv/45247220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Weir construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247200> ;
+	skos:notation	"45247220" .
+<http://data.europa.eu/cpv/cpv/45247230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dyke construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247200> ;
+	skos:notation	"45247230" .
+<http://data.europa.eu/cpv/cpv/45247240>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Static barrage construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247200> ;
+	skos:notation	"45247240" .
+<http://data.europa.eu/cpv/cpv/45247270>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Reservoir construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45247200> ;
+	skos:notation	"45247270" .
+<http://data.europa.eu/cpv/cpv/45255400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fabrication work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255400" .
+<http://data.europa.eu/cpv/cpv/45255410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Offshore fabrication work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255400> ;
+	skos:notation	"45255410" .
+<http://data.europa.eu/cpv/cpv/45255420>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Onshore fabrication work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255400> ;
+	skos:notation	"45255420" .
+<http://data.europa.eu/cpv/cpv/45255430>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Demolition of oil platforms"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255400> ;
+	skos:notation	"45255430" .
+<http://data.europa.eu/cpv/cpv/45261000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Erection and related works of roof frames and coverings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45260000> ;
+	skos:notation	"45261000" .
+<http://data.europa.eu/cpv/cpv/45261900>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof repair and maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261000> ;
+	skos:notation	"45261900" .
+<http://data.europa.eu/cpv/cpv/45261910>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof repair"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261900> ;
+	skos:notation	"45261910" .
+<http://data.europa.eu/cpv/cpv/45261920>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261900> ;
+	skos:notation	"45261920" .
+<http://data.europa.eu/cpv/cpv/45262300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Concrete work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262300" .
+<http://data.europa.eu/cpv/cpv/45262310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Reinforced-concrete work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262310" .
+<http://data.europa.eu/cpv/cpv/45262311>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Concrete carcassing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262311" .
+<http://data.europa.eu/cpv/cpv/45262320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Screed works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262320" .
+<http://data.europa.eu/cpv/cpv/45262321>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Floor-screed works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262321" .
+<http://data.europa.eu/cpv/cpv/45262330>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Concrete repair work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262330" .
+<http://data.europa.eu/cpv/cpv/45262340>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Grouting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262340" .
+<http://data.europa.eu/cpv/cpv/45262350>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Unreinforced-concrete work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262350" .
+<http://data.europa.eu/cpv/cpv/45262360>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cementing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262360" .
+<http://data.europa.eu/cpv/cpv/45262370>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Concrete-coating work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262300> ;
+	skos:notation	"45262370" .
+<http://data.europa.eu/cpv/cpv/45262400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Structural steel erection work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262400" .
+<http://data.europa.eu/cpv/cpv/45262410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Structural steel erection work for buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262410" .
+<http://data.europa.eu/cpv/cpv/45262420>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Structural steel erection work for structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262420" .
+<http://data.europa.eu/cpv/cpv/45262421>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Offshore mooring work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262421" .
+<http://data.europa.eu/cpv/cpv/45262422>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Subsea drilling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262422" .
+<http://data.europa.eu/cpv/cpv/45262423>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Deck-fabrication work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262423" .
+<http://data.europa.eu/cpv/cpv/45262424>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Offshore-module fabrication work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262424" .
+<http://data.europa.eu/cpv/cpv/45262425>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Jacket-fabrication work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262425" .
+<http://data.europa.eu/cpv/cpv/45262426>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pile-fabrication work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262400> ;
+	skos:notation	"45262426" .
+<http://data.europa.eu/cpv/cpv/45343000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fire-prevention installation works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45340000> ;
+	skos:notation	"45343000" .
+<http://data.europa.eu/cpv/cpv/45343200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Firefighting equipment installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45343000> ;
+	skos:notation	"45343200" .
+<http://data.europa.eu/cpv/cpv/45343210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"CO2 fire-extinguishing equipment installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45343200> ;
+	skos:notation	"45343210" .
+<http://data.europa.eu/cpv/cpv/45343220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fire-extinguishers installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45343200> ;
+	skos:notation	"45343220" .
+<http://data.europa.eu/cpv/cpv/45343230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sprinkler systems installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45343200> ;
+	skos:notation	"45343230" .
+<http://data.europa.eu/cpv/cpv/45400000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Building completion work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45000000> ;
+	skos:notation	"45400000" .
+<http://data.europa.eu/cpv/cpv/45421000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Joinery work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45420000> ;
+	skos:notation	"45421000" .
+<http://data.europa.eu/cpv/cpv/45421100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of doors and windows and related components"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421000> ;
+	skos:notation	"45421100" .
+<http://data.europa.eu/cpv/cpv/45421110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of door and window frames"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421110" .
+<http://data.europa.eu/cpv/cpv/45421111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of door frames"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421111" .
+<http://data.europa.eu/cpv/cpv/45421112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of window frames"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421112" .
+<http://data.europa.eu/cpv/cpv/45421120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of thresholds"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421120" .
+<http://data.europa.eu/cpv/cpv/45421130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of doors and windows"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421130" .
+<http://data.europa.eu/cpv/cpv/45421131>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of doors"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421131" .
+<http://data.europa.eu/cpv/cpv/45421132>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of windows"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421132" .
+<http://data.europa.eu/cpv/cpv/45421140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of metal joinery except doors and windows"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421140" .
+<http://data.europa.eu/cpv/cpv/45421141>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of partitioning"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421141" .
+<http://data.europa.eu/cpv/cpv/45421142>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of shutters"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421142" .
+<http://data.europa.eu/cpv/cpv/45421143>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation work of blinds"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421143" .
+<http://data.europa.eu/cpv/cpv/45421144>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation work of awnings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421144" .
+<http://data.europa.eu/cpv/cpv/45421145>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation work of roller blinds"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421145" .
+<http://data.europa.eu/cpv/cpv/45421146>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of suspended ceilings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421146" .
+<http://data.europa.eu/cpv/cpv/45421147>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of grilles"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421147" .
+<http://data.europa.eu/cpv/cpv/45421148>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of gates"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421148" .
+<http://data.europa.eu/cpv/cpv/45421150>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Non-metal joinery installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421150" .
+<http://data.europa.eu/cpv/cpv/45421151>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of fitted kitchens"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421151" .
+<http://data.europa.eu/cpv/cpv/45421152>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of partition walls"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421152" .
+<http://data.europa.eu/cpv/cpv/45421153>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of built-in furniture"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421153" .
+<http://data.europa.eu/cpv/cpv/45421160>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ironmongery work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45421100> ;
+	skos:notation	"45421160" .
+<http://data.europa.eu/cpv/cpv/45451000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Decoration work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45450000> ;
+	skos:notation	"45451000" .
+<http://data.europa.eu/cpv/cpv/45452000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Exterior cleaning work for buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45450000> ;
+	skos:notation	"45452000" .
+<http://data.europa.eu/cpv/cpv/45453000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Overhaul and refurbishment work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45450000> ;
+	skos:notation	"45453000" .
+<http://data.europa.eu/cpv/cpv/45212410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for lodging buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212410" .
+<http://data.europa.eu/cpv/cpv/45212411>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Hotel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212411" .
+<http://data.europa.eu/cpv/cpv/45212412>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Hostel construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212412" .
+<http://data.europa.eu/cpv/cpv/45212413>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Short-stay accommodation construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212413" .
+<http://data.europa.eu/cpv/cpv/45212420>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for restaurants and similar facilities"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212420" .
+<http://data.europa.eu/cpv/cpv/45212421>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Restaurant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212421" .
+<http://data.europa.eu/cpv/cpv/45212422>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Canteen construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212422" .
+<http://data.europa.eu/cpv/cpv/45212423>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cafeteria construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212400> ;
+	skos:notation	"45212423" .
+<http://data.europa.eu/cpv/cpv/45214100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for kindergarten buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214100" .
+<http://data.europa.eu/cpv/cpv/45214200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for school buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214200" .
+<http://data.europa.eu/cpv/cpv/45214300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for college buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214300" .
+<http://data.europa.eu/cpv/cpv/45214400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for university buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214400" .
+<http://data.europa.eu/cpv/cpv/45214500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings of further education"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214500" .
+<http://data.europa.eu/cpv/cpv/45214600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for research buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214600" .
+<http://data.europa.eu/cpv/cpv/45214700>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for halls of residence"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214700" .
+<http://data.europa.eu/cpv/cpv/45214800>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Training facilities building"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214000> ;
+	skos:notation	"45214800" .
+<http://data.europa.eu/cpv/cpv/45215100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to health"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215000> ;
+	skos:notation	"45215100" .
+<http://data.europa.eu/cpv/cpv/45215110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Spa construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215110" .
+<http://data.europa.eu/cpv/cpv/45215120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Special medical building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215120" .
+<http://data.europa.eu/cpv/cpv/45215130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Clinic construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215130" .
+<http://data.europa.eu/cpv/cpv/45215140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Hospital facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215140" .
+<http://data.europa.eu/cpv/cpv/45215141>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Operating theatre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215141" .
+<http://data.europa.eu/cpv/cpv/45215142>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Intensive-care unit construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215142" .
+<http://data.europa.eu/cpv/cpv/45215143>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Diagnostic screening room construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215143" .
+<http://data.europa.eu/cpv/cpv/45215144>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Screening rooms construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215144" .
+<http://data.europa.eu/cpv/cpv/45215145>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fluoroscopy room construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215145" .
+<http://data.europa.eu/cpv/cpv/45215146>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pathology room construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215146" .
+<http://data.europa.eu/cpv/cpv/45215147>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Forensic room construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215147" .
+<http://data.europa.eu/cpv/cpv/45215148>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Catheter room construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215100> ;
+	skos:notation	"45215148" .
+<http://data.europa.eu/cpv/cpv/45232300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction and ancillary works for telephone and communication lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232000> ;
+	skos:notation	"45232300" .
+<http://data.europa.eu/cpv/cpv/45232310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for telephone lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232300> ;
+	skos:notation	"45232310" .
+<http://data.europa.eu/cpv/cpv/45232311>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roadside emergency telephone lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232300> ;
+	skos:notation	"45232311" .
+<http://data.europa.eu/cpv/cpv/45232320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cable broadcasting lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232300> ;
+	skos:notation	"45232320" .
+<http://data.europa.eu/cpv/cpv/45232330>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Erection of aerials"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232300> ;
+	skos:notation	"45232330" .
+<http://data.europa.eu/cpv/cpv/45232331>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ancillary works for broadcasting"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232300> ;
+	skos:notation	"45232331" .
+<http://data.europa.eu/cpv/cpv/45232332>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ancillary works for telecommunications"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232300> ;
+	skos:notation	"45232332" .
+<http://data.europa.eu/cpv/cpv/45232340>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Mobile-telephone base-stations construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232300> ;
+	skos:notation	"45232340" .
+<http://data.europa.eu/cpv/cpv/45262600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Miscellaneous special-trade construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262600" .
+<http://data.europa.eu/cpv/cpv/45262610>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Industrial chimneys"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262610" .
+<http://data.europa.eu/cpv/cpv/45262620>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Supporting walls"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262620" .
+<http://data.europa.eu/cpv/cpv/45262630>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction of furnaces"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262630" .
+<http://data.europa.eu/cpv/cpv/45262640>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Environmental improvement works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262640" .
+<http://data.europa.eu/cpv/cpv/45262650>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cladding works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262650" .
+<http://data.europa.eu/cpv/cpv/45262660>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Asbestos-removal work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262660" .
+<http://data.europa.eu/cpv/cpv/45262670>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Metalworking"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262670" .
+<http://data.europa.eu/cpv/cpv/45262680>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Welding"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262680" .
+<http://data.europa.eu/cpv/cpv/45262690>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Refurbishment of run-down buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262600> ;
+	skos:notation	"45262690" .
+<http://data.europa.eu/cpv/cpv/45317000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Other electrical installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45310000> ;
+	skos:notation	"45317000" .
+<http://data.europa.eu/cpv/cpv/45317100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical installation work of pumping equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45317000> ;
+	skos:notation	"45317100" .
+<http://data.europa.eu/cpv/cpv/45317200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical installation work of transformers"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45317000> ;
+	skos:notation	"45317200" .
+<http://data.europa.eu/cpv/cpv/45317300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical installation work of electrical distribution apparatus"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45317000> ;
+	skos:notation	"45317300" .
+<http://data.europa.eu/cpv/cpv/45317400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical installation work of filtration equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45317000> ;
+	skos:notation	"45317400" .
+<http://data.europa.eu/cpv/cpv/45441000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Glazing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45440000> ;
+	skos:notation	"45441000" .
+<http://data.europa.eu/cpv/cpv/45443000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Facade work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45440000> ;
+	skos:notation	"45443000" .
+<http://data.europa.eu/cpv/cpv/45231210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for oil pipelines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231200> ;
+	skos:notation	"45231210" .
+<http://data.europa.eu/cpv/cpv/45231220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for gas pipelines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231200> ;
+	skos:notation	"45231220" .
+<http://data.europa.eu/cpv/cpv/45231221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gas supply mains construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231200> ;
+	skos:notation	"45231221" .
+<http://data.europa.eu/cpv/cpv/45231222>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gasholder works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231200> ;
+	skos:notation	"45231222" .
+<http://data.europa.eu/cpv/cpv/45231223>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gas distribution ancillary work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231200> ;
+	skos:notation	"45231223" .
+<http://data.europa.eu/cpv/cpv/45232100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ancillary works for water pipelines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232000> ;
+	skos:notation	"45232100" .
+<http://data.europa.eu/cpv/cpv/45232120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Irrigation works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232120" .
+<http://data.europa.eu/cpv/cpv/45232121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Irrigation piping construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232121" .
+<http://data.europa.eu/cpv/cpv/45232130>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Storm-water piping construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232130" .
+<http://data.europa.eu/cpv/cpv/45232140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"District-heating mains construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232140" .
+<http://data.europa.eu/cpv/cpv/45232141>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Heating works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232141" .
+<http://data.europa.eu/cpv/cpv/45232142>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Heat-transfer station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232142" .
+<http://data.europa.eu/cpv/cpv/45232150>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Works related to water-distribution pipelines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232150" .
+<http://data.europa.eu/cpv/cpv/45232151>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water-main refurbishment construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232151" .
+<http://data.europa.eu/cpv/cpv/45232152>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pumping station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232152" .
+<http://data.europa.eu/cpv/cpv/45232153>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for water towers"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232153" .
+<http://data.europa.eu/cpv/cpv/45232154>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work of elevated tanks for drinking water"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232100> ;
+	skos:notation	"45232154" .
+<http://data.europa.eu/cpv/cpv/45261210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof-covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261210" .
+<http://data.europa.eu/cpv/cpv/45261211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof-tiling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261211" .
+<http://data.europa.eu/cpv/cpv/45261212>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof-slating work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261212" .
+<http://data.europa.eu/cpv/cpv/45261213>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Metal roof-covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261213" .
+<http://data.europa.eu/cpv/cpv/45261214>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bituminous roof-covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261214" .
+<http://data.europa.eu/cpv/cpv/45261215>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Solar panel roof-covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261215" .
+<http://data.europa.eu/cpv/cpv/45261220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof-painting and other coating work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261220" .
+<http://data.europa.eu/cpv/cpv/45261221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Roof-painting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261221" .
+<http://data.europa.eu/cpv/cpv/45261222>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cement roof-coating work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261200> ;
+	skos:notation	"45261222" .
+<http://data.europa.eu/cpv/cpv/45451100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ornamentation fitting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45451000> ;
+	skos:notation	"45451100" .
+<http://data.europa.eu/cpv/cpv/45451200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Panelling work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45451000> ;
+	skos:notation	"45451200" .
+<http://data.europa.eu/cpv/cpv/45451300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Interior gardens"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45451000> ;
+	skos:notation	"45451300" .
+<http://data.europa.eu/cpv/cpv/45112100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Trench-digging work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112000> ;
+	skos:notation	"45112100" .
+<http://data.europa.eu/cpv/cpv/45112200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Soil-stripping work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112000> ;
+	skos:notation	"45112200" .
+<http://data.europa.eu/cpv/cpv/45112500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Earthmoving work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112000> ;
+	skos:notation	"45112500" .
+<http://data.europa.eu/cpv/cpv/45112600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cut and fill"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112000> ;
+	skos:notation	"45112600" .
+<http://data.europa.eu/cpv/cpv/45242110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Launchway construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45242100> ;
+	skos:notation	"45242110" .
+<http://data.europa.eu/cpv/cpv/45312310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lightning-protection works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45312300> ;
+	skos:notation	"45312310" .
+<http://data.europa.eu/cpv/cpv/45312311>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lightning-conductor installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45312300> ;
+	skos:notation	"45312311" .
+<http://data.europa.eu/cpv/cpv/45312320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Television aerial installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45312300> ;
+	skos:notation	"45312320" .
+<http://data.europa.eu/cpv/cpv/45312330>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Radio aerial installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45312300> ;
+	skos:notation	"45312330" .
+<http://data.europa.eu/cpv/cpv/45323000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sound insulation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45320000> ;
+	skos:notation	"45323000" .
+<http://data.europa.eu/cpv/cpv/45324000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Plasterboard works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45320000> ;
+	skos:notation	"45324000" .
+<http://data.europa.eu/cpv/cpv/45420000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Joinery and carpentry installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45400000> ;
+	skos:notation	"45420000" .
+<http://data.europa.eu/cpv/cpv/45223310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Underground car park construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223300> ;
+	skos:notation	"45223310" .
+<http://data.europa.eu/cpv/cpv/45223320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Park-and-ride facility construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223300> ;
+	skos:notation	"45223320" .
+<http://data.europa.eu/cpv/cpv/45235210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Runway resurfacing"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235200> ;
+	skos:notation	"45235210" .
+<http://data.europa.eu/cpv/cpv/45253310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water-distillation plants construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253300> ;
+	skos:notation	"45253310" .
+<http://data.europa.eu/cpv/cpv/45253320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Alcohol-distillation plants construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253300> ;
+	skos:notation	"45253320" .
+<http://data.europa.eu/cpv/cpv/45262710>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fresco maintenance work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262700> ;
+	skos:notation	"45262710" .
+<http://data.europa.eu/cpv/cpv/45314120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of switchboards"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45314100> ;
+	skos:notation	"45314120" .
+<http://data.europa.eu/cpv/cpv/45410000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Plastering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45400000> ;
+	skos:notation	"45410000" .
+<http://data.europa.eu/cpv/cpv/45432200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wall-covering and wall-papering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432000> ;
+	skos:notation	"45432200" .
+<http://data.europa.eu/cpv/cpv/45112210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Topsoil-stripping work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112200> ;
+	skos:notation	"45112210" .
+<http://data.europa.eu/cpv/cpv/45221110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bridge construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221110" .
+<http://data.europa.eu/cpv/cpv/45221111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road bridge construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221111" .
+<http://data.europa.eu/cpv/cpv/45221112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway bridge construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221112" .
+<http://data.europa.eu/cpv/cpv/45221113>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Footbridge construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221113" .
+<http://data.europa.eu/cpv/cpv/45221114>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for iron bridges"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221114" .
+<http://data.europa.eu/cpv/cpv/45221115>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for steel bridges"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221115" .
+<http://data.europa.eu/cpv/cpv/45221117>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Weighbridge construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221117" .
+<http://data.europa.eu/cpv/cpv/45221118>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pipeline-carrying bridge construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221118" .
+<http://data.europa.eu/cpv/cpv/45221119>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bridge renewal construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221119" .
+<http://data.europa.eu/cpv/cpv/45221120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Viaduct construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221120" .
+<http://data.europa.eu/cpv/cpv/45221121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Road viaduct construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221121" .
+<http://data.europa.eu/cpv/cpv/45221122>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway viaduct construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221100> ;
+	skos:notation	"45221122" .
+<http://data.europa.eu/cpv/cpv/45235100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for airports"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235000> ;
+	skos:notation	"45235100" .
+<http://data.europa.eu/cpv/cpv/45235200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Runway construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235000> ;
+	skos:notation	"45235200" .
+<http://data.europa.eu/cpv/cpv/45235300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for aircraft-manoeuvring surfaces"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235000> ;
+	skos:notation	"45235300" .
+<http://data.europa.eu/cpv/cpv/45235310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Taxiway construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235300> ;
+	skos:notation	"45235310" .
+<http://data.europa.eu/cpv/cpv/45235311>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Taxiway pavement construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235300> ;
+	skos:notation	"45235311" .
+<http://data.europa.eu/cpv/cpv/45235320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for aircraft aprons"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235300> ;
+	skos:notation	"45235320" .
+<http://data.europa.eu/cpv/cpv/45255200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Oil refinery construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255200" .
+<http://data.europa.eu/cpv/cpv/45255300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gas terminal construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255300" .
+<http://data.europa.eu/cpv/cpv/45255500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drilling and exploration work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255500" .
+<http://data.europa.eu/cpv/cpv/45255600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Coiled-tubing wellwork"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255600" .
+<http://data.europa.eu/cpv/cpv/45255700>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Coal-gasification plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255700" .
+<http://data.europa.eu/cpv/cpv/45255800>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gas-production plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255000> ;
+	skos:notation	"45255800" .
+<http://data.europa.eu/cpv/cpv/45262700>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Building alteration work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262700" .
+<http://data.europa.eu/cpv/cpv/45262800>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Building extension work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262800" .
+<http://data.europa.eu/cpv/cpv/45262900>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Balcony work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262900" .
+<http://data.europa.eu/cpv/cpv/45351000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Mechanical engineering installation works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45350000> ;
+	skos:notation	"45351000" .
+<http://data.europa.eu/cpv/cpv/45453100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Refurbishment work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45453000> ;
+	skos:notation	"45453100" .
+<http://data.europa.eu/cpv/cpv/45112400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Excavating work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112000> ;
+	skos:notation	"45112400" .
+<http://data.europa.eu/cpv/cpv/45112410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Grave-digging work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112400> ;
+	skos:notation	"45112410" .
+<http://data.europa.eu/cpv/cpv/45112420>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Basement excavation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112400> ;
+	skos:notation	"45112420" .
+<http://data.europa.eu/cpv/cpv/45112440>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Terracing of hillsides"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112400> ;
+	skos:notation	"45112440" .
+<http://data.europa.eu/cpv/cpv/45112441>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Terracing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112400> ;
+	skos:notation	"45112441" .
+<http://data.europa.eu/cpv/cpv/45112450>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Excavation work at archaeological sites"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45112400> ;
+	skos:notation	"45112450" .
+<http://data.europa.eu/cpv/cpv/45211100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for houses"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211000> ;
+	skos:notation	"45211100" .
+<http://data.europa.eu/cpv/cpv/45211200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sheltered housing construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211000> ;
+	skos:notation	"45211200" .
+<http://data.europa.eu/cpv/cpv/45211300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Houses construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45211000> ;
+	skos:notation	"45211300" .
+<http://data.europa.eu/cpv/cpv/45212310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to exhibitions"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212310" .
+<http://data.europa.eu/cpv/cpv/45212311>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Art gallery construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212311" .
+<http://data.europa.eu/cpv/cpv/45212312>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Exhibition centre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212312" .
+<http://data.europa.eu/cpv/cpv/45212313>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Museum construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212313" .
+<http://data.europa.eu/cpv/cpv/45212314>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Historical monument or memorial construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212314" .
+<http://data.europa.eu/cpv/cpv/45212320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to artistic performances"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212320" .
+<http://data.europa.eu/cpv/cpv/45212321>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Auditorium construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212321" .
+<http://data.europa.eu/cpv/cpv/45212322>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Theatre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212322" .
+<http://data.europa.eu/cpv/cpv/45212330>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Library construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212330" .
+<http://data.europa.eu/cpv/cpv/45212331>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Multimedia library construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212331" .
+<http://data.europa.eu/cpv/cpv/45212340>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lecture hall construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212340" .
+<http://data.europa.eu/cpv/cpv/45212350>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Buildings of particular historical or architectural interest"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212350" .
+<http://data.europa.eu/cpv/cpv/45212351>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Prehistoric monument construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212351" .
+<http://data.europa.eu/cpv/cpv/45212352>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Industrial monument construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212352" .
+<http://data.europa.eu/cpv/cpv/45212353>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Palace construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212353" .
+<http://data.europa.eu/cpv/cpv/45212354>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Castle construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212354" .
+<http://data.europa.eu/cpv/cpv/45212360>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Religious buildings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212360" .
+<http://data.europa.eu/cpv/cpv/45212361>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Church construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212300> ;
+	skos:notation	"45212361" .
+<http://data.europa.eu/cpv/cpv/45213400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of staff rooms"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213000> ;
+	skos:notation	"45213400" .
+<http://data.europa.eu/cpv/cpv/45214710>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Entrance hall construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214700> ;
+	skos:notation	"45214710" .
+<http://data.europa.eu/cpv/cpv/45215200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for social services buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215000> ;
+	skos:notation	"45215200" .
+<http://data.europa.eu/cpv/cpv/45215300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for crematoriums"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215000> ;
+	skos:notation	"45215300" .
+<http://data.europa.eu/cpv/cpv/45215400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Cemetery works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215000> ;
+	skos:notation	"45215400" .
+<http://data.europa.eu/cpv/cpv/45215500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Public conveniences"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215000> ;
+	skos:notation	"45215500" .
+<http://data.europa.eu/cpv/cpv/45232200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ancillary works for electricity power lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232000> ;
+	skos:notation	"45232200" .
+<http://data.europa.eu/cpv/cpv/45232210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Overhead line construction"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232200> ;
+	skos:notation	"45232210" .
+<http://data.europa.eu/cpv/cpv/45232220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Substation construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232200> ;
+	skos:notation	"45232220" .
+<http://data.europa.eu/cpv/cpv/45232221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Transformer substation"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45232200> ;
+	skos:notation	"45232221" .
+<http://data.europa.eu/cpv/cpv/45236110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for sports fields"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236100> ;
+	skos:notation	"45236110" .
+<http://data.europa.eu/cpv/cpv/45236111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for golf course"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236100> ;
+	skos:notation	"45236111" .
+<http://data.europa.eu/cpv/cpv/45236112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for tennis court"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236100> ;
+	skos:notation	"45236112" .
+<http://data.europa.eu/cpv/cpv/45236113>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for racecourse"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236100> ;
+	skos:notation	"45236113" .
+<http://data.europa.eu/cpv/cpv/45236114>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flatwork for running tracks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236100> ;
+	skos:notation	"45236114" .
+<http://data.europa.eu/cpv/cpv/45236119>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Repair work on sports fields"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45236100> ;
+	skos:notation	"45236119" .
+<http://data.europa.eu/cpv/cpv/45241000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Harbour construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45241000" .
+<http://data.europa.eu/cpv/cpv/45241100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Quay construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45241000> ;
+	skos:notation	"45241100" .
+<http://data.europa.eu/cpv/cpv/45241200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Offshore terminal in situ construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45241000> ;
+	skos:notation	"45241200" .
+<http://data.europa.eu/cpv/cpv/45241300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pier construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45241000> ;
+	skos:notation	"45241300" .
+<http://data.europa.eu/cpv/cpv/45241400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dock construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45241000> ;
+	skos:notation	"45241400" .
+<http://data.europa.eu/cpv/cpv/45241500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wharf construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45241000> ;
+	skos:notation	"45241500" .
+<http://data.europa.eu/cpv/cpv/45241600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of port lighting equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45241000> ;
+	skos:notation	"45241600" .
+<http://data.europa.eu/cpv/cpv/45242000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Waterside leisure facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45242000" .
+<http://data.europa.eu/cpv/cpv/45242100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water-sports facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45242000> ;
+	skos:notation	"45242100" .
+<http://data.europa.eu/cpv/cpv/45242200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Marina construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45242000> ;
+	skos:notation	"45242200" .
+<http://data.europa.eu/cpv/cpv/45243200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Breakwater construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243000> ;
+	skos:notation	"45243200" .
+<http://data.europa.eu/cpv/cpv/45243300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sea wall construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243000> ;
+	skos:notation	"45243300" .
+<http://data.europa.eu/cpv/cpv/45243400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Beach-consolidation works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243000> ;
+	skos:notation	"45243400" .
+<http://data.europa.eu/cpv/cpv/45243500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sea defences construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243000> ;
+	skos:notation	"45243500" .
+<http://data.europa.eu/cpv/cpv/45243600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Quay wall construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243000> ;
+	skos:notation	"45243600" .
+<http://data.europa.eu/cpv/cpv/45244000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Marine construction works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45244000" .
+<http://data.europa.eu/cpv/cpv/45244100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Marine installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45244000> ;
+	skos:notation	"45244100" .
+<http://data.europa.eu/cpv/cpv/45244200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Jetties"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45244000> ;
+	skos:notation	"45244200" .
+<http://data.europa.eu/cpv/cpv/45245000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dredging and pumping works for water treatment plant installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45240000> ;
+	skos:notation	"45245000" .
+<http://data.europa.eu/cpv/cpv/45246100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"River-wall construction"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45246000> ;
+	skos:notation	"45246100" .
+<http://data.europa.eu/cpv/cpv/45246200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Riverbank protection works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45246000> ;
+	skos:notation	"45246200" .
+<http://data.europa.eu/cpv/cpv/45246500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Promenade construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45246000> ;
+	skos:notation	"45246500" .
+<http://data.europa.eu/cpv/cpv/45254100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for mining"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45254000> ;
+	skos:notation	"45254100" .
+<http://data.europa.eu/cpv/cpv/45254200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for manufacturing plant"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45254000> ;
+	skos:notation	"45254200" .
+<http://data.europa.eu/cpv/cpv/45261310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Flashing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261300> ;
+	skos:notation	"45261310" .
+<http://data.europa.eu/cpv/cpv/45261320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Guttering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45261300> ;
+	skos:notation	"45261320" .
+<http://data.europa.eu/cpv/cpv/45311000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical wiring and fitting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45310000> ;
+	skos:notation	"45311000" .
+<http://data.europa.eu/cpv/cpv/45312000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Alarm system and antenna installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45310000> ;
+	skos:notation	"45312000" .
+<http://data.europa.eu/cpv/cpv/45314000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of telecommunications equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45310000> ;
+	skos:notation	"45314000" .
+<http://data.europa.eu/cpv/cpv/45212210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Single-purpose sports facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212210" .
+<http://data.europa.eu/cpv/cpv/45212211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ice rink construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212211" .
+<http://data.europa.eu/cpv/cpv/45212212>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for swimming pool"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212212" .
+<http://data.europa.eu/cpv/cpv/45212213>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sport markings works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212213" .
+<http://data.europa.eu/cpv/cpv/45212220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Multi-purpose sports facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212220" .
+<http://data.europa.eu/cpv/cpv/45212221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work in connection with structures for sports ground"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212221" .
+<http://data.europa.eu/cpv/cpv/45212222>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Gymnasium construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212222" .
+<http://data.europa.eu/cpv/cpv/45212223>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Winter-sports facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212223" .
+<http://data.europa.eu/cpv/cpv/45212224>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Stadium construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212224" .
+<http://data.europa.eu/cpv/cpv/45212225>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sports hall construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212225" .
+<http://data.europa.eu/cpv/cpv/45212230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of changing rooms"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212230" .
+<http://data.europa.eu/cpv/cpv/45212290>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Repair and maintenance work in connection with sports facilities"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45212200> ;
+	skos:notation	"45212290" .
+<http://data.europa.eu/cpv/cpv/45214610>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Laboratory building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214600> ;
+	skos:notation	"45214610" .
+<http://data.europa.eu/cpv/cpv/45214620>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Research and testing facilities construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214600> ;
+	skos:notation	"45214620" .
+<http://data.europa.eu/cpv/cpv/45214630>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Scientific installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214600> ;
+	skos:notation	"45214630" .
+<http://data.europa.eu/cpv/cpv/45214631>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation works of cleanrooms"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214600> ;
+	skos:notation	"45214631" .
+<http://data.europa.eu/cpv/cpv/45214640>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Meteorological stations construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214600> ;
+	skos:notation	"45214640" .
+<http://data.europa.eu/cpv/cpv/45231110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pipelaying construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231100> ;
+	skos:notation	"45231110" .
+<http://data.europa.eu/cpv/cpv/45231111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pipeline lifting and relaying"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231100> ;
+	skos:notation	"45231111" .
+<http://data.europa.eu/cpv/cpv/45231112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of pipe system"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231100> ;
+	skos:notation	"45231112" .
+<http://data.europa.eu/cpv/cpv/45231113>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pipeline relaying works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45231100> ;
+	skos:notation	"45231113" .
+<http://data.europa.eu/cpv/cpv/45242210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Yacht harbour construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45242200> ;
+	skos:notation	"45242210" .
+<http://data.europa.eu/cpv/cpv/45251100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for power plant"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251000> ;
+	skos:notation	"45251100" .
+<http://data.europa.eu/cpv/cpv/45251110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Nuclear-power station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251110" .
+<http://data.europa.eu/cpv/cpv/45251111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for nuclear reactors"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251111" .
+<http://data.europa.eu/cpv/cpv/45251120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Hydro-electric plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251120" .
+<http://data.europa.eu/cpv/cpv/45251140>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Thermal power plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251140" .
+<http://data.europa.eu/cpv/cpv/45251141>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Geothermal power station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251141" .
+<http://data.europa.eu/cpv/cpv/45251142>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wood-fired power station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251142" .
+<http://data.europa.eu/cpv/cpv/45251143>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Compressed-air generating plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251143" .
+<http://data.europa.eu/cpv/cpv/45251150>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for cooling towers"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251150" .
+<http://data.europa.eu/cpv/cpv/45251160>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wind-power installation works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45251100> ;
+	skos:notation	"45251160" .
+<http://data.europa.eu/cpv/cpv/45254110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pithead construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45254100> ;
+	skos:notation	"45254110" .
+<http://data.europa.eu/cpv/cpv/45311100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical wiring work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45311000> ;
+	skos:notation	"45311100" .
+<http://data.europa.eu/cpv/cpv/45311200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Electrical fitting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45311000> ;
+	skos:notation	"45311200" .
+<http://data.europa.eu/cpv/cpv/45312100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fire-alarm system installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45312000> ;
+	skos:notation	"45312100" .
+<http://data.europa.eu/cpv/cpv/45312200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Burglar-alarm system installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45312000> ;
+	skos:notation	"45312200" .
+<http://data.europa.eu/cpv/cpv/45312300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Antenna installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45312000> ;
+	skos:notation	"45312300" .
+<http://data.europa.eu/cpv/cpv/45313100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lift installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45313000> ;
+	skos:notation	"45313100" .
+<http://data.europa.eu/cpv/cpv/45314100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of telephone exchanges"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45314000> ;
+	skos:notation	"45314100" .
+<http://data.europa.eu/cpv/cpv/45314200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of telephone lines"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45314000> ;
+	skos:notation	"45314200" .
+<http://data.europa.eu/cpv/cpv/45314300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of cable infrastructure"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45314000> ;
+	skos:notation	"45314300" .
+<http://data.europa.eu/cpv/cpv/45316100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of outdoor illumination equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316000> ;
+	skos:notation	"45316100" .
+<http://data.europa.eu/cpv/cpv/45320000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Insulation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45300000> ;
+	skos:notation	"45320000" .
+<http://data.europa.eu/cpv/cpv/45321000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Thermal insulation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45320000> ;
+	skos:notation	"45321000" .
+<http://data.europa.eu/cpv/cpv/45340000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fencing, railing and safety equipment installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45300000> ;
+	skos:notation	"45340000" .
+<http://data.europa.eu/cpv/cpv/45341000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Erection of railings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45340000> ;
+	skos:notation	"45341000" .
+<http://data.europa.eu/cpv/cpv/45342000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Erection of fencing"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45340000> ;
+	skos:notation	"45342000" .
+<http://data.europa.eu/cpv/cpv/45343100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fireproofing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45343000> ;
+	skos:notation	"45343100" .
+<http://data.europa.eu/cpv/cpv/45350000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Mechanical installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45300000> ;
+	skos:notation	"45350000" .
+<http://data.europa.eu/cpv/cpv/45214410>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Polytechnic construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214400> ;
+	skos:notation	"45214410" .
+<http://data.europa.eu/cpv/cpv/45214420>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lecture theatre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214400> ;
+	skos:notation	"45214420" .
+<http://data.europa.eu/cpv/cpv/45214430>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Language laboratory construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214400> ;
+	skos:notation	"45214430" .
+<http://data.europa.eu/cpv/cpv/45215210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for subsidised residential accommodation"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215210" .
+<http://data.europa.eu/cpv/cpv/45215212>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Retirement home construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215212" .
+<http://data.europa.eu/cpv/cpv/45215213>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Nursing home construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215213" .
+<http://data.europa.eu/cpv/cpv/45215214>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Residential homes construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215214" .
+<http://data.europa.eu/cpv/cpv/45215215>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Children's home construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215215" .
+<http://data.europa.eu/cpv/cpv/45215220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for social facilities other than subsidised residential accommodation"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215220" .
+<http://data.europa.eu/cpv/cpv/45215221>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Daycare centre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215221" .
+<http://data.europa.eu/cpv/cpv/45215222>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Civic centre construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45215200> ;
+	skos:notation	"45215222" .
+<http://data.europa.eu/cpv/cpv/45223100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Assembly of metal structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223100" .
+<http://data.europa.eu/cpv/cpv/45223200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Structural works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223200" .
+<http://data.europa.eu/cpv/cpv/45223300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Parking lot construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223300" .
+<http://data.europa.eu/cpv/cpv/45223400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Radar station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223400" .
+<http://data.europa.eu/cpv/cpv/45223500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Reinforced-concrete structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223500" .
+<http://data.europa.eu/cpv/cpv/45223600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Dog kennels construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223600" .
+<http://data.europa.eu/cpv/cpv/45223700>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Service area construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223700" .
+<http://data.europa.eu/cpv/cpv/45223800>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Assembly and erection of prefabricated structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223000> ;
+	skos:notation	"45223800" .
+<http://data.europa.eu/cpv/cpv/45223810>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Prefabricated constructions"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223800> ;
+	skos:notation	"45223810" .
+<http://data.europa.eu/cpv/cpv/45223820>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Prefabricated units and components"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223800> ;
+	skos:notation	"45223820" .
+<http://data.europa.eu/cpv/cpv/45223821>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Prefabricated units"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223800> ;
+	skos:notation	"45223821" .
+<http://data.europa.eu/cpv/cpv/45223822>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Prefabricated components"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223800> ;
+	skos:notation	"45223822" .
+<http://data.europa.eu/cpv/cpv/45253100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Demineralisation plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253100" .
+<http://data.europa.eu/cpv/cpv/45253200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Desulphurisation plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253200" .
+<http://data.europa.eu/cpv/cpv/45253300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Distilling or rectifying plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253300" .
+<http://data.europa.eu/cpv/cpv/45253400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for petrochemical plant"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253400" .
+<http://data.europa.eu/cpv/cpv/45253500>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for pharmaceutical plant"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253500" .
+<http://data.europa.eu/cpv/cpv/45253600>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Deionisation plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253600" .
+<http://data.europa.eu/cpv/cpv/45253700>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Digestion plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253700" .
+<http://data.europa.eu/cpv/cpv/45253800>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Composting plant construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45253000> ;
+	skos:notation	"45253800" .
+<http://data.europa.eu/cpv/cpv/45422000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Carpentry installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45420000> ;
+	skos:notation	"45422000" .
+<http://data.europa.eu/cpv/cpv/45223110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of metal structures"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223100> ;
+	skos:notation	"45223110" .
+<http://data.europa.eu/cpv/cpv/45223210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Structural steelworks"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223200> ;
+	skos:notation	"45223210" .
+<http://data.europa.eu/cpv/cpv/45223220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Structural shell work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45223200> ;
+	skos:notation	"45223220" .
+<http://data.europa.eu/cpv/cpv/45235110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for airfields"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235100> ;
+	skos:notation	"45235110" .
+<http://data.europa.eu/cpv/cpv/45235111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Airfield pavement construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45235100> ;
+	skos:notation	"45235111" .
+<http://data.europa.eu/cpv/cpv/45432210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wall-covering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432200> ;
+	skos:notation	"45432210" .
+<http://data.europa.eu/cpv/cpv/45432220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Wall-papering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45432200> ;
+	skos:notation	"45432220" .
+<http://data.europa.eu/cpv/cpv/45243510>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Embankment works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45243500> ;
+	skos:notation	"45243510" .
+<http://data.europa.eu/cpv/cpv/45316110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of road lighting equipment"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45316100> ;
+	skos:notation	"45316110" .
+<http://data.europa.eu/cpv/cpv/45422100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Woodwork"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45422000> ;
+	skos:notation	"45422100" .
+<http://data.europa.eu/cpv/cpv/45452100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Blast cleaning work for building exteriors"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45452000> ;
+	skos:notation	"45452100" .
+<http://data.europa.eu/cpv/cpv/45246510>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Boardwalk construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45246500> ;
+	skos:notation	"45246510" .
+<http://data.europa.eu/cpv/cpv/45255210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Oil terminal construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45255200> ;
+	skos:notation	"45255210" .
+<http://data.europa.eu/cpv/cpv/45000000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:notation	"45000000" .
+<http://data.europa.eu/cpv/cpv/45200000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Works for complete or part construction and civil engineering work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45000000> ;
+	skos:notation	"45200000" .
+<http://data.europa.eu/cpv/cpv/45210000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45200000> ;
+	skos:notation	"45210000" .
+<http://data.europa.eu/cpv/cpv/45211000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for multi-dwelling buildings and individual houses"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45210000> ;
+	skos:notation	"45211000" .
+<http://data.europa.eu/cpv/cpv/45212000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to leisure, sports, culture, lodging and restaurants"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45210000> ;
+	skos:notation	"45212000" .
+<http://data.europa.eu/cpv/cpv/45213000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for commercial buildings, warehouses and industrial buildings, buildings relating to transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45210000> ;
+	skos:notation	"45213000" .
+<http://data.europa.eu/cpv/cpv/45213300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Buildings associated with transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213000> ;
+	skos:notation	"45213300" .
+<http://data.europa.eu/cpv/cpv/45213310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to road transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213310" .
+<http://data.europa.eu/cpv/cpv/45213311>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bus station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213311" .
+<http://data.europa.eu/cpv/cpv/45213312>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Car park building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213312" .
+<http://data.europa.eu/cpv/cpv/45213313>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Service-area building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213313" .
+<http://data.europa.eu/cpv/cpv/45213314>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bus garage construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213314" .
+<http://data.europa.eu/cpv/cpv/45213315>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Bus-stop shelter construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213315" .
+<http://data.europa.eu/cpv/cpv/45213316>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation works of walkways"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213316" .
+<http://data.europa.eu/cpv/cpv/45213320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to railway transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213320" .
+<http://data.europa.eu/cpv/cpv/45213321>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Railway station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213321" .
+<http://data.europa.eu/cpv/cpv/45213322>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Rail terminal building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213322" .
+<http://data.europa.eu/cpv/cpv/45213330>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to air transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213330" .
+<http://data.europa.eu/cpv/cpv/45213331>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Airport buildings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213331" .
+<http://data.europa.eu/cpv/cpv/45213332>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Airport control tower construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213332" .
+<http://data.europa.eu/cpv/cpv/45213333>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation works of airport check-in counters"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213333" .
+<http://data.europa.eu/cpv/cpv/45213340>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to water transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213340" .
+<http://data.europa.eu/cpv/cpv/45213341>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ferry terminal building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213341" .
+<http://data.europa.eu/cpv/cpv/45213342>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ro-ro terminal construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213342" .
+<http://data.europa.eu/cpv/cpv/45213350>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to various means of transport"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213350" .
+<http://data.europa.eu/cpv/cpv/45213351>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Maintenance hangar construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213351" .
+<http://data.europa.eu/cpv/cpv/45213352>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Service depot construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213352" .
+<http://data.europa.eu/cpv/cpv/45213353>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation works of passenger boarding bridges"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45213300> ;
+	skos:notation	"45213353" .
+<http://data.europa.eu/cpv/cpv/45214000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to education and research"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45210000> ;
+	skos:notation	"45214000" .
+<http://data.europa.eu/cpv/cpv/45215000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to health and social services, for crematoriums and public conveniences"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45210000> ;
+	skos:notation	"45215000" .
+<http://data.europa.eu/cpv/cpv/45216000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to law and order or emergency services and for military buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45210000> ;
+	skos:notation	"45216000" .
+<http://data.europa.eu/cpv/cpv/45216100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to law and order or emergency services"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216000> ;
+	skos:notation	"45216100" .
+<http://data.europa.eu/cpv/cpv/45216110>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to law and order"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216110" .
+<http://data.europa.eu/cpv/cpv/45216111>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Police station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216111" .
+<http://data.europa.eu/cpv/cpv/45216112>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Court building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216112" .
+<http://data.europa.eu/cpv/cpv/45216113>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Prison building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216113" .
+<http://data.europa.eu/cpv/cpv/45216114>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Parliament and public assembly buildings"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216114" .
+<http://data.europa.eu/cpv/cpv/45216120>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for buildings relating to emergency services"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216120" .
+<http://data.europa.eu/cpv/cpv/45216121>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Fire station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216121" .
+<http://data.europa.eu/cpv/cpv/45216122>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Ambulance station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216122" .
+<http://data.europa.eu/cpv/cpv/45216123>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Mountain-rescue building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216123" .
+<http://data.europa.eu/cpv/cpv/45216124>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lifeboat station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216124" .
+<http://data.europa.eu/cpv/cpv/45216125>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Emergency-services building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216125" .
+<http://data.europa.eu/cpv/cpv/45216126>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Coastguard building construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216126" .
+<http://data.europa.eu/cpv/cpv/45216127>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Rescue-service station construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216127" .
+<http://data.europa.eu/cpv/cpv/45216128>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Lighthouse construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216128" .
+<http://data.europa.eu/cpv/cpv/45216129>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Protective shelters"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216100> ;
+	skos:notation	"45216129" .
+<http://data.europa.eu/cpv/cpv/45216200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for military buildings and installations"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216000> ;
+	skos:notation	"45216200" .
+<http://data.europa.eu/cpv/cpv/45216220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Military bunker construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216200> ;
+	skos:notation	"45216220" .
+<http://data.europa.eu/cpv/cpv/45216230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Military shelter construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216200> ;
+	skos:notation	"45216230" .
+<http://data.europa.eu/cpv/cpv/45216250>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Trench defences construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45216200> ;
+	skos:notation	"45216250" .
+<http://data.europa.eu/cpv/cpv/45217000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Inflatable buildings construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45210000> ;
+	skos:notation	"45217000" .
+<http://data.europa.eu/cpv/cpv/45262000>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Special trade construction works other than roof works"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45260000> ;
+	skos:notation	"45262000" .
+<http://data.europa.eu/cpv/cpv/45262200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foundation work and water-well drilling"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262000> ;
+	skos:notation	"45262200" .
+<http://data.europa.eu/cpv/cpv/45262210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Foundation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262200> ;
+	skos:notation	"45262210" .
+<http://data.europa.eu/cpv/cpv/45262211>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Pile driving"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262200> ;
+	skos:notation	"45262211" .
+<http://data.europa.eu/cpv/cpv/45262212>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Trench sheeting work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262200> ;
+	skos:notation	"45262212" .
+<http://data.europa.eu/cpv/cpv/45262213>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Diaphragm wall technique"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262200> ;
+	skos:notation	"45262213" .
+<http://data.europa.eu/cpv/cpv/45262220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water-well drilling"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45262200> ;
+	skos:notation	"45262220" .
+<http://data.europa.eu/cpv/cpv/45214210>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Primary school construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214200> ;
+	skos:notation	"45214210" .
+<http://data.europa.eu/cpv/cpv/45214220>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Secondary school construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214200> ;
+	skos:notation	"45214220" .
+<http://data.europa.eu/cpv/cpv/45214230>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Special school construction work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45214200> ;
+	skos:notation	"45214230" .
+<http://data.europa.eu/cpv/cpv/45221100>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Construction work for bridges"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45221000> ;
+	skos:notation	"45221100" .
+<http://data.europa.eu/cpv/cpv/45314310>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of cable laying"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45314300> ;
+	skos:notation	"45314310" .
+<http://data.europa.eu/cpv/cpv/45314320>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Installation of computer cabling"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45314300> ;
+	skos:notation	"45314320" .
+<http://data.europa.eu/cpv/cpv/45332200>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Water plumbing work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45332000> ;
+	skos:notation	"45332200" .
+<http://data.europa.eu/cpv/cpv/45332300>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Drain-laying work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45332000> ;
+	skos:notation	"45332300" .
+<http://data.europa.eu/cpv/cpv/45332400>	rdf:type	skos:Concept ;
+	skos:prefLabel	"Sanitary fixture installation work"@en ;
+	skos:inScheme	ns2:cpv ;
+	skos:broader	<http://data.europa.eu/cpv/cpv/45332000> ;
+	skos:notation	"45332400" .

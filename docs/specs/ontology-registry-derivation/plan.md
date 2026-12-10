@@ -73,10 +73,10 @@ it is a later slice, not the first.
 **Gold domain: civil engineering procurement**, openly licensed, so the gold set ships in the engine's tests:
 
 | Piece | Role | Licence |
-|---|---|---|
-| eProcurement Ontology (ePO), EU Publications Office | the tender: procedures, lots, award and selection criteria, requirements | EUPL 1.2 (catalogued for 3.0 and 4.0; to confirm for the release we pin) |
-| CPV (Common Procurement Vocabulary), division 45 (construction work) | the value sets (work types) | EU Vocabularies reuse terms (to confirm) |
-| TED (Tenders Electronic Daily) notices under CPV 45 | the corpus, already published as RDF in ePO terms | EU open data (to confirm) |
+|---|---|---|---|
+| eProcurement Ontology (ePO), EU Publications Office | the tender: procedures, lots, award and selection criteria, requirements | EUPL 1.2 (the OP-TED/ePO repository); pinned at v5.2.0: `ePO_core`, `eNotice`, `eAccess` |
+| CPV (Common Procurement Vocabulary), division 45 (construction work) | the value sets (work types) | Regulation (EC) No 213/2008, reuse under Commission Decision 2011/833/EU (the SKOS data states no licence of its own); 822 concepts |
+| TED (Tenders Electronic Daily) notices under CPV 45 | the corpus, already published as RDF in ePO terms | Commission Decision 2011/833/EU (the EU data portal entry `ted-1`); 60 English notices, Ireland and Malta, 2024 to 2025, 12 per CPV group 451 to 455 |
 
 ifcOWL and BOT (the built asset) are candidates for a second, structural slice; their licences are not checked yet.
 
@@ -98,9 +98,9 @@ build, after a pre-flight count and approval.
 
 One at a time, each with its approval gate and a live test.
 
-| Id | Task | Verify |
-|---|---|---|
-| OD-1 | Confirm the licences and pin the releases of ePO, CPV and TED; fetch a small, fixed TED notice set (X/N progress) | licences recorded in this plan; the fetch is repeatable |
+| Id | Task | Verify | Status |
+|---|---|---|---|
+| OD-1 | Confirm the licences and pin the releases of ePO, CPV and TED; fetch a small, fixed TED notice set (X/N progress) | licences recorded in this plan; the fetch is repeatable | done: `scripts/fetch_ontology_derivation_gold.py`, `tests/ontology_derivation/` |
 | OD-2 | The gold set and the eval: the proposal contract, `score_*` for terms, duplicates, attachment and schema proposals; the hold-out split | the eval runs on a hand-made proposal and scores it as expected |
 | OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval |
 | OD-4 | Propose + Ground | hermetic tests; live on 10 notices |
