@@ -1,0 +1,122 @@
+# Ontology and registry derivation (`ontology_registry_derivation`)
+
+**Status:** APPROVED 2026-12-10 · **Implements:** SPEC.md FR-C.8 and open question 7 · **Builds on:**
+ADR-0045 (tag-parse), ADR-0066 (the ontology is the single source of truth), ADR-0067 (the registry), ADR-0119 (Jev),
+ADR-0150 (the engine carries no domain), ADR-0161 (the `agent` kind) · **Decided in:** ADR-0163 (proposed) · **Seed:**
+`docs/proposals/ontology-induction.md` (the 2026-10-08 design and the OntoCast desk review)
+
+## Why
+
+A domain's knowledge lives in its pack `.ttl` (ADR-0066), and writing that pack by hand is the slowest step of adapting
+the engine to a new domain. Two cases need help:
+
+- **Derive:** a domain with no ready-made ontology (the first target: civil engineering, for answering RFPs).
+- **Augment:** a domain that has a pack, and a new corpus holding entities the pack does not cover. Each new entity must
+  be judged genuinely new (not a new spelling of a covered term) and attached to the existing ontology correctly.
+
+Deriving is augmenting an empty seed, so there is one pipeline.
+
+## The pipeline
+
+Every stage runs through the capability layer; every term keeps the span it came from.
+
+1. **Propose** (a model, per unit, tag-parse): candidate classes, properties, value sets and relations, each with a
+   verbatim quote.
+2. **Ground** (deterministic, then a grounding model): a proposal whose quote is not in the unit is dropped; a second
+   model (see Models) then drops one whose quote does not support it. The span id is its provenance.
+3. **Consolidate** (deterministic + embeddings): candidates are clustered across the corpus, resolved and
+   disambiguated; support is counted (documents and units).
+4. **Link** (new; the augment case): each cluster is matched against the seed pack's labels, alternative labels,
+   definitions and property domains, then a typed decision places it:
+
+   | Outcome | Emitted |
+   |---|---|
+   | already covered | a proposed `skos:altLabel` (or overlay spelling) on the existing term, with evidence; no new term |
+   | new, attached | a new term plus each relation to the seed (parent, `rdfs:domain`/`rdfs:range` on existing classes, membership of an existing value set), each relation its own decision with evidence |
+   | conflicts with a seed term | a review finding only |
+   | uncertain | the review queue |
+
+5. **Judge** (a decision model, batched per cluster): concept or not; class, property or value; closed value set or
+   open text; merge near-duplicates or not.
+6. **Critique**: deterministic checks first (cycles, label collisions, orphans, missing domain/range), then a critic
+   proposing patches, each applied alone and rolled back if it makes the result worse.
+7. **Emit** a proposal, never an edit:
+   - additions as a `.ttl` under the derivation's own namespace (OWL with domain/range, SKOS schemes, SHACL shapes),
+     each term annotated with its evidence spans and confidence; the seed is read-only;
+   - **schema proposals** for each accepted term the store must hold: the vertex name, each property's store name and
+     ArcadeDB type, a unique index, the edges, each with its reason, in a neutral structure that maps one-to-one onto
+     the `eng:` bridge vocabulary (`eng:KgVertexType`, `eng:kgProperty`, `eng:uniqueIndexOn`, `eng:KgStructuralEdge`).
+     A product writes these into its own decision documents (for TexWright, new `bridge-mapping.toml` and
+     `shape-decisions.toml` entries marked awaiting review); the engine never writes a product's files.
+8. **Review**: an export of what needs a person (low confidence, conflicts, every store property name) and an import
+   of the decisions, applied to the proposal. The review screen is product work. Decisions are kept as labelled data.
+
+**Without a model:** a deterministic importer turns a database schema (SQL DDL; JSON Schema later) into the same
+proposal shape: tables to classes, columns to properties, foreign keys to relations, enumerations and check
+constraints to value sets. It feeds the Link stage like any other source.
+
+**The registry half** of FR-C.8 (canonical entities) follows from the ontology through entity resolution (ADR-0067);
+it is a later slice, not the first.
+
+## Models (decided 2026-12-10)
+
+- **Propose, Critique (the main model): Qwen.** Either OpenRouter or our own Modal deployment (free credits there; the
+  deploy scripts and the `qwen-vllm-modal` skill are the recipe, ADR-0110). Chosen per task, on the spot, with
+  discussion: OpenRouter when the pre-flight count and cost are modest, Modal when they are significant.
+- **Every decision-model step (Link, Judge): Jev over OpenRouter.**
+- **Ground (step 2): a different model from the main one, DeepSeek.** The deterministic quote check runs first; the
+  grounding model then judges whether the quoted span actually supports the proposal.
+- All through the model-profile seam; no Gemma default.
+
+## Evaluation (eval first)
+
+**Gold domain: civil engineering procurement**, openly licensed, so the gold set ships in the engine's tests:
+
+| Piece | Role | Licence |
+|---|---|---|
+| eProcurement Ontology (ePO), EU Publications Office | the tender: procedures, lots, award and selection criteria, requirements | EUPL 1.2 (catalogued for 3.0 and 4.0; to confirm for the release we pin) |
+| CPV (Common Procurement Vocabulary), division 45 (construction work) | the value sets (work types) | EU Vocabularies reuse terms (to confirm) |
+| TED (Tenders Electronic Daily) notices under CPV 45 | the corpus, already published as RDF in ePO terms | EU open data (to confirm) |
+
+ifcOWL and BOT (the built asset) are candidates for a second, structural slice; their licences are not checked yet.
+
+**Experiments:**
+- **Derive:** an empty seed; recall of the gold terms, precision from a reviewed sample, structure (labels,
+  domain/range coverage, hierarchy), fragmentation.
+- **Augment:** the seed is the gold with about a third of its classes, properties and CPV branches held out. Scored:
+  recall of the held-out terms; the **duplicate rate** (covered terms minted as new); **attachment accuracy** (new
+  terms linked to the right parent, domain or range); deletions (must be zero).
+- **Schema import:** a public procurement schema (or the TED RDF's shape) into the proposal; exact-match metrics.
+- Across all: repeatability across runs, calls, tokens and cost per document.
+
+**Second domain:** TexWright, in its own repo, as real augmentation of its pack (no gold, reviewed by people).
+
+**Baseline:** OntoCast 0.6.7 run in isolation (its derive-into-one-seed and augment experiments, about $4) before the
+build, after a pre-flight count and approval.
+
+## Tasks
+
+One at a time, each with its approval gate and a live test.
+
+| Id | Task | Verify |
+|---|---|---|
+| OD-1 | Confirm the licences and pin the releases of ePO, CPV and TED; fetch a small, fixed TED notice set (X/N progress) | licences recorded in this plan; the fetch is repeatable |
+| OD-2 | The gold set and the eval: the proposal contract, `score_*` for terms, duplicates, attachment and schema proposals; the hold-out split | the eval runs on a hand-made proposal and scores it as expected |
+| OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval |
+| OD-4 | Propose + Ground | hermetic tests; live on 10 notices |
+| OD-5 | Consolidate | hermetic tests; live cluster report |
+| OD-6 | Link (the augment case) | duplicate rate and attachment accuracy on the hold-out split, live |
+| OD-7 | Judge + Critique | live, against OD-3's baseline |
+| OD-8 | Emit: additions `.ttl` and schema proposals | the emitted pack loads with `load_kg_schema`; proposals map onto `eng:` declarations |
+| OD-9 | The deterministic schema importer | exact-match eval, no model |
+| OD-10 | Review export/import; registration as `ontology_registry_derivation` (manifest, ARD) | round-trip test; the authoring conformance suite |
+| OD-11 | Docs (`docs/domain-adaptation/`, a skill section) and a worked example | doc-reference test; the example runs |
+
+**Go/no-go:** after OD-7, the derive and augment numbers against the baseline decide whether OD-8 onward proceeds.
+
+## Open questions
+
+- The confidence model: how to weigh the decision score, support, grounding and critic agreement.
+- IRI minting and its stability across runs and augmentation rounds.
+- Whether the capability is an `agent` (multi-step, reviewable, long-running) or a `subgraph`; leaning `subgraph`
+  with long runs, to be decided at OD-10.
