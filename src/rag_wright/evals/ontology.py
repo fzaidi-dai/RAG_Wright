@@ -287,7 +287,7 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
         "missed": sorted(gold.terms[i].labels[0] for i in gold.held_out - found)[:50],
         "duplicates": duplicates[:50], "for_review": unmatched[:100], "attachment_errors": errors[:50],
         "covered": len(proposal.covered), "covered_not_in_seed": covered_wrong[:50],
-        "conflicts": len(proposal.conflicts), "uncertain": len(proposal.uncertain),
+        "conflicts": len(proposal.conflicts), "uncertain": len(proposal.uncertain), "rejected": len(proposal.rejected),
         "minted_in_seed": minted_in_seed[:50]})
 
 

@@ -35,13 +35,16 @@ def main() -> None:
     candidates, terms, proposal = load("candidates.json"), load("terms.json"), load("proposal.json")
     matches, score = load("matches.json"), load("score.json")
     found = {g for g in matches.values() if g in gold.held_out}
-    missed = sorted(set(load("held_out.json")) - found, key=lambda i: gold.terms[i].labels[0])
+    factored = {iri for iri in gold.held_out if gold.terms[iri].labels[0] in set(score["diagnostics"]["factored"])}
+    missed = sorted(set(load("held_out.json")) - found - factored, key=lambda i: gold.terms[i].labels[0])
 
     term_of = {}  # candidate key -> the consolidated term holding it
     for t in terms:
         for m in t["members"]:
             term_of.setdefault((family(m["kind"]), term_key(m["label"])), t)
     outcome = {}  # consolidated label -> where Link put it
+    for r in proposal.get("rejected", []):
+        outcome[r["label"]] = "rejected by Judge"
     for c in proposal["covered"]:
         outcome[c["label"]] = f"covered by {c['seed_term'].rsplit('/', 1)[-1].rsplit('#', 1)[-1]}"
     for u in proposal["uncertain"]:
@@ -73,7 +76,8 @@ def main() -> None:
             cause, detail = "not_proposed", f"nearest candidates: {near}"
         causes[cause] += 1
         rows.append((cause, g.kind, g.labels[0], detail))
-    print(f"held out {len(load('held_out.json'))}, found {len(found)}, missed {len(missed)}: {dict(causes)}")
+    print(f"held out {len(load('held_out.json'))}, found {len(found)} exact + {len(factored)} factored, "
+          f"missed {len(missed)}: {dict(causes)}")
     for row in sorted(rows):
         print(f"  [{row[0]}] {row[1]:17} {row[2]!r}: {row[3]}")
     print("attachment errors:")

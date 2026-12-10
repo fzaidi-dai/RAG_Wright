@@ -16,6 +16,12 @@ three-step matcher (`rag_wright.ontology.matching`), so no fuzzy score merges al
 lemma keys are equal are one term; then each term is matched against the OTHER terms (BGE-M3 finds candidates, the
 judge says `same`, one `same` at `merge_at` or above merges), and merges chain (A with B and B with C is one term).
 
+**Judge.** A decision model, once per consolidated term (before Link, since a term's kind decides what it is matched
+against): is it a term of the corpus's domain (no: `rejected`, kept for review, never dropped), and which kind is it
+(class, value, object property, datatype property; the term is retyped when the model is sure, at `sure` or above:
+OD-6 found "Certification" proposed as a class where the seed has the property `has Certification`). A failed
+decision keeps the term as proposed.
+
 **Link.** Each consolidated term against a read-only seed, through the same matcher: one the matcher merges with a
 seed term is `covered` (a proposed synonym); one the judge called `same` below the cut, or `same` twice, is
 `uncertain` (review); every other one is NEW, minted under the run's own namespace (the seed is never written),
@@ -36,7 +42,7 @@ import hashlib
 import logging
 import re
 from collections import Counter
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence
 
 from pydantic import BaseModel
 
@@ -230,13 +236,70 @@ def _evidence_of(term: ConsolidatedTerm, limit: int = 5) -> list[Evidence]:
     return [m.evidence for m in term.members if m.evidence is not None][:limit]
 
 
+Decide = Callable[[dict, dict], Awaitable[dict]]
+"""A decision model's call: `(state, questions) -> answers`, in the Decisions API's shape."""
+
+_KINDS = {"class": "A kind of thing: things of this kind can be counted and described (a document, a party, an item, "
+                   "a procedure).",
+          "value": "A category from a classification or closed list the domain uses (a type, a status, a kind of "
+                   "work, product or service something is filed under).",
+          "object_property": "A relation from one kind of thing to another (who issues what, what holds what, what a "
+                             "thing has, such as a certification it holds).",
+          "datatype_property": "An attribute whose value is a literal: a date, a duration, an amount, a count, a "
+                               "code, a name or a text."}
+
+
+def jev_decide(*, model: Optional[str] = None) -> Decide:
+    """`Decide` through the `jev_decision` capability."""
+    async def decide(state: dict, questions: dict) -> dict:
+        from rag_wright.api import ainvoke_model
+
+        inputs = {"state": state, "questions": questions, **({"model": model} if model else {})}
+        return (await ainvoke_model("jev_decision", inputs, resources=None))["answers"]
+    return decide
+
+
+async def judge_terms(terms: Sequence[ConsolidatedTerm], *, decide: Optional[Decide] = None, sure: float = 0.5,
+                      concurrency: int = 8) -> tuple[list[ConsolidatedTerm], list[ConsolidatedTerm]]:
+    """Judge: the terms kept (retyped when the model is sure of another kind) and the ones rejected."""
+    decide, sem = decide or jev_decide(), asyncio.Semaphore(concurrency)
+    questions = {
+        "domain_term": {"type": "noul", "instructions": "Is the `term` a concept of the domain the text is about, worth "
+                        "a place in that domain's ontology?",
+                        "criteria": {"true": "A kind of thing, a relation, an attribute or a category of the domain.",
+                                     "false": "A generic word, a particular named thing (a person, an organisation, "
+                                              "a place, a document), or a fragment of a sentence."}},
+        "kind": {"type": "choice", "instructions": "Which kind of ontology term is the `term`?", "criteria": _KINDS}}
+
+    async def one(t: ConsolidatedTerm) -> tuple[ConsolidatedTerm, bool]:
+        quotes = list(dict.fromkeys(m.quote for m in t.members))[:3]
+        state = {"term": {"label": t.label, "definition": t.definition, "quotes": quotes,
+                          "proposed_kind": t.kind.replace("_", " ")}}
+        async with sem:
+            try:
+                answers = await decide(state, questions)
+            except Exception:  # a failed decision keeps the term as proposed (it is logged, never a verdict)
+                logger.warning("judge failed for term %s", t.label, exc_info=True)
+                return t, True
+        kind = answers["kind"].get("choice")
+        confident = float((answers["kind"].get("probabilities") or {}).get(kind, 0.0)) >= sure
+        retyped = t.model_copy(update={"kind": kind}) if kind in _KINDS and confident else t
+        return retyped, float(answers["domain_term"]["noul"]) >= 0.5
+
+    judged = await asyncio.gather(*(one(t) for t in terms))
+    return [t for t, keep in judged if keep], [t for t, keep in judged if not keep]
+
+
 async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *, namespace: str, embed: Embed,
-                     judge: Judge, k: int = 5, merge_at: float = 0.8, lang: str = "en") -> OntologyProposal:
+                     judge: Judge, k: int = 5, merge_at: float = 0.8, lang: str = "en",
+                     rejected: Sequence[ConsolidatedTerm] = ()) -> OntologyProposal:
     """Link: the proposal these terms make against `seed` (covered, uncertain and new terms). Conflicts (the corpus
     using a seed term against its definition) need a judgement of meaning and are left to Judge and review: a shared
     key is not one (OD-6: the class "Contractor" and the property "specifies Contractor" share a key, as a class and
     its property normally do)."""
-    proposal = OntologyProposal(namespace=namespace)
+    proposal = OntologyProposal(namespace=namespace, rejected=[
+        ProposedTerm(id=t.id, kind=t.kind, label=t.label, alt_labels=t.alt_labels, definition=t.definition or None,
+                     evidence=_evidence_of(t)) for t in rejected])
     to_match = list(terms)
     matches: dict[str, Match] = {}
     if to_match and seed:
@@ -299,4 +362,5 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
     return proposal
 
 
-__all__ = ["Proposals", "consolidate_terms", "ground_terms", "link_terms", "propose_terms"]
+__all__ = ["Decide", "Proposals", "consolidate_terms", "ground_terms", "jev_decide", "judge_terms", "link_terms",
+           "propose_terms"]

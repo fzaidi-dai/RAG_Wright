@@ -1,8 +1,8 @@
 """OD-6 live: the augment pipeline end to end on all 60 TED notices against the seed (the gold without its held-out
 terms) -- Propose (Qwen), Ground, Consolidate and Link (BGE-M3 + Jev) -- scored by the OD-2 eval with its ruler.
 
-OD-6 verifies the duplicate rate and attachment on the hold-out split. Judge (OD-7) is not built yet, so recall and
-the terms left for review are early signals, printed beside the agreed bars, not gated here.
+Since OD-7a it runs Judge between Consolidate and Link; recall, duplicates and attachment are printed beside the
+agreed go/no-go bars (gated after OD-7).
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from rag_wright.evals.ontology import EVAL_MERGE_AT, gold_terms, match_proposal, score_ontology_proposal
-from rag_wright.ontology.derivation import consolidate_terms, ground_terms, link_terms, propose_terms
+from rag_wright.ontology.derivation import consolidate_terms, ground_terms, judge_terms, link_terms, propose_terms
 from rag_wright.ontology.matching import TermMatcher, jev_judge
 from tests.ontology_derivation.procurement import _units, procurement_gold
 
@@ -73,7 +73,11 @@ async def _run(started: float) -> None:
     terms = await consolidate_terms(kept, document_of={u.index: str(u.index) for u in units}, embed=embed,
                                     judge=jev_judge())
     log(f"consolidate: {len(terms)} terms ({time.perf_counter() - started:.0f}s)")
-    proposal = await link_terms(terms, seed, namespace=NS, embed=embed, judge=jev_judge())
+    kept_terms, rejected = await judge_terms(terms)
+    retyped = sum(t.kind != next(o.kind for o in terms if o.id == t.id) for t in kept_terms)
+    log(f"judge: {len(kept_terms)} kept ({retyped} retyped), {len(rejected)} rejected: "
+        f"{[t.label for t in rejected[:15]]} ({time.perf_counter() - started:.0f}s)")
+    proposal = await link_terms(kept_terms, seed, namespace=NS, embed=embed, judge=jev_judge(), rejected=rejected)
     log(f"link: {len(proposal.new_terms)} new, {len(proposal.covered)} covered, {len(proposal.conflicts)} "
         f"conflicts, {len(proposal.uncertain)} uncertain ({time.perf_counter() - started:.0f}s)")
     ruler = TermMatcher(gold_terms(gold), embed=embed, judge=jev_judge(), merge_at=EVAL_MERGE_AT)

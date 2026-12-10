@@ -159,6 +159,7 @@ class OntologyProposal(BaseModel):
     covered: list[CoveredTerm] = Field(default_factory=list)
     conflicts: list[Conflict] = Field(default_factory=list)
     uncertain: list[ProposedTerm] = Field(default_factory=list)
+    rejected: list[ProposedTerm] = Field(default_factory=list)  # judged not a domain term: kept for review (OD-7a)
     schema_proposals: list[SchemaProposal] = Field(default_factory=list)
 
 
