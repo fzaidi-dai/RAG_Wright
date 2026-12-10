@@ -123,8 +123,30 @@ Jev is the judge (fast, calibrated, cheap); the cut is 0.8. Measured by `scripts
 
 **Second domain:** TexWright, in its own repo, as real augmentation of its pack (no gold, reviewed by people).
 
-**Baseline:** OntoCast 0.6.7 run in isolation (its derive-into-one-seed and augment experiments, about $4) before the
-build, after a pre-flight count and approval.
+**Baseline (OD-3, decided 2026-12-10): build, not adopt; no full baseline run.** A baseline answers only whether to
+build our own or adopt OntoCast, never whether ours is good enough; grounding OntoCast 0.9.3 (Apache-2.0, read from
+its source and docs, then a smoke run on 3 notices) answered the first without a score, so the full runs were
+dropped. What it showed:
+
+- **It cannot scale out.** It grows one shared ontology document by document: each document extends the head it read
+  when it started and saves without re-reading or merging, so documents in parallel fork the ontology ("diverged",
+  which no run may extend until a person merges it). Its batch command is sequential for that reason: about one
+  notice a minute here (about 5 dependent calls a notice), so 500 documents would take 8 to 9 hours.
+- **What we need is not there:** no confidence on terms, provenance at chunk level, corpus induction only (no schema
+  import, no relation outcomes, no proposals in the engine's `eng:` vocabulary), eight releases in two months, several
+  breaking.
+- **What it does well, worth keeping:** a seed is external and never edited (new terms go to an extension ontology
+  under the run's own domain, extend-only by construction), each version is the whole ontology with its lineage, and
+  a document picks its home ontology from each catalog ontology's `dcterms:description`.
+- **Running it against Qwen** needed a local proxy: OntoCast cannot turn Qwen's thinking off (it sends only
+  `reasoning_effort`), and thinking on its prompts filled the 16K context and left the answer empty; at temperature 0
+  Qwen also sometimes repeated itself to the cap (answers capped at 4,096 tokens). A seed for it needs one ontology
+  per file with a fragment-free IRI and a `dcterms:description`; it states domains and ranges as
+  `schema:domainIncludes` / `schema:rangeIncludes`.
+
+`scripts/run_ontocast_baseline.py` (inputs, the proxy, the runs, the adapter to an `OntologyProposal`, scoring) stays
+for a comparison later. Our design avoids the ceiling: Propose runs per unit concurrently and Consolidate runs once
+over the corpus; throughput per document is a diagnostic of every run.
 
 ## Tasks
 
@@ -134,7 +156,7 @@ One at a time, each with its approval gate and a live test.
 |---|---|---|---|
 | OD-1 | Confirm the licences and pin the releases of ePO, CPV and TED; fetch a small, fixed TED notice set (X/N progress) | licences recorded in this plan; the fetch is repeatable | done: `scripts/fetch_ontology_derivation_gold.py`, `tests/ontology_derivation/` |
 | OD-2 | The gold set and the eval: the proposal contract, `score_*` for terms, duplicates, attachment and schema proposals; the hold-out split | the eval runs on a hand-made proposal and scores it as expected | done: `rag_wright.contracts.ontology_derivation`, `rag_wright.evals.ontology`, `rag_wright.ontology.matching` |
-| OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval |
+| OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval | done: build, not adopt; grounded and smoke-run, full runs dropped (see Baseline) |
 | OD-4 | Propose + Ground | hermetic tests; live on 10 notices |
 | OD-5 | Consolidate | hermetic tests; live cluster report |
 | OD-6 | Link (the augment case) | duplicate rate and attachment accuracy on the hold-out split, live |
@@ -144,7 +166,7 @@ One at a time, each with its approval gate and a live test.
 | OD-10 | Review export/import; registration as `ontology_registry_derivation` (manifest, ARD) | round-trip test; the authoring conformance suite |
 | OD-11 | Docs (`docs/domain-adaptation/`, a skill section) and a worked example | doc-reference test; the example runs |
 
-**Go/no-go:** after OD-7, the derive and augment numbers against the baseline decide whether OD-8 onward proceeds.
+**Go/no-go:** after OD-7, absolute bars on the OD-2 eval (recall of held-out terms, duplicate rate, attachment, the seed untouched) and a precision sample reviewed by a person decide whether OD-8 onward proceeds; the bars are agreed before OD-4.
 
 ## Open questions
 
