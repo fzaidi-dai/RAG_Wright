@@ -22,8 +22,8 @@ Every stage runs through the capability layer; every term keeps the span it came
 
 1. **Propose** (a model, per unit, tag-parse): candidate classes, properties, value sets and relations, each with a
    verbatim quote.
-2. **Ground** (deterministic, then a grounding model): a proposal whose quote is not in the unit is dropped; a second
-   model (see Models) then drops one whose quote does not support it. The span id is its provenance.
+2. **Ground** (deterministic): a proposal whose quote is not in the unit is dropped; the span the quote starts in
+   is its provenance. Whether a proposal is a real domain term is Judge's decision (step 5).
 3. **Consolidate** (deterministic + embeddings): candidates are clustered across the corpus, resolved and
    disambiguated; support is counted (documents and units).
 4. **Link** (new; the augment case): each cluster is matched against the seed pack's labels, alternative labels,
@@ -64,8 +64,12 @@ it is a later slice, not the first.
   deploy scripts and the `qwen-vllm-modal` skill are the recipe, ADR-0110). Chosen per task, on the spot, with
   discussion: OpenRouter when the pre-flight count and cost are modest, Modal when they are significant.
 - **Every decision-model step (Link, Judge): Jev over OpenRouter.**
-- **Ground (step 2): a different model from the main one, DeepSeek.** The deterministic quote check runs first; the
-  grounding model then judges whether the quoted span actually supports the proposal.
+- **Ground (step 2): no model (decided 2026-12-10, OD-4).** A second model asked whether each verbatim quote supports
+  its candidate (DeepSeek V4 Pro and V4.1 Flash, reasoning on and off, 10 notices, about 150 candidates) rejected 0 to
+  11, inconsistently between runs; with reasoning off it approved everything. The deterministic quote check stays;
+  "is this a real domain term" is Judge's (Jev), where it is labelled and measured. Measuring it also showed a
+  reasoning model on the free-text path needs its reasoning set explicitly (issue 0020), so a
+  `deepseek/deepseek-v4.1-flash` profile is registered with free-text reasoning off (TexWright runs workers on it).
 - All through the model-profile seam; no Gemma default.
 
 ## Evaluation (eval first)
@@ -157,7 +161,7 @@ One at a time, each with its approval gate and a live test.
 | OD-1 | Confirm the licences and pin the releases of ePO, CPV and TED; fetch a small, fixed TED notice set (X/N progress) | licences recorded in this plan; the fetch is repeatable | done: `scripts/fetch_ontology_derivation_gold.py`, `tests/ontology_derivation/` |
 | OD-2 | The gold set and the eval: the proposal contract, `score_*` for terms, duplicates, attachment and schema proposals; the hold-out split | the eval runs on a hand-made proposal and scores it as expected | done: `rag_wright.contracts.ontology_derivation`, `rag_wright.evals.ontology`, `rag_wright.ontology.matching` |
 | OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval | done: build, not adopt; grounded and smoke-run, full runs dropped (see Baseline) |
-| OD-4 | Propose + Ground | hermetic tests; live on 10 notices |
+| OD-4 | Propose + Ground | hermetic tests; live on 10 notices | done: `rag_wright.ontology.derivation` (Propose; Ground deterministic) |
 | OD-5 | Consolidate | hermetic tests; live cluster report |
 | OD-6 | Link (the augment case) | duplicate rate and attachment accuracy on the hold-out split, live |
 | OD-7 | Judge + Critique | live, against OD-3's baseline |
@@ -166,7 +170,21 @@ One at a time, each with its approval gate and a live test.
 | OD-10 | Review export/import; registration as `ontology_registry_derivation` (manifest, ARD) | round-trip test; the authoring conformance suite |
 | OD-11 | Docs (`docs/domain-adaptation/`, a skill section) and a worked example | doc-reference test; the example runs |
 
-**Go/no-go:** after OD-7, absolute bars on the OD-2 eval (recall of held-out terms, duplicate rate, attachment, the seed untouched) and a precision sample reviewed by a person decide whether OD-8 onward proceeds; the bars are agreed before OD-4.
+**Go/no-go (bars agreed 2026-12-10):** after OD-7 these decide whether OD-8 onward proceeds.
+
+| Measure | Bar |
+|---|---|
+| Recall of supported terms (derive) | >= 0.75 |
+| Recall of held-out terms (augment) | >= 0.75 |
+| Not a duplicate of a seed term (augment) | >= 0.90 |
+| Attachment (parent, domain, range, value set) | >= 0.70 |
+| Seed untouched; schema proposals valid | 1.0 each |
+| Precision: a person marks a sample of 50 new terms as real domain terms | >= 0.60 |
+
+Recall gates high and precision lower on purpose: the output is a draft a person reviews, who sees and rejects a wrong
+term but never sees a missing one. The eval's ruler counts a match on any `same` answer of the judge (measured: 69 of
+78 true pairs found, 8 wrong), not the production merge cut of 0.8 (48 found, 2 wrong), which would cap measured
+recall near 0.6; every recall figure is reported with that ceiling (about 0.88) and that wrong-match rate.
 
 ## Open questions
 

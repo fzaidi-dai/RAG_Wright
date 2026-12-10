@@ -167,9 +167,16 @@ def key_matches(gold: OntologyGold, proposal: OntologyProposal, *, lang: str = "
     return out
 
 
+EVAL_MERGE_AT = 0.0
+"""The eval's ruler counts a match on ANY `same` answer of the judge, not the production merge cut (0.8): the eval
+asks whether the deriver FOUND a concept, and the production cut would cap measured recall near 0.6. Measured on the
+matcher gold: 69 of 78 true pairs found, 8 wrong (ceiling about 0.88); report both beside every recall figure."""
+
+
 async def match_proposal(gold: OntologyGold, proposal: OntologyProposal,
                          matcher: TermMatcher) -> dict[str, Optional[str]]:
-    """All three steps (the matcher must be built over `gold_terms(gold)`): each new term's merged gold term."""
+    """All three steps (the matcher must be built over `gold_terms(gold)`, with `merge_at=EVAL_MERGE_AT` when it is
+    the eval's ruler): each new term's matched gold term."""
     return {m.wording: m.term for m in await matcher.match(_wordings(proposal))}
 
 
@@ -243,5 +250,5 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
         "minted_in_seed": minted_in_seed[:50]})
 
 
-__all__ = ["GoldTerm", "OntologyGold", "build_ontology_gold", "gold_terms", "key_matches", "match_proposal",
+__all__ = ["EVAL_MERGE_AT", "GoldTerm", "OntologyGold", "build_ontology_gold", "gold_terms", "key_matches", "match_proposal",
            "normalise", "score_ontology_proposal", "seed_graph"]

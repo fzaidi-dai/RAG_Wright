@@ -162,6 +162,15 @@ PROFILES: dict[str, ModelProfile] = {
         model_id=DEFAULT_SUMMARIZATION,
         extra_body={"provider": {"sort": "throughput"}},
     ),
+    # DeepSeek V4.1 Flash (OD-4, 2026-12-10): about a third of V4 Pro's price; TexWright ran harness workers on it.
+    # `text_extra_body` reasoning OFF (issue 0020): a reasoning model on the free-text / tag-parse streaming path
+    # must have reasoning set EXPLICITLY -- unset, its reasoning can spend the whole answer budget and leave the
+    # answer empty (measured on V4 Pro grounding: 47 of 139 candidates left unchecked at the 2,048-token default).
+    "deepseek/deepseek-v4.1-flash": ModelProfile(
+        model_id="deepseek/deepseek-v4.1-flash",
+        extra_body={"provider": {"sort": "throughput"}},
+        text_extra_body={"reasoning": {"enabled": False}},
+    ),
     # Gemma 4 26b-a4b takes the forced tool call cleanly (default function_calling, no extra_body);
     # 0 structured-output errors across the 20-clause bench (ADR-0023).
     "google/gemma-4-26b-a4b-it": ModelProfile(model_id="google/gemma-4-26b-a4b-it"),  # a cheap Gemma (dev override)

@@ -57,6 +57,28 @@ class ProposedTerm(BaseModel):
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
 
 
+class CandidateTerm(BaseModel):
+    """What Propose reads in one unit (OD-4): a term the text names, its relations by LABEL (resolved to terms only in
+    Consolidate and Link), and the verbatim quote it rests on. Ground fills `evidence` (the span the quote is in)."""
+
+    unit_index: int
+    kind: TermKind
+    label: str
+    definition: str = ""
+    quote: str
+    parent: Optional[str] = None
+    domain: Optional[str] = None
+    range: Optional[str] = None
+    evidence: Optional[Evidence] = None
+
+
+class DroppedCandidate(BaseModel):
+    """A candidate Ground removed, and why (`quote_not_in_unit`: its quote is not in its unit)."""
+
+    candidate: CandidateTerm
+    reason: Literal["quote_not_in_unit"]
+
+
 class CoveredTerm(BaseModel):
     """A wording the seed already covers: proposed as a synonym of `seed_term`."""
 
@@ -122,5 +144,5 @@ class OntologyProposal(BaseModel):
     schema_proposals: list[SchemaProposal] = Field(default_factory=list)
 
 
-__all__ = ["ARCADEDB_PROPERTY_TYPES", "Conflict", "CoveredTerm", "Evidence", "OntologyProposal", "ProposedTerm",
+__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "CoveredTerm", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
            "SchemaProperty", "SchemaProposal", "TermKind", "TermRef"]

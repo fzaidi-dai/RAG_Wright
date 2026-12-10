@@ -129,3 +129,10 @@ def test_any_other_bad_request_still_fails():
         "bad tool schema", response=httpx.Response(400, request=request), body={"param": "tools"})
     with pytest.raises(openai.BadRequestError):
         build_structured("qwen3.8-27b-modal", dict).invoke("x")
+
+
+def test_A_REASONING_DEEPSEEK_SETS_FREE_TEXT_REASONING_EXPLICITLY() -> None:
+    """Issue 0020 (OD-4): unset, a reasoning model's free-text streaming answer can come back empty."""
+    from rag_wright.models.profiles import PROFILES
+
+    assert PROFILES["deepseek/deepseek-v4.1-flash"].text_extra_body == {"reasoning": {"enabled": False}}
