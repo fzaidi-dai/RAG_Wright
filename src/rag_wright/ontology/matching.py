@@ -117,22 +117,27 @@ class TermMatcher:
         vectors = np.asarray(self._embed(texts), dtype=float)
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
-    def candidates(self, wordings: Sequence[Wording]) -> list[list[Term]]:
-        """Step 2: each wording's top `k` terms of its family, by label + definition."""
+    def candidates(self, wordings: Sequence[Wording], *, exclude_self: bool = False) -> list[list[Term]]:
+        """Step 2: each wording's top `k` terms of its family, by label + definition (without the term whose id is the
+        wording's own, with `exclude_self`: matching a set of terms against itself, as Consolidate does)."""
         if self._vectors is None:
             self._vectors = self._unit([f"{t.label}: {t.definition}" for t in self.terms])
         sims = self._unit([f"{w.label}: {w.description}" for w in wordings]) @ self._vectors.T
         out = []
         for w, row in zip(wordings, sims):
-            ranked = [self.terms[j] for j in np.argsort(-row) if family(self.terms[j].kind) == family(w.kind)]
+            ranked = [self.terms[j] for j in np.argsort(-row) if family(self.terms[j].kind) == family(w.kind)
+                      and not (exclude_self and self.terms[j].id == w.id)]
             out.append(ranked[:self.k])
         return out
 
-    async def match(self, wordings: Sequence[Wording]) -> list[Match]:
-        """All three steps for every wording; the judge calls run concurrently."""
+    async def match(self, wordings: Sequence[Wording], *, exclude_self: bool = False) -> list[Match]:
+        """All three steps for every wording; the judge calls run concurrently. With `exclude_self`, a wording never
+        matches the term that has its own id."""
         keyed = {w.id: self._unique.get((family(w.kind), term_key(w.label, lang=self.lang))) for w in wordings}
+        if exclude_self:
+            keyed = {wid: (None if hit == wid else hit) for wid, hit in keyed.items()}
         rest = [w for w in wordings if keyed[w.id] is None]
-        tops = dict(zip((w.id for w in rest), self.candidates(rest))) if rest else {}
+        tops = dict(zip((w.id for w in rest), self.candidates(rest, exclude_self=exclude_self))) if rest else {}
 
         async def judged(w: Wording) -> Match:
             if keyed[w.id] is not None:

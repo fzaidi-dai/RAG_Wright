@@ -162,7 +162,7 @@ One at a time, each with its approval gate and a live test.
 | OD-2 | The gold set and the eval: the proposal contract, `score_*` for terms, duplicates, attachment and schema proposals; the hold-out split | the eval runs on a hand-made proposal and scores it as expected | done: `rag_wright.contracts.ontology_derivation`, `rag_wright.evals.ontology`, `rag_wright.ontology.matching` |
 | OD-3 | OntoCast baseline (pre-flight, approval, then run) | baseline numbers on the OD-2 eval | done: build, not adopt; grounded and smoke-run, full runs dropped (see Baseline) |
 | OD-4 | Propose + Ground | hermetic tests; live on 10 notices | done: `rag_wright.ontology.derivation` (Propose; Ground deterministic) |
-| OD-5 | Consolidate | hermetic tests; live cluster report |
+| OD-5 | Consolidate | hermetic tests; live cluster report | done: `consolidate_terms` (key groups, then the matcher with Jev at 0.8) |
 | OD-6 | Link (the augment case) | duplicate rate and attachment accuracy on the hold-out split, live |
 | OD-7 | Judge + Critique | live, against OD-3's baseline |
 | OD-8 | Emit: additions `.ttl` and schema proposals | the emitted pack loads with `load_kg_schema`; proposals map onto `eng:` declarations |

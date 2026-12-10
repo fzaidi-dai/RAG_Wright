@@ -11,21 +11,31 @@ model: a second model asked whether each verbatim quote supports its candidate (
 reasoning on and off) rejected 0 to 11 of about 150 candidates, inconsistently between runs, so whether a candidate is
 a real domain term is decided where it is labelled and measured, by Judge (OD-7).
 
+**Consolidate.** The grounded candidates of the whole corpus become one `ConsolidatedTerm` per concept, through the
+three-step matcher (`rag_wright.ontology.matching`), so no fuzzy score merges alone: candidates of one family whose
+lemma keys are equal are one term; then each term is matched against the OTHER terms (BGE-M3 finds candidates, the
+judge says `same`, one `same` at `merge_at` or above merges), and merges chain (A with B and B with C is one term).
+
 Propose's model comes from the engine's `STRUCTURED_REASONING` role unless named; `structured` (default
-`build_tag_structured`) is injectable for tests.
+`build_tag_structured`) is injectable for tests; Consolidate's `embed` and `judge` are injected (BGE-M3 and
+`jev_judge()` in the engine).
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import re
-from typing import Any, Callable, Optional, Sequence
+from collections import Counter
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from pydantic import BaseModel
 
 from rag_wright.contracts.ingestion import Unit
-from rag_wright.contracts.ontology_derivation import CandidateTerm, DroppedCandidate, Evidence, TermKind
+from rag_wright.contracts.ontology_derivation import (CandidateTerm, ConsolidatedTerm, DroppedCandidate, Evidence,
+                                                      TermKind)
+from rag_wright.ontology.matching import Embed, Judge, Term, TermMatcher, Wording, family, term_key
 
 logger = logging.getLogger(__name__)
 Structured = Callable[..., Any]
@@ -135,4 +145,60 @@ def ground_terms(candidates: Sequence[CandidateTerm], units: Sequence[Unit]
     return kept, dropped
 
 
-__all__ = ["Proposals", "ground_terms", "propose_terms"]
+def _most_common(values: Sequence[str]) -> str:
+    """The most frequent value; on a tie, the one seen first."""
+    counts = Counter(values)
+    return max(dict.fromkeys(values), key=lambda v: counts[v]) if values else ""
+
+
+def _votes(values: Sequence[Optional[str]]) -> dict[str, int]:
+    return dict(Counter(v for v in values if v).most_common())
+
+
+def _term(members: Sequence[CandidateTerm], document_of: Mapping[int, str]) -> ConsolidatedTerm:
+    labels = [m.label for m in members]
+    label = _most_common(labels)
+    keys = sorted({f"{family(m.kind)}:{term_key(m.label)}" for m in members})
+    return ConsolidatedTerm(
+        id="t" + hashlib.sha256("|".join(keys).encode()).hexdigest()[:12],
+        kind=_most_common([m.kind for m in members]), label=label,
+        alt_labels=[v for v in dict.fromkeys(sorted(labels, key=lambda v: -labels.count(v))) if v != label],
+        definition=_most_common([m.definition for m in members if m.definition]), members=list(members),
+        support_documents=len({document_of[m.unit_index] for m in members}),
+        support_units=len({m.unit_index for m in members}),
+        parent=_votes([m.parent for m in members]), domain=_votes([m.domain for m in members]),
+        range=_votes([m.range for m in members]))
+
+
+async def consolidate_terms(candidates: Sequence[CandidateTerm], *, document_of: Mapping[int, str], embed: Embed,
+                            judge: Judge, k: int = 5, merge_at: float = 0.8, lang: str = "en",
+                            concurrency: int = 8) -> list[ConsolidatedTerm]:
+    """Consolidate: one term per concept, most supported first (documents, then units, then label)."""
+    groups: dict[tuple[str, str], list[CandidateTerm]] = {}
+    for c in candidates:
+        groups.setdefault((family(c.kind), term_key(c.label, lang=lang)), []).append(c)
+    keyed = {f"g{i}": members for i, (_, members) in enumerate(sorted(groups.items()))}
+    parent = {gid: gid for gid in keyed}
+
+    def root(gid: str) -> str:
+        while parent[gid] != gid:
+            parent[gid] = parent[parent[gid]]
+            gid = parent[gid]
+        return gid
+
+    if len(keyed) > 1:
+        heads = {gid: _term(members, document_of) for gid, members in keyed.items()}
+        matcher = TermMatcher([Term(gid, t.kind, t.label, t.definition) for gid, t in heads.items()], embed=embed,
+                              judge=judge, k=k, merge_at=merge_at, lang=lang, concurrency=concurrency)
+        wordings = [Wording(gid, t.kind, t.label, t.definition) for gid, t in heads.items()]
+        for match in await matcher.match(wordings, exclude_self=True):
+            if match.term is not None:
+                parent[root(match.wording)] = root(match.term)
+    clusters: dict[str, list[CandidateTerm]] = {}
+    for gid, members in keyed.items():
+        clusters.setdefault(root(gid), []).extend(members)
+    terms = [_term(members, document_of) for members in clusters.values()]
+    return sorted(terms, key=lambda t: (-t.support_documents, -t.support_units, t.label))
+
+
+__all__ = ["Proposals", "consolidate_terms", "ground_terms", "propose_terms"]

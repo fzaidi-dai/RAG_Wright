@@ -72,6 +72,24 @@ class CandidateTerm(BaseModel):
     evidence: Optional[Evidence] = None
 
 
+class ConsolidatedTerm(BaseModel):
+    """One concept across the corpus (OD-5): the grounded candidates that name it, merged. `label` is its most
+    frequent wording, `alt_labels` the others; `definition` the most frequent one; support counts the documents and
+    units naming it; parent / domain / range are votes BY LABEL ({label: candidates naming it}), resolved in Link."""
+
+    id: str
+    kind: TermKind
+    label: str
+    alt_labels: list[str] = Field(default_factory=list)
+    definition: str = ""
+    members: list[CandidateTerm] = Field(default_factory=list)
+    support_documents: int = 0
+    support_units: int = 0
+    parent: dict[str, int] = Field(default_factory=dict)
+    domain: dict[str, int] = Field(default_factory=dict)
+    range: dict[str, int] = Field(default_factory=dict)
+
+
 class DroppedCandidate(BaseModel):
     """A candidate Ground removed, and why (`quote_not_in_unit`: its quote is not in its unit)."""
 
@@ -144,5 +162,5 @@ class OntologyProposal(BaseModel):
     schema_proposals: list[SchemaProposal] = Field(default_factory=list)
 
 
-__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "CoveredTerm", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
+__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
            "SchemaProperty", "SchemaProposal", "TermKind", "TermRef"]
