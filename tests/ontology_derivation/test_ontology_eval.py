@@ -84,12 +84,13 @@ def test_EVERY_GATE_ON_A_HAND_MADE_PROPOSAL() -> None:
             SchemaProposal(term="missing", vertex_name="Ghost", reason="names no new term")])
     result = score_ontology_proposal(gold, proposal, matches=key_matches(gold, proposal), recall=0.75,
                                      non_duplicate=0.8, attachment=0.75)
-    assert result.gate == {"recall": 1.0, "non_duplicate": pytest.approx(6 / 7), "attachment": 0.8,
+    assert result.gate == {"recall": 1.0, "non_duplicate": pytest.approx(6 / 7), "attachment": 0.75,
                            "seed_untouched": 1.0, "schema_valid": 0.5}
     assert not result.passed  # schema_valid must be 1.0
     d = result.diagnostics
     assert d["for_review"] == ["Lotz"] and d["duplicates"] == [f"Buyer = {EX}Buyer"]
     assert d["covered_not_in_seed"] == [EX + "Lot"] and len(d["attachment_errors"]) == 1
+    assert d["attachment_by_relation"]["scheme"] == 1.0, "value-set membership is reported, not gated (OD-7c)"
 
 
 def test_A_TERM_MINTED_IN_THE_SEED_NAMESPACE_FAILS_THE_SEED_GATE() -> None:

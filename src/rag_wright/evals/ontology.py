@@ -18,10 +18,17 @@ deterministic step alone (`key_matches`). It gates:
                   "Construction work for school buildings" (decided 2026-12-10, OD-6); `recall_exact` reports
                   rediscovery alone beside it;
   non_duplicate   new terms that are not a term the seed already has (a duplicate should have been `covered`);
-  attachment      of the rediscovered terms' gold relations, those proposed correctly (a reference to another new
-                  term counts through the gold term that term rediscovered);
+  attachment      of the rediscovered terms' gold parents, domains and ranges, those proposed correctly (a reference
+                  to another new term counts through the gold term that term rediscovered). Value-set membership is
+                  reported apart (`attachment_by_relation`), not gated: a value inherits its set from any parent in
+                  the right branch, so counting it hid wrong parents (OD-7c: 0.643 overall, parents 2 of 7);
   seed_untouched  1.0 when no new term is minted in a seed namespace (the seed is read-only);
   schema_valid    schema proposals that name a new term, with unique vertex names and a unique index on a property.
+
+Placement diagnostics (OD-7c), beside the attachment gate: `parent_misses` (each rediscovered term's parent is exact,
+too general, too specific, or elsewhere in the gold hierarchy), `attachment_graded` (mean Wu & Palmer similarity of
+the proposed parent to the gold parent, so a parent one level off gets part credit), and `attachment_leaf` /
+`attachment_inner` (the gated measure for held-out leaves and for held-out terms with children).
 
 Precision needs a person: the new terms that match no gold term are listed for review, never counted wrong.
 """
@@ -219,6 +226,45 @@ def _factored(gold: OntologyGold, proposal: OntologyProposal, missed: Iterable[s
     return out
 
 
+def _ancestors(gold: OntologyGold, iri: str) -> dict[str, int]:
+    """Every ancestor of `iri` in the gold hierarchy (itself included) with its fewest steps up."""
+    up, frontier = {iri: 0}, [iri]
+    while frontier:
+        nxt = []
+        for node in frontier:
+            for parent in gold.terms[node].parents if node in gold.terms else ():
+                if parent not in up:
+                    up[parent] = up[node] + 1
+                    nxt.append(parent)
+        frontier = nxt
+    return up
+
+
+def _depth(gold: OntologyGold, iri: str) -> int:
+    """1 for a root; otherwise one more than the fewest steps up to a root (safe on a cyclic seed)."""
+    up = _ancestors(gold, iri)
+    return 1 + min((n for a, n in up.items() if a not in gold.terms or not gold.terms[a].parents), default=0)
+
+
+def _wup(gold: OntologyGold, a: str, b: str) -> float:
+    """Wu & Palmer similarity: 2 * depth(deepest common ancestor) / (depth(a) + depth(b)); 0.0 with none."""
+    common = set(_ancestors(gold, a)) & set(_ancestors(gold, b))
+    return 2 * max(_depth(gold, c) for c in common) / (_depth(gold, a) + _depth(gold, b)) if common else 0.0
+
+
+def _miss(gold: OntologyGold, proposed: set, expected: set) -> str:
+    """How a proposed parent relates to the gold parents: exact, too general (an ancestor of one), too specific (a
+    descendant of one) or elsewhere (another branch, or none)."""
+    if proposed and None not in proposed and proposed <= expected:
+        return "exact"
+    known = [p for p in proposed if p is not None]
+    if any(p in _ancestors(gold, e) for p in known for e in expected):
+        return "too_general"
+    if any(e in _ancestors(gold, p) for p in known for e in expected):
+        return "too_specific"
+    return "elsewhere"
+
+
 def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
                             matches: Mapping[str, Optional[str]], recall: float, non_duplicate: float,
                             attachment: float, name: str = "ontology_derivation") -> ScorerResult:
@@ -240,9 +286,13 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
         """An IRI stands for itself (a term, a scheme, an unlabelled class); a new term, for what it rediscovered."""
         return ref if "//" in ref else rediscovered.get(ref)
 
-    right = wrong = 0
+    tally = {r: [0, 0] for r in ("parent", "domain", "range", "scheme")}   # right, wrong per relation
     errors: list[str] = []
     by_id = {t.id: t for t in proposal.new_terms}
+    inner = {p for t in gold.terms.values() for p in t.parents}
+    split = {"leaf": [0, 0], "inner": [0, 0]}   # right, wrong for held-out leaf and inner terms
+    misses = {"exact": 0, "too_general": 0, "too_specific": 0, "elsewhere": 0}
+    graded: list[float] = []
     for tid, iri in rediscovered.items():
         term, truth = by_id[tid], gold.terms[iri]
         relations = [("parent", {term.parent} if term.parent else set(), truth.parents),
@@ -253,12 +303,18 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
             if not expected:
                 continue
             resolved = {resolve(r) for r in proposed}
-            if resolved and None not in resolved and resolved <= expected:
-                right += 1
-            else:
-                wrong += 1
+            ok = bool(resolved) and None not in resolved and resolved <= expected
+            tally[relation][0 if ok else 1] += 1
+            if relation != "scheme":
+                split["inner" if iri in inner else "leaf"][0 if ok else 1] += 1
+            if relation == "parent":
+                misses[_miss(gold, resolved, expected)] += 1
+                graded.append(max((_wup(gold, p, e) for p in resolved if p for e in expected), default=0.0))
+            if not ok:
                 errors.append(f"{term.label}.{relation}: {sorted(map(str, resolved))} not within {sorted(expected)}")
 
+    right = sum(tally[r][0] for r in ("parent", "domain", "range"))
+    wrong = sum(tally[r][1] for r in ("parent", "domain", "range"))
     found = set(rediscovered.values())
     factored = _factored(gold, proposal, gold.held_out - found)
     by_kind = {k: sorted(i for i in gold.held_out if gold.terms[i].kind == k) for _, k in _KINDS}
@@ -274,7 +330,7 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
     gate = {
         "recall": (len(found) + len(factored)) / len(gold.held_out) if gold.held_out else None,
         "non_duplicate": 1 - len(duplicates) / len(proposal.new_terms) if proposal.new_terms else None,
-        "attachment": right / (right + wrong) if right + wrong else None,
+        "attachment": right / (right + wrong) if right + wrong else None,   # parent, domain and range only
         "seed_untouched": 1.0 if untouched else 0.0,
         "schema_valid": sum(schema_ok) / len(schema_ok) if schema_ok else 1.0}
     thresholds = {"recall": recall, "non_duplicate": non_duplicate, "attachment": attachment,
@@ -287,6 +343,9 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
         "factored": sorted(gold.terms[i].labels[0] for i in factored),
         "missed": sorted(gold.terms[i].labels[0] for i in gold.held_out - found)[:50],
         "duplicates": duplicates[:50], "for_review": unmatched[:100], "attachment_errors": errors[:50],
+        "attachment_by_relation": {r: (a / (a + b) if a + b else None) for r, (a, b) in tally.items()},
+        "parent_misses": misses, "attachment_graded": sum(graded) / len(graded) if graded else None,
+        **{f"attachment_{k}": r / (r + w) if r + w else None for k, (r, w) in split.items()},
         "covered": len(proposal.covered), "covered_not_in_seed": covered_wrong[:50],
         "conflicts": len(proposal.conflicts), "uncertain": len(proposal.uncertain), "rejected": len(proposal.rejected),
         "minted_in_seed": minted_in_seed[:50]})
