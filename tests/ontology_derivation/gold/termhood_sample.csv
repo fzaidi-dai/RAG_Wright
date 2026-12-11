@@ -1,0 +1,51 @@
+label,kind,definition,quote,action
+jointing,value,The process of connecting sections of cable together.,"installation, jointing, terminating",keep
+Public Address,value,A type of electrical installation for public address systems.,Public Address,keep
+Dwelling,class,A residential unit constructed under the framework.,dwellings,keep
+Material of archaeological significance,class,Observed material that requires full resolution during monitoring.,material of archaeological significance,keep
+Long-Term Service Agreement,class,A separate contract for long-term services associated with the project equipment.,Long-Term Service Agreements (LTSA),keep
+Carpentry Service,class,A specific type of service involving woodworking and construction for production sets.,supply carpentry services,keep
+Tree removal,class,The process of removing trees from the site.,excavation and tree removal,keep
+reservoir,class,A large artificial or natural storage facility for holding water.,delivery of a supply to the existing reservoir,keep
+Human Remains,class,The physical remains of humans recovered during the forensic excavation.,recovery of human remains,reject
+Electrical Material,class,A type of material supplied under the contract.,Electrical,keep
+De-icing chemical,class,A chemical substance used for de-icing pavement surfaces.,pavement surface de-icing chemicals,keep
+Water storage tank,class,"A container for storing water, located underground.",underground water storage tank,keep
+has level,object_property,The relationship between a building and its constituent floors or stories.,levels 1 and 2 John Paul Second Library,reject
+Footpath,class,New path constructed for pedestrian access.,footpaths,keep
+Post,class,A vertical support for fencing.,post,generalise
+Wetpour,class,A type of coloured safety surfacing material.,coloured wetpour,keep
+grounds,class,The land surrounding the buildings which is being completely reworked.,grounds are being completely reworked,reject
+Stage 5,value,The final stage of design support provided.,support up to Stage 5,demote
+TAU unit,class,A specific type of housing unit to be constructed.,construction of 3 nr. TAU units,reject
+Vehicular entrance,class,A point of entry for vehicles to a site.,"vehicular, pedestrian entrance",keep
+125mm OD,datatype_property,The outer diameter specification of the water main pipes.,125mm OD PE100,demote
+Large Excavator,class,A type of mobile plant vehicle included in Lot 2.,Three (3) Large Excavators including operators,generalise
+Prepared Site,class,The initial stage of site preparation involving clearing and grading before construction begins.,prepared site,reject
+electrical reserved specialist,class,A specialist responsible for complete electrical services installations.,electrical reserved specialist,keep
+Response,class,A submission made by an applicant in response to a competition.,submit a response,reject
+fencing,class,A barrier structure associated with the walk and park area.,associated fencing and drainage,keep
+Modular,value,A design characteristic of the boiler allowing for modular construction.,modular Steam Boilers/Generators,demote
+Public lighting,class,Lighting fixtures installed for public use in outdoor areas.,public lighting,keep
+multi-party,value,A type of framework agreement involving multiple parties.,multi-party party framework agreement,demote
+Surface water pipe,class,New pipe for surface water drainage.,new surface water pipe,keep
+uses,object_property,A relation indicating that a project employs specific conditions or materials.,using FIDIC conditions and environmentally friendly materials,reject
+Capital Project,class,A significant investment project for long-term assets.,masterplan capital projects,keep
+Long Reach Excavator,class,A type of mobile plant vehicle included in Lot 3.,One (1) Long Reach Excavator including operators,keep
+Site Services,class,Utility connections and infrastructure required for a site.,site services,keep
+External works,class,Construction activities performed on the exterior of the building.,To include external works such a ramps,keep
+Groundwater Monitoring,class,The ongoing process of observing and recording groundwater levels and behavior.,Groundwater monitoring,keep
+Maintenance,class,The act of preserving the condition of a facility or system.,"maintenance, repair and alterations of Sub-Stations",keep
+terminal station,class,A facility where electrical transmission lines terminate or connect.,construction of a walkthrough cable culvert within the,keep
+Work,class,The specific tasks and repairs to be carried out under the contract.,scope of the Works,reject
+Groundworks,class,Earthworks or civil engineering tasks performed at a site.,Provision of a Groundworks Operative Hire,keep
+Renovation works,class,"The overall project scope involving demolition, external works, and construction tasks.",Renovation works to include demolition works,keep
+Groundwater Monitoring Installation,class,A physical structure constructed to monitor groundwater levels and behavior.,construction of groundwater monitoring installations,keep
+Enhancement measure,class,A specific action or upgrade applied to a drainage system.,drainage system enhancement measures,reject
+Infiltration Testing,class,A test conducted within trial pits to measure the rate of water infiltration.,infiltration testing within selected trial pits,keep
+Cycle shelter,class,A structure providing protection for bicycles.,"car parking, cycle shelters",keep
+Housing Scheme,class,A development project consisting of a small number of housing units.,small housing schemes up to ten units,keep
+Entrance landing,class,A platform or area at the building entrance.,"external painting, entrance landing",keep
+Roller Shutter Door,class,A type of door that can be operated automatically or manually.,Automatic/Manual Roller shutter Doors,keep
+Heritage Glasshouse,class,A type of glasshouse designated as heritage and subject to conservation or restoration.,Heritage Glasshouses,generalise
+Design and Build,value,A procurement method where a single entity is responsible for both design and construction.,Design and Build,keep

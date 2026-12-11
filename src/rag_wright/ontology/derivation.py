@@ -340,35 +340,68 @@ def jev_decide(*, model: Optional[str] = None) -> Decide:
     return decide
 
 
-async def judge_terms(terms: Sequence[ConsolidatedTerm], *, decide: Optional[Decide] = None, sure: float = 0.5,
-                      concurrency: int = 8) -> tuple[list[ConsolidatedTerm], list[ConsolidatedTerm]]:
-    """Judge: the terms kept (retyped when the model is sure of another kind) and the ones rejected."""
-    decide, sem = decide or jev_decide(), asyncio.Semaphore(concurrency)
-    questions = {
-        "domain_term": {"type": "noul", "instructions": "Is the `term` a concept of the domain the text is about, worth "
-                        "a place in that domain's ontology?",
-                        "criteria": {"true": "A kind of thing, a relation, an attribute or a category of the domain.",
-                                     "false": "A generic word, a particular named thing (a person, an organisation, "
-                                              "a place, a document), or a fragment of a sentence."}},
-        "kind": {"type": "choice", "instructions": "Which kind of ontology term is the `term`?", "criteria": _KINDS}}
+_TERMHOOD = {  # OD-7e: probed on the reviewed 50-term sample; questions that did not separate the actions were dropped
+    "generic": ("Is the `term` a generic word that any field uses (such as work, response, use, measure, item), "
+                "saying nothing specific about the domain the text is about?"),
+    "fragment": ("Is the `term` a piece of a sentence (a verb, an adjective with its noun, a phrase) rather than the "
+                 "name of a concept?"),
+    "value_of": ("Is the `term` a value that describes something (a size, a stage, a style, a status, a count), better "
+                 "recorded as the value of an attribute of a broader term than as a term of its own?")}
+_BARS = {"generic": 0.6, "fragment": 0.5, "value_of": 0.75}
 
-    async def one(t: ConsolidatedTerm) -> tuple[ConsolidatedTerm, bool]:
+
+def termhood_flags(label: str, seed_labels: set[str]) -> list[str]:
+    """What a term's label shows without a model (OD-7e, after OntoCast): a digit, four or more words, or an existing
+    term's label with one word more. They are shown to the decision model, never a verdict."""
+    words = label.lower().split()
+    flags = ["its label has a digit"] if re.search(r"\d", label) else []
+    if len(words) >= 4:
+        flags.append("its label has four or more words")
+    flags += [f"its label is the existing term '{s}' with a word more" for s in dict.fromkeys(
+        " ".join(words[:k] + words[k + 1:]) for k in range(len(words)) if len(words) > 1) if s in seed_labels]
+    return flags
+
+
+async def termhood(terms: Sequence[ConsolidatedTerm], *, decide: Optional[Decide] = None, seed: Sequence[Term] = (),
+                   sure: float = 0.5, concurrency: int = 8) -> list[tuple[str, ConsolidatedTerm]]:
+    """One termhood test per term (OD-7e): literal questions to a decision model, shown the label's flags, combined in
+    code into one action -- `reject` (a generic word or a fragment), `demote` (a value describing something: kept as
+    a value), or `keep` -- with the term as it then stands (retyped when the model is sure of another kind).
+    Generalising to a broader term is left to review: no question separated it on the sample."""
+    decide, sem = decide or jev_decide(), asyncio.Semaphore(concurrency)
+    seed_labels = {t.label.lower() for t in seed}
+    questions = {**{q: {"type": "noul", "instructions": text} for q, text in _TERMHOOD.items()},
+                 "kind": {"type": "choice", "instructions": "Which kind of ontology term is the `term`?",
+                          "criteria": _KINDS}}
+
+    async def one(t: ConsolidatedTerm) -> tuple[str, ConsolidatedTerm]:
         quotes = list(dict.fromkeys(m.quote for m in t.members))[:3]
         state = {"term": {"label": t.label, "definition": t.definition, "quotes": quotes,
-                          "proposed_kind": t.kind.replace("_", " ")}}
+                          "proposed_kind": t.kind.replace("_", " "), "flags": termhood_flags(t.label, seed_labels)}}
         async with sem:
             try:
-                answers = await decide(state, questions)
+                a = await decide(state, questions)
             except Exception:  # a failed decision keeps the term as proposed (it is logged, never a verdict)
                 logger.warning("judge failed for term %s", t.label, exc_info=True)
-                return t, True
-        kind = answers["kind"].get("choice")
-        confident = float((answers["kind"].get("probabilities") or {}).get(kind, 0.0)) >= sure
-        retyped = t.model_copy(update={"kind": kind}) if kind in _KINDS and confident else t
-        return retyped, float(answers["domain_term"]["noul"]) >= 0.5
+                return "keep", t
+        yes = {q: float(a[q]["noul"]) >= bar for q, bar in _BARS.items()}
+        kind = a["kind"].get("choice")
+        if kind in _KINDS and float((a["kind"].get("probabilities") or {}).get(kind, 0.0)) >= sure:
+            t = t.model_copy(update={"kind": kind})
+        if yes["value_of"]:  # first: a value reads as a fragment too (OD-7e: "125mm OD", "Modular")
+            return "demote", t.model_copy(update={"kind": "value"})
+        if yes["generic"] or yes["fragment"]:
+            return "reject", t
+        return "keep", t
 
-    judged = await asyncio.gather(*(one(t) for t in terms))
-    return [t for t, keep in judged if keep], [t for t, keep in judged if not keep]
+    return list(await asyncio.gather(*(one(t) for t in terms)))
+
+
+async def judge_terms(terms: Sequence[ConsolidatedTerm], *, decide: Optional[Decide] = None, seed: Sequence[Term] = (),
+                      sure: float = 0.5, concurrency: int = 8) -> tuple[list[ConsolidatedTerm], list[ConsolidatedTerm]]:
+    """Judge: the terms kept (as `termhood` leaves them: retyped or demoted) and the ones rejected."""
+    judged = await termhood(terms, decide=decide, seed=seed, sure=sure, concurrency=concurrency)
+    return [t for a, t in judged if a != "reject"], [t for a, t in judged if a == "reject"]
 
 
 _PLACE = ("Which candidate is the MOST SPECIFIC kind of thing that the `term` is itself a kind of? Whenever the term "
@@ -517,4 +550,4 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
 
 
 __all__ = ["Decide", "Proposals", "consolidate_terms", "ground_terms", "jev_decide", "judge_terms", "link_terms",
-           "place_terms", "propose_terms", "seed_sheets"]
+           "place_terms", "propose_terms", "seed_sheets", "termhood", "termhood_flags"]

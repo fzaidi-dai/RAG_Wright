@@ -25,7 +25,7 @@ class Decide:
     async def __call__(self, state, questions):
         self.states.append((state, questions))
         domain, kind, probability = self.table[state["term"]["label"]]
-        return {"domain_term": {"noul": domain},
+        return {"generic": {"noul": 1 - domain}, "fragment": {"noul": 0.1}, "value_of": {"noul": 0.1},
                 "kind": {"choice": kind, "probabilities": {kind: probability}}}
 
 
