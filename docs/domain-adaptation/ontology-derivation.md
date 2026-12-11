@@ -1,0 +1,75 @@
+# Deriving and augmenting a pack from your documents
+
+No pack covers everything your documents say. The `ontology_registry_derivation` capability reads a corpus (and,
+optionally, a database schema) and **proposes** the classes, properties and values your pack does not have yet, each
+with the verbatim quote it rests on. It never edits your pack: it returns a proposal, the review items a person
+decides, and an additions `.ttl` that loads as a pack of its own (ADR-0163).
+
+The worked example is `examples/ontology_derivation.py`; it runs on the quickstart's pack and reports. For a coding
+agent, the `deriving-an-ontology` skill holds the how-to, how to measure it on your domain and the measured dead ends.
+
+## 1. Run it
+
+Register the capability and the decision model it uses, then invoke it by name over a workspace:
+
+```python
+from rag_wright.api import (OntologyProposal, ainvoke_subgraph, engine_capabilities, open_workspace,
+                            register_capability)
+
+for slug in ("jev_decision", "ontology_registry_derivation"):
+    register_capability(next(c for c in engine_capabilities() if c.slug == slug))
+ws = open_workspace(config, corpus="my_corpus")
+out = await ainvoke_subgraph("ontology_registry_derivation", {
+    "namespace": "https://example.org/my-domain/derived#",   # where new terms are minted; never your pack's
+    "seed": ["my_pack.ttl"],                                  # read, never written; empty derives from nothing
+    "units": [u.model_dump() for u in units],                 # your documents' extraction units
+    "documents": document_ids,                                # the document each unit is from
+    "ddl": schema_sql, "dialect": "postgres",                 # optional: a schema, imported without a model
+}, resources=ws)
+proposal = OntologyProposal.model_validate(out["proposal"])
+```
+
+The input is a `DerivationRequest` (published as the capability's input contract, so an MCP call is checked against
+it). The stages, in order:
+
+| Stage | What it does |
+|---|---|
+| Propose | a model reads each unit (with the seed terms nearest to it) and names the terms it uses, each with a verbatim quote |
+| Ground | a term whose quote is not in its unit is dropped; the span the quote is in is its evidence |
+| Consolidate | one term per concept across the corpus, with its support |
+| Judge | the decision model keeps a term, demotes it to a value, or rejects it (kept for review, never dropped) |
+| Link | each term against the seed: covered (a synonym of a seed term), uncertain (for review), or new, placed under its seed parent |
+| Emit | the proposal, its review items and the additions `.ttl` |
+
+A schema's tables become classes, its columns attributes, its foreign keys relations and its closed lists (`CHECK
+... IN`, `ENUM`) value sets; they join at Link.
+
+Propose uses the workspace's structured-reasoning model unless the request names `model`; the matcher, Judge and
+placement use the decision model (`jev_decision`), so set its key as the decision-model guide says.
+
+## 2. Review it
+
+`out["review"]` lists what a person decides (`review_items(proposal)` gives the same): every new term (until a run
+sets confidence), each uncertain, rejected and conflicting term, and every proposed store property. Record each
+decision as a `ReviewDecision` (accept, optionally with a new parent, kind, or store name and type; reject; or
+synonym of a seed term, with free-text directions) and apply them:
+
+```python
+from rag_wright.api import ReviewDecision, apply_decisions, emit_additions
+
+reviewed = apply_decisions(proposal, decisions)   # a copy; the decisions are kept on it as labelled data
+Path("additions.ttl").write_text(emit_additions(reviewed))
+```
+
+The review screen is yours; the engine gives the items and applies the decisions.
+
+## 3. Use the additions
+
+The additions file holds OWL classes and properties and SKOS values under your namespace, each with its evidence
+and confidence (`eng:evidence`, `eng:confidence`); each covered wording as a `skos:altLabel` on its seed term; and a
+store vertex type (`eng:KgVertexType`) for each new class, with a key, its attributes and its edges. It loads as a
+pack (`rag_wright.pack_sdk.load_kg_schema`). `EngineConfig(pack=...)` takes one file, so merge the additions you accept
+into your pack (a Turtle merge: both files' triples in one graph), then open the workspace with it. Store property types are `STRING` until a reviewer sets them.
+
+Measured quality, on a procurement ontology with a third of it held out, is in the workstream's plan
+(`docs/specs/ontology-registry-derivation/plan.md`).

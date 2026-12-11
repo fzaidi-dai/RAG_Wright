@@ -75,6 +75,8 @@ from rag_wright.evals import (GoldImportError, GoldMapping, aload_gold_set, arun
                               score_candidate_choice, score_classification, score_extraction, score_generation,
                               score_ingestion, score_judgment, score_relational, score_retrieval)
 from rag_wright.ingestion.tables import table_rows
+from rag_wright.contracts.ontology_derivation import (DerivationRequest, OntologyProposal, ProposedTerm, ReviewDecision,
+                                                      ReviewItem, SchemaProposal)
 from rag_wright.store.seam import NOT_NULL, Contains, KgEdge, KgNode, Range
 from rag_wright.api.invoke import (MAX_AGENT_DEPTH, AgentLimits, AgentResult, AgentTurn, ainvoke_agent, answer_as,
                                    aread_agent, ainvoke_model, ainvoke_subgraph,
@@ -157,15 +159,27 @@ __all__ = [
     "score_retrieval", "score_relational", "score_extraction", "score_judgment",
     "score_generation", "score_ingestion", "arun_eval", "run_eval", "rescore_eval",
     "table_rows", "TableRow",
+    # OD-11 (FR-C.8, ADR-0163): ontology derivation's request, proposal and review (the functions imported on first use)
+    "DerivationRequest", "OntologyProposal", "ProposedTerm", "SchemaProposal", "ReviewItem", "ReviewDecision",
+    "review_items", "apply_decisions", "emit_additions",
     # serving a capability over MCP (imported on first use)
     "build_capability_mcp", "build_catalog_mcp", "scope_resolver",
 ]
 
 
 def __getattr__(name: str):
-    """The MCP builders are imported on first use, so importing the API does not load the MCP stack."""
+    """The MCP builders and the ontology functions are imported on first use, so importing the API does not load the
+    MCP stack or the ontology machinery."""
     if name in ("build_capability_mcp", "build_catalog_mcp", "scope_resolver"):
         from rag_wright.api import mcp
 
         return getattr(mcp, name)
+    if name in ("review_items", "apply_decisions"):
+        from rag_wright.ontology import review
+
+        return getattr(review, name)
+    if name == "emit_additions":
+        from rag_wright.ontology.derivation import emit_additions
+
+        return emit_additions
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

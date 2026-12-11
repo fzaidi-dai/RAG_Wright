@@ -460,6 +460,30 @@ One data row of a parsed table, read from the parse's cell GRID (exact cell text
 
 The value under the first column named `column` (exact match), or None.
 
+### `DerivationRequest(*, namespace: str, units: list[rag_wright.contracts.ingestion.Unit] = <factory>, documents: list[str] = <factory>, seed: list[str] = <factory>, ddl: Optional[str] = None, dialect: Optional[str] = None, model: Optional[str] = None, place: bool = True) -> None`
+
+The `ontology_registry_derivation` capability's input (OD-10b). `units` are the corpus's extraction units and `documents` the document each one is from (default: each its own); `seed` the pack `.ttl` files to augment (read, never written; none: derive from nothing); `ddl` a schema script imported without a model (`dialect` as sqlglot names it); `model` Propose's model (default: the workspace's structured-reasoning model); `place` whether a decision model chooses each new class's or value's seed parent.
+
+### `OntologyProposal(*, namespace: str, seed: Optional[str] = None, new_terms: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, covered: list[rag_wright.contracts.ontology_derivation.CoveredTerm] = <factory>, conflicts: list[rag_wright.contracts.ontology_derivation.Conflict] = <factory>, uncertain: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, rejected: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, schema_proposals: list[rag_wright.contracts.ontology_derivation.SchemaProposal] = <factory>, decisions: list[rag_wright.contracts.ontology_derivation.ReviewDecision] = <factory>) -> None`
+
+One derivation run's output. `namespace` is where new terms are minted; it is never the seed's.
+
+### `ProposedTerm(*, id: str, kind: Literal['class', 'object_property', 'datatype_property', 'value'], label: str, alt_labels: list[str] = <factory>, definition: Optional[str] = None, parent: Optional[str] = None, parent_candidates: list[str] = <factory>, domain: list[str] = <factory>, range: list[str] = <factory>, in_scheme: Optional[str] = None, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>, confidence: Annotated[float, Ge(ge=0.0), Le(le=1.0)] = 0.0) -> None`
+
+A term the corpus supports. `value` is a member of a value set (a SKOS concept); `in_scheme` names its set, `parent` its broader concept or superclass.
+
+### `SchemaProposal(*, term: str, vertex_name: str, properties: list[rag_wright.contracts.ontology_derivation.SchemaProperty] = <factory>, unique_index: Optional[str] = None, edges: list[str] = <factory>, reason: str) -> None`
+
+The store entries one new term needs, with the reason a reviewer reads.
+
+### `ReviewItem(*, id: str, item: Literal['new_term', 'uncertain', 'rejected', 'conflict', 'store_property'], label: str, reason: str, proposed: dict[str, str | list[str] | None] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>) -> None`
+
+One thing a person decides (OD-10a). `id` is the term's id, a conflict's `conflict:<n>`, or a store property's `<vertex>.<property>`; `proposed` is what the run proposes, by name (parent, domain, range, kind, type).
+
+### `ReviewDecision(*, id: str, action: Literal['accept', 'reject', 'synonym'], parent: Optional[str] = None, kind: Optional[Literal['class', 'object_property', 'datatype_property', 'value']] = None, seed_term: Optional[str] = None, name: Optional[str] = None, type: Optional[str] = None, direction: str = '', reviewer: str = '') -> None`
+
+A reviewer's decision on one item: accept (optionally with a new parent, kind, or store name and type), reject, or synonym (of `seed_term`). `direction` is free text for the update agent (OD-14); every decision is kept on the proposal as labelled data.
+
 ## Hook protocols
 
 Callables you pass to the engine; any function with this signature conforms.
@@ -1003,6 +1027,18 @@ Score a saved report's outputs again (new scorers, thresholds or a corrected gol
 ### `table_rows(source_document: 'Any') -> 'list[TableRow]'`
 
 Every data row of every table in a parsed document (`parse_document` output), in document order.
+
+### `review_items(proposal: 'OntologyProposal', *, sure: 'float' = 0.5) -> 'list[ReviewItem]'`
+
+Everything in `proposal` a person decides (OD-10a).
+
+### `apply_decisions(proposal: 'OntologyProposal', decisions: 'list[ReviewDecision]') -> 'OntologyProposal'`
+
+`proposal` with `decisions` applied (a copy; the input is untouched) and recorded (OD-10a).
+
+### `emit_additions(proposal: 'OntologyProposal') -> 'str'`
+
+The additions `.ttl` (OD-8): new terms, covered wordings and the schema proposals as `eng:` declarations.
 
 ### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True) -> 'FastMCP'`
 

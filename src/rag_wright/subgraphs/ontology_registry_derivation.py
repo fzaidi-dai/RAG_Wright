@@ -3,10 +3,11 @@
         START -> propose -> consolidate -> judge -> link -> emit -> END
 
 - **propose**: Propose and Ground over the request's units (the seed's term sheets shown to the proposer);
-- **consolidate**: the grounded candidates, one term per concept across the corpus;
-- **judge**: termhood (keep, demote to a value, or reject for review);
-- **link**: the kept terms, and any terms imported from the request's DDL (no model), against the seed: covered,
-  uncertain or new, each new class or value placed under its seed parent by the decision model;
+- **consolidate**: the grounded candidates and any terms imported from the request's DDL (no model), one term per
+  concept: a table the text also names is one term (OD-11: `batch` and `Batch` were two);
+- **judge**: termhood (keep, demote to a value, or reject for review); a term a schema declares is kept unjudged;
+- **link**: the kept terms against the seed: covered, uncertain or new, each new class or value placed under its seed
+  parent by the decision model;
 - **emit**: the proposal, its additions `.ttl` and its review items.
 
 The seed is read from the request's pack `.ttl` files and never written. `production_ontology_registry_derivation`
@@ -29,6 +30,9 @@ from rag_wright.ontology.derivation import (Decide, consolidate_terms, emit_addi
 from rag_wright.ontology.matching import Embed, Judge
 from rag_wright.ontology.review import review_items
 from rag_wright.ontology.schema_import import import_ddl
+
+
+SCHEMA_UNIT = -1  # the unit index of a candidate imported from the request's DDL
 
 
 class DerivationState(TypedDict, total=False):
@@ -60,21 +64,23 @@ def production_ontology_registry_derivation(*, embed: Embed, judge: Judge, decid
     async def consolidate(state: DerivationState) -> DerivationState:
         request = state["request"]
         documents = request.documents or [str(u.index) for u in request.units]
-        document_of = {u.index: d for u, d in zip(request.units, documents)}
-        terms = await consolidate_terms(state["candidates"], document_of=document_of, embed=embed, judge=judge) \
-            if state["candidates"] else []
+        document_of = {u.index: d for u, d in zip(request.units, documents)} | {SCHEMA_UNIT: "schema"}
+        imported = [m.model_copy(update={"unit_index": SCHEMA_UNIT})
+                    for t in (import_ddl(request.ddl, dialect=request.dialect) if request.ddl else []) for m in t.members]
+        candidates = [*state["candidates"], *imported]
+        terms = await consolidate_terms(candidates, document_of=document_of, embed=embed, judge=judge) \
+            if candidates else []
         return {"terms": terms}
 
     async def judge_stage(state: DerivationState) -> DerivationState:
-        kept, rejected = await judge_terms(state["terms"], decide=decide, seed=state["seed"]) if state["terms"] \
-            else ([], [])
-        return {"kept": kept, "rejected": rejected}
+        declared = [t for t in state["terms"] if any(m.unit_index == SCHEMA_UNIT for m in t.members)]
+        read = [t for t in state["terms"] if t not in declared]
+        kept, rejected = await judge_terms(read, decide=decide, seed=state["seed"]) if read else ([], [])
+        return {"kept": [*declared, *kept], "rejected": rejected}
 
     async def link(state: DerivationState) -> DerivationState:
         request = state["request"]
-        imported = import_ddl(request.ddl, dialect=request.dialect) if request.ddl else []
-        imported = [t.model_copy(update={"id": f"ddl{i}"}) for i, t in enumerate(imported)]
-        proposal = await link_terms([*state["kept"], *imported], state["seed"], namespace=request.namespace,
+        proposal = await link_terms(state["kept"], state["seed"], namespace=request.namespace,
                                     embed=embed, judge=judge, rejected=state["rejected"],
                                     place=decide if request.place else None)
         proposal.seed = " ".join(request.seed) or None

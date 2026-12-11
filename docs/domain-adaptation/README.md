@@ -17,7 +17,8 @@ only on the three public tiers: `rag_wright.api` (the product's seam), `rag_wrig
 2. **Configure** an `EngineConfig` and `open_workspace(config, corpus=...)`, one corpus per tenant.
    [Configuration](../configuration.md), [Workspaces](../workspaces.md).
 3. **Author the `.ttl` pack**: the schema, value sets, constraints and mappings, and set `EngineConfig(pack=...)`.
-   [Ontology authoring](ontology-authoring.md).
+   [Ontology authoring](ontology-authoring.md). To find what your pack misses, derive additions from your documents
+   (or a database schema) and review them: [Deriving and augmenting a pack](ontology-derivation.md).
 4. **Write each capability's eval first**: a gold set, a metric and a gate, before the implementation. The
    `creating-evals` skill, [Evals](../evals.md), [Evals from your experts' files](evals-from-expert-files.md).
 5. **Ingest**: `build_ingestion(extractor, ...)` with your hooks, checked first on samples with
@@ -40,5 +41,5 @@ only on the three public tiers: `rag_wright.api` (the product's seam), `rag_wrig
   use from `engine_capabilities()` ([Authoring capabilities](authoring-capabilities.md)).
 
 Skills for a coding agent: `specifying-a-product-on-the-engine`, `building-an-ingestion-capability`,
-`creating-evals`, `classifier-opportunity-analysis`, `decision-model`, `setfit`, `laya`, `authoring-a-capability`,
+`creating-evals`, `deriving-an-ontology`, `classifier-opportunity-analysis`, `decision-model`, `setfit`, `laya`, `authoring-a-capability`,
 `building-an-agent-harness`, `building-a-product-backend`, `building-a-product-frontend`.

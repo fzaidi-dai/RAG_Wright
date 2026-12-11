@@ -31,6 +31,7 @@ SHIPPED = (
     "laya",
     "qwen-vllm-modal",
     "deploying-on-modal-for-engine-products",
+    "deriving-an-ontology",
 )
 QWEN_SCRIPT = "qwen-vllm-modal/scripts/modal_qwen3_vllm_server.py"
 # PS-51: the frontend skill ships its shell scaffold, since a source scan cannot produce a layout.
@@ -38,7 +39,7 @@ FRONTEND_SCAFFOLD = tuple(f"building-a-product-frontend/scaffold/{f}"
                           for f in ("surfaces.tsx", "ShellLayout.tsx", "ShellLayout.test.tsx"))
 # A skill keeps how-to guidance; what was measured lives in its resources/, linked from the skill.
 _DEPLOY = "deploying-on-modal-for-engine-products"
-RESOURCES = ("decision-model/resources/reanchor-calibration.md",
+RESOURCES = ("decision-model/resources/reanchor-calibration.md", "deriving-an-ontology/resources/measurements.md",
              f"{_DEPLOY}/resources/web-app.md", f"{_DEPLOY}/templates/web_app.py",
              f"{_DEPLOY}/templates/modal_guards.py", f"{_DEPLOY}/resources/job.md", f"{_DEPLOY}/templates/job.py",
              f"{_DEPLOY}/resources/model-server.md", f"{_DEPLOY}/templates/model_server.py",

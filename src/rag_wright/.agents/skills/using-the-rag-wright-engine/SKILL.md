@@ -164,7 +164,8 @@ Work the domain-adaptation guide, grounding each engine call (step 2) and writin
    `Span`, `Document`, `EmbeddedIn`, `AttachedTo`); your pack's types exist only if you pass `pack=` (the path to your
    `.ttl`; `open_workspace` then creates the types it declares).
 2. **Author the `.ttl` pack** — your closed value sets, KG schema (`eng:` vocabulary), SHACL constraints, SKOS
-   synonyms. Knowledge in the `.ttl`, never in Python (ADR-0066). → `ontology-authoring.md`.
+   synonyms. Knowledge in the `.ttl`, never in Python (ADR-0066). → `ontology-authoring.md`. To find what the pack
+   misses, derive additions from your documents (or a schema) and review them → the `deriving-an-ontology` skill.
 3. **Build + register capabilities** — compose the engine's generic primitives by import; register YOUR domain
    graphs/models/skills via `register_capability(manifest)` with an `impl_ref`. → `authoring-capabilities.md`.
 4. **Write each capability's eval first (TDD)** → the `creating-evals` skill; A/B rule vs classifier vs decision
@@ -274,7 +275,7 @@ engine PR:
 `specifying-a-product-on-the-engine` (your high-level spec into a SPEC mapped to the engine, first),
 `creating-evals` (eval-first), `building-an-ingestion-capability` (your ingestion hooks),
 `classifier-opportunity-analysis` → `decision-model` (ask a decision model) or `setfit`/`laya` (train one),
-`authoring-a-capability` (register a cap), `building-an-agent-harness` (your agent on `rag_wright.harness`),
+`authoring-a-capability` (register a cap), `deriving-an-ontology` (propose and review additions to your pack), `building-an-agent-harness` (your agent on `rag_wright.harness`),
 `building-a-product-backend` and `building-a-product-frontend` (the backend's operation layer and the front end's
 architecture), `deploying-on-modal-for-engine-products` (a model server, web app or job on Modal),
 `qwen-vllm-modal` (bulk teacher-labeling substrate, with its Modal deploy script). They ship inside the installed engine, at `rag_wright/.agents/skills/<name>/` (the convention

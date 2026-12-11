@@ -43,6 +43,9 @@ def _structured(model, schema, **_):
             if "borehole" in str(prompt):
                 return _Proposals([_Candidate(kind="class", label="Borehole", definition="A drilled hole.",
                                               quote="each borehole", parent="Site", domain=None, range=None)])
+            if "trial pit" in str(prompt):
+                return _Proposals([_Candidate(kind="class", label="trial pits", definition="A dug pit.",
+                                              quote="each trial pit", parent=None, domain=None, range=None)])
             return _Proposals([])
     return Runnable()
 
@@ -89,3 +92,23 @@ def test_IT_IS_REGISTERED_AS_A_SUBGRAPH_INVOKED_BY_NAME() -> None:
     from rag_wright.api import register_capability
     register_capability(manifest)
     assert capability_impl("ontology_registry_derivation") is ainvoke
+
+
+async def test_A_TABLE_THE_TEXT_ALSO_NAMES_IS_ONE_TERM_WITH_BOTH_SOURCES_AND_IS_NOT_JUDGED() -> None:
+    """OD-11 live: the text's `batch` and the schema's `Batch` were two new terms."""
+    judged = []
+
+    async def decide(state, questions):
+        judged.append(state["term"]["label"])
+        return await _decide(state, questions)
+
+    graph = production_ontology_registry_derivation(embed=_embed, judge=_judge, decide=decide,
+                                                     structured=_structured, model="m")
+    out = await graph.ainvoke({"request": DerivationRequest(
+        namespace=NS, units=[_unit(0, "The crew logs each trial pit.")],
+        ddl="CREATE TABLE trial_pit (id INT PRIMARY KEY, depth NUMERIC);")})
+    new = OntologyProposal.model_validate(out["proposal"]).new_terms
+    pits = [t for t in new if t.kind == "class"]
+    assert len(pits) == 1 and {e.unit_id for e in pits[0].evidence} == {"0", "trial_pit"}
+    assert next(t for t in new if t.label == "has depth").domain == [pits[0].id]
+    assert judged == [], "a term a schema declares is kept unjudged"
