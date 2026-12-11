@@ -151,6 +151,37 @@ class SchemaProposal(BaseModel):
         return value
 
 
+ReviewItemKind = Literal["new_term", "uncertain", "rejected", "conflict", "store_property"]
+
+
+class ReviewItem(BaseModel):
+    """One thing a person decides (OD-10a). `id` is the term's id, a conflict's `conflict:<n>`, or a store property's
+    `<vertex>.<property>`; `proposed` is what the run proposes, by name (parent, domain, range, kind, type)."""
+
+    id: str
+    item: ReviewItemKind
+    label: str
+    reason: str
+    proposed: dict[str, str | list[str] | None] = Field(default_factory=dict)
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
+class ReviewDecision(BaseModel):
+    """A reviewer's decision on one item: accept (optionally with a new parent, kind, or store name and type),
+    reject, or synonym (of `seed_term`). `direction` is free text for the update agent (OD-14); every decision is kept
+    on the proposal as labelled data."""
+
+    id: str
+    action: Literal["accept", "reject", "synonym"]
+    parent: Optional[TermRef] = None
+    kind: Optional[TermKind] = None
+    seed_term: Optional[str] = None
+    name: Optional[str] = None
+    type: Optional[str] = None
+    direction: str = ""
+    reviewer: str = ""
+
+
 class OntologyProposal(BaseModel):
     """One derivation run's output. `namespace` is where new terms are minted; it is never the seed's."""
 
@@ -162,7 +193,9 @@ class OntologyProposal(BaseModel):
     uncertain: list[ProposedTerm] = Field(default_factory=list)
     rejected: list[ProposedTerm] = Field(default_factory=list)  # judged not a domain term: kept for review (OD-7a)
     schema_proposals: list[SchemaProposal] = Field(default_factory=list)
+    decisions: list[ReviewDecision] = Field(default_factory=list)  # applied review decisions (OD-10a)
 
 
 __all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
+           "ReviewDecision", "ReviewItem", "ReviewItemKind",
            "SchemaProperty", "SchemaProposal", "TermKind", "TermRef"]

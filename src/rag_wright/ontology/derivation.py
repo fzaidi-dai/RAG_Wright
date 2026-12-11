@@ -631,7 +631,7 @@ def emit_additions(proposal: OntologyProposal) -> str:
                 g.add((ev, eng.span, Literal(e.span_id)))
     for c in proposal.covered:
         g.add((URIRef(c.seed_term), SKOS.altLabel, Literal(c.label, lang="en")))
-    for s in schema_proposals(proposal):
+    for s in proposal.schema_proposals or schema_proposals(proposal):  # the reviewed schema, if any
         decl = URIRef(f"{proposal.namespace}{s.vertex_name}Vertex")
         g.add((decl, RDF.type, eng.KgVertexType))
         g.add((decl, eng.vertexName, Literal(s.vertex_name)))
