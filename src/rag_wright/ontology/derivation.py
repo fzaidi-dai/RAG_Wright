@@ -29,7 +29,7 @@ decision keeps the term as proposed.
 seed term is `covered` (a proposed synonym); one the judge called `same` below the cut, or `same` twice, is
 `uncertain` (review); every other one is NEW, minted under the run's own namespace (the seed is never written),
 its parent from a seed term first (its label vote, by key, then the candidate the judge called `broader`) and only then
-from another new term, its domain and range from its votes the same way, and its value set (`in_scheme`) from the
+from another new term, its domain and range from its votes (seed and new classes both, OD-9), and its value set (`in_scheme`) from the
 seed value set its parent belongs to, through new parents too (OD-6: a vote naming a generic new wrapper, "associated
 works", had hidden the seed parent the judge found). The matcher sees each seed term with its parent named in its
 definition. With a decision model (`place`, OD-7d), a new class or value's seed parent is instead CHOSEN: among its
@@ -555,8 +555,8 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
         proposal.new_terms.append(ProposedTerm(
             id=ids[t.id], kind=t.kind, label=t.label, alt_labels=t.alt_labels, definition=t.definition or None,
             parent=parents[t.id], parent_candidates=placed.get(t.id) or [], in_scheme=scheme_of(parents[t.id]),
-            domain=resolve(t.domain, "concept", seed_keys) or resolve(t.domain, "concept", new_keys),
-            range=resolve(t.range, "concept", seed_keys) or resolve(t.range, "concept", new_keys),
+            domain=resolve(t.domain, "concept", seed_keys) + resolve(t.domain, "concept", new_keys),
+            range=resolve(t.range, "concept", seed_keys) + resolve(t.range, "concept", new_keys),
             evidence=_evidence_of(t)))
     return proposal
 

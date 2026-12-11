@@ -103,3 +103,11 @@ async def test_A_VALUE_JOINS_ITS_SEED_PARENTS_VALUE_SET_DIRECTLY_OR_THROUGH_A_NE
     new = {t.label: t for t in proposal.new_terms}
     assert new["Road surfacing"].parent == "cpv:45200000" and new["Road surfacing"].in_scheme == "cpv:scheme"
     assert new["Pothole repair"].parent == new["Road surfacing"].id and new["Pothole repair"].in_scheme == "cpv:scheme"
+
+
+async def test_A_PROPERTYS_DOMAIN_KEEPS_BOTH_ITS_SEED_AND_ITS_NEW_CLASSES() -> None:
+    """OD-9 live: an imported `title` column on `lot` and `tender` kept only the seed's Lot."""
+    proposal = await _link([_t("t1", "class", "Tender notice"),
+                            _t("t2", "datatype_property", "has title", domain={"Lot": 1, "Tender notice": 1})], {})
+    new = {t.label: t for t in proposal.new_terms}
+    assert new["has title"].domain == ["x:Lot", new["Tender notice"].id]

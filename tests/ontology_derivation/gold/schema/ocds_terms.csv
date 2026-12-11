@@ -1,0 +1,43 @@
+kind,label,parent,domain,range
+class,Organization,,,
+class,Tender,,,
+class,Lot,,,
+class,Award,,,
+class,Contract,,,
+datatype_property,has name,,Organization,
+datatype_property,has legal name,,Organization,
+datatype_property,has country name,,Organization,
+datatype_property,has title,,Tender;Lot,
+datatype_property,has value amount,,Tender;Lot,
+datatype_property,has tender period end date,,Tender,
+datatype_property,has award date,,Award,
+datatype_property,has date signed,,Contract,
+object_property,has procuring entity,,Tender,Organization
+object_property,has tender,,Lot;Award,Tender
+object_property,has supplier,,Award,Organization
+object_property,has award,,Contract,Award
+object_property,has status,,Tender;Award;Contract,Tender status;Award status;Contract status
+object_property,has procurement method,,Tender,Procurement method
+value,Procurement method,,,
+value,Open,Procurement method,,
+value,Selective,Procurement method,,
+value,Limited,Procurement method,,
+value,Direct,Procurement method,,
+value,Tender status,,,
+value,Planning,Tender status,,
+value,Planned,Tender status,,
+value,Active,Tender status,,
+value,Cancelled,Tender status,,
+value,Unsuccessful,Tender status,,
+value,Complete,Tender status,,
+value,Withdrawn,Tender status,,
+value,Award status,,,
+value,Pending,Award status,,
+value,Active,Award status,,
+value,Cancelled,Award status,,
+value,Unsuccessful,Award status,,
+value,Contract status,,,
+value,Pending,Contract status,,
+value,Active,Contract status,,
+value,Cancelled,Contract status,,
+value,Terminated,Contract status,,

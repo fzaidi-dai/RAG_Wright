@@ -15,7 +15,8 @@ MANIFEST = json.loads((GOLD / "manifest.json").read_text())
 
 def test_EVERY_GOLD_FILE_IS_THE_ONE_THE_MANIFEST_PINS() -> None:
     reviewed = {"manifest.json", "README.md", "matcher/matcher_labels.csv", "matcher/relation_labels.csv",
-                "termhood_sample.csv", "text_support.csv"}
+                "schema/ocds_tables.sql", "schema/ocds_terms.csv", "termhood_sample.csv",
+                "text_support.csv"}
     on_disk = {str(p.relative_to(GOLD)) for p in GOLD.rglob("*") if p.is_file()} - reviewed
     assert on_disk == set(MANIFEST["sha256"])
     for path, digest in MANIFEST["sha256"].items():
