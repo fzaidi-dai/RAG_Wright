@@ -145,6 +145,16 @@ async def test_THE_JUDGE_MERGES_ONE_SAME_ABOVE_THE_CUT_AND_NEVER_TWO() -> None:
     assert (out["w4"].term, out["w4"].step) == ("x:Lot", 1) and "w4" not in seen, "the key decided; no judge call"
 
 
+async def test_A_WORDING_WITH_NO_TERM_OF_ITS_FAMILY_IS_NEW_WITHOUT_A_JUDGE_CALL() -> None:
+    async def judge(wording, candidates):
+        raise AssertionError("a judge call with no candidates (a decision API refuses an empty question set)")
+
+    matcher = TermMatcher([Term("x:Lot", "class", "Lot", "a part")], embed=lambda t: [[1.0, 0.0]] * len(t),
+                          judge=judge)
+    (match,) = await matcher.match([Wording("w", "object_property", "has Lot Title", "the lot's title")])
+    assert match.term is None and match.relations == {}
+
+
 GOLD = Path(__file__).parent / "gold"
 
 

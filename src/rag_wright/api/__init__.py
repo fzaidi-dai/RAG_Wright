@@ -62,6 +62,7 @@ from rag_wright.contracts.ingestion import (
 from rag_wright.ingestion.builder import (
     DocumentHook,
     DocumentReport,
+    UnitsHook,
     IngestionPipeline,
     IngestionReport,
     build_ingestion,
@@ -76,7 +77,7 @@ from rag_wright.evals import (GoldImportError, GoldMapping, aload_gold_set, arun
                               score_ingestion, score_judgment, score_relational, score_retrieval)
 from rag_wright.ingestion.tables import table_rows
 from rag_wright.contracts.ontology_derivation import (DerivationRequest, OntologyProposal, ProposedTerm, ReviewDecision,
-                                                      ReviewItem, SchemaProposal)
+                                                      ReviewItem, SchemaProposal, TermFlag)
 from rag_wright.store.seam import NOT_NULL, Contains, KgEdge, KgNode, Range
 from rag_wright.api.invoke import (MAX_AGENT_DEPTH, AgentLimits, AgentResult, AgentTurn, ainvoke_agent, answer_as,
                                    aread_agent, ainvoke_model, ainvoke_subgraph,
@@ -152,7 +153,7 @@ __all__ = [
     # ING-4b: tuning + sources
     "IngestionTuning", "RecordTableRule", "IdentifierRule", "IngestSource", "TableMode",
     "build_ingestion", "default_chunk_discoverer", "BoundaryDiscoverer", "IngestionPipeline", "DocumentHook",
-    "IngestionReport", "DocumentReport",
+    "UnitsHook", "IngestionReport", "DocumentReport",
     "aevaluate_ingestion", "evaluate_ingestion", "IngestionEvaluation", "DocumentEvaluation", "LabelEvaluation",
     "GoldItem", "GoldSet", "GoldMapping", "GoldImportError", "load_gold_set", "aload_gold_set", "EvalReport",
     "ItemResult", "ScorerResult", "score_classification", "score_candidate_choice", "lenient_match",
@@ -162,6 +163,8 @@ __all__ = [
     # OD-11 (FR-C.8, ADR-0163): ontology derivation's request, proposal and review (the functions imported on first use)
     "DerivationRequest", "OntologyProposal", "ProposedTerm", "SchemaProposal", "ReviewItem", "ReviewDecision",
     "review_items", "apply_decisions", "emit_additions",
+    # OD-13: the workspace's review queue and the ingestion hook that fills it (imported on first use)
+    "TermFlag", "ontology_flagger", "flag_terms", "term_flags", "set_flag_status",
     # serving a capability over MCP (imported on first use)
     "build_capability_mcp", "build_catalog_mcp", "scope_resolver",
 ]
@@ -178,6 +181,10 @@ def __getattr__(name: str):
         from rag_wright.ontology import review
 
         return getattr(review, name)
+    if name in ("ontology_flagger", "flag_terms", "term_flags", "set_flag_status"):
+        from rag_wright.ontology import flags
+
+        return getattr(flags, name)
     if name == "emit_additions":
         from rag_wright.ontology.derivation import emit_additions
 

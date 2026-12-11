@@ -362,7 +362,7 @@ One document to ingest: either a file `path`, or in-memory `data` (bytes, e.g. a
 
 The document's bytes: `data`, or the file at `path`.
 
-### `IngestionPipeline(extractor: 'Extractor', *, segmenter: 'Optional[Segmenter]', span_tagger: 'Optional[SpanTagger]', unit_grouper: 'Optional[UnitGrouper]', boundary_decider: 'Optional[BoundaryDecider]', writer: 'Optional[RecordWriter]', tuning: 'Optional[IngestionTuning]', embedder: 'Any', chunk_model: 'Optional[str]', progress: 'Callable[[str], Any]', document_hook: 'Optional[DocumentHook]' = None, unit_representative: 'Optional[UnitRepresentative]' = None, chunk_discoverer: 'Any' = None) -> 'None'`
+### `IngestionPipeline(extractor: 'Extractor', *, segmenter: 'Optional[Segmenter]', span_tagger: 'Optional[SpanTagger]', unit_grouper: 'Optional[UnitGrouper]', boundary_decider: 'Optional[BoundaryDecider]', writer: 'Optional[RecordWriter]', tuning: 'Optional[IngestionTuning]', embedder: 'Any', chunk_model: 'Optional[str]', progress: 'Callable[[str], Any]', document_hook: 'Optional[DocumentHook]' = None, unit_representative: 'Optional[UnitRepresentative]' = None, chunk_discoverer: 'Any' = None, units_hook: 'Optional[UnitsHook]' = None) -> 'None'`
 
 Built by `build_ingestion`; run with `await pipeline.aingest(ws, sources, cache_dir=...)`. Drives the shared `IngestionStages` per document (parse -> chunk -> segment -> tag -> index -> group -> extract -> write -> `document_hook` -> `Document` node), then ingests embedded files and PDF attachments the same way, as child documents linked to their parent.
 
@@ -484,6 +484,10 @@ One thing a person decides (OD-10a). `id` is the term's id, a conflict's `confli
 
 A reviewer's decision on one item: accept (optionally with a new parent, kind, or store name and type), reject, or synonym (of `seed_term`). `direction` is free text for the update agent (OD-14); every decision is kept on the proposal as labelled data.
 
+### `TermFlag(*, key: str = '', kind: Literal['class', 'object_property', 'datatype_property', 'value'], label: str, alt_labels: list[str] = <factory>, definition: Optional[str] = None, source: Literal['derived', 'unresolved', 'agent'] = 'derived', status: Literal['pending', 'accepted', 'rejected'] = 'pending', uncertain: bool = False, documents: list[str] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>, parent_candidates: list[str] = <factory>) -> None`
+
+OD-13 (ADR-0163 decision 6): one entry of a workspace's review queue, a term the pack does not cover yet. `key` (family and lemma key, set when flagged) is what a later flag of the same term merges on; `documents` is its support; `uncertain` marks a term Link found may be a seed term already. `source` says who flagged it: the ingestion flagger (`derived`), a mention that resolved to no ontology entity (`unresolved`) or an agent. A `rejected` entry is never flagged again.
+
 ## Hook protocols
 
 Callables you pass to the engine; any function with this signature conforms.
@@ -565,6 +569,8 @@ The semantic boundary-discovery seam: decide chunk boundaries as a partition of 
 ### `TableMode = typing.Literal['auto', 'record', 'block']`
 
 ### `DocumentHook = typing.Callable[[typing.Any, typing.Any, list], typing.Awaitable[typing.Any]]`
+
+### `UnitsHook = typing.Callable[[typing.Any, typing.Any, list], typing.Awaitable[typing.Any]]`
 
 ## Constants
 
@@ -948,9 +954,9 @@ A grouper's units must use known spans, each at most once, in document order, in
 
 Provenance (FR-S.4), wherever the facts live -- on nodes or on edges (ADR-0124): every node or edge that carries a `span_id` must cite a span of its unit, every `confidence` must be a `ConfidenceTag`, and a non-empty extraction must cite at least once. Nodes without a `span_id` are shared vocabulary (value or taxonomy nodes) and are allowed beside a cited fact.
 
-### `build_ingestion(extractor: 'Extractor', *, segmenter: 'Optional[Segmenter]' = None, span_tagger: 'Optional[SpanTagger]' = None, unit_grouper: 'Optional[UnitGrouper]' = None, boundary_decider: 'Optional[BoundaryDecider]' = None, writer: 'Optional[RecordWriter]' = None, tuning: 'Optional[IngestionTuning]' = None, embedder: 'Any' = None, chunk_model: 'Optional[str]' = None, progress: 'Callable[[str], Any]' = functools.partial(print, flush=True), document_hook: 'Optional[DocumentHook]' = None, unit_representative: 'Optional[UnitRepresentative]' = None, chunk_discoverer: 'Any' = None) -> 'IngestionPipeline'`
+### `build_ingestion(extractor: 'Extractor', *, segmenter: 'Optional[Segmenter]' = None, span_tagger: 'Optional[SpanTagger]' = None, unit_grouper: 'Optional[UnitGrouper]' = None, boundary_decider: 'Optional[BoundaryDecider]' = None, writer: 'Optional[RecordWriter]' = None, tuning: 'Optional[IngestionTuning]' = None, embedder: 'Any' = None, chunk_model: 'Optional[str]' = None, progress: 'Callable[[str], Any]' = functools.partial(print, flush=True), document_hook: 'Optional[DocumentHook]' = None, unit_representative: 'Optional[UnitRepresentative]' = None, chunk_discoverer: 'Any' = None, units_hook: 'Optional[UnitsHook]' = None) -> 'IngestionPipeline'`
 
-The engine's generic ingestion pipeline: pass your `extractor` (a `Unit` -> `UnitExtraction`) and override any other hook you need; `tuning` sets the thresholds of the default hooks. `embedder` (an `encode_batch` object) defaults to the workspace's ingest embedder; `chunk_model` is used only to refine an over-cap section. `document_hook(ws, source_document, chunks)` is awaited once per document after its records are written (e.g. a domain's entity graph); its return value is ignored. `boundary_decider` (a `BoundaryDecider`: candidate line texts -> "starts a new unit?" per text) is handed to the unit grouper to settle the boundaries its rules are unsure of; None = the grouper's own rules only. `unit_representative` (a `UnitRepresentative`: a unit's member spans -> the one that represents it) sets each unit's `anchor` and leading tag after grouping -- e.g. the operative sentence rather than a heading; None = the grouper's own choice. `chunk_discoverer` (a `BoundaryDiscoverer`) sets the chunk-boundary rule; None = the engine default (structural boundaries, `chunk_model` refining only over-cap sections), and `default_chunk_discoverer(guidance=...)` is that default with your domain's wording. Returns an `IngestionPipeline`; run it with `await pipeline.aingest(ws, sources, cache_dir=...)`.
+The engine's generic ingestion pipeline: pass your `extractor` (a `Unit` -> `UnitExtraction`) and override any other hook you need; `tuning` sets the thresholds of the default hooks. `embedder` (an `encode_batch` object) defaults to the workspace's ingest embedder; `chunk_model` is used only to refine an over-cap section. `document_hook(ws, source_document, chunks)` is awaited once per document after its records are written (e.g. a domain's entity graph); its return value is ignored. `units_hook(ws, source_document, units)` is awaited at the same point with the document's extraction units (e.g. `ontology_flagger`, which flags the terms the pack does not cover into the workspace's review queue). `boundary_decider` (a `BoundaryDecider`: candidate line texts -> "starts a new unit?" per text) is handed to the unit grouper to settle the boundaries its rules are unsure of; None = the grouper's own rules only. `unit_representative` (a `UnitRepresentative`: a unit's member spans -> the one that represents it) sets each unit's `anchor` and leading tag after grouping -- e.g. the operative sentence rather than a heading; None = the grouper's own choice. `chunk_discoverer` (a `BoundaryDiscoverer`) sets the chunk-boundary rule; None = the engine default (structural boundaries, `chunk_model` refining only over-cap sections), and `default_chunk_discoverer(guidance=...)` is that default with your domain's wording. Returns an `IngestionPipeline`; run it with `await pipeline.aingest(ws, sources, cache_dir=...)`.
 
 ### `default_chunk_discoverer(chunk_model: 'Optional[str]' = None, *, guidance: 'Optional[str]' = None) -> 'Any'`
 
@@ -1039,6 +1045,22 @@ Everything in `proposal` a person decides (OD-10a).
 ### `emit_additions(proposal: 'OntologyProposal') -> 'str'`
 
 The additions `.ttl` (OD-8): new terms, covered wordings and the schema proposals as `eng:` declarations.
+
+### `ontology_flagger(seed: 'Sequence[str]', *, embed: 'Optional[Embed]' = None, judge: 'Optional[Judge]' = None, decide: 'Any' = None, structured: 'Any' = None, model: 'Optional[str]' = None)`
+
+A `build_ingestion(units_hook=...)` that flags, per document, the terms its units name and the pack (`seed`, `.ttl` paths) does not cover. Defaults: the workspace's embedder, `jev_judge()`, `jev_decide()` for placement and the workspace's structured-reasoning model for Propose. About one Propose call per unit and a few decision-model calls per term.
+
+### `flag_terms(ws: 'Any', flags: 'Sequence[TermFlag]', *, embed: 'Optional[Embed]' = None, judge: 'Optional[Judge]' = None, lang: 'str' = 'en') -> 'list[TermFlag]'`
+
+Merge `flags` into the workspace's queue and return the entries they wrote. A flag joins the entry with its key, else (with `embed` and `judge`) the entry the matcher calls the same term; a flag whose entry is decided (rejected or accepted) is dropped, so a rejected term is never flagged again.
+
+### `term_flags(ws: 'Any', *, status: 'Optional[str]' = 'pending') -> 'list[TermFlag]'`
+
+The workspace's queue: the entries with `status` (None: every entry), most supported first.
+
+### `set_flag_status(ws: 'Any', key: 'str', status: 'str') -> 'TermFlag'`
+
+Record a reviewer's decision on one entry (`pending`, `accepted` or `rejected`).
 
 ### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True) -> 'FastMCP'`
 

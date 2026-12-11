@@ -40,6 +40,7 @@ class Evidence(BaseModel):
     unit_id: str
     span_id: Optional[str] = None
     quote: str
+    chunk_id: Optional[str] = None  # the chunk the span is in, where it is known (OD-13's flags carry it)
 
 
 class ProposedTerm(BaseModel):
@@ -216,6 +217,26 @@ class DerivationRequest(BaseModel):
     place: bool = True
 
 
+class TermFlag(BaseModel):
+    """OD-13 (ADR-0163 decision 6): one entry of a workspace's review queue, a term the pack does not cover yet.
+    `key` (family and lemma key, set when flagged) is what a later flag of the same term merges on; `documents` is
+    its support; `uncertain` marks a term Link found may be a seed term already. `source` says who flagged it: the
+    ingestion flagger (`derived`), a mention that resolved to no ontology entity (`unresolved`) or an agent. A
+    `rejected` entry is never flagged again."""
+
+    key: str = ""
+    kind: TermKind
+    label: str
+    alt_labels: list[str] = Field(default_factory=list)
+    definition: Optional[str] = None
+    source: Literal["derived", "unresolved", "agent"] = "derived"
+    status: Literal["pending", "accepted", "rejected"] = "pending"
+    uncertain: bool = False
+    documents: list[str] = Field(default_factory=list)
+    evidence: list[Evidence] = Field(default_factory=list)
+    parent_candidates: list[TermRef] = Field(default_factory=list)  # seed parents, most likely first
+
+
 __all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
            "ReviewDecision", "ReviewItem", "ReviewItemKind",
-           "SchemaProperty", "SchemaProposal", "TermKind", "TermRef"]
+           "SchemaProperty", "SchemaProposal", "TermFlag", "TermKind", "TermRef"]

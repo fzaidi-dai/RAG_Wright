@@ -73,3 +73,23 @@ into your pack (a Turtle merge: both files' triples in one graph), then open the
 
 Measured quality, on a procurement ontology with a third of it held out, is in the workstream's plan
 (`docs/specs/ontology-registry-derivation/plan.md`).
+
+## 4. Flag new terms while you ingest
+
+A pack keeps falling behind the documents a product ingests. Pass a flagger to `build_ingestion` and each document's
+units are checked against your pack as they are ingested; every new or uncertain term goes into a review queue in the
+workspace's store, with its quotes and the chunks they are in:
+
+```python
+from rag_wright.api import build_ingestion, ontology_flagger, set_flag_status, term_flags
+
+pipeline = build_ingestion(extract_unit, units_hook=ontology_flagger(["my_pack.ttl"]))
+await pipeline.aingest(ws, paths)
+queue = term_flags(ws)                         # pending entries, the most documents first
+set_flag_status(ws, queue[0].key, "rejected")  # a rejected term is never flagged again
+```
+
+A term seen in several documents is one entry, with each document and quote added. A term your product's resolver
+cannot place, or one an agent notices, joins the same queue through `flag_terms` (`source="unresolved"` or
+`"agent"`). The flagger uses the same models as the capability. If it fails on a document, that document is
+dead-lettered, so a missed flag is never silent.

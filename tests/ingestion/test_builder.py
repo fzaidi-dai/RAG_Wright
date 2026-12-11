@@ -286,3 +286,17 @@ def test_the_page_judge_reaches_the_tiered_ocr_parser(tmp_path, monkeypatch):
 
     _run(_ws(), [str(FIXTURES / "textile_test_report.md")], tmp_path, tuning=IngestionTuning(page_judge=judge))
     assert seen == [judge]
+
+
+def test_the_units_hook_gets_each_documents_extraction_units_after_its_records(tmp_path):
+    """OD-13: a hook that reads what was extracted from (the ontology flagger) gets the units, not the chunks."""
+    calls = []
+
+    async def hook(ws, sd, units):
+        calls.append((sd.source_doc_id, [u.index for u in units],
+                      len([n for n in ws._store.nodes if n.type == "Record"])))
+
+    ws = _ws()
+    pipe = build_ingestion(_record_extractor, embedder=_FakeEmbedder(), progress=lambda _l: None, units_hook=hook)
+    asyncio.run(pipe.aingest(ws, [str(FIXTURES / "textile_spec_sheet.md")], cache_dir=tmp_path))
+    assert len(calls) == 1 and calls[0][1] == list(range(len(calls[0][1]))) and calls[0][1] and calls[0][2] == 5

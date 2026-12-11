@@ -23,7 +23,7 @@ plan and results (ADR-0163, `docs/specs/ontology-registry-derivation/plan.md`), 
 | Derive a pack from nothing | `seed=[]` (every term is new) |
 | Augment your pack from documents | `seed=[your pack .ttl files]` |
 | Bring in a database schema | `ddl=...` (no model: tables, columns, foreign keys, closed lists); with or without units |
-| Improve the pack while the product runs | the same call on newly ingested units; the queue and one-term update are planned (OD-13 to OD-15) |
+| Improve the pack while the product runs | `build_ingestion(units_hook=ontology_flagger(seed))` flags new and uncertain terms into the workspace's review queue (section 6); the one-term update is planned (OD-14, OD-15) |
 
 Use it to find what the pack misses, not to author the pack's constraints: it proposes no SHACL.
 
@@ -105,9 +105,32 @@ Measure before you trust it, and again after any change (the evaluation is in `r
 
 A product improves its pack in use (ADR-0163 decision 6): flag uncovered terms during ingestion into a queue (merged
 across documents, rejections remembered), let a reviewer decide them, apply each decision as a versioned additions
-delta, and re-tag the chunks that cite the term. The engine provides the capability, the review items and
-`apply_decisions` now; the flag hook, the queue and the agent tools are planned (OD-13 to OD-15). The review screen and
-the agent's policy are the product's.
+delta, and re-tag the chunks that cite the term. The review screen and the agent's policy are the product's.
+
+The flag hook and the queue (in `rag_wright.api`):
+
+```python
+from rag_wright.api import build_ingestion, ontology_flagger, set_flag_status, term_flags
+
+pipeline = build_ingestion(extract_unit, units_hook=ontology_flagger(["my_pack.ttl"]))
+report = await pipeline.aingest(ws, paths)
+for flag in term_flags(ws):                      # pending entries, most documents first
+    print(flag.kind, flag.label, flag.documents, flag.parent_candidates, flag.evidence[0].chunk_id)
+set_flag_status(ws, flag.key, "rejected")        # never flagged again
+```
+
+- **The hook** runs Propose, Ground, Consolidate and Link on each document's units against the pack (read, never
+  written) and flags every new term and every uncertain one (`uncertain=True`), each with its quotes, the chunk each
+  quote is in, and its ranked seed parents. About one Propose call per unit and a few decision-model calls per term.
+  A hook error fails that document's ingest (dead-lettered, never silent).
+- **The queue** is one `OntologyFlag` vertex per term in the workspace's store, keyed by family and lemma key. A new
+  flag joins its pending entry (equal key, or the matcher's `same`), adding documents, quotes (ten kept) and
+  wordings; support is the number of documents. A rejected or accepted entry takes no more flags.
+- **Other sources:** a mention your resolver cannot place, or a term an agent notices, goes in with
+  `flag_terms(ws, [TermFlag(..., source="unresolved")])` (or `"agent"`).
+- Measured on 3 procurement notices outside the gold: 21 entries, all cited, none a seed label; see the plan's OD-13 row.
+
+The decision applied as an additions delta, and the agent tools, are planned (OD-14, OD-15).
 
 ## 7. Known limits
 

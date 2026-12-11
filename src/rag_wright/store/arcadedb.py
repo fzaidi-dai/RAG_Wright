@@ -54,6 +54,7 @@ SCOPED_CANDIDATE_POOL = 1000  # issue 0031: a larger KNN pool when a `documents`
 #   legs, so a small workspace does not under-fill k (the vector functions do not pre-filter; ADR-0008)
 
 SPAN_TYPE = "Span"  # FR-R (ADR-0025): the operative-span hybrid index; dense+sparse over the span text
+FLAG_TYPE = "OntologyFlag"  # OD-13 (ADR-0163): the workspace's ontology review queue, one vertex per term
 DOCUMENT_TYPE = "Document"  # ING-4b (ADR-0124): one node per ingested document, incl. embedded children
 EMBEDDED_IN_EDGE_TYPE = "EmbeddedIn"  # ING-4b: child Document -> parent Document (position as provenance)
 ATTACHED_TO_EDGE_TYPE = "AttachedTo"  # ING-4b: child Document -> the record-row Span it belongs to (+ confidence)
@@ -67,6 +68,7 @@ _SPAN_ID_INDEX = f"{SPAN_TYPE}[span_id]"
 # ING-8d: the pre-ING-8d Span field names -> the generic ones (`migrate_span_fields`; `ensure_schema` refuses the old)
 _SPAN_FIELD_RENAMES = {"contract_id": "document_id", "function": "primary_tag", "functions": "tags"}
 _DOCUMENT_ID_INDEX = f"{DOCUMENT_TYPE}[doc_id]"
+_FLAG_KEY_INDEX = f"{FLAG_TYPE}[flag_key]"
 _SPAN_DENSE_INDEX = f"{SPAN_TYPE}[dense]"
 _SPAN_SPARSE_INDEX = f"{SPAN_TYPE}[sparse_indices,sparse_weights]"
 # ADR-0067 P5b: the domain vertex UNIQUE id indexes (Clause/PropertyValue/Contract) are pack-declared
@@ -541,6 +543,11 @@ class ArcadeDBStore:
             self._command(f"CREATE VERTEX TYPE {DOCUMENT_TYPE}")
             for prop in ("doc_id", "parent_doc_id", "filename", "media_type", "sha256"):
                 self._command(f"CREATE PROPERTY {DOCUMENT_TYPE}.{prop} STRING")
+        if FLAG_TYPE not in types:
+            self._command(f"CREATE VERTEX TYPE {FLAG_TYPE}")
+            for prop in ("flag_key", "status", "source", "kind", "label", "flag"):
+                self._command(f"CREATE PROPERTY {FLAG_TYPE}.{prop} STRING")
+            self._command(f"CREATE PROPERTY {FLAG_TYPE}.support INTEGER")
         for edge in (EMBEDDED_IN_EDGE_TYPE, ATTACHED_TO_EDGE_TYPE):
             if edge not in types:
                 self._command(f"CREATE EDGE TYPE {edge}")
@@ -549,6 +556,8 @@ class ArcadeDBStore:
             self._command(f"CREATE INDEX ON {CHUNK_TYPE} (chunk_id) UNIQUE")
         if _DOCUMENT_ID_INDEX not in indexes:
             self._command(f"CREATE INDEX ON {DOCUMENT_TYPE} (doc_id) UNIQUE")
+        if _FLAG_KEY_INDEX not in indexes:
+            self._command(f"CREATE INDEX ON {FLAG_TYPE} (flag_key) UNIQUE")
         if _DENSE_INDEX not in indexes:
             self._command(
                 f"CREATE INDEX ON {CHUNK_TYPE} (dense) LSM_VECTOR "

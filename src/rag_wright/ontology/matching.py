@@ -151,6 +151,8 @@ class TermMatcher:
         async def judged(w: Wording) -> Match:
             if keyed[w.id] is not None:
                 return Match(w.id, keyed[w.id], 1)
+            if not tops[w.id]:  # no term of its family to be the same as: new, and nothing to ask
+                return Match(w.id, None, 2)
             async with self._sem:
                 relations = await self._judge(w, tops[w.id])
             same = [tid for tid, (rel, p) in relations.items() if rel == "same" and p >= self.merge_at]

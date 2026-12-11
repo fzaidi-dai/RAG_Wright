@@ -119,6 +119,9 @@ def _doc_id(path: str) -> str:
 
 # (ws, source_document, chunks); awaited once per document after its records are written; its return value is ignored
 DocumentHook = Callable[[Any, Any, list], Awaitable[Any]]
+# OD-13: (ws, source_document, units); awaited once per document after its records are written, with the units its
+# records were extracted from (e.g. `ontology_flagger`); its return value is ignored
+UnitsHook = Callable[[Any, Any, list], Awaitable[Any]]
 
 
 @dataclass
@@ -316,7 +319,7 @@ class IngestionPipeline:
                  chunk_model: Optional[str], progress: Callable[[str], Any],
                  document_hook: Optional[DocumentHook] = None,
                  unit_representative: Optional[UnitRepresentative] = None,
-                 chunk_discoverer: Any = None) -> None:
+                 chunk_discoverer: Any = None, units_hook: Optional[UnitsHook] = None) -> None:
         self._hooks = dict(extractor=extractor, segmenter=segmenter, span_tagger=span_tagger,
                            unit_grouper=unit_grouper, boundary_decider=boundary_decider, writer=writer,
                            unit_representative=unit_representative)
@@ -325,6 +328,7 @@ class IngestionPipeline:
         self._chunk_model = chunk_model
         self._progress = progress
         self._document_hook = document_hook
+        self._units_hook = units_hook
         self._chunk_discoverer = chunk_discoverer  # PS-R5b: the product's chunk-boundary rule (None = engine default)
 
     def stages(self, ws: Any, *, cache_dir: Union[str, Path]) -> IngestionStages:
@@ -539,6 +543,8 @@ class IngestionPipeline:
         async def document_hook(state: _DocumentState) -> dict:
             if self._document_hook is not None:
                 await self._document_hook(ws, document(state), chunks_of(state))
+            if self._units_hook is not None:
+                await self._units_hook(ws, document(state), _load_extract_stage(state["extracted"]).units)
             return {}
 
         async def document_node(state: _DocumentState) -> dict:
@@ -810,12 +816,14 @@ def build_ingestion(extractor: Extractor, *, segmenter: Optional[Segmenter] = No
                     progress: Callable[[str], Any] = functools.partial(print, flush=True),
                     document_hook: Optional[DocumentHook] = None,
                     unit_representative: Optional[UnitRepresentative] = None,
-                    chunk_discoverer: Any = None) -> IngestionPipeline:
+                    chunk_discoverer: Any = None, units_hook: Optional[UnitsHook] = None) -> IngestionPipeline:
     """The engine's generic ingestion pipeline: pass your `extractor` (a `Unit` -> `UnitExtraction`) and override
     any other hook you need; `tuning` sets the thresholds of the default hooks. `embedder` (an `encode_batch`
     object) defaults to the workspace's ingest embedder; `chunk_model` is used only to refine an over-cap section.
     `document_hook(ws, source_document, chunks)` is awaited once per document after its records are written (e.g. a
-    domain's entity graph); its return value is ignored. `boundary_decider` (a `BoundaryDecider`: candidate line
+    domain's entity graph); its return value is ignored. `units_hook(ws, source_document, units)` is awaited at the same
+    point with the document's extraction units (e.g. `ontology_flagger`, which flags the terms the pack does not cover
+    into the workspace's review queue). `boundary_decider` (a `BoundaryDecider`: candidate line
     texts -> "starts a new unit?" per text) is handed to the unit grouper to settle the boundaries its rules are
     unsure of; None = the grouper's own rules only. `unit_representative` (a `UnitRepresentative`: a unit's member
     spans -> the one that represents it) sets each unit's `anchor` and leading tag after grouping -- e.g. the
@@ -831,7 +839,8 @@ def build_ingestion(extractor: Extractor, *, segmenter: Optional[Segmenter] = No
     return IngestionPipeline(extractor, segmenter=segmenter, span_tagger=span_tagger, unit_grouper=unit_grouper,
                              boundary_decider=boundary_decider, writer=writer, tuning=tuning, embedder=embedder,
                              chunk_model=chunk_model, progress=progress, document_hook=document_hook,
-                             unit_representative=unit_representative, chunk_discoverer=chunk_discoverer)
+                             unit_representative=unit_representative, chunk_discoverer=chunk_discoverer,
+                             units_hook=units_hook)
 
 
 def _check_parse_processes(tuning: IngestionTuning) -> None:
