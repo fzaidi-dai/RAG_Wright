@@ -50,6 +50,7 @@ class ProposedTerm(BaseModel):
     alt_labels: list[str] = Field(default_factory=list)
     definition: Optional[str] = None
     parent: Optional[TermRef] = None
+    parent_candidates: list[TermRef] = Field(default_factory=list)  # ranked, most likely first (OD-7d)
     domain: list[TermRef] = Field(default_factory=list)
     range: list[TermRef] = Field(default_factory=list)
     in_scheme: Optional[TermRef] = None

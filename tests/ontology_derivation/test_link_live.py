@@ -2,7 +2,8 @@
 terms) -- Propose (Qwen), Ground, Consolidate and Link (BGE-M3 + Jev) -- scored by the OD-2 eval with its ruler.
 
 Since OD-7a it runs Judge between Consolidate and Link, and since OD-7b Propose reads each unit's seed term sheet
-(the held-out terms never reach a prompt: asserted); recall, duplicates and attachment are printed beside the
+(the held-out terms never reach a prompt: asserted), and since OD-7d a decision model places each new class or
+value under its most specific seed parent; recall, duplicates and attachment are printed beside the
 agreed go/no-go bars (gated after OD-7).
 """
 
@@ -16,8 +17,8 @@ from pathlib import Path
 import pytest
 
 from rag_wright.evals.ontology import EVAL_MERGE_AT, gold_terms, match_proposal, score_ontology_proposal
-from rag_wright.ontology.derivation import (consolidate_terms, ground_terms, judge_terms, link_terms, propose_terms,
-                                           seed_sheets)
+from rag_wright.ontology.derivation import (consolidate_terms, ground_terms, jev_decide, judge_terms, link_terms,
+                                           propose_terms, seed_sheets)
 from rag_wright.ontology.matching import TermMatcher, jev_judge
 from tests.ontology_derivation.procurement import _units, procurement_gold
 
@@ -86,7 +87,8 @@ async def _run(started: float) -> None:
     retyped = sum(t.kind != next(o.kind for o in terms if o.id == t.id) for t in kept_terms)
     log(f"judge: {len(kept_terms)} kept ({retyped} retyped), {len(rejected)} rejected: "
         f"{[t.label for t in rejected[:15]]} ({time.perf_counter() - started:.0f}s)")
-    proposal = await link_terms(kept_terms, seed, namespace=NS, embed=embed, judge=jev_judge(), rejected=rejected)
+    proposal = await link_terms(kept_terms, seed, namespace=NS, embed=embed, judge=jev_judge(), rejected=rejected,
+                                place=jev_decide())
     log(f"link: {len(proposal.new_terms)} new, {len(proposal.covered)} covered, {len(proposal.conflicts)} "
         f"conflicts, {len(proposal.uncertain)} uncertain ({time.perf_counter() - started:.0f}s)")
     ruler = TermMatcher(gold_terms(gold), embed=embed, judge=jev_judge(), merge_at=EVAL_MERGE_AT)
@@ -106,7 +108,9 @@ async def _run(started: float) -> None:
         f"recall by kind {d['recall_by_kind']}")
     log(f"duplicates {len(d['duplicates'])}: {d['duplicates'][:8]}")
     log(f"missed {len(d['missed'])}: {d['missed'][:12]}")
-    log(f"for review {len(d['for_review'])}; attachment errors {d['attachment_errors'][:5]}")
+    log(f"placement: parents {d['parent_misses']}, top-3 {d['attachment_parent_top3']}, graded "
+        f"{d['attachment_graded']}, by relation {d['attachment_by_relation']}")
+    log(f"for review {len(d['for_review'])}; attachment errors {d['attachment_errors'][:8]}")
     log(f"done ({time.perf_counter() - started:.0f}s)")
     assert result.gate["seed_untouched"] == 1.0, "nothing is minted in a seed namespace"
     assert result.gate["non_duplicate"] is not None and result.gate["attachment"] is not None

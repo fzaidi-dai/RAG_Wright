@@ -31,7 +31,11 @@ seed term is `covered` (a proposed synonym); one the judge called `same` below t
 its parent from a seed term first (its label vote, by key, then the candidate the judge called `broader`) and only then
 from another new term, its domain and range from its votes the same way, and its value set (`in_scheme`) from the
 seed value set its parent belongs to, through new parents too (OD-6: a vote naming a generic new wrapper, "associated
-works", had hidden the seed parent the judge found).
+works", had hidden the seed parent the judge found). The matcher sees each seed term with its parent named in its
+definition. With a decision model (`place`, OD-7d), a new class or value's seed parent is instead CHOSEN: among its
+nearest seed concepts, the ones the judge called broader and the ones its votes name (and each one's parent), each
+shown with its parent chain and children, the model picks the most specific one the term is a kind of, or `none`
+(then a new-term parent from the votes). OD-7c had found parents 2 of 7 exact, mostly one level off.
 
 Propose's model comes from the engine's `STRUCTURED_REASONING` role unless named; `structured` (default
 `build_tag_structured`) is injectable for tests; Consolidate's `embed` and `judge` are injected (BGE-M3 and
@@ -44,6 +48,7 @@ import asyncio
 import hashlib
 import logging
 import re
+from dataclasses import replace
 from collections import Counter
 from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence
 
@@ -366,20 +371,81 @@ async def judge_terms(terms: Sequence[ConsolidatedTerm], *, decide: Optional[Dec
     return [t for t, keep in judged if keep], [t for t, keep in judged if not keep]
 
 
+_PLACE = ("Which candidate is the MOST SPECIFIC kind of thing that the `term` is itself a kind of? Whenever the term "
+          "is a kind of a narrower candidate, choose it over a broader one. Answer `none` when the term is a kind of "
+          "none of them. A candidate that is a peer of the term (another kind of the same broader thing, so the "
+          "term is not a kind of it) is not its parent: choose the broader candidate it is a kind of instead.")
+_NONE = "The term is not a kind of any candidate."
+
+
+def _with_parent(term: Term, by_id: Mapping[str, Term]) -> Term:
+    """The seed term as the matcher shows it: its parent named in its definition (OD-7d: matching sees structure)."""
+    parent = by_id.get(term.parents[0]) if term.parents else None
+    if parent is None or parent.label.lower() in term.definition.lower():
+        return term
+    return replace(term, definition=f"A kind of {parent.label}. {term.definition}".strip())
+
+
+async def place_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], candidates: Mapping[str, list[str]],
+                      decide: Decide, *, concurrency: int = 8) -> dict[str, Optional[list[str]]]:
+    """Each term's seed parents ranked by a decision model (most likely first), from `candidates` (seed ids per
+    term id) and each candidate's own parent, every one shown with its parent chain and children: `[]` when it
+    answered `none`, None when the call failed (the caller falls back)."""
+    by_id, sem = {t.id: t for t in seed}, asyncio.Semaphore(concurrency)
+    children: dict[str, list[str]] = {}
+    for t in seed:
+        for p in t.parents[:1]:
+            children.setdefault(p, []).append(t.label)
+
+    def option(ref: str) -> str:
+        kinds = children.get(ref, [])[:5]
+        return _line(by_id[ref], by_id)[2:] + (f"; its kinds include {', '.join(kinds)}" if kinds else "")
+
+    async def one(t: ConsolidatedTerm) -> Optional[list[str]]:
+        refs = list(dict.fromkeys(r for c in candidates.get(t.id, []) if c in by_id
+                                  for r in (c, *by_id[c].parents[:1]) if r in by_id))[:12]
+        if not refs:
+            return []
+        quotes = list(dict.fromkeys(m.quote for m in t.members))[:3]
+        slot = {r: f"c{i}" for i, r in enumerate(refs)}
+        options = {f"c{i}": option(r) + "".join(f"; a narrower kind of candidate {slot[p]}"
+                                                for p in by_id[r].parents[:1] if p in slot)
+                   for i, r in enumerate(refs)}
+        question = {"parent": {"type": "choice", "instructions": _PLACE, "criteria": {**options, "none": _NONE}}}
+        async with sem:
+            try:
+                answer = (await decide({"term": {"label": t.label, "definition": t.definition, "quotes": quotes}},
+                                       question))["parent"]
+            except Exception:  # a failed placement falls back to the votes (it is logged, never a verdict)
+                logger.warning("placement failed for term %s", t.label, exc_info=True)
+                return None
+        chosen = answer.get("choice")
+        if chosen not in options:
+            return []
+        p = answer.get("probabilities") or {}
+        rest = sorted((o for o in options if o != chosen), key=lambda o: -p.get(o, 0.0))
+        return [refs[int(o[1:])] for o in (chosen, *rest)]
+
+    return dict(zip((t.id for t in terms), await asyncio.gather(*(one(t) for t in terms))))
+
+
 async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *, namespace: str, embed: Embed,
                      judge: Judge, k: int = 5, merge_at: float = 0.8, lang: str = "en",
-                     rejected: Sequence[ConsolidatedTerm] = ()) -> OntologyProposal:
+                     rejected: Sequence[ConsolidatedTerm] = (), place: Optional[Decide] = None) -> OntologyProposal:
     """Link: the proposal these terms make against `seed` (covered, uncertain and new terms). Conflicts (the corpus
     using a seed term against its definition) need a judgement of meaning and are left to Judge and review: a shared
     key is not one (OD-6: the class "Contractor" and the property "specifies Contractor" share a key, as a class and
-    its property normally do)."""
+    its property normally do). With `place` (a decision model), each new class or value's seed parent is chosen by
+    `place_terms` (OD-7d), and its ranked candidates are kept."""
     proposal = OntologyProposal(namespace=namespace, rejected=[
         ProposedTerm(id=t.id, kind=t.kind, label=t.label, alt_labels=t.alt_labels, definition=t.definition or None,
                      evidence=_evidence_of(t)) for t in rejected])
     to_match = list(terms)
     matches: dict[str, Match] = {}
-    if to_match and seed:
-        matcher = TermMatcher(seed, embed=embed, judge=judge, k=k, merge_at=merge_at, lang=lang)
+    seed_by_id = {t.id: t for t in seed}
+    matcher = TermMatcher([_with_parent(t, seed_by_id) for t in seed], embed=embed, judge=judge, k=k,
+                          merge_at=merge_at, lang=lang) if seed else None
+    if to_match and matcher:
         found = await matcher.match([Wording(t.id, t.kind, t.label, t.definition) for t in to_match])
         matches = {m.wording: m for m in found}
     new: list[ConsolidatedTerm] = []
@@ -399,8 +465,6 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
     for t in new:
         new_keys.setdefault((family(t.kind), term_key(t.label, lang=lang)), ids[t.id])
 
-    seed_by_id = {t.id: t for t in seed}
-
     def resolve(votes: dict[str, int], fam: str, keys: dict[tuple[str, str], str]) -> list[str]:
         out = []
         for label in votes:  # most voted first
@@ -409,11 +473,25 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
                 out.append(ref)
         return out
 
-    def parent_of(t: ConsolidatedTerm) -> Optional[str]:
-        """A seed parent first (a vote, then the candidate the judge called broader), then another new term."""
-        broader = [tid for tid, (rel, _) in matches[t.id].relations.items() if rel == "broader"] if t.id in matches \
+    def broader(t: ConsolidatedTerm) -> list[str]:
+        return [tid for tid, (rel, _) in matches[t.id].relations.items() if rel == "broader"] if t.id in matches \
             else []
-        ranked = resolve(t.parent, "concept", seed_keys) + broader[:1] + resolve(t.parent, "concept", new_keys)
+
+    placed: dict[str, Optional[list[str]]] = {}
+    concepts = [t for t in new if family(t.kind) == "concept"]
+    if place and matcher and concepts:
+        near = matcher.candidates([Wording(t.id, t.kind, t.label, t.definition) for t in concepts])
+        pool = {t.id: [c.id for c in cs] + broader(t) + resolve(t.parent, "concept", seed_keys)
+                for t, cs in zip(concepts, near)}
+        placed = await place_terms(concepts, seed, pool, place)
+
+    def parent_of(t: ConsolidatedTerm) -> Optional[str]:
+        """The placed seed parent; on `none`, another new term; unplaced, a seed parent first (a vote, then the
+        candidate the judge called broader), then another new term."""
+        ranked = placed.get(t.id)
+        if ranked is None:
+            ranked = resolve(t.parent, "concept", seed_keys) + broader(t)[:1]
+        ranked = ranked[:1] + resolve(t.parent, "concept", new_keys)
         return ranked[0] if ranked else None
 
     parents = {t.id: parent_of(t) for t in new}
@@ -431,7 +509,7 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
     for t in new:
         proposal.new_terms.append(ProposedTerm(
             id=ids[t.id], kind=t.kind, label=t.label, alt_labels=t.alt_labels, definition=t.definition or None,
-            parent=parents[t.id], in_scheme=scheme_of(parents[t.id]),
+            parent=parents[t.id], parent_candidates=placed.get(t.id) or [], in_scheme=scheme_of(parents[t.id]),
             domain=resolve(t.domain, "concept", seed_keys) or resolve(t.domain, "concept", new_keys),
             range=resolve(t.range, "concept", seed_keys) or resolve(t.range, "concept", new_keys),
             evidence=_evidence_of(t)))
@@ -439,4 +517,4 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
 
 
 __all__ = ["Decide", "Proposals", "consolidate_terms", "ground_terms", "jev_decide", "judge_terms", "link_terms",
-           "propose_terms"]
+           "place_terms", "propose_terms", "seed_sheets"]

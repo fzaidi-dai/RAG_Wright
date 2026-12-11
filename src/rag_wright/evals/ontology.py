@@ -293,6 +293,7 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
     split = {"leaf": [0, 0], "inner": [0, 0]}   # right, wrong for held-out leaf and inner terms
     misses = {"exact": 0, "too_general": 0, "too_specific": 0, "elsewhere": 0}
     graded: list[float] = []
+    top3: list[bool] = []
     for tid, iri in rediscovered.items():
         term, truth = by_id[tid], gold.terms[iri]
         relations = [("parent", {term.parent} if term.parent else set(), truth.parents),
@@ -308,6 +309,8 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
             if relation != "scheme":
                 split["inner" if iri in inner else "leaf"][0 if ok else 1] += 1
             if relation == "parent":
+                ranked = [resolve(r) for r in (term.parent_candidates or [term.parent])[:3]]
+                top3.append(any(r in expected for r in ranked))
                 misses[_miss(gold, resolved, expected)] += 1
                 graded.append(max((_wup(gold, p, e) for p in resolved if p for e in expected), default=0.0))
             if not ok:
@@ -344,7 +347,7 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
         "missed": sorted(gold.terms[i].labels[0] for i in gold.held_out - found)[:50],
         "duplicates": duplicates[:50], "for_review": unmatched[:100], "attachment_errors": errors[:50],
         "attachment_by_relation": {r: (a / (a + b) if a + b else None) for r, (a, b) in tally.items()},
-        "parent_misses": misses, "attachment_graded": sum(graded) / len(graded) if graded else None,
+        "parent_misses": misses, "attachment_parent_top3": sum(top3) / len(top3) if top3 else None, "attachment_graded": sum(graded) / len(graded) if graded else None,
         **{f"attachment_{k}": r / (r + w) if r + w else None for k, (r, w) in split.items()},
         "covered": len(proposal.covered), "covered_not_in_seed": covered_wrong[:50],
         "conflicts": len(proposal.conflicts), "uncertain": len(proposal.uncertain), "rejected": len(proposal.rejected),
