@@ -19,7 +19,7 @@ functions/models; a product invokes a capability by name through `rag_wright.api
 **Ground every call before writing it** (CLAUDE.md library rule). The authoritative sources this skill summarizes:
 `capabilities/registry.py` (the canonical-slug set, `register_canonical_slugs`, the internal
 `CapabilityRegistry.register`), `capabilities/manifests.py` (`CapabilityManifest`; `_ENGINE_SPECS`, the engine's
-7 generic manifests returned by `engine_capabilities()`; `MANIFEST_SPECS`, the runtime catalog; `register_capability`,
+8 generic manifests returned by `engine_capabilities()`; `MANIFEST_SPECS`, the runtime catalog; `register_capability`,
 `load_pack(module)`), `capabilities/ard.py` (`EntryKind`, `MEDIA_TYPE_BY_KIND`,
 `CALLABLE_KINDS`), `scripts/publish_manifests.py`, `api/invoke.py` + `capabilities/invoke.py::capability_impl` (the adapter-free impl_ref invoker + drift guard),
 `api/mcp.py` (generic MCP exposure). The guardrail test is `tests/capabilities/test_authoring_contract.py`.

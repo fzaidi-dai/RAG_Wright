@@ -168,6 +168,11 @@ def gold_terms(gold: OntologyGold) -> list[Term]:
                  tuple(sorted(t.domain)), tuple(sorted(t.range))) for iri, t in gold.terms.items()]
 
 
+def ontology_terms(graph: Graph) -> list[Term]:
+    """Every labelled class, property and value of `graph` as the matcher reads it (a seed pack, OD-10b)."""
+    return gold_terms(OntologyGold(_terms(graph), frozenset(), frozenset()))
+
+
 def _wordings(proposal: OntologyProposal) -> list[Wording]:
     """Each new term as a wording: its label, described by its definition and evidence quotes."""
     return [Wording(t.id, t.kind, t.label, " ".join([t.definition or "", *(e.quote for e in t.evidence)]).strip())
@@ -354,5 +359,5 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
         "minted_in_seed": minted_in_seed[:50]})
 
 
-__all__ = ["EVAL_MERGE_AT", "GoldTerm", "OntologyGold", "build_ontology_gold", "gold_terms", "key_matches", "match_proposal",
+__all__ = ["EVAL_MERGE_AT", "GoldTerm", "OntologyGold", "build_ontology_gold", "gold_terms", "key_matches", "ontology_terms", "match_proposal",
            "normalise", "score_ontology_proposal", "seed_graph"]

@@ -20,6 +20,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
+from rag_wright.contracts.ingestion import Unit
+
 TermKind = Literal["class", "object_property", "datatype_property", "value"]
 TermRef = str  # a seed IRI (http...), or the `id` of a new term in the same proposal
 
@@ -196,6 +198,24 @@ class OntologyProposal(BaseModel):
     decisions: list[ReviewDecision] = Field(default_factory=list)  # applied review decisions (OD-10a)
 
 
-__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
+
+class DerivationRequest(BaseModel):
+    """The `ontology_registry_derivation` capability's input (OD-10b). `units` are the corpus's extraction units and
+    `documents` the document each one is from (default: each its own); `seed` the pack `.ttl` files to augment (read,
+    never written; none: derive from nothing); `ddl` a schema script imported without a model (`dialect` as sqlglot
+    names it); `model` Propose's model (default: the workspace's structured-reasoning model); `place` whether a
+    decision model chooses each new class's or value's seed parent."""
+
+    namespace: str
+    units: list[Unit] = Field(default_factory=list)
+    documents: list[str] = Field(default_factory=list)
+    seed: list[str] = Field(default_factory=list)
+    ddl: Optional[str] = None
+    dialect: Optional[str] = None
+    model: Optional[str] = None
+    place: bool = True
+
+
+__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
            "ReviewDecision", "ReviewItem", "ReviewItemKind",
            "SchemaProperty", "SchemaProposal", "TermKind", "TermRef"]

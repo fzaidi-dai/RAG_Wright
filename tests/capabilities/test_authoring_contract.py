@@ -76,7 +76,6 @@ def _catalog(monkeypatch):
 # invocation (the FR-C.8 placeholder with no implementation yet; OKF's okf_compile was retired, ADR-0127). Pinning this set means adding a NEW canonical slug without its manifest fails here -- the
 # exact authoring mistake the skill warns about. (EP-RT-1b published span_relevance_judgment.)
 _RESERVED_WITHOUT_MANIFEST = {
-    "ontology_registry_derivation",
     # EP-CORE-1b-iii: internal ingestion-pipeline steps, composed by direct import (not agent-facing ARD
     # caps), de-registered from the reference pack after DD-3/4/5 removed their domain-vocab coupling.
     "graph_extraction",

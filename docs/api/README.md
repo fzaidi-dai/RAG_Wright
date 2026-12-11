@@ -902,7 +902,7 @@ Load a capability PACK by module name -- the module's `register()` adds its cano
 
 ### `engine_capabilities() -> 'tuple[CapabilityManifest, ...]'`
 
-The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the decision model, span relevance judgment). Opt-in, like every capability: the engine ships an empty catalog.
+The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the decision model, span relevance judgment, ontology derivation). Opt-in, like every capability: the engine ships an empty catalog.
 
 ### `register_canonical_slugs(slugs) -> 'None'`
 

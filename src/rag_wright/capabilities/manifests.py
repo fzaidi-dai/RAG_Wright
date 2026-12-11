@@ -281,6 +281,28 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
         ),
         tags=("decision", "jev", "typesafe", "model"),
     ),
+    CapabilityManifest(
+        slug="ontology_registry_derivation",
+        impl_ref="rag_wright.subgraphs.ontology_registry_derivation:ainvoke",
+        input_contract="rag_wright.contracts.ontology_derivation:DerivationRequest",
+        kind="subgraph",
+        display_name="Ontology derivation (augment a seed pack from a corpus)",
+        description=(
+            "Derive ontology ADDITIONS from a corpus's extraction units (and, without a model, a SQL DDL script) "
+            "against a read-only seed pack (FR-C.8, ADR-0163): Propose (a model, each term with a verbatim quote), "
+            "Ground (the quote must be in its unit), Consolidate, Judge (termhood), Link (covered, uncertain or new; "
+            "new classes and values placed under their seed parent) and Emit. Returns the proposal, an additions "
+            "`.ttl` under the run's own namespace that loads as a pack (with proposed store vertex types), and the "
+            "items a person reviews. Never edits the seed."
+        ),
+        representative_queries=(
+            "propose new ontology classes, properties and values this corpus uses that the pack lacks",
+            "augment a domain ontology from documents with evidence for every new term",
+            "import a database schema into the ontology as proposed classes and properties",
+            "which terms in these documents are synonyms of existing ontology terms",
+        ),
+        tags=("ontology", "derivation", "augment", "subgraph"),
+    ),
 )
 
 # EP-CORE-3 (ADR-0118): the engine ships an EMPTY ARD catalog. `MANIFEST_SPECS` is the runtime registry the
@@ -301,7 +323,7 @@ def register_capability(manifest: CapabilityManifest) -> None:
 
 def engine_capabilities() -> tuple[CapabilityManifest, ...]:
     """The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the
-    decision model, span relevance judgment). Opt-in, like every capability: the engine ships an empty catalog."""
+    decision model, span relevance judgment, ontology derivation). Opt-in, like every capability: the engine ships an empty catalog."""
     return _ENGINE_SPECS
 
 
