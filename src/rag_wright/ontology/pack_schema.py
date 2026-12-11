@@ -1,7 +1,11 @@
 """ING-8b: the GENERIC pack-schema reader -- a domain pack declares its KG vertex types and structural edges in the
 engine's meta-vocabulary (`eng:KgVertexType` / `eng:vertexName` / `eng:kgProperty` / `eng:uniqueIndexOn` /
 `eng:KgStructuralEdge` / `eng:edgeName`); the store creates exactly what a pack declares (ADR-0067 P5b). Domain
-concepts (a pack's own extra vocabulary, e.g. the contract pack's typed property edges) are read by that pack."""
+concepts (a pack's own extra vocabulary, e.g. the contract pack's typed property edges) are read by that pack.
+
+Ontology derivation's additions (OD-8, `emit_additions`) also annotate with `eng:`, which this reader ignores:
+`eng:declares` (a vertex declaration to the class it stores), `eng:confidence` (a term's score) and `eng:evidence` (a
+node with `eng:unit`, `eng:span` and the verbatim `eng:quote` a term rests on)."""
 
 from __future__ import annotations
 

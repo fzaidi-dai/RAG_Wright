@@ -40,6 +40,15 @@ shown with its parent chain and children, the model picks the most specific one 
 Propose's model comes from the engine's `STRUCTURED_REASONING` role unless named; `structured` (default
 `build_tag_structured`) is injectable for tests; Consolidate's `embed` and `judge` are injected (BGE-M3 and
 `jev_judge()` in the engine).
+
+**Emit** (OD-8). `schema_proposals`: each new class is a store vertex (its name from its label, a `<name>_id` key with
+a unique index, a STRING property per new datatype property whose domain it is, an edge per new object property whose
+domain it is); a value is stored as a property value, not a vertex, and a property on a seed class waits for the
+product's own decision on that class's vertex. Types are STRING until a reviewer says otherwise. `emit_additions`: the
+additions `.ttl` under the run's namespace (OWL classes and properties, SKOS values, labels, definitions and each
+term's evidence), the covered wordings as `skos:altLabel` on their seed terms, and the schema proposals as `eng:`
+declarations, so the file loads as a pack (`load_kg_schema`). Uncertain, rejected and conflicting terms are review
+items, not additions. No SHACL shapes: no step derives a constraint yet.
 """
 
 from __future__ import annotations
@@ -54,15 +63,18 @@ from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence
 
 import numpy as np
 from pydantic import BaseModel
+from rdflib import BNode, Graph, Literal, Namespace, URIRef
+from rdflib.namespace import OWL, RDF, RDFS, SKOS
 
 from rag_wright.contracts.ingestion import Unit
 from rag_wright.contracts.ontology_derivation import (CandidateTerm, ConsolidatedTerm, CoveredTerm,
                                                       DroppedCandidate, Evidence, OntologyProposal, ProposedTerm,
-                                                      TermKind)
+                                                      SchemaProperty, SchemaProposal, TermKind)
 from rag_wright.ontology.matching import (Embed, Judge, Match, Term, TermMatcher, Wording, family, term_key,
                                           unique_keys)
 
 logger = logging.getLogger(__name__)
+_ENG = "https://ragwright.local/ontology/engine#"  # the engine's pack vocabulary (`pack_schema`)
 Structured = Callable[..., Any]
 
 
@@ -549,5 +561,92 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
     return proposal
 
 
-__all__ = ["Decide", "Proposals", "consolidate_terms", "ground_terms", "jev_decide", "judge_terms", "link_terms",
+def _store_name(label: str, sep: str = "_") -> str:
+    """A label as a store identifier: its words lower-cased and joined by `sep`, never starting with a digit."""
+    name = sep.join(w.lower() for w in re.findall(r"[A-Za-z0-9]+", label)) or "term"
+    return name if not name[0].isdigit() else "_" + name
+
+
+def schema_proposals(proposal: OntologyProposal) -> list[SchemaProposal]:
+    """The store entries the proposal's new classes need (OD-8): a vertex each, its key, properties and edges."""
+    taken: set[str] = set()
+    out = []
+    for c in (t for t in proposal.new_terms if t.kind == "class"):
+        vertex = _local_name(c.label, taken)
+        vertex = vertex if not vertex[0].isdigit() else "_" + vertex
+        key = _store_name(c.label) + "_id"
+        props = {key: "STRING"}
+        for t in proposal.new_terms:
+            if t.kind == "datatype_property" and c.id in t.domain:
+                props.setdefault(_store_name(t.label), "STRING")
+        edges = list(dict.fromkeys(_store_name(t.label).upper() for t in proposal.new_terms
+                                   if t.kind == "object_property" and c.id in t.domain))
+        out.append(SchemaProposal(
+            term=c.id, vertex_name=vertex, properties=[SchemaProperty(name=n, type=v) for n, v in props.items()],
+            unique_index=key, edges=edges,
+            reason=f"the new class {c.label!r} is a kind of thing records are kept for; {key} identifies one; "
+                   f"{len(props) - 1} attribute(s) and {len(edges)} relation(s) the corpus gives it; types are STRING "
+                   f"until reviewed"))
+    return out
+
+
+_KIND_TYPE = {"class": OWL.Class, "object_property": OWL.ObjectProperty, "datatype_property": OWL.DatatypeProperty,
+              "value": SKOS.Concept}
+_PARENT = {"class": RDFS.subClassOf, "object_property": RDFS.subPropertyOf, "datatype_property": RDFS.subPropertyOf,
+           "value": SKOS.broader}
+
+
+def emit_additions(proposal: OntologyProposal) -> str:
+    """The additions `.ttl` (OD-8): new terms, covered wordings and the schema proposals as `eng:` declarations."""
+    g = Graph()
+    eng = Namespace(_ENG)
+    g.bind("eng", eng)
+    g.bind("skos", SKOS)
+    g.bind("owl", OWL)
+    g.bind("new", Namespace(proposal.namespace))
+    g.add((URIRef(proposal.namespace), RDF.type, OWL.Ontology))
+    for t in proposal.new_terms:
+        node = URIRef(t.id)
+        g.add((node, RDF.type, _KIND_TYPE[t.kind]))
+        g.add((node, SKOS.prefLabel if t.kind == "value" else RDFS.label, Literal(t.label, lang="en")))
+        for alt in t.alt_labels:
+            g.add((node, SKOS.altLabel, Literal(alt, lang="en")))
+        if t.definition:
+            g.add((node, SKOS.definition, Literal(t.definition, lang="en")))
+        if t.parent:
+            g.add((node, _PARENT[t.kind], URIRef(t.parent)))
+        if t.in_scheme:
+            g.add((node, SKOS.inScheme, URIRef(t.in_scheme)))
+        for ref in t.domain:
+            g.add((node, RDFS.domain, URIRef(ref)))
+        for ref in t.range:
+            g.add((node, RDFS.range, URIRef(ref)))
+        g.add((node, eng.confidence, Literal(t.confidence)))
+        for e in t.evidence:
+            ev = BNode()
+            g.add((node, eng.evidence, ev))
+            g.add((ev, eng.unit, Literal(e.unit_id)))
+            g.add((ev, eng.quote, Literal(e.quote)))
+            if e.span_id:
+                g.add((ev, eng.span, Literal(e.span_id)))
+    for c in proposal.covered:
+        g.add((URIRef(c.seed_term), SKOS.altLabel, Literal(c.label, lang="en")))
+    for s in schema_proposals(proposal):
+        decl = URIRef(f"{proposal.namespace}{s.vertex_name}Vertex")
+        g.add((decl, RDF.type, eng.KgVertexType))
+        g.add((decl, eng.vertexName, Literal(s.vertex_name)))
+        g.add((decl, eng.declares, URIRef(s.term)))
+        g.add((decl, RDFS.comment, Literal(s.reason)))
+        for p in s.properties:
+            g.add((decl, eng.kgProperty, Literal(f"{p.name}:{p.type}")))
+        if s.unique_index:
+            g.add((decl, eng.uniqueIndexOn, Literal(s.unique_index)))
+        for e in s.edges:
+            edge = URIRef(f"{proposal.namespace}{e}Edge")
+            g.add((edge, RDF.type, eng.KgStructuralEdge))
+            g.add((edge, eng.edgeName, Literal(e)))
+    return g.serialize(format="turtle")
+
+
+__all__ = ["Decide", "Proposals", "consolidate_terms", "emit_additions", "schema_proposals", "ground_terms", "jev_decide", "judge_terms", "link_terms",
            "place_terms", "propose_terms", "seed_sheets", "termhood", "termhood_flags"]
