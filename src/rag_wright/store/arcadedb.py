@@ -55,6 +55,7 @@ SCOPED_CANDIDATE_POOL = 1000  # issue 0031: a larger KNN pool when a `documents`
 
 SPAN_TYPE = "Span"  # FR-R (ADR-0025): the operative-span hybrid index; dense+sparse over the span text
 FLAG_TYPE = "OntologyFlag"  # OD-13 (ADR-0163): the workspace's ontology review queue, one vertex per term
+DELTA_TYPE = "OntologyDelta"  # OD-14 (ADR-0163): one applied review decision, a numbered additions delta
 DOCUMENT_TYPE = "Document"  # ING-4b (ADR-0124): one node per ingested document, incl. embedded children
 EMBEDDED_IN_EDGE_TYPE = "EmbeddedIn"  # ING-4b: child Document -> parent Document (position as provenance)
 ATTACHED_TO_EDGE_TYPE = "AttachedTo"  # ING-4b: child Document -> the record-row Span it belongs to (+ confidence)
@@ -69,6 +70,8 @@ _SPAN_ID_INDEX = f"{SPAN_TYPE}[span_id]"
 _SPAN_FIELD_RENAMES = {"contract_id": "document_id", "function": "primary_tag", "functions": "tags"}
 _DOCUMENT_ID_INDEX = f"{DOCUMENT_TYPE}[doc_id]"
 _FLAG_KEY_INDEX = f"{FLAG_TYPE}[flag_key]"
+_DELTA_VERSION_INDEX = f"{DELTA_TYPE}[version]"
+_DELTA_KEY_INDEX = f"{DELTA_TYPE}[flag_key]"
 _SPAN_DENSE_INDEX = f"{SPAN_TYPE}[dense]"
 _SPAN_SPARSE_INDEX = f"{SPAN_TYPE}[sparse_indices,sparse_weights]"
 # ADR-0067 P5b: the domain vertex UNIQUE id indexes (Clause/PropertyValue/Contract) are pack-declared
@@ -539,6 +542,9 @@ class ArcadeDBStore:
             self._command(f"CREATE PROPERTY {SPAN_TYPE}.doc_end INTEGER")  # CU-B2: exclusive (citation)
             self._command(f"CREATE PROPERTY {SPAN_TYPE}.pages ARRAY_OF_INTEGERS")  # issue 0032: source page(s)
             self._command(f"CREATE PROPERTY {SPAN_TYPE}.bbox STRING")  # issue 0032: best-effort [l,t,r,b] JSON
+            self._command(f"CREATE PROPERTY {SPAN_TYPE}.terms STRING")  # OD-14: ontology term ids named, JSON list
+        elif "terms" not in self.property_names(SPAN_TYPE):  # OD-14: a Span type made before it
+            self._command(f"CREATE PROPERTY {SPAN_TYPE}.terms STRING")
         if DOCUMENT_TYPE not in types:  # ING-4b (ADR-0124): the generic document node + its link edges
             self._command(f"CREATE VERTEX TYPE {DOCUMENT_TYPE}")
             for prop in ("doc_id", "parent_doc_id", "filename", "media_type", "sha256"):
@@ -548,6 +554,11 @@ class ArcadeDBStore:
             for prop in ("flag_key", "status", "source", "kind", "label", "flag"):
                 self._command(f"CREATE PROPERTY {FLAG_TYPE}.{prop} STRING")
             self._command(f"CREATE PROPERTY {FLAG_TYPE}.support INTEGER")
+        if DELTA_TYPE not in types:
+            self._command(f"CREATE VERTEX TYPE {DELTA_TYPE}")
+            self._command(f"CREATE PROPERTY {DELTA_TYPE}.version INTEGER")
+            for prop in ("flag_key", "term", "decision", "additions", "spans", "applied_at"):
+                self._command(f"CREATE PROPERTY {DELTA_TYPE}.{prop} STRING")
         for edge in (EMBEDDED_IN_EDGE_TYPE, ATTACHED_TO_EDGE_TYPE):
             if edge not in types:
                 self._command(f"CREATE EDGE TYPE {edge}")
@@ -558,6 +569,10 @@ class ArcadeDBStore:
             self._command(f"CREATE INDEX ON {DOCUMENT_TYPE} (doc_id) UNIQUE")
         if _FLAG_KEY_INDEX not in indexes:
             self._command(f"CREATE INDEX ON {FLAG_TYPE} (flag_key) UNIQUE")
+        if _DELTA_VERSION_INDEX not in indexes:
+            self._command(f"CREATE INDEX ON {DELTA_TYPE} (version) UNIQUE")
+        if _DELTA_KEY_INDEX not in indexes:  # a delta is written by its entry's key; two at one version fail loudly
+            self._command(f"CREATE INDEX ON {DELTA_TYPE} (flag_key) UNIQUE")
         if _DENSE_INDEX not in indexes:
             self._command(
                 f"CREATE INDEX ON {CHUNK_TYPE} (dense) LSM_VECTOR "

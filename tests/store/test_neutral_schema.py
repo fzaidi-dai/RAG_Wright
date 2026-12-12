@@ -10,7 +10,7 @@ from rag_wright.store.arcadedb import ArcadeDBStore
 
 _INCIDENTS = str(Path(__file__).parents[1] / "journey" / "incidents_pack.ttl")
 _ENGINE_TYPES = {"Chunk", "Entity", "Relationship", "Mentions", "Span", "Document", "EmbeddedIn", "AttachedTo",
-                 "OntologyFlag"}
+                 "OntologyFlag", "OntologyDelta"}
 _CONTRACT_TYPES = {"Clause", "PropertyValue", "Contract", "HasProperty", "IsExceptionTo", "CAPS", "BOUNDED_BY",
                    "GOVERNED_BY", "HAS_FAVORABILITY"}
 

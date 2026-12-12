@@ -484,9 +484,13 @@ One thing a person decides (OD-10a). `id` is the term's id, a conflict's `confli
 
 A reviewer's decision on one item: accept (optionally with a new parent, kind, or store name and type), reject, or synonym (of `seed_term`). `direction` is free text for the update agent (OD-14); every decision is kept on the proposal as labelled data.
 
-### `TermFlag(*, key: str = '', kind: Literal['class', 'object_property', 'datatype_property', 'value'], label: str, alt_labels: list[str] = <factory>, definition: Optional[str] = None, source: Literal['derived', 'unresolved', 'agent'] = 'derived', status: Literal['pending', 'accepted', 'rejected'] = 'pending', uncertain: bool = False, documents: list[str] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>, parent_candidates: list[str] = <factory>) -> None`
+### `TermFlag(*, key: str = '', kind: Literal['class', 'object_property', 'datatype_property', 'value'], label: str, alt_labels: list[str] = <factory>, definition: Optional[str] = None, source: Literal['derived', 'unresolved', 'agent'] = 'derived', status: Literal['pending', 'accepted', 'rejected'] = 'pending', uncertain: bool = False, documents: list[str] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>, parent_candidates: list[str] = <factory>, decision: Optional[rag_wright.contracts.ontology_derivation.ReviewDecision] = None) -> None`
 
 OD-13 (ADR-0163 decision 6): one entry of a workspace's review queue, a term the pack does not cover yet. `key` (family and lemma key, set when flagged) is what a later flag of the same term merges on; `documents` is its support; `uncertain` marks a term Link found may be a seed term already. `source` says who flagged it: the ingestion flagger (`derived`), a mention that resolved to no ontology entity (`unresolved`) or an agent. A `rejected` entry is never flagged again.
+
+### `TermDelta(*, version: int, flag_key: str, decision: rag_wright.contracts.ontology_derivation.ReviewDecision, term: Optional[str] = None, additions: str = '', spans: list[str] = <factory>, applied_at: str = '') -> None`
+
+OD-14 (ADR-0163 decision 6): one applied decision on a queue entry, as a numbered delta. `additions` is the `.ttl` it adds to the pack (empty for a rejection); `term` is the term the cited spans are now tagged with (the new term, or the seed term for a synonym); `spans` the spans tagged.
 
 ## Hook protocols
 
@@ -1061,6 +1065,18 @@ The workspace's queue: the entries with `status` (None: every entry), most suppo
 ### `set_flag_status(ws: 'Any', key: 'str', status: 'str') -> 'TermFlag'`
 
 Record a reviewer's decision on one entry (`pending`, `accepted` or `rejected`).
+
+### `update_term(ws: 'Any', decision: 'ReviewDecision', *, seed: 'Sequence[str]', namespace: 'str', embed: 'Optional[Embed]' = None, decide: 'Optional[Decide]' = None, lang: 'str' = 'en') -> 'TermDelta'`
+
+Apply `decision` to the pending queue entry whose key is `decision.id` (see the module docstring). Placement costs one decision-model call, and only for an accepted class or value given no parent.
+
+### `term_deltas(ws: 'Any') -> 'list[TermDelta]'`
+
+The workspace's applied decisions, oldest first.
+
+### `term_additions(ws: 'Any') -> 'str'`
+
+Every delta's additions as one `.ttl` (merge it into the pack, as `emit_additions`' output is).
 
 ### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True) -> 'FastMCP'`
 

@@ -23,7 +23,7 @@ plan and results (ADR-0163, `docs/specs/ontology-registry-derivation/plan.md`), 
 | Derive a pack from nothing | `seed=[]` (every term is new) |
 | Augment your pack from documents | `seed=[your pack .ttl files]` |
 | Bring in a database schema | `ddl=...` (no model: tables, columns, foreign keys, closed lists); with or without units |
-| Improve the pack while the product runs | `build_ingestion(units_hook=ontology_flagger(seed))` flags new and uncertain terms into the workspace's review queue (section 6); the one-term update is planned (OD-14, OD-15) |
+| Improve the pack while the product runs | `build_ingestion(units_hook=ontology_flagger(seed))` flags new and uncertain terms into the workspace's review queue; `update_term` applies a reviewer's decision as a numbered delta (section 6) |
 
 Use it to find what the pack misses, not to author the pack's constraints: it proposes no SHACL.
 
@@ -130,7 +130,26 @@ set_flag_status(ws, flag.key, "rejected")        # never flagged again
   `flag_terms(ws, [TermFlag(..., source="unresolved")])` (or `"agent"`).
 - Measured on 3 procurement notices outside the gold: 21 entries, all cited, none a seed label; see the plan's OD-13 row.
 
-The decision applied as an additions delta, and the agent tools, are planned (OD-14, OD-15).
+Deciding an entry (`update_term`, one term at a time):
+
+```python
+from rag_wright.api import ReviewDecision, term_additions, update_term
+
+delta = await update_term(ws, ReviewDecision(id=flag.key, action="accept", direction="a kind of cable work"),
+                          seed=["my_pack.ttl"], namespace="https://example.org/my-domain/derived#")
+Path("additions.ttl").write_text(term_additions(ws))   # every delta so far; merge it into the pack
+```
+
+- **accept** mints the term in your namespace with the decision's parent and kind; given no parent, a class or value
+  is placed by the decision model (one call), shown the reviewer's `direction`. A label the pack (or an earlier
+  delta) already has is refused: decide it as a synonym.
+- **synonym** (`seed_term`) adds the entry's wordings as `skos:altLabel`s of that term; **reject** adds nothing.
+- The pack is your seed files plus every earlier delta; the additions must load with it as a pack before anything is
+  written. Each decision is then an `OntologyDelta` (numbered; `term_deltas` lists them), the spans citing the term
+  carry its id in `Span.terms` (the entry's quotes and every span naming one of its wordings as whole words), and the
+  entry keeps the decision: your labelled data.
+
+The agent tools over the queue are planned (OD-15).
 
 ## 7. Known limits
 

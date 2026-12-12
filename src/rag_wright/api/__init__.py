@@ -77,7 +77,7 @@ from rag_wright.evals import (GoldImportError, GoldMapping, aload_gold_set, arun
                               score_ingestion, score_judgment, score_relational, score_retrieval)
 from rag_wright.ingestion.tables import table_rows
 from rag_wright.contracts.ontology_derivation import (DerivationRequest, OntologyProposal, ProposedTerm, ReviewDecision,
-                                                      ReviewItem, SchemaProposal, TermFlag)
+                                                      ReviewItem, SchemaProposal, TermDelta, TermFlag)
 from rag_wright.store.seam import NOT_NULL, Contains, KgEdge, KgNode, Range
 from rag_wright.api.invoke import (MAX_AGENT_DEPTH, AgentLimits, AgentResult, AgentTurn, ainvoke_agent, answer_as,
                                    aread_agent, ainvoke_model, ainvoke_subgraph,
@@ -165,6 +165,7 @@ __all__ = [
     "review_items", "apply_decisions", "emit_additions",
     # OD-13: the workspace's review queue and the ingestion hook that fills it (imported on first use)
     "TermFlag", "ontology_flagger", "flag_terms", "term_flags", "set_flag_status",
+    "TermDelta", "update_term", "term_deltas", "term_additions",
     # serving a capability over MCP (imported on first use)
     "build_capability_mcp", "build_catalog_mcp", "scope_resolver",
 ]
@@ -185,6 +186,10 @@ def __getattr__(name: str):
         from rag_wright.ontology import flags
 
         return getattr(flags, name)
+    if name in ("update_term", "term_deltas", "term_additions"):
+        from rag_wright.ontology import update
+
+        return getattr(update, name)
     if name == "emit_additions":
         from rag_wright.ontology.derivation import emit_additions
 

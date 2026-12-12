@@ -432,10 +432,12 @@ def _with_parent(term: Term, by_id: Mapping[str, Term]) -> Term:
 
 
 async def place_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], candidates: Mapping[str, list[str]],
-                      decide: Decide, *, concurrency: int = 8) -> dict[str, Optional[list[str]]]:
+                      decide: Decide, *, concurrency: int = 8,
+                      directions: Optional[Mapping[str, str]] = None) -> dict[str, Optional[list[str]]]:
     """Each term's seed parents ranked by a decision model (most likely first), from `candidates` (seed ids per
     term id) and each candidate's own parent, every one shown with its parent chain and children: `[]` when it
-    answered `none`, None when the call failed (the caller falls back)."""
+    answered `none`, None when the call failed (the caller falls back). A reviewer's direction for a term (OD-14,
+    `directions` by term id) is shown with it."""
     by_id, sem = {t.id: t for t in seed}, asyncio.Semaphore(concurrency)
     children: dict[str, list[str]] = {}
     for t in seed:
@@ -459,8 +461,10 @@ async def place_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], c
         question = {"parent": {"type": "choice", "instructions": _PLACE, "criteria": {**options, "none": _NONE}}}
         async with sem:
             try:
-                answer = (await decide({"term": {"label": t.label, "definition": t.definition, "quotes": quotes}},
-                                       question))["parent"]
+                term = {"label": t.label, "definition": t.definition, "quotes": quotes}
+                if (directions or {}).get(t.id):
+                    term["reviewer_direction"] = directions[t.id]
+                answer = (await decide({"term": term}, question))["parent"]
             except Exception:  # a failed placement falls back to the votes (it is logged, never a verdict)
                 logger.warning("placement failed for term %s", t.label, exc_info=True)
                 return None

@@ -93,3 +93,16 @@ A term seen in several documents is one entry, with each document and quote adde
 cannot place, or one an agent notices, joins the same queue through `flag_terms` (`source="unresolved"` or
 `"agent"`). The flagger uses the same models as the capability. If it fails on a document, that document is
 dead-lettered, so a missed flag is never silent.
+
+Decide each entry with `update_term`: accept it (with a parent, or placed by the decision model with your reviewer's
+direction), make it a synonym of a term your pack has, or reject it. Each decision is stored as a numbered delta in
+the workspace, checked to load with your pack first; the spans citing the term are tagged with it (`Span.terms`);
+`term_additions(ws)` gives every delta as one `.ttl` to merge into your pack:
+
+```python
+from rag_wright.api import ReviewDecision, term_additions, update_term
+
+await update_term(ws, ReviewDecision(id=queue[0].key, action="accept", direction="a kind of cable work"),
+                  seed=["my_pack.ttl"], namespace="https://example.org/my-domain/derived#")
+Path("additions.ttl").write_text(term_additions(ws))
+```

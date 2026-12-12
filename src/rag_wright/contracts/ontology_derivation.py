@@ -235,8 +235,23 @@ class TermFlag(BaseModel):
     documents: list[str] = Field(default_factory=list)
     evidence: list[Evidence] = Field(default_factory=list)
     parent_candidates: list[TermRef] = Field(default_factory=list)  # seed parents, most likely first
+    decision: Optional[ReviewDecision] = None  # the reviewer's decision once applied (OD-14), kept as labelled data
+
+
+class TermDelta(BaseModel):
+    """OD-14 (ADR-0163 decision 6): one applied decision on a queue entry, as a numbered delta. `additions` is the
+    `.ttl` it adds to the pack (empty for a rejection); `term` is the term the cited spans are now tagged with (the
+    new term, or the seed term for a synonym); `spans` the spans tagged."""
+
+    version: int
+    flag_key: str
+    decision: ReviewDecision
+    term: Optional[TermRef] = None
+    additions: str = ""
+    spans: list[str] = Field(default_factory=list)
+    applied_at: str = ""
 
 
 __all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
            "ReviewDecision", "ReviewItem", "ReviewItemKind",
-           "SchemaProperty", "SchemaProposal", "TermFlag", "TermKind", "TermRef"]
+           "SchemaProperty", "SchemaProposal", "TermDelta", "TermFlag", "TermKind", "TermRef"]
