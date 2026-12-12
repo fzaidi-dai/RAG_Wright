@@ -303,6 +303,65 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
         ),
         tags=("ontology", "derivation", "augment", "subgraph"),
     ),
+    CapabilityManifest(
+        slug="ontology_flags",
+        impl_ref="rag_wright.subgraphs.ontology_review:ainvoke_flags",
+        input_contract="rag_wright.contracts.ontology_derivation:FlagsRequest",
+        kind="subgraph",
+        display_name="Ontology review queue (list)",
+        description=(
+            "List the workspace's ontology review queue (FR-C.8, ADR-0163 decision 6): the terms its documents use "
+            "that the pack does not cover, flagged during ingestion or by an agent, each with its kind, wordings, "
+            "the documents naming it, verbatim quotes with their chunks, and ranked parent candidates from the pack. "
+            "Filter by status (pending, accepted, rejected); most supported first."
+        ),
+        representative_queries=(
+            "which terms in the ingested documents are missing from the ontology",
+            "list the pending ontology review queue with evidence",
+            "show the ontology terms a reviewer has rejected or accepted",
+        ),
+        tags=("ontology", "review", "queue", "subgraph"),
+    ),
+    CapabilityManifest(
+        slug="ontology_flag",
+        impl_ref="rag_wright.subgraphs.ontology_review:ainvoke_flag",
+        input_contract="rag_wright.contracts.ontology_derivation:FlagRequest",
+        kind="subgraph",
+        display_name="Ontology review queue (flag a term)",
+        description=(
+            "Put a term the ontology lacks into the workspace's review queue (FR-C.8, ADR-0163 decision 6): a "
+            "mention a resolver could not place in the ontology, or a term an agent noticed, with its quotes. A flag "
+            "joins the pending entry for the same term (same lemma key, or judged the same), adding its documents "
+            "and quotes; a term already rejected or accepted takes no more flags."
+        ),
+        representative_queries=(
+            "flag this term for the ontology review queue",
+            "this mention does not resolve to any ontology entity, queue it for review",
+            "report a domain term the ontology is missing, with the quote it appears in",
+        ),
+        tags=("ontology", "review", "flag", "subgraph"),
+    ),
+    CapabilityManifest(
+        slug="ontology_term_update",
+        impl_ref="rag_wright.subgraphs.ontology_review:ainvoke_update",
+        input_contract="rag_wright.contracts.ontology_derivation:TermUpdateRequest",
+        kind="subgraph",
+        display_name="Ontology one-term update (apply a review decision)",
+        description=(
+            "Apply a reviewer's decision on one review-queue entry (FR-C.8, ADR-0163 decision 6): accept it as a new "
+            "term (with a parent and kind, or placed among the pack's terms by the decision model following the "
+            "reviewer's direction), make it a synonym of a pack term, or reject it. The result is a numbered "
+            "additions delta (`.ttl`) checked to load with the pack; the spans citing the term are tagged with it; "
+            "the decision is kept as labelled data. The pack files are never written."
+        ),
+        representative_queries=(
+            "accept this flagged term into the ontology under its parent",
+            "make this queued term a synonym of an existing ontology term",
+            "reject this ontology review queue entry",
+            "apply a reviewer's decision on an ontology term and tag the chunks that cite it",
+        ),
+        tags=("ontology", "review", "update", "subgraph"),
+    ),
 )
 
 # EP-CORE-3 (ADR-0118): the engine ships an EMPTY ARD catalog. `MANIFEST_SPECS` is the runtime registry the
@@ -323,7 +382,7 @@ def register_capability(manifest: CapabilityManifest) -> None:
 
 def engine_capabilities() -> tuple[CapabilityManifest, ...]:
     """The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the
-    decision model, span relevance judgment, ontology derivation). Opt-in, like every capability: the engine ships an empty catalog."""
+    decision model, span relevance judgment, ontology derivation and its review loop). Opt-in, like every capability: the engine ships an empty catalog."""
     return _ENGINE_SPECS
 
 

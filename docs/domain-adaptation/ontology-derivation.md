@@ -106,3 +106,7 @@ await update_term(ws, ReviewDecision(id=queue[0].key, action="accept", direction
                   seed=["my_pack.ttl"], namespace="https://example.org/my-domain/derived#")
 Path("additions.ttl").write_text(term_additions(ws))
 ```
+
+An agent works the same queue through three capabilities, by name or over MCP: `ontology_flags` lists it,
+`ontology_flag` adds a term your resolver could not place, and `ontology_term_update` applies one decision. Register
+them from `engine_capabilities()`; what the agent may decide on its own is your product's policy.

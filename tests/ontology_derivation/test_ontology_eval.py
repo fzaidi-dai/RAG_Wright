@@ -93,6 +93,15 @@ def test_EVERY_GATE_ON_A_HAND_MADE_PROPOSAL() -> None:
     assert d["attachment_by_relation"]["scheme"] == 1.0, "value-set membership is reported, not gated (OD-7c)"
 
 
+def test_A_REDISCOVERED_TERM_WITH_NO_PARENT_SCORES_ITS_PARENT_WRONG() -> None:
+    graph = rdflib.Graph().parse(data=TTL, format="turtle")
+    gold = build_ontology_gold(graph, ["lot tender estimated value procedure buyer paving"], hold_out=1.0)
+    proposal = OntologyProposal(namespace="http://derived.example/", new_terms=[_term("n2", "class", "tender")])
+    d = score_ontology_proposal(gold, proposal, matches=key_matches(gold, proposal), recall=0, non_duplicate=0,
+                                attachment=0).diagnostics
+    assert d["attachment_by_relation"]["parent"] == 0.0 and d["attachment_parent_top3"] == 0.0
+
+
 def test_A_TERM_MINTED_IN_THE_SEED_NAMESPACE_FAILS_THE_SEED_GATE() -> None:
     _, gold = _gold()
     proposal = OntologyProposal(namespace=EX, new_terms=[_term(EX + "Fresh", "class", "Fresh")])

@@ -56,10 +56,21 @@ def set_flag_status(ws: Any, key: str, status: str) -> TermFlag:
     return flag
 
 
+def _counts(flag: TermFlag) -> dict[str, int]:
+    return flag.wording_counts or {flag.label: 1}
+
+
 def _merge(entry: TermFlag, flag: TermFlag) -> TermFlag:
-    wordings = [w for w in [flag.label, *flag.alt_labels] if w != entry.label and w not in entry.alt_labels]
+    """`flag` joined to `entry`; the label is the most often flagged wording (the entry's on a tie), as Consolidate
+    labels a term by its most frequent wording."""
+    counts = dict(_counts(entry))
+    for w, n in _counts(flag).items():
+        counts[w] = counts.get(w, 0) + n
+    label = max(counts, key=lambda w: (counts[w], w == entry.label))
+    wordings = dict.fromkeys([entry.label, *entry.alt_labels, flag.label, *flag.alt_labels])
     return entry.model_copy(update={
-        "alt_labels": [*entry.alt_labels, *dict.fromkeys(wordings)],
+        "label": label, "wording_counts": counts,
+        "alt_labels": [w for w in wordings if w != label],
         "definition": entry.definition or flag.definition,
         "documents": [*entry.documents, *(d for d in flag.documents if d not in entry.documents)],
         "evidence": list({(e.chunk_id, e.quote): e for e in [*entry.evidence, *flag.evidence]}.values())[

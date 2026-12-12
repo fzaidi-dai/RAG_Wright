@@ -236,6 +236,7 @@ class TermFlag(BaseModel):
     evidence: list[Evidence] = Field(default_factory=list)
     parent_candidates: list[TermRef] = Field(default_factory=list)  # seed parents, most likely first
     decision: Optional[ReviewDecision] = None  # the reviewer's decision once applied (OD-14), kept as labelled data
+    wording_counts: dict[str, int] = Field(default_factory=dict)  # how often each wording was flagged; label = most
 
 
 class TermDelta(BaseModel):
@@ -252,6 +253,32 @@ class TermDelta(BaseModel):
     applied_at: str = ""
 
 
-__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "OntologyProposal", "ProposedTerm",
+
+class FlagsRequest(BaseModel):
+    """OD-15: the `ontology_flags` input, list the workspace's review queue: the entries with `status` (None: all),
+    most supported first, at most `limit`."""
+
+    status: Optional[Literal["pending", "accepted", "rejected"]] = "pending"
+    limit: Optional[int] = Field(default=None, ge=1)
+
+
+class FlagRequest(BaseModel):
+    """OD-15: the `ontology_flag` input, terms to put in the review queue (a mention a resolver could not place,
+    `source="unresolved"`, or a term an agent noticed, `source="agent"`), each with its quotes."""
+
+    flags: list[TermFlag] = Field(min_length=1)
+
+
+class TermUpdateRequest(BaseModel):
+    """OD-15: the `ontology_term_update` input, a reviewer's decision on one pending entry (its `id` is the entry's
+    key), applied against the pack (`seed` `.ttl` paths, read, never written), minting new terms under
+    `namespace`."""
+
+    decision: ReviewDecision
+    seed: list[str]
+    namespace: str
+
+
+__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "FlagRequest", "FlagsRequest", "OntologyProposal", "ProposedTerm",
            "ReviewDecision", "ReviewItem", "ReviewItemKind",
-           "SchemaProperty", "SchemaProposal", "TermDelta", "TermFlag", "TermKind", "TermRef"]
+           "SchemaProperty", "SchemaProposal", "TermDelta", "TermFlag", "TermKind", "TermRef", "TermUpdateRequest"]

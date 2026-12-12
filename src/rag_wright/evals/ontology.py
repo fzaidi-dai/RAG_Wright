@@ -314,7 +314,7 @@ def score_ontology_proposal(gold: OntologyGold, proposal: OntologyProposal, *,
             if relation != "scheme":
                 split["inner" if iri in inner else "leaf"][0 if ok else 1] += 1
             if relation == "parent":
-                ranked = [resolve(r) for r in (term.parent_candidates or [term.parent])[:3]]
+                ranked = [resolve(r) for r in (term.parent_candidates or [term.parent])[:3] if r]
                 top3.append(any(r in expected for r in ranked))
                 misses[_miss(gold, resolved, expected)] += 1
                 graded.append(max((_wup(gold, p, e) for p in resolved if p for e in expected), default=0.0))

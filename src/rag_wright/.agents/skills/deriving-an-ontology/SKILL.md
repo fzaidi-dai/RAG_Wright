@@ -23,7 +23,7 @@ plan and results (ADR-0163, `docs/specs/ontology-registry-derivation/plan.md`), 
 | Derive a pack from nothing | `seed=[]` (every term is new) |
 | Augment your pack from documents | `seed=[your pack .ttl files]` |
 | Bring in a database schema | `ddl=...` (no model: tables, columns, foreign keys, closed lists); with or without units |
-| Improve the pack while the product runs | `build_ingestion(units_hook=ontology_flagger(seed))` flags new and uncertain terms into the workspace's review queue; `update_term` applies a reviewer's decision as a numbered delta (section 6) |
+| Improve the pack while the product runs | `build_ingestion(units_hook=ontology_flagger(seed))` flags new and uncertain terms into the workspace's review queue; `update_term` applies a reviewer's decision as a numbered delta; both are agent tools (section 6) |
 
 Use it to find what the pack misses, not to author the pack's constraints: it proposes no SHACL.
 
@@ -149,7 +149,15 @@ Path("additions.ttl").write_text(term_additions(ws))   # every delta so far; mer
   carry its id in `Span.terms` (the entry's quotes and every span naming one of its wordings as whole words), and the
   entry keeps the decision: your labelled data.
 
-The agent tools over the queue are planned (OD-15).
+**Agent tools.** The loop is three capabilities an agent calls by name (`ainvoke_subgraph`) or over MCP
+(`build_catalog_mcp`), each with a checked input contract: `ontology_flags` (`FlagsRequest`: the queue by status),
+`ontology_flag` (`FlagRequest`: terms a resolver could not place or an agent noticed) and `ontology_term_update`
+(`TermUpdateRequest`: one decision, applied as above). Register them from `engine_capabilities()`. Apply decisions one
+at a time (each delta is numbered after the last). The review screen and what the agent may accept are yours.
+
+- A queue entry is labelled by its most often flagged wording; a reviewer should read all its wordings.
+- Measured (60 procurement notices, a reviewer simulated from the gold): the queue held 0.61 of the held-out terms by
+  the batch gate's rule, against 0.58 for one batch derivation; both miss the same terms.
 
 ## 7. Known limits
 

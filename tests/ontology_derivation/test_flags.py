@@ -124,3 +124,15 @@ async def test_THE_FLAGGER_FLAGS_WHAT_THE_PACK_DOES_NOT_COVER_WITH_ITS_CHUNKS_AN
     assert entry.parent_candidates[0] == "http://seed.test/o#Site"
     assert [e.chunk_id for e in entry.evidence] == ["d1#c0", "d2#c0"]
     assert seed.read_text() == SEED_TTL
+
+
+async def test_AN_ENTRY_IS_LABELLED_BY_ITS_MOST_OFTEN_FLAGGED_WORDING() -> None:
+    ws = _Ws()
+    await flag_terms(ws, [_flag("Boreholes", "d1")])
+    await flag_terms(ws, [_flag("Borehole", "d2")])
+    (entry,) = term_flags(ws)
+    assert (entry.label, entry.alt_labels) == ("Boreholes", ["Borehole"]), "a tie keeps the entry's label"
+    await flag_terms(ws, [_flag("Borehole", "d3")])
+    (entry,) = term_flags(ws)
+    assert (entry.label, entry.alt_labels) == ("Borehole", ["Boreholes"])
+    assert entry.wording_counts == {"Boreholes": 1, "Borehole": 2}

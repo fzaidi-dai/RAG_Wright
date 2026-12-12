@@ -484,13 +484,25 @@ One thing a person decides (OD-10a). `id` is the term's id, a conflict's `confli
 
 A reviewer's decision on one item: accept (optionally with a new parent, kind, or store name and type), reject, or synonym (of `seed_term`). `direction` is free text for the update agent (OD-14); every decision is kept on the proposal as labelled data.
 
-### `TermFlag(*, key: str = '', kind: Literal['class', 'object_property', 'datatype_property', 'value'], label: str, alt_labels: list[str] = <factory>, definition: Optional[str] = None, source: Literal['derived', 'unresolved', 'agent'] = 'derived', status: Literal['pending', 'accepted', 'rejected'] = 'pending', uncertain: bool = False, documents: list[str] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>, parent_candidates: list[str] = <factory>, decision: Optional[rag_wright.contracts.ontology_derivation.ReviewDecision] = None) -> None`
+### `TermFlag(*, key: str = '', kind: Literal['class', 'object_property', 'datatype_property', 'value'], label: str, alt_labels: list[str] = <factory>, definition: Optional[str] = None, source: Literal['derived', 'unresolved', 'agent'] = 'derived', status: Literal['pending', 'accepted', 'rejected'] = 'pending', uncertain: bool = False, documents: list[str] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>, parent_candidates: list[str] = <factory>, decision: Optional[rag_wright.contracts.ontology_derivation.ReviewDecision] = None, wording_counts: dict[str, int] = <factory>) -> None`
 
 OD-13 (ADR-0163 decision 6): one entry of a workspace's review queue, a term the pack does not cover yet. `key` (family and lemma key, set when flagged) is what a later flag of the same term merges on; `documents` is its support; `uncertain` marks a term Link found may be a seed term already. `source` says who flagged it: the ingestion flagger (`derived`), a mention that resolved to no ontology entity (`unresolved`) or an agent. A `rejected` entry is never flagged again.
 
 ### `TermDelta(*, version: int, flag_key: str, decision: rag_wright.contracts.ontology_derivation.ReviewDecision, term: Optional[str] = None, additions: str = '', spans: list[str] = <factory>, applied_at: str = '') -> None`
 
 OD-14 (ADR-0163 decision 6): one applied decision on a queue entry, as a numbered delta. `additions` is the `.ttl` it adds to the pack (empty for a rejection); `term` is the term the cited spans are now tagged with (the new term, or the seed term for a synonym); `spans` the spans tagged.
+
+### `FlagRequest(*, flags: Annotated[list[rag_wright.contracts.ontology_derivation.TermFlag], MinLen(min_length=1)]) -> None`
+
+OD-15: the `ontology_flag` input, terms to put in the review queue (a mention a resolver could not place, `source="unresolved"`, or a term an agent noticed, `source="agent"`), each with its quotes.
+
+### `FlagsRequest(*, status: Optional[Literal['pending', 'accepted', 'rejected']] = 'pending', limit: Annotated[Optional[int], Ge(ge=1)] = None) -> None`
+
+OD-15: the `ontology_flags` input, list the workspace's review queue: the entries with `status` (None: all), most supported first, at most `limit`.
+
+### `TermUpdateRequest(*, decision: rag_wright.contracts.ontology_derivation.ReviewDecision, seed: list[str], namespace: str) -> None`
+
+OD-15: the `ontology_term_update` input, a reviewer's decision on one pending entry (its `id` is the entry's key), applied against the pack (`seed` `.ttl` paths, read, never written), minting new terms under `namespace`.
 
 ## Hook protocols
 
@@ -936,7 +948,7 @@ Load a capability PACK by module name -- the module's `register()` adds its cano
 
 ### `engine_capabilities() -> 'tuple[CapabilityManifest, ...]'`
 
-The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the decision model, span relevance judgment, ontology derivation). Opt-in, like every capability: the engine ships an empty catalog.
+The manifests of the engine's GENERIC capabilities (generation, the RLM skills, vision-to-text, the decision model, span relevance judgment, ontology derivation and its review loop). Opt-in, like every capability: the engine ships an empty catalog.
 
 ### `register_canonical_slugs(slugs) -> 'None'`
 
