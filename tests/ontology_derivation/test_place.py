@@ -103,3 +103,25 @@ async def test_A_CANDIDATE_UNDER_ANOTHER_CANDIDATE_IS_MARKED_AS_ITS_NARROWER_KIN
     slot = {text.split(" (")[0]: o for o, text in options.items()}
     assert f"a narrower kind of candidate {slot['Construction work for health buildings']}" in \
         options[slot["Clinic construction work"]]
+
+
+async def test_A_CANDIDATE_NAMED_BY_THE_TERMS_WORDS_AND_MORE_IS_NEVER_ITS_PARENT() -> None:
+    """OD-15: 'Construction work' was placed under 'Structures construction work', its own narrower kind: a label
+    with every word of the term's and more names a narrower kind (Clinic construction work is a construction work),
+    so it is never offered as the term's parent; a candidate that adds no words to it still is."""
+    from rag_wright.contracts.ontology_derivation import CandidateTerm, ConsolidatedTerm
+    from rag_wright.ontology.derivation import place_terms
+
+    seed = [Term("x:Struct", "value", "Structures construction works", ""),
+            Term("x:Site", "value", "Site preparation work", ""),
+            Term("x:Engineering", "value", "Engineering and construction", ""),
+            Term("x:Union", "value", "Construction and demolition work", "")]  # a union: broader, still offered
+    decide = Decide("Site preparation work")
+    term = ConsolidatedTerm(id="t", kind="value", label="Construction work", members=[
+        CandidateTerm(unit_index=0, kind="value", label="Construction work", quote="construction work")])
+    ranked = (await place_terms([term], seed, {"t": ["x:Struct", "x:Site", "x:Engineering", "x:Union"]}, decide))["t"]
+    offered = " ".join(decide.calls[0][1]["parent"]["criteria"].values())
+    assert "Structures construction works" not in offered
+    assert "Site preparation work" in offered and "Engineering and construction" in offered
+    assert "Construction and demolition work" in offered, "a label joining kinds names their union, a broader kind"
+    assert "x:Struct" not in ranked

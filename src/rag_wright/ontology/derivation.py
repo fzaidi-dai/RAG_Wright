@@ -423,6 +423,25 @@ _PLACE = ("Which candidate is the MOST SPECIFIC kind of thing that the `term` is
 _NONE = "The term is not a kind of any candidate."
 
 
+_FUNCTION_WORDS = {"for", "of", "and", "or", "the", "a", "an", "in", "on", "to", "with"}
+
+
+def _label_words(label: str) -> frozenset[str]:
+    """A label's content words, each lemmatised (`term_key`): what two labels are compared by."""
+    return frozenset(term_key(w) for w in re.findall(r"\w+", label.lower()) if w not in _FUNCTION_WORDS)
+
+
+def _narrower(label: str, than: str) -> bool:
+    """`label` names a narrower kind of `than`: it has every content word of `than` and more ("Clinic construction
+    work" of "Construction work"), so it is never `than`'s parent (OD-15: one was chosen at 0.47 against none at
+    0.41). A label joining kinds ("Roof repair and maintenance work", a list with commas) names their union, a
+    broader kind, so it is never narrower (the placement benchmark: five such parents were right)."""
+    if re.search(r",|\b(and|or)\b", label.lower()):
+        return False
+    words, base = _label_words(label), _label_words(than)
+    return bool(base) and base < words
+
+
 def _with_parent(term: Term, by_id: Mapping[str, Term]) -> Term:
     """The seed term as the matcher shows it: its parent named in its definition (OD-7d: matching sees structure)."""
     parent = by_id.get(term.parents[0]) if term.parents else None
@@ -450,7 +469,8 @@ async def place_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], c
 
     async def one(t: ConsolidatedTerm) -> Optional[list[str]]:
         refs = list(dict.fromkeys(r for c in candidates.get(t.id, []) if c in by_id
-                                  for r in (c, *by_id[c].parents[:1]) if r in by_id))[:12]
+                                  for r in (c, *by_id[c].parents[:1])
+                                  if r in by_id and not _narrower(by_id[r].label, t.label)))[:12]
         if not refs:
             return []
         quotes = list(dict.fromkeys(m.quote for m in t.members))[:3]

@@ -21,9 +21,13 @@ About $0.16 a run (Qwen for Propose, Jev for the rest).
 | Nearest seed concept | 0.07 | | |
 | The judge's "broader" | 0.29 | | |
 | Choice among seed candidates | 0.57 | | |
-| ... with a candidate under another marked | **0.70** | 0.89 | 0.87 |
+| ... with a candidate under another marked | 0.70 | 0.89 | 0.87 |
+| ... and a candidate named by the term's words and more never offered (unions excepted) | **0.72** | 0.89 | 0.87 |
 
-The gold parent was among the candidates 0.94 of the time; most remaining misses pick a sibling.
+The gold parent was among the candidates 0.94 of the time; most remaining misses pick a sibling. Without the
+narrower-label rule a term whose own parent is missing can be put under its child ("Construction work" under
+"Structures construction work"); treating a union ("Roof repair and maintenance work") as narrower lost five right
+parents.
 
 ## Termhood (50 reviewed proposed terms)
 
