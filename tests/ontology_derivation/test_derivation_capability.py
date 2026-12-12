@@ -78,6 +78,8 @@ async def test_THE_PIPELINE_RUNS_EVERY_STAGE_AND_RETURNS_THE_PROPOSAL_ADDITIONS_
     proposal = OntologyProposal.model_validate(out["proposal"])
     new = {t.label: t for t in proposal.new_terms}
     assert set(new) == {"Borehole", "Trial pit", "has depth"}
+    assert new["has depth"].range == ["http://www.w3.org/2001/XMLSchema#decimal"], "the declared type survives"
+    assert '"has_depth:DECIMAL"' in out["additions"], "and becomes the store property's type"
     assert new["Borehole"].parent == "http://seed.test/o#Site" and new["Borehole"].evidence[0].quote == "each borehole"
     assert {str(s) for s in Graph().parse(data=out["additions"], format="turtle").subjects()} >= {NS + "Borehole"}
     assert {i["item"] for i in out["review"]} == {"new_term", "store_property"}

@@ -166,6 +166,8 @@ __all__ = [
     # OD-13: the workspace's review queue and the ingestion hook that fills it (imported on first use)
     "TermFlag", "ontology_flagger", "flag_terms", "term_flags", "set_flag_status",
     "TermDelta", "update_term", "term_deltas", "term_additions", "FlagRequest", "FlagsRequest", "TermUpdateRequest",
+    # OD-9b: a live PostgreSQL database read as DDL, and what only its data shows (imported on first use)
+    "postgres_ddl", "infer_postgres",
     # serving a capability over MCP (imported on first use)
     "build_capability_mcp", "build_catalog_mcp", "scope_resolver",
 ]
@@ -190,6 +192,10 @@ def __getattr__(name: str):
         from rag_wright.ontology import update
 
         return getattr(update, name)
+    if name in ("postgres_ddl", "infer_postgres"):
+        from rag_wright.ontology import schema_import
+
+        return getattr(schema_import, name)
     if name == "emit_additions":
         from rag_wright.ontology.derivation import emit_additions
 

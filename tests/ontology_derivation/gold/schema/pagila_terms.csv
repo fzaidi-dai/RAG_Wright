@@ -1,0 +1,73 @@
+kind,label,parent,domain,range
+class,Actor,,,
+datatype_property,has first name,,Actor;Customer;Staff,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has last name,,Actor;Customer;Staff,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has last update,,Actor;Address;Category;City;Country;Customer;Film;Film actor;Film category;Film embedding;Inventory;Language;Rental;Staff;Store,http://www.w3.org/2001/XMLSchema#dateTime
+class,Address,,,
+datatype_property,has address,,Address,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has address2,,Address,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has district,,Address,http://www.w3.org/2001/XMLSchema#string
+object_property,has city,,Address,City
+datatype_property,has postal code,,Address,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has phone,,Address,http://www.w3.org/2001/XMLSchema#string
+class,Category,,,
+datatype_property,has name,,Category;Language,http://www.w3.org/2001/XMLSchema#string
+class,City,,,
+datatype_property,has city,,City,http://www.w3.org/2001/XMLSchema#string
+object_property,has country,,City,Country
+class,Country,,,
+datatype_property,has country,,Country,http://www.w3.org/2001/XMLSchema#string
+class,Customer,,,
+object_property,has store,,Customer;Inventory;Staff,Store
+datatype_property,has email,,Customer;Staff,http://www.w3.org/2001/XMLSchema#string
+object_property,has address,,Customer;Staff;Store,Address
+datatype_property,has activebool,,Customer,http://www.w3.org/2001/XMLSchema#boolean
+datatype_property,has create date,,Customer,http://www.w3.org/2001/XMLSchema#date
+datatype_property,has active,,Customer;Staff,http://www.w3.org/2001/XMLSchema#boolean;http://www.w3.org/2001/XMLSchema#int
+datatype_property,has uuid,,Customer;Payment;Rental,http://www.w3.org/2001/XMLSchema#string
+class,Film,,,
+datatype_property,has title,,Film,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has description,,Film,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has release year,,Film,http://www.w3.org/2001/XMLSchema#int
+object_property,has language,,Film,Language
+object_property,has original language,,Film,Language
+datatype_property,has rental duration,,Film,http://www.w3.org/2001/XMLSchema#short
+datatype_property,has rental rate,,Film,http://www.w3.org/2001/XMLSchema#decimal
+datatype_property,has length,,Film,http://www.w3.org/2001/XMLSchema#short
+datatype_property,has replacement cost,,Film,http://www.w3.org/2001/XMLSchema#decimal
+value,Mpaa rating,,,
+value,G,Mpaa rating,,
+value,PG,Mpaa rating,,
+value,PG-13,Mpaa rating,,
+value,R,Mpaa rating,,
+value,NC-17,Mpaa rating,,
+object_property,has rating,,Film,Mpaa rating
+datatype_property,has special features,,Film,
+datatype_property,has fulltext,,Film,
+datatype_property,has length hours,,Film,http://www.w3.org/2001/XMLSchema#decimal
+class,Film actor,,,
+object_property,has actor,,Film actor,Actor
+object_property,has film,,Film actor;Film category;Inventory,Film
+class,Film category,,,
+object_property,has category,,Film category,Category
+class,Film embedding,,,
+datatype_property,has embedding,,Film embedding,
+class,Inventory,,,
+class,Language,,,
+class,Payment,,,
+datatype_property,has payment id,,Payment,http://www.w3.org/2001/XMLSchema#int
+object_property,has customer,,Payment;Rental,Customer
+object_property,has staff,,Payment;Rental,Staff
+object_property,has rental,,Payment,Rental
+datatype_property,has amount,,Payment,http://www.w3.org/2001/XMLSchema#decimal
+datatype_property,has payment date,,Payment,http://www.w3.org/2001/XMLSchema#dateTime
+class,Rental,,,
+datatype_property,has rental date,,Rental,http://www.w3.org/2001/XMLSchema#dateTime
+object_property,has inventory,,Rental,Inventory
+datatype_property,has return date,,Rental,http://www.w3.org/2001/XMLSchema#dateTime
+class,Staff,,,
+datatype_property,has username,,Staff,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has password,,Staff,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has picture,,Staff,http://www.w3.org/2001/XMLSchema#base64Binary
+class,Store,,,
+datatype_property,has manager staff id,,Store,http://www.w3.org/2001/XMLSchema#int

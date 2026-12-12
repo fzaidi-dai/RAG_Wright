@@ -22,7 +22,8 @@ plan and results (ADR-0163, `docs/specs/ontology-registry-derivation/plan.md`), 
 |---|---|
 | Derive a pack from nothing | `seed=[]` (every term is new) |
 | Augment your pack from documents | `seed=[your pack .ttl files]` |
-| Bring in a database schema | `ddl=...` (no model: tables, columns, foreign keys, closed lists); with or without units |
+| Bring in a database schema | `ddl=...` (no model: tables, typed columns, foreign keys, closed lists; a `pg_dump --schema-only` script reads as written); with or without units |
+| Bring in a live PostgreSQL database | `ddl=postgres_ddl(conninfo)` (`rag-wright[postgres]`), plus, once you have reviewed them, the statements `infer_postgres(conninfo)` returns for the foreign keys and closed lists only the data shows (section 3); the connection stays with you |
 | Improve the pack while the product runs | `build_ingestion(units_hook=ontology_flagger(seed))` flags new and uncertain terms into the workspace's review queue; `update_term` applies a reviewer's decision as a numbered delta; both are agent tools (section 6) |
 
 Use it to find what the pack misses, not to author the pack's constraints: it proposes no SHACL.
@@ -63,7 +64,8 @@ proposal = OntologyProposal.model_validate(out["proposal"])   # out also has "ad
 | Judge | keep, demote to a value, or reject (kept for review) | model-free flags (a digit, four or more words, a seed label with a word more) are **shown** to the decision model, never a verdict; three literal yes/no questions (a generic word? a sentence fragment? a value of an attribute?) are combined in code: demote first, then reject. A schema's terms are not judged. |
 | Link | covered, uncertain or new | the matcher against the seed (each seed term described with its parent); `same` above the cut is covered (a synonym), `same` below it is uncertain. |
 | Place | a new class's or value's seed parent | a decision-model **choice among seed candidates** (the nearest, the judge's broader, the votes, each one's parent), each shown with its parent chain and children, a candidate under another candidate marked as its narrower kind, and "a peer is not a parent". A candidate whose label is the term's words and more (and joins no kinds with "and", "or" or a comma) is a narrower kind and never offered. The ranked candidates are kept. |
-| Emit | the additions and the store schema | OWL and SKOS under your namespace with evidence and confidence; covered wordings as `skos:altLabel` on seed terms; a vertex type per new class (`<name>_id` key, STRING attributes, an edge per relation from it). |
+| Emit | the additions and the store schema | OWL and SKOS under your namespace with evidence and confidence; covered wordings as `skos:altLabel` on seed terms; a vertex type per new class (`<name>_id` key, an edge per relation from it, each attribute typed as the schema declares it: its XSD datatype in `rdfs:range` and the store type it maps to; STRING where nothing is declared or tables declare different types). |
+| Infer (`infer_postgres`) | the keys and closed lists a database does not declare | a bounded sample (1,000 rows a column, read-only, a statement timeout). A reference: a column whose sampled distinct values a table's key holds (at least 0.9), confirmed by a join returning a row. **No model** where its name settles it: its head word names the table (`manager_staff_id` names `staff`, `rental_duration` does not name `rental`), the one named of several; values all under three characters (small numbers, flags) or a label column's text are in any key, so for them only the name counts. Where several keys hold its values and its name names none (a role: `support_rep_id`, `reports_to`), the **decision model chooses** among those tables or none, shown the column, its table's other columns, its values and, for each table, the row its first value names there; kept at 0.7 or above. A closed list: a text column with at most 25 distinct values over ten times as many rows (so a small table's columns are not lists). Each comes back as an `ALTER TABLE` statement with its evidence as a comment, for review before it goes into `ddl`. |
 
 ## 4. Review, then use the additions
 
@@ -169,4 +171,4 @@ at a time (each delta is numbered after the last). The review screen and what th
 - The matcher sometimes merges wrongly across kinds (a schema's `has tender` with the seed's `specifies Tenderer`);
   review the covered list.
 - A merged term takes its kind and label from its most frequent wording.
-- No SHACL, no confidence yet, store types STRING.
+- No SHACL, no confidence yet; attributes read from text are stored as STRING (a schema's are typed as declared).

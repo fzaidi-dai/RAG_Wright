@@ -4,14 +4,14 @@ class,Tender,,,
 class,Lot,,,
 class,Award,,,
 class,Contract,,,
-datatype_property,has name,,Organization,
-datatype_property,has legal name,,Organization,
-datatype_property,has country name,,Organization,
-datatype_property,has title,,Tender;Lot,
-datatype_property,has value amount,,Tender;Lot,
-datatype_property,has tender period end date,,Tender,
-datatype_property,has award date,,Award,
-datatype_property,has date signed,,Contract,
+datatype_property,has name,,Organization,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has legal name,,Organization,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has country name,,Organization,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has title,,Tender;Lot,http://www.w3.org/2001/XMLSchema#string
+datatype_property,has value amount,,Tender;Lot,http://www.w3.org/2001/XMLSchema#decimal
+datatype_property,has tender period end date,,Tender,http://www.w3.org/2001/XMLSchema#dateTime
+datatype_property,has award date,,Award,http://www.w3.org/2001/XMLSchema#date
+datatype_property,has date signed,,Contract,http://www.w3.org/2001/XMLSchema#date
 object_property,has procuring entity,,Tender,Organization
 object_property,has tender,,Lot;Award,Tender
 object_property,has supplier,,Award,Organization

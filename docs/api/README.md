@@ -1090,6 +1090,16 @@ The workspace's applied decisions, oldest first.
 
 Every delta's additions as one `.ttl` (merge it into the pack, as `emit_additions`' output is).
 
+### `postgres_ddl(conninfo: 'str', *, schema: 'str' = 'public') -> 'str'`
+
+The DDL a live PostgreSQL database declares in `schema` (OD-9b), read from its catalog: its enum types, then each table with its columns (typed), keys and checks, and comment; a database and its `pg_dump --schema-only` import as the same terms. Pass it (with `infer_postgres`'s statements, once reviewed) as a derivation request's `ddl`, `dialect="postgres"`: the connection stays with the caller. Needs the `postgres` extra (psycopg 3).
+
+### `infer_postgres(conninfo: 'str', *, schema: 'str' = 'public', sample: 'int' = 1000, timeout_ms: 'int' = 30000, decide: 'Optional[Decide]' = None, concurrency: 'int' = 8) -> 'list[str]'`
+
+What only the data shows (OD-9b), as `ALTER TABLE` statements for review, each with its evidence as a comment.
+
+An undeclared reference: a column whose sampled distinct values a table's key holds (at least `MIN_CONTAINMENT`), confirmed by a join returning a row. Where its name settles which key (`_pick`), no model; where several keys hold its values and its name names none of them (a role, `support_rep_id`, `reports_to`), the decision model (`decide`, default Jev) chooses among those tables or none, kept at `PICK_AT` or above. An undeclared closed list: a text column with at most `VALUE_SET_MAX` distinct values over at least ten times as many sampled rows. Reads at most `sample` rows of a column, in a read-only session with a statement timeout; writes nothing. A failed decision leaves its column unresolved (logged).
+
 ### `build_capability_mcp(slug: 'str', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str | None' = None, usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True) -> 'FastMCP'`
 
 Build a FastMCP server exposing the catalogued capability `slug` as one MCP tool, driven by its ARD manifest.

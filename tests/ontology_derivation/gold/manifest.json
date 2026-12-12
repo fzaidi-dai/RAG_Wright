@@ -96,7 +96,8 @@
     "epo/ePO_core_restrictions.ttl": "ae6efd55b6a93deace41face3f5cdb1556af9bb304961ee924baa4f31edceb97",
     "matcher/business_terms.csv": "6d82eefd5f50fb6ca7dca50b79a4a19c910d02ca96b7c1af2dac53e5f8fa7387",
     "matcher/mapping_pairs.csv": "e6659b3f5aaa2f8231a3e34d43a97c8716640ee456d2c455e2bba36bcdfe4da8",
-    "ted/notices.jsonl": "3de0736a3d3b58e8999cbcc3a1e3dfc4375f98d60e60c208a95adc050ad30451"
+    "ted/notices.jsonl": "3de0736a3d3b58e8999cbcc3a1e3dfc4375f98d60e60c208a95adc050ad30451",
+    "schema/pagila_dump.sql": "0d50f79061a9713e39f45dd005c0f65d235dffb95a5f785e307b3c082d2f87be"
   },
   "mapping": {
     "commit": "97670fdcabcd705eae8bc6df36bafd28c2acc2aa",

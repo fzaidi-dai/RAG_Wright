@@ -41,8 +41,19 @@ it). The stages, in order:
 | Link | each term against the seed: covered (a synonym of a seed term), uncertain (for review), or new, placed under its seed parent |
 | Emit | the proposal, its review items and the additions `.ttl` |
 
-A schema's tables become classes, its columns attributes, its foreign keys relations and its closed lists (`CHECK
-... IN`, `ENUM`) value sets; they join at Link.
+A schema's tables become classes, its columns attributes (typed as declared), its foreign keys relations and its
+closed lists (`CHECK ... IN`, `ENUM`) value sets; they join at Link. A `pg_dump --schema-only` script imports as
+written. For a live PostgreSQL database (`rag-wright[postgres]`), `postgres_ddl(conninfo)` reads its catalog as that
+script, and `infer_postgres(conninfo)` returns, as `ALTER TABLE` statements with their evidence, the foreign keys and
+closed lists its data shows but it does not declare (the decision model chooses only where a column's name does not
+say which table it points to: a few calls a database); review them, then pass both as `ddl`:
+
+```python
+from rag_wright.api import infer_postgres, postgres_ddl
+
+inferred = await infer_postgres(conninfo)  # read-only, 1,000 rows a column; review each statement and its evidence
+schema_sql = postgres_ddl(conninfo) + "\n" + "\n".join(inferred)
+```
 
 Propose uses the workspace's structured-reasoning model unless the request names `model`; the matcher, Judge and
 placement use the decision model (`jev_decision`), so set its key as the decision-model guide says.

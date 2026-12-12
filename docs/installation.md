@@ -36,6 +36,8 @@ rag-wright = { path = "../RAG_Wright", editable = true }   # or: { git = "https:
 - `rag-wright[modal]`: Modal, to deploy a self-hosted model server from the engine
   ([Configuration](configuration.md#a-self-hosted-model-server-qwen-on-modal)). Log in once with
   `uv run modal token new`.
+- `rag-wright[postgres]`: psycopg 3, to read a live PostgreSQL database's schema into an ontology derivation
+  (`postgres_ddl`, `infer_postgres`; [Ontology derivation](domain-adaptation/ontology-derivation.md)).
 - `rag-wright[ocr-bench]`: OCR (optical character recognition) benchmark libraries.
 
 ### Skills for coding agents

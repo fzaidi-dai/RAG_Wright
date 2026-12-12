@@ -88,6 +88,9 @@ daytona = [
 payments = [
     "stripe>=17.1.0",
 ]
+postgres = [
+    "psycopg[binary]>=3.3.6",
+]
 
 [dependency-groups]
 dev = [

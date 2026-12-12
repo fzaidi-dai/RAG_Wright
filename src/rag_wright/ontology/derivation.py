@@ -64,7 +64,7 @@ from typing import Any, Awaitable, Callable, Mapping, Optional, Sequence
 import numpy as np
 from pydantic import BaseModel
 from rdflib import BNode, Graph, Literal, Namespace, URIRef
-from rdflib.namespace import OWL, RDF, RDFS, SKOS
+from rdflib.namespace import OWL, RDF, RDFS, SKOS, XSD
 
 from rag_wright.contracts.ingestion import Unit
 from rag_wright.contracts.ontology_derivation import (CandidateTerm, ConsolidatedTerm, CoveredTerm,
@@ -580,9 +580,25 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
             id=ids[t.id], kind=t.kind, label=t.label, alt_labels=t.alt_labels, definition=t.definition or None,
             parent=parents[t.id], parent_candidates=placed.get(t.id) or [], in_scheme=scheme_of(parents[t.id]),
             domain=resolve(t.domain, "concept", seed_keys) + resolve(t.domain, "concept", new_keys),
-            range=resolve(t.range, "concept", seed_keys) + resolve(t.range, "concept", new_keys),
+            range=_datatype(t.range) if t.kind == "datatype_property"
+            else resolve(t.range, "concept", seed_keys) + resolve(t.range, "concept", new_keys),
             evidence=_evidence_of(t)))
     return proposal
+
+
+_XSD = str(XSD)
+# The store type an attribute's XSD datatype maps to (OD-9b); any other datatype is stored as STRING.
+_STORE_TYPE = {_XSD + x: t for x, t in {
+    "short": "SHORT", "int": "INTEGER", "integer": "LONG", "long": "LONG", "decimal": "DECIMAL", "float": "FLOAT",
+    "double": "DOUBLE", "boolean": "BOOLEAN", "date": "DATE", "dateTime": "DATETIME", "base64Binary": "BINARY",
+    "string": "STRING"}.items()}
+
+
+def _datatype(votes: dict[str, int]) -> list[str]:
+    """An attribute's range: its XSD datatype where every declaration agrees on one; open (STRING in the store) where
+    they disagree, as `active` declared boolean in one table and integer in another."""
+    declared = [r for r in votes if r.startswith(_XSD)]
+    return declared if len(declared) == 1 else []
 
 
 def _store_name(label: str, sep: str = "_") -> str:
@@ -602,15 +618,16 @@ def schema_proposals(proposal: OntologyProposal) -> list[SchemaProposal]:
         props = {key: "STRING"}
         for t in proposal.new_terms:
             if t.kind == "datatype_property" and c.id in t.domain:
-                props.setdefault(_store_name(t.label), "STRING")
+                props.setdefault(_store_name(t.label), next(
+                    (_STORE_TYPE[r] for r in t.range if r in _STORE_TYPE), "STRING"))
         edges = list(dict.fromkeys(_store_name(t.label).upper() for t in proposal.new_terms
                                    if t.kind == "object_property" and c.id in t.domain))
         out.append(SchemaProposal(
             term=c.id, vertex_name=vertex, properties=[SchemaProperty(name=n, type=v) for n, v in props.items()],
             unique_index=key, edges=edges,
             reason=f"the new class {c.label!r} is a kind of thing records are kept for; {key} identifies one; "
-                   f"{len(props) - 1} attribute(s) and {len(edges)} relation(s) the corpus gives it; types are STRING "
-                   f"until reviewed"))
+                   f"{len(props) - 1} attribute(s) and {len(edges)} relation(s) the corpus gives it; an attribute "
+                   f"has its declared datatype's type, STRING where none is declared, until reviewed"))
     return out
 
 

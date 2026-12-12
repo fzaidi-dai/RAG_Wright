@@ -45,6 +45,27 @@ The bars (generic >= 0.6, fragment >= 0.5, value >= 0.75) were set on this same 
 A hand-labelled OCDS layout (42 terms): exact precision and recall 1.00. Linked against ePO: 4 covered (3 right, 1
 wrong merge), 36 new, 2 uncertain.
 
+With types (OD-9b), the same layout's attributes carry their declared XSD datatypes, exact. pagila (PostgreSQL 18):
+its `pg_dump --schema-only` (functions, views, triggers, 52 partitions, a domain, an enum) and its live catalog give the
+same 72 terms, types exact.
+
+What only the data shows, measured by dropping every foreign key and reading them back (`infer_postgres`, 1,000 rows a
+column):
+
+| Database | Keys dropped | Inferred | Precision | Recall (of those with values) | Decision-model calls | Value sets |
+|---|---|---|---|---|---|---|
+| pagila, rating enum made text, an 8-row table added | 22 (21 with values) | 22 | 1.00 (one is `store.manager_staff_id`, which pagila never declares) | 0.95 (1.00) | 4, each answered none | the rating's five values; none from the small table |
+| Chinook, not seen while the rules were written | 11 | 11 | 1.00 | 1.00 | 3 | one for review: `invoice.billing_country` (24 over 412 rows) |
+
+Two runs, the same keys. The decision model is asked only where several keys hold a column's values and its name names
+none: it chose `employee` for Chinook's role-named `support_rep_id` (0.83 and 0.85) and `reports_to` (0.99 and 1.00)
+and answered none for the measures whose values are also key values (`length`, `rental_duration`, `quantity`,
+`active`, `release_year`: 0.79 to 0.98; the likeliest wrong table at most 0.21). Shown only each table's columns it
+chose `employee` for `support_rep_id` at 0.62, and shown each table's first row at 0.68: the row the column's value
+names (employee 3, a sales support agent) is what settles it. Two rules came from pagila and were then held out on
+Chinook: name evidence reads the column's head word (a first run took `film.rental_duration` for a reference to
+`rental`), and a table's own key references another only where its name names it (`film_embedding.film_id`).
+
 ## Dead ends (do not repeat)
 
 - **A second model judging whether each quote supports its candidate** (two models, reasoning on and off): rejected 0
