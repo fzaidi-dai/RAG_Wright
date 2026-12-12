@@ -108,15 +108,21 @@ dead-lettered, so a missed flag is never silent.
 Decide each entry with `update_term`: accept it (with a parent, or placed by the decision model with your reviewer's
 direction), make it a synonym of a term your pack has, or reject it. Each decision is stored as a numbered delta in
 the workspace, checked to load with your pack first; the spans citing the term are tagged with it (`Span.terms`);
-`term_additions(ws)` gives every delta as one `.ttl` to merge into your pack:
+`term_additions(ws, seed=...)` gives every delta as one `.ttl` to merge into your pack:
 
 ```python
 from rag_wright.api import ReviewDecision, term_additions, update_term
 
 await update_term(ws, ReviewDecision(id=queue[0].key, action="accept", direction="a kind of cable work"),
                   seed=["my_pack.ttl"], namespace="https://example.org/my-domain/derived#")
-Path("additions.ttl").write_text(term_additions(ws))
+Path("additions.ttl").write_text(term_additions(ws, seed=["my_pack.ttl"]))
 ```
+
+When your pack changes, a decision can lose a term it relied on (its parent, value set, domain or range, or the term a
+synonym joined). `term_deltas(ws, seed=...)` lists each decision's `relies_on` and, against the pack you pass, the
+ones it no longer has (`incompatible`); a decision built on an incompatible one's term is incompatible too.
+`term_additions` leaves those out with a warning, and `update_term` never builds on them, so nothing points at a term
+the pack dropped; decide those entries again.
 
 An agent works the same queue through three capabilities, by name or over MCP: `ontology_flags` lists it,
 `ontology_flag` adds a term your resolver could not place, and `ontology_term_update` applies one decision. Register

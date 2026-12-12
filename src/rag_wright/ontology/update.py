@@ -13,18 +13,26 @@ before anything is written; then the delta is stored as the next numbered `Ontol
 is tagged with it (`Span.terms`: the entry's quoted spans and every span naming one of its wordings), and the entry
 takes its decision (kept as labelled data; a decided term is never flagged again). `term_additions` gives the deltas
 as one `.ttl` to merge into the pack. The pack files are read, never written.
+
+**Drift (OD-17).** A delta relies on pack terms: its parent, value set, domain and range, or the term a synonym's
+wordings join (`relies_on`, read from its additions, so a delta stored before OD-17 has them too). Given the pack,
+`term_deltas` marks a delta `incompatible` when the pack no longer has one of them, taking the deltas in order so a
+delta built on an incompatible one's term is incompatible too. `term_additions` leaves those out with a warning, and
+`update_term` never builds on them: a reviewer decides them again.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
-from rdflib import Graph
+from rdflib import RDF, RDFS, Graph, URIRef
+from rdflib.namespace import SKOS, XSD
 
 from rag_wright.contracts.ontology_derivation import (CandidateTerm, ConsolidatedTerm, CoveredTerm, OntologyProposal,
                                                       ProposedTerm, ReviewDecision, TermDelta, TermFlag)
@@ -37,12 +45,53 @@ from rag_wright.store.arcadedb import DELTA_TYPE, FLAG_TYPE, SPAN_TYPE
 from rag_wright.store.seam import Contains, KgNode
 
 
-def term_deltas(ws: Any) -> list[TermDelta]:
-    """The workspace's applied decisions, oldest first."""
+logger = logging.getLogger(__name__)
+_LINKS = (RDFS.subClassOf, RDFS.subPropertyOf, SKOS.broader, SKOS.inScheme, RDFS.domain, RDFS.range)
+
+
+def _defined(g: Graph) -> set[str]:
+    return {str(s) for s in g.subjects(RDF.type, None) if isinstance(s, URIRef)}
+
+
+def _relies_on(additions: str) -> list[str]:
+    """The terms a delta's additions point to and do not define: link targets, and the term a synonym's wordings
+    join."""
+    if not additions:
+        return []
+    g = Graph().parse(data=additions, format="turtle")
+    own = _defined(g)
+    out = [str(o) for p in _LINKS for o in g.objects(None, p) if isinstance(o, URIRef)]
+    out += [str(s) for s in g.subjects(SKOS.altLabel, None) if isinstance(s, URIRef)]
+    return sorted({r for r in out if r not in own and not r.startswith(str(XSD))})
+
+
+def term_deltas(ws: Any, *, seed: Sequence[str] = ()) -> list[TermDelta]:
+    """The workspace's applied decisions, oldest first, each with the pack terms it relies on; given the pack
+    (`seed` `.ttl` paths), each marked with those the pack no longer has (see the module docstring)."""
     rows = ws._store.kg_read(DELTA_TYPE, order_by="version")
-    return [TermDelta(version=r["version"], flag_key=r["flag_key"], term=r.get("term"), additions=r.get("additions") or "",
-                      decision=ReviewDecision.model_validate_json(r["decision"]), spans=json.loads(r.get("spans") or "[]"),
-                      applied_at=r.get("applied_at") or "") for r in rows]
+    deltas = [TermDelta(version=r["version"], flag_key=r["flag_key"], term=r.get("term"),
+                        additions=r.get("additions") or "", decision=ReviewDecision.model_validate_json(r["decision"]),
+                        spans=json.loads(r.get("spans") or "[]"), applied_at=r.get("applied_at") or "",
+                        relies_on=_relies_on(r.get("additions") or "")) for r in rows]
+    if not seed:
+        return deltas
+    pack = _graph(seed, [])  # a term the pack mentions at all is in it (CPV's value set is never declared, only used)
+    known = {str(n) for triple in pack for n in triple if isinstance(n, URIRef)}
+    out = []
+    for d in deltas:
+        missing = [r for r in d.relies_on if r not in known]
+        if not missing and d.additions:
+            known |= _defined(Graph().parse(data=d.additions, format="turtle"))
+        out.append(d.model_copy(update={"incompatible": missing}))
+    return out
+
+
+def _compatible(deltas: Sequence[TermDelta]) -> list[TermDelta]:
+    for d in deltas:
+        if d.incompatible:
+            logger.warning("delta v%d (%s) is incompatible with the pack: it relies on %s, which the pack no longer "
+                           "has; left out until it is decided again", d.version, d.flag_key, ", ".join(d.incompatible))
+    return [d for d in deltas if not d.incompatible]
 
 
 def _graph(seed: Sequence[str], deltas: Sequence[TermDelta]) -> Graph:
@@ -55,9 +104,10 @@ def _graph(seed: Sequence[str], deltas: Sequence[TermDelta]) -> Graph:
     return g
 
 
-def term_additions(ws: Any) -> str:
-    """Every delta's additions as one `.ttl` (merge it into the pack, as `emit_additions`' output is)."""
-    return _graph([], term_deltas(ws)).serialize(format="turtle")
+def term_additions(ws: Any, *, seed: Sequence[str] = ()) -> str:
+    """Every delta's additions as one `.ttl` (merge it into the pack, as `emit_additions`' output is); given the pack
+    (`seed`), without the deltas incompatible with it, each logged as a warning."""
+    return _graph([], _compatible(term_deltas(ws, seed=seed))).serialize(format="turtle")
 
 
 def _check_loads(g: Graph) -> None:
@@ -134,8 +184,8 @@ async def update_term(ws: Any, decision: ReviewDecision, *, seed: Sequence[str],
     flag = TermFlag.model_validate_json(rows[0]["flag"])
     if flag.status != "pending":
         raise ValueError(f"queue entry {decision.id!r} is already {flag.status}")
-    deltas = term_deltas(ws)
-    g = _graph(seed, deltas)
+    deltas = term_deltas(ws, seed=seed)
+    g = _graph(seed, _compatible(deltas))
     proposal, term = OntologyProposal(namespace=namespace), None
     if decision.action == "accept":
         new = await _accepted(flag, decision, g, namespace=namespace, decide=decide or jev_decide(), lang=lang,

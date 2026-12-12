@@ -87,3 +87,4 @@ async def test_A_DECIDED_TERM_IS_A_LOADABLE_DELTA_AND_TAGS_ITS_SPANS(tmp_path) -
     decided = {f.key: f for f in term_flags(ws, status=None)}
     assert decided[accept.key].status == "accepted" and decided[accept.key].decision.reviewer == "od14-live"
     assert decided[synonym.key].status == "accepted" and decided[reject.key].status == "rejected"
+

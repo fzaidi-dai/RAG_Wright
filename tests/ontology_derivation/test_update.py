@@ -13,7 +13,7 @@ from rdflib.namespace import RDFS, SKOS
 
 from rag_wright.contracts.ontology_derivation import Evidence, ReviewDecision, TermFlag
 from rag_wright.ontology.flags import flag_terms, term_flags
-from rag_wright.ontology.update import term_additions, term_deltas, update_term
+from rag_wright.ontology.update import _relies_on, term_additions, term_deltas, update_term
 from rag_wright.store.seam import Contains
 
 NS = "https://example.test/derived#"
@@ -162,3 +162,72 @@ async def test_ACCEPTING_A_TERM_THE_PACK_OR_AN_EARLIER_DELTA_HAS_IS_REFUSED(tmp_
     delta = await update_term(ws, ReviewDecision(id="property:borehole", action="synonym", seed_term=NS + "Borehole"),
                               seed=_seed(tmp_path), namespace=NS, embed=_embed, decide=_no_decide)
     assert delta.version == 2 and [f.key for f in term_flags(ws)] == ["concept:site"], "a refusal writes nothing"
+
+
+LOT = "http://seed.test/o#Lot"
+SEED_WITHOUT_SITE = """@prefix owl: <http://www.w3.org/2002/07/owl#> . @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<http://seed.test/o#Lot> a owl:Class ; rdfs:label "Lot" ; rdfs:comment "A part of a procurement." .
+<http://seed.test/o#Gravel> a <http://www.w3.org/2004/02/skos/core#Concept> ;
+    <http://www.w3.org/2004/02/skos/core#prefLabel> "Gravel" ;
+    <http://www.w3.org/2004/02/skos/core#inScheme> <http://seed.test/o#Materials> ."""
+
+
+def test_A_TERM_THE_PACK_ONLY_USES_IS_IN_IT() -> None:
+    assert _relies_on("""@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+<urn:x#Pea> a skos:Concept ; skos:prefLabel "Pea gravel" ; skos:broader <http://seed.test/o#Gravel> ;
+    skos:inScheme <http://seed.test/o#Materials> .""") == ["http://seed.test/o#Gravel", "http://seed.test/o#Materials"]
+
+
+async def test_A_VALUE_SET_THE_PACK_USES_BUT_NEVER_DECLARES_KEEPS_ITS_DELTAS(tmp_path) -> None:
+    ws = await _ws()
+    pack = tmp_path / "pack.ttl"
+    pack.write_text(SEED_WITHOUT_SITE, encoding="utf-8")
+    await flag_terms(ws, [TermFlag(kind="value", label="Pea gravel", documents=["d1"])])
+    await update_term(ws, ReviewDecision(id="concept:peagravel", action="accept", parent="http://seed.test/o#Gravel"),
+                      seed=[str(pack)], namespace=NS, embed=_embed, decide=_no_decide)
+    (delta,) = [d for d in term_deltas(ws, seed=[str(pack)]) if d.flag_key == "concept:peagravel"]
+    assert "http://seed.test/o#Materials" in delta.relies_on and delta.incompatible == []
+
+
+async def _drifted(tmp_path):
+    """Borehole accepted under Site, then Core sample under Borehole, then Parcel made a synonym of Lot; then the
+    pack drops Site."""
+    ws = await _ws()
+    seed = _seed(tmp_path)
+    await update_term(ws, ReviewDecision(id="concept:borehole", action="accept", parent=SITE), seed=seed,
+                      namespace=NS, embed=_embed, decide=_no_decide)
+    await flag_terms(ws, [TermFlag(kind="class", label="Core sample", documents=["d1"]),
+                          TermFlag(kind="class", label="Parcel", documents=["d1"])])
+    await update_term(ws, ReviewDecision(id="concept:coresample", action="accept", parent=NS + "Borehole"),
+                      seed=seed, namespace=NS, embed=_embed, decide=_no_decide)
+    await update_term(ws, ReviewDecision(id="concept:parcel", action="synonym", seed_term=LOT), seed=seed,
+                      namespace=NS, embed=_embed, decide=_no_decide)
+    dropped = tmp_path / "seed_v2.ttl"
+    dropped.write_text(SEED_WITHOUT_SITE, encoding="utf-8")
+    return ws, seed, [str(dropped)]
+
+
+async def test_A_DELTA_RECORDS_THE_PACK_TERMS_IT_RELIES_ON(tmp_path) -> None:
+    ws, seed, _ = await _drifted(tmp_path)
+    deltas = term_deltas(ws, seed=seed)
+    assert [d.relies_on for d in deltas] == [[SITE], [NS + "Borehole"], [LOT]]
+    assert all(d.incompatible == [] for d in deltas)
+
+
+async def test_A_SEED_THAT_DROPS_A_TERM_MAKES_ITS_DELTAS_AND_THOSE_BUILT_ON_THEM_INCOMPATIBLE(tmp_path, caplog) -> None:
+    ws, _, dropped = await _drifted(tmp_path)
+    deltas = term_deltas(ws, seed=dropped)
+    assert [d.incompatible for d in deltas] == [[SITE], [NS + "Borehole"], []]
+    with caplog.at_level("WARNING"):
+        g = Graph().parse(data=term_additions(ws, seed=dropped), format="turtle")
+    assert (None, RDFS.subClassOf, URIRef(SITE)) not in g and (URIRef(NS + "Borehole"), None, None) not in g
+    assert (URIRef(LOT), SKOS.altLabel, Literal("Parcel", lang="en")) in g
+    assert "incompatible" in caplog.text and "v1" in caplog.text
+
+
+async def test_A_DECISION_IS_NEVER_PLACED_ON_AN_INCOMPATIBLE_DELTAS_TERM(tmp_path) -> None:
+    ws, _, dropped = await _drifted(tmp_path)
+    await flag_terms(ws, [TermFlag(kind="class", label="Casing", documents=["d1"])])
+    with pytest.raises(ValueError, match="not a term of the pack"):
+        await update_term(ws, ReviewDecision(id="concept:casing", action="accept", parent=NS + "Borehole"),
+                          seed=dropped, namespace=NS, embed=_embed, decide=_no_decide)

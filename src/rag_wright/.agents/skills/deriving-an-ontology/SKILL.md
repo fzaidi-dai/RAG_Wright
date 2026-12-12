@@ -139,7 +139,7 @@ from rag_wright.api import ReviewDecision, term_additions, update_term
 
 delta = await update_term(ws, ReviewDecision(id=flag.key, action="accept", direction="a kind of cable work"),
                           seed=["my_pack.ttl"], namespace="https://example.org/my-domain/derived#")
-Path("additions.ttl").write_text(term_additions(ws))   # every delta so far; merge it into the pack
+Path("additions.ttl").write_text(term_additions(ws, seed=["my_pack.ttl"]))  # every delta still valid
 ```
 
 - **accept** mints the term in your namespace with the decision's parent and kind; given no parent, a class or value
@@ -150,6 +150,9 @@ Path("additions.ttl").write_text(term_additions(ws))   # every delta so far; mer
   written. Each decision is then an `OntologyDelta` (numbered; `term_deltas` lists them), the spans citing the term
   carry its id in `Span.terms` (the entry's quotes and every span naming one of its wordings as whole words), and the
   entry keeps the decision: your labelled data.
+- **Drift.** A delta relies on pack terms (parent, value set, domain, range, a synonym's term: `TermDelta.relies_on`,
+  read from its additions). When the pack drops one, `term_deltas(ws, seed=...)` marks it `incompatible`, and every
+  delta built on its term too; `term_additions` and `update_term` leave them out (with a warning) until decided again.
 
 **Agent tools.** The loop is three capabilities an agent calls by name (`ainvoke_subgraph`) or over MCP
 (`build_catalog_mcp`), each with a checked input contract: `ontology_flags` (`FlagsRequest`: the queue by status),

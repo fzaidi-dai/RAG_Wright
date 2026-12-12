@@ -252,6 +252,8 @@ class TermDelta(BaseModel):
     additions: str = ""
     spans: list[str] = Field(default_factory=list)
     applied_at: str = ""
+    relies_on: list[TermRef] = Field(default_factory=list)  # OD-17: pack terms its additions point to (read from them)
+    incompatible: list[TermRef] = Field(default_factory=list)  # OD-17: of those, the ones the pack no longer has
 
 
 

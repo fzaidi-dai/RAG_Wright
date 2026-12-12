@@ -30,7 +30,7 @@ from rag_wright.contracts.ontology_derivation import ProposedTerm, QuestionCover
 from rag_wright.evals.ontology import ontology_terms
 from rag_wright.ontology.flags import _flag, _link, flag_terms
 from rag_wright.ontology.matching import Embed, Judge
-from rag_wright.ontology.update import _graph, term_deltas
+from rag_wright.ontology.update import _compatible, _graph, term_deltas
 
 
 _QUESTION = """Read the user's question below, asked of a knowledge base of its domain, and list each term of that domain
@@ -72,7 +72,7 @@ async def question_coverage(ws: Any, question: str, *, seed: Sequence[str], embe
     document = "question:" + hashlib.sha256(text.lower().encode()).hexdigest()[:16]
     span = Span(span_id=f"{document}#0", parent_chunk_id=document, span_index=0, start=0, end=len(text), text=text)
     emb, jud = embed or (lambda texts: ws.embedder.encode_batch(texts)[0]), judge or jev_judge()
-    terms = ontology_terms(_graph(seed, term_deltas(ws)))
+    terms = ontology_terms(_graph(seed, _compatible(term_deltas(ws, seed=seed))))
     proposal = await _link([Unit(index=0, anchor=span, spans=[span], text=text)], terms, document,
                            model=model or ws.model_id(ModelRole.STRUCTURED_REASONING), structured=structured,
                            embed=emb, judge=jud, decide=decide or jev_decide(), sheets=False,

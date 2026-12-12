@@ -488,7 +488,7 @@ A reviewer's decision on one item: accept (optionally with a new parent, kind, o
 
 OD-13 (ADR-0163 decision 6): one entry of a workspace's review queue, a term the pack does not cover yet. `key` (family and lemma key, set when flagged) is what a later flag of the same term merges on; `documents` is its support; `uncertain` marks a term Link found may be a seed term already. `source` says who flagged it: the ingestion flagger (`derived`), a mention that resolved to no ontology entity (`unresolved`) or an agent. A `rejected` entry is never flagged again.
 
-### `TermDelta(*, version: int, flag_key: str, decision: rag_wright.contracts.ontology_derivation.ReviewDecision, term: Optional[str] = None, additions: str = '', spans: list[str] = <factory>, applied_at: str = '') -> None`
+### `TermDelta(*, version: int, flag_key: str, decision: rag_wright.contracts.ontology_derivation.ReviewDecision, term: Optional[str] = None, additions: str = '', spans: list[str] = <factory>, applied_at: str = '', relies_on: list[str] = <factory>, incompatible: list[str] = <factory>) -> None`
 
 OD-14 (ADR-0163 decision 6): one applied decision on a queue entry, as a numbered delta. `additions` is the `.ttl` it adds to the pack (empty for a rejection); `term` is the term the cited spans are now tagged with (the new term, or the seed term for a synonym); `spans` the spans tagged.
 
@@ -1090,13 +1090,13 @@ Record a reviewer's decision on one entry (`pending`, `accepted` or `rejected`).
 
 Apply `decision` to the pending queue entry whose key is `decision.id` (see the module docstring). Placement costs one decision-model call, and only for an accepted class or value given no parent.
 
-### `term_deltas(ws: 'Any') -> 'list[TermDelta]'`
+### `term_deltas(ws: 'Any', *, seed: 'Sequence[str]' = ()) -> 'list[TermDelta]'`
 
-The workspace's applied decisions, oldest first.
+The workspace's applied decisions, oldest first, each with the pack terms it relies on; given the pack (`seed` `.ttl` paths), each marked with those the pack no longer has (see the module docstring).
 
-### `term_additions(ws: 'Any') -> 'str'`
+### `term_additions(ws: 'Any', *, seed: 'Sequence[str]' = ()) -> 'str'`
 
-Every delta's additions as one `.ttl` (merge it into the pack, as `emit_additions`' output is).
+Every delta's additions as one `.ttl` (merge it into the pack, as `emit_additions`' output is); given the pack (`seed`), without the deltas incompatible with it, each logged as a warning.
 
 ### `question_coverage(ws: 'Any', question: 'str', *, seed: 'Sequence[str]', embed: 'Optional[Embed]' = None, judge: 'Optional[Judge]' = None, decide: 'Any' = None, structured: 'Any' = None, model: 'Optional[str]' = None) -> 'QuestionCoverage'`
 
