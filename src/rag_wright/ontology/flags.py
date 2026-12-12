@@ -20,7 +20,7 @@ from typing import Any, Optional, Sequence
 
 from rdflib import Graph
 
-from rag_wright.contracts.ontology_derivation import Evidence, ProposedTerm, TermFlag
+from rag_wright.contracts.ontology_derivation import Evidence, OntologyProposal, ProposedTerm, TermFlag
 from rag_wright.evals.ontology import ontology_terms
 from rag_wright.ontology.matching import Embed, Judge, Term, TermMatcher, Wording, family, term_key
 from rag_wright.store.arcadedb import FLAG_TYPE
@@ -103,13 +103,30 @@ async def flag_terms(ws: Any, flags: Sequence[TermFlag], *, embed: Optional[Embe
     return list(written.values())
 
 
-def _flag(term: ProposedTerm, document: str, chunk_of: dict[str, str], *, uncertain: bool) -> TermFlag:
+def _flag(term: ProposedTerm, document: str, chunk_of: dict[str, str], *, uncertain: bool,
+          source: str = "derived") -> TermFlag:
     return TermFlag(kind=term.kind, label=term.label, alt_labels=term.alt_labels, definition=term.definition,
-                    uncertain=uncertain, documents=[document],
+                    source=source, uncertain=uncertain, documents=[document],
                     parent_candidates=[p for p in term.parent_candidates or [term.parent]
                                        if p and not p.startswith(_NAMESPACE)],
                     evidence=[Evidence(unit_id=e.unit_id, span_id=e.span_id, quote=e.quote,
                                        chunk_id=chunk_of.get(e.span_id or "")) for e in term.evidence])
+
+
+async def _link(units: Sequence[Any], seed_terms: Sequence[Term], document: str, *, model: str, structured: Any,
+                embed: Embed, judge: Judge, decide: Any, sheets: bool = True, prompt: Optional[str] = None) -> OntologyProposal:
+    """Propose, Ground, Consolidate and Link on one document's units against the pack's terms (with `sheets`,
+    Propose is shown the pack's nearest terms and reuses their labels; `prompt` replaces Propose's instruction)."""
+    from rag_wright.ontology.derivation import consolidate_terms, ground_terms, link_terms, propose_terms
+
+    candidates = await propose_terms(units, model=model, structured=structured,
+                                     seed=seed_terms if sheets else (), embed=embed, prompt=prompt)
+    grounded = ground_terms(candidates, units)[0]
+    terms = await consolidate_terms(grounded, document_of={u.index: document for u in units}, embed=embed,
+                                    judge=judge) if grounded else []
+    if not terms:
+        return OntologyProposal(namespace=_NAMESPACE)
+    return await link_terms(terms, seed_terms, namespace=_NAMESPACE, embed=embed, judge=judge, place=decide)
 
 
 def ontology_flagger(seed: Sequence[str], *, embed: Optional[Embed] = None, judge: Optional[Judge] = None,
@@ -118,8 +135,6 @@ def ontology_flagger(seed: Sequence[str], *, embed: Optional[Embed] = None, judg
     `.ttl` paths) does not cover. Defaults: the workspace's embedder, `jev_judge()`, `jev_decide()` for placement and
     the workspace's structured-reasoning model for Propose. About one Propose call per unit and a few decision-model
     calls per term."""
-    from rag_wright.ontology.derivation import consolidate_terms, ground_terms, link_terms, propose_terms
-
     graph = Graph()
     for path in seed:
         graph.parse(path)
@@ -135,15 +150,10 @@ def ontology_flagger(seed: Sequence[str], *, embed: Optional[Embed] = None, judg
         emb = embed or (lambda texts: ws.embedder.encode_batch(texts)[0])
         jud, dec = judge or jev_judge(), decide or jev_decide()
         doc = document.source_doc_id
-        candidates = await propose_terms(units, model=model or ws.model_id(ModelRole.STRUCTURED_REASONING),
-                                         structured=structured, seed=seed_terms, embed=emb)
-        grounded = ground_terms(candidates, units)[0]
-        terms = await consolidate_terms(grounded, document_of={u.index: doc for u in units}, embed=emb, judge=jud) \
-            if grounded else []
-        if not terms:
+        proposal = await _link(units, seed_terms, doc, model=model or ws.model_id(ModelRole.STRUCTURED_REASONING),
+                               structured=structured, embed=emb, judge=jud, decide=dec)
+        if not (proposal.new_terms or proposal.uncertain):
             return
-        proposal = await link_terms(terms, seed_terms, namespace=_NAMESPACE, embed=emb, judge=jud,
-                                    place=dec)
         chunk_of = {s.span_id: s.parent_chunk_id for u in units for s in u.spans}
         await flag_terms(ws, [*(_flag(t, doc, chunk_of, uncertain=False) for t in proposal.new_terms),
                               *(_flag(t, doc, chunk_of, uncertain=True) for t in proposal.uncertain)],

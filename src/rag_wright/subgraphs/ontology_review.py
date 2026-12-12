@@ -4,6 +4,8 @@ over MCP, each with its checked input contract), over the workspace's review que
 - `ontology_flags` (`FlagsRequest`): list the queue, by status, most supported first;
 - `ontology_flag` (`FlagRequest`): put terms in it, as the ingestion flagger does: a mention a resolver could not
   place, or a term an agent noticed; a flag joins its pending entry, and a decided term takes no more;
+- `ontology_question_coverage` (`CoverageRequest`, OD-16): check a user's question against the pack; the terms it
+  names that the pack lacks are flagged (`source="unresolved"`) and its coverage returned;
 - `ontology_term_update` (`TermUpdateRequest`): decide one pending entry and apply it (`update_term`): a numbered
   additions delta, checked to load with the pack, and the spans citing the term tagged.
 
@@ -16,7 +18,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rag_wright.contracts.ontology_derivation import FlagRequest, FlagsRequest, TermUpdateRequest
+from rag_wright.contracts.ontology_derivation import CoverageRequest, FlagRequest, FlagsRequest, TermUpdateRequest
 
 
 def _embed(resources: Any):
@@ -44,6 +46,15 @@ async def ainvoke_flag(resources: Any, inputs: dict) -> dict:
     return {"flags": [f.model_dump() for f in written]}
 
 
+async def ainvoke_coverage(resources: Any, inputs: dict) -> dict:
+    """`ontology_question_coverage`: `CoverageRequest.question` against the pack; returns its `QuestionCoverage`."""
+    from rag_wright.ontology.coverage import question_coverage
+
+    request = CoverageRequest.model_validate(inputs)
+    out = await question_coverage(resources, request.question, seed=request.seed, embed=_embed(resources))
+    return {"coverage": out.model_dump()}
+
+
 async def ainvoke_update(resources: Any, inputs: dict) -> dict:
     """`ontology_term_update`: apply `TermUpdateRequest.decision`; returns the delta."""
     from rag_wright.ontology.derivation import jev_decide
@@ -55,4 +66,4 @@ async def ainvoke_update(resources: Any, inputs: dict) -> dict:
     return {"delta": delta.model_dump()}
 
 
-__all__ = ["ainvoke_flag", "ainvoke_flags", "ainvoke_update"]
+__all__ = ["ainvoke_coverage", "ainvoke_flag", "ainvoke_flags", "ainvoke_update"]

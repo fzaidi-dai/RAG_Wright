@@ -6,7 +6,9 @@ one is visible to the reviewer):
 
 1. **Key.** The wording's lemma key (`term_key`: lower case, punctuation out, every word lemmatised by simplemma, a
    property's leading verb dropped, spaces closed) equals exactly ONE term's key of the same family -> `same`, no
-   model. A key two terms share ("defines X" / "specifies X", "Tender" / "Tenderer") decides nothing.
+   model. A key two terms share goes to the one whose words before lemmatising are uniquely closest to the
+   wording's (simplemma takes "Tenderer" to "tender": "tenders" is Tender's); equally close ("defines X" /
+   "specifies X") it decides nothing.
 2. **Candidates.** BGE-M3 (any embedder) ranks the terms of the same family by their label and definition against
    the wording's label and description; the top `k` go on. It finds; it never decides.
 3. **Judge.** A decision model says how each candidate relates to the wording: same, broader, narrower, related or
@@ -50,16 +52,32 @@ def family(kind: str) -> str:
     return "property" if kind.endswith("property") else "concept"
 
 
+def _words_of(label: str) -> list[str]:
+    words = re.sub(r"[^\w]+", " ", label.lower()).split()
+    while len(words) > 1 and words[0] in _LEADING:
+        words = words[1:]
+    return words
+
+
 def term_key(label: str, *, lang: str = "en") -> str:
     """The step-1 key: lower case, punctuation to spaces, a leading verb or article dropped, each word lemmatised
     (simplemma, `lang`), then the spaces closed ("Award criteria" and "award criterion" meet; a compound such as
     "earthmoving" stays whole, so "Earth moving" is left to step 2)."""
     import simplemma
 
-    words = re.sub(r"[^\w]+", " ", label.lower()).split()
-    while len(words) > 1 and words[0] in _LEADING:
-        words = words[1:]
-    return "".join(simplemma.lemmatize(w, lang=lang) for w in words)
+    return "".join(simplemma.lemmatize(w, lang=lang) for w in _words_of(label))
+
+
+def _closest(label: str, terms: Sequence["Term"]) -> Optional[str]:
+    """Of terms sharing `label`'s key, the one whose words before lemmatising are uniquely closest to its own (the
+    lemmatiser can join different words: simplemma takes "Tenderer" to "tender", so the key alone would leave
+    "tenders" between Tender and Tenderer); None on a tie."""
+    from difflib import SequenceMatcher
+
+    own = "".join(_words_of(label))
+    scores = sorted(((SequenceMatcher(None, own, "".join(_words_of(t.label))).ratio(), t.id) for t in terms),
+                    reverse=True)
+    return scores[0][1] if scores[0][0] > scores[1][0] else None
 
 
 def unique_keys(terms: Sequence["Term"], *, lang: str = "en") -> dict[tuple[str, str], str]:
@@ -120,6 +138,11 @@ class TermMatcher:
         self.terms, self.k, self.merge_at, self.lang = list(terms), k, merge_at, lang
         self._embed, self._judge, self._sem = embed, judge, asyncio.Semaphore(concurrency)
         self._unique = unique_keys(self.terms, lang=lang)
+        self._shared: dict[tuple[str, str], list[Term]] = {}
+        for t in self.terms:
+            key = (family(t.kind), term_key(t.label, lang=lang))
+            if key not in self._unique:
+                self._shared.setdefault(key, []).append(t)
         self._vectors: Optional[np.ndarray] = None
 
     def _unit(self, texts: list[str]) -> np.ndarray:
@@ -142,7 +165,11 @@ class TermMatcher:
     async def match(self, wordings: Sequence[Wording], *, exclude_self: bool = False) -> list[Match]:
         """All three steps for every wording; the judge calls run concurrently. With `exclude_self`, a wording never
         matches the term that has its own id."""
-        keyed = {w.id: self._unique.get((family(w.kind), term_key(w.label, lang=self.lang))) for w in wordings}
+        def step1(w: Wording) -> Optional[str]:
+            key = (family(w.kind), term_key(w.label, lang=self.lang))
+            return self._unique.get(key) or (_closest(w.label, self._shared[key]) if key in self._shared else None)
+
+        keyed = {w.id: step1(w) for w in wordings}
         if exclude_self:
             keyed = {wid: (None if hit == wid else hit) for wid, hit in keyed.items()}
         rest = [w for w in wordings if keyed[w.id] is None]

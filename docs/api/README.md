@@ -504,6 +504,14 @@ OD-15: the `ontology_flags` input, list the workspace's review queue: the entrie
 
 OD-15: the `ontology_term_update` input, a reviewer's decision on one pending entry (its `id` is the entry's key), applied against the pack (`seed` `.ttl` paths, read, never written), minting new terms under `namespace`.
 
+### `CoverageRequest(*, question: Annotated[str, MinLen(min_length=1)], seed: list[str]) -> None`
+
+OD-16: the `ontology_question_coverage` input, a user's question checked against the pack (`seed` `.ttl` paths plus the workspace's accepted deltas); the terms it names that the pack lacks go to the review queue.
+
+### `QuestionCoverage(*, question: str, coverage: Optional[float] = None, covered: list[rag_wright.contracts.ontology_derivation.CoveredTerm] = <factory>, uncovered: list[str] = <factory>, flags: list[rag_wright.contracts.ontology_derivation.TermFlag] = <factory>) -> None`
+
+OD-16: how much of a question the pack covers. `coverage` is the share of the terms the question names that the pack has (None: it names none); `uncovered` are the others' labels, `flags` the queue entries they wrote (none for a term already decided).
+
 ## Hook protocols
 
 Callables you pass to the engine; any function with this signature conforms.
@@ -1089,6 +1097,10 @@ The workspace's applied decisions, oldest first.
 ### `term_additions(ws: 'Any') -> 'str'`
 
 Every delta's additions as one `.ttl` (merge it into the pack, as `emit_additions`' output is).
+
+### `question_coverage(ws: 'Any', question: 'str', *, seed: 'Sequence[str]', embed: 'Optional[Embed]' = None, judge: 'Optional[Judge]' = None, decide: 'Any' = None, structured: 'Any' = None, model: 'Optional[str]' = None) -> 'QuestionCoverage'`
+
+How much of `question` the pack covers; its uncovered terms flagged (see the module docstring). Defaults as the ingestion flagger's: the workspace's embedder and structured-reasoning model, `jev_judge()`, `jev_decide()`. One Propose call and a few decision-model calls per term.
 
 ### `postgres_ddl(conninfo: 'str', *, schema: 'str' = 'public') -> 'str'`
 

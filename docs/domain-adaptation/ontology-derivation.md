@@ -121,3 +121,18 @@ Path("additions.ttl").write_text(term_additions(ws))
 An agent works the same queue through three capabilities, by name or over MCP: `ontology_flags` lists it,
 `ontology_flag` adds a term your resolver could not place, and `ontology_term_update` applies one decision. Register
 them from `engine_capabilities()`; what the agent may decide on its own is your product's policy.
+
+Your users' questions feed the same queue. `question_coverage` reads a question's terms (one structured call), matches
+them against the pack and the decisions applied so far, flags each the pack lacks (`source="unresolved"`, the question
+as its quote) and returns the share covered; the capability `ontology_question_coverage` does the same by name.
+
+```python
+from rag_wright.api import question_coverage
+
+out = await question_coverage(ws, "Which lots include culverts?", seed=["my_pack.ttl"])
+out.coverage, out.uncovered   # e.g. 0.5, ['Culvert construction work']
+```
+
+Only an exact match (the same words, lemmatised) counts as covered: a question has no definitions to judge a
+paraphrase by, so a term the judge alone matched to a pack term is queued as uncertain with that term as its first
+candidate, for the reviewer to make a synonym or a new term.

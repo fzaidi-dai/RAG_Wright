@@ -66,6 +66,23 @@ names (employee 3, a sales support agent) is what settles it. Two rules came fro
 Chinook: name evidence reads the column's head word (a first run took `film.rental_duration` for a reference to
 `rental`), and a table's own key references another only where its name names it (`film_embedding.film_id`).
 
+## Question coverage (OD-16)
+
+24 procurement questions (`gold/questions/questions.csv`, 14 naming a held-out term), each labelled with the gold
+terms it names, asked against the pack without its held-out third:
+
+| Run | Held-out terms flagged | Pack terms covered | Wrong covers | Extra flags | Coverage error |
+|---|---|---|---|---|---|
+| A document's Propose (term sheet) and Link | 0.47 | 0.87 | 12 | 5 | 0.18 |
+| No term sheet; only a key match covers | 0.58 | 0.94 | 1 | 18 | 0.17 |
+| Its own instruction (whole phrases, no bare relations) | **0.79** | **0.97** | **0** | 5 | **0.06** |
+
+About 25 Qwen and 110 Jev calls, $0.013. The term sheet made Propose rename question terms to near pack labels
+("substation construction work" to "Transformer substation"); the judge, given a bare wording, called held-out work
+types the same as a sibling ("Road-repair works" as "Road-maintenance works"). Left: a compound flagged in part
+("port lighting equipment" for "Installation of port lighting equipment"), which the reviewer still sees, and a
+"how many" read as an attribute `count`, which review rejects.
+
 ## Dead ends (do not repeat)
 
 - **A second model judging whether each quote supports its candidate** (two models, reasoning on and off): rejected 0

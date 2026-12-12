@@ -342,6 +342,25 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
         tags=("ontology", "review", "flag", "subgraph"),
     ),
     CapabilityManifest(
+        slug="ontology_question_coverage",
+        impl_ref="rag_wright.subgraphs.ontology_review:ainvoke_coverage",
+        input_contract="rag_wright.contracts.ontology_derivation:CoverageRequest",
+        kind="subgraph",
+        display_name="Ontology coverage of a question",
+        description=(
+            "Check how much of a user's question the ontology covers (FR-C.8, ADR-0163 decision 6): the terms the "
+            "question names are matched against the pack and its accepted review decisions; each the pack lacks is "
+            "put in the workspace's review queue with the question as its evidence, and the share covered is "
+            "returned. What users ask about and the ontology does not name."
+        ),
+        representative_queries=(
+            "does the ontology cover the terms in this question",
+            "which concepts in this user question are missing from the ontology",
+            "score ontology coverage of a question and queue the missing terms for review",
+        ),
+        tags=("ontology", "review", "coverage", "subgraph"),
+    ),
+    CapabilityManifest(
         slug="ontology_term_update",
         impl_ref="rag_wright.subgraphs.ontology_review:ainvoke_update",
         input_contract="rag_wright.contracts.ontology_derivation:TermUpdateRequest",

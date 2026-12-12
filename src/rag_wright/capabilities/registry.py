@@ -73,6 +73,7 @@ ENGINE_CAPABILITY_SLUGS: frozenset[str] = frozenset({
     "jev_decision",
     "ontology_flag",
     "ontology_flags",
+    "ontology_question_coverage",
     "ontology_registry_derivation",
     "ontology_term_update",
     "rlm_chunking",

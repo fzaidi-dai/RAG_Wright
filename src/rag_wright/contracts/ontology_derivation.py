@@ -107,6 +107,7 @@ class CoveredTerm(BaseModel):
     seed_term: str
     label: str
     evidence: list[Evidence] = Field(default_factory=list)
+    step: Optional[int] = None  # the matcher's step that decided it: 1 by key, 3 by the judge (OD-16)
 
 
 class Conflict(BaseModel):
@@ -279,6 +280,26 @@ class TermUpdateRequest(BaseModel):
     namespace: str
 
 
-__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "FlagRequest", "FlagsRequest", "OntologyProposal", "ProposedTerm",
+class CoverageRequest(BaseModel):
+    """OD-16: the `ontology_question_coverage` input, a user's question checked against the pack (`seed` `.ttl` paths
+    plus the workspace's accepted deltas); the terms it names that the pack lacks go to the review queue."""
+
+    question: str = Field(min_length=1)
+    seed: list[str]
+
+
+class QuestionCoverage(BaseModel):
+    """OD-16: how much of a question the pack covers. `coverage` is the share of the terms the question names that
+    the pack has (None: it names none); `uncovered` are the others' labels, `flags` the queue entries they wrote (none
+    for a term already decided)."""
+
+    question: str
+    coverage: Optional[float] = None
+    covered: list[CoveredTerm] = Field(default_factory=list)
+    uncovered: list[str] = Field(default_factory=list)
+    flags: list[TermFlag] = Field(default_factory=list)
+
+
+__all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoverageRequest", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "FlagRequest", "FlagsRequest", "OntologyProposal", "ProposedTerm", "QuestionCoverage",
            "ReviewDecision", "ReviewItem", "ReviewItemKind",
            "SchemaProperty", "SchemaProposal", "TermDelta", "TermFlag", "TermKind", "TermRef", "TermUpdateRequest"]

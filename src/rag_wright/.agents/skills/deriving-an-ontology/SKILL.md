@@ -157,6 +157,13 @@ Path("additions.ttl").write_text(term_additions(ws))   # every delta so far; mer
 (`TermUpdateRequest`: one decision, applied as above). Register them from `engine_capabilities()`. Apply decisions one
 at a time (each delta is numbered after the last). The review screen and what the agent may accept are yours.
 
+**Questions into the queue.** `question_coverage(ws, question, seed=...)` (capability `ontology_question_coverage`,
+`CoverageRequest`) flags the terms a user's question names that the pack lacks and returns the share covered: what
+users ask about and the pack does not name. A question is read differently from a document: its own Propose
+instruction (whole phrases, no bare verbs), no term sheet (it renamed question terms to near pack labels), and only an
+exact key match covers (the judge, given a bare wording, called siblings the same); a judged match is queued as
+uncertain with its pack term as first candidate.
+
 - A queue entry is labelled by its most often flagged wording; a reviewer should read all its wordings.
 - Measured (60 procurement notices, a reviewer simulated from the gold): the queue held 0.61 of the held-out terms by
   the batch gate's rule, against 0.58 for one batch derivation; both miss the same terms.

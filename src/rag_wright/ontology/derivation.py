@@ -189,10 +189,12 @@ def seed_sheets(units: Sequence[Unit], seed: Sequence[Term], embed: Embed, *, k:
 
 async def propose_terms(units: Sequence[Unit], *, model: Optional[str] = None, concurrency: int = 8,
                         structured: Optional[Structured] = None, seed: Sequence[Term] = (),
-                        embed: Optional[Embed] = None, k: int = 10, siblings: int = 3) -> list[CandidateTerm]:
+                        embed: Optional[Embed] = None, k: int = 10, siblings: int = 3,
+                        prompt: Optional[str] = None) -> list[CandidateTerm]:
     """Propose: every candidate term in every unit, in unit order. With a `seed` (and its `embed`), each unit's
     prompt carries its term sheet (`seed_sheets`, OD-7b), so the proposer reuses seed labels and follows the seed's
-    naming; the sheet is built from `seed` alone, so a term held out of it never reaches a prompt."""
+    naming; the sheet is built from `seed` alone, so a term held out of it never reaches a prompt. `prompt` replaces
+    the instruction (a template with `{text}` and `{sheet}`)."""
     from rag_wright.models.profiles import ModelRole, model_for
 
     build, sem = _structured(structured), asyncio.Semaphore(concurrency)
@@ -203,7 +205,7 @@ async def propose_terms(units: Sequence[Unit], *, model: Optional[str] = None, c
         async with sem:
             try:
                 reply = await build(model_id, Proposals, label="od4-propose").ainvoke(
-                    _PROPOSE.format(text=unit.text, sheet=sheet))
+                    (prompt or _PROPOSE).format(text=unit.text, sheet=sheet))
             except Exception:  # a failed unit yields nothing; the run goes on (it is logged, never an answer)
                 logger.warning("propose failed for unit %s", unit.index, exc_info=True)
                 return []
@@ -521,7 +523,8 @@ async def link_terms(terms: Sequence[ConsolidatedTerm], seed: Sequence[Term], *,
     for t in to_match:
         m = matches.get(t.id)
         if m is not None and m.term is not None:
-            proposal.covered.append(CoveredTerm(seed_term=m.term, label=t.label, evidence=_evidence_of(t)))
+            proposal.covered.append(CoveredTerm(seed_term=m.term, label=t.label, evidence=_evidence_of(t),
+                                                  step=m.step))
         elif m is not None and any(rel == "same" for rel, _ in m.relations.values()):
             proposal.uncertain.append(ProposedTerm(id=t.id, kind=t.kind, label=t.label, alt_labels=t.alt_labels,
                                                    definition=t.definition or None, evidence=_evidence_of(t)))

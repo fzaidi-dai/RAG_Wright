@@ -111,3 +111,16 @@ async def test_A_PROPERTYS_DOMAIN_KEEPS_BOTH_ITS_SEED_AND_ITS_NEW_CLASSES() -> N
                             _t("t2", "datatype_property", "has title", domain={"Lot": 1, "Tender notice": 1})], {})
     new = {t.label: t for t in proposal.new_terms}
     assert new["has title"].domain == ["x:Lot", new["Tender notice"].id]
+
+
+async def test_A_KEY_THE_LEMMATISER_GIVES_TWO_TERMS_GOES_TO_THE_CLOSEST_WORDING() -> None:
+    from rag_wright.ontology.matching import TermMatcher, Wording
+
+    seed = [Term("x:Tender", "class", "Tender", "An offer."), Term("x:Tenderer", "class", "Tenderer", "Who offers."),
+            Term("x:defines", "object_property", "defines Lot", ""),
+            Term("x:specifies", "object_property", "specifies Lot", "")]
+    matcher = TermMatcher(seed, embed=_embed, judge=Judge({}))
+    found = await matcher.match([Wording("w1", "class", "tenders"), Wording("w2", "class", "tenderer"),
+                                 Wording("w3", "object_property", "has Lot")])
+    assert [(m.term, m.step) for m in found][:2] == [("x:Tender", 1), ("x:Tenderer", 1)]
+    assert found[2].step != 1, "two properties equally close (their verbs dropped) decide nothing"
