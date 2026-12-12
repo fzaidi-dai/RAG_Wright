@@ -90,6 +90,11 @@ types the same as a sibling ("Road-repair works" as "Road-maintenance works"). L
 - **Asking "is it a domain term?" once:** kept every term.
 - **Termhood questions that did not separate keep from reject:** "can you name its instances?", "would another
   document reuse it?", "is it named in the text?".
+- **A work-or-reading termhood flag** (Auto Ontology: a label ending in optimisation, reduction, migration or fix names
+  work done, one ending in coverage, rate, latency or count a reading): it ends no label of the 50-term sample and 3 of
+  557 proposed labels, each rightly an attribute (`has Count`); in a domain whose terms are kinds of work ('Tree
+  removal', 'Maintenance'), naming work done is what a term does. Check a borrowed word list against your own
+  proposals before measuring it.
 - **Automating generalise:** no question separated it; it renamed good terms ("Surface water pipe" to "water pipe")
   as often as it fixed one.
 - **The nearest seed term as parent** (0.07) and **label votes** alone: parents need a choice among candidates with
