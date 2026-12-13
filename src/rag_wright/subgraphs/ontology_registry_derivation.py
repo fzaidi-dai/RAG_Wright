@@ -3,7 +3,8 @@
         START -> propose -> consolidate -> judge -> link -> emit -> END
 
 - **propose**: Propose and Ground over the request's units and the concepts of its OKF bundle (OD-19a: a concept a unit,
-  a large one several; the seed's term sheets shown to the proposer); each concept's `type` a class (OD-19b, no model);
+  a large one several; the seed's term sheets shown to the proposer); each concept's `type` a class (OD-19b) and its
+  `# Schema` table a class with properties (OD-19c), both without a model;
 - **consolidate**: the grounded candidates and the declared ones (the bundle's types and the terms imported from the
   request's DDL, no model), one term per concept: a table the text also names is one term (OD-11: `batch` and
   `Batch` were two);
@@ -31,7 +32,7 @@ from rag_wright.evals.ontology import ontology_terms
 from rag_wright.ontology.derivation import (Decide, consolidate_terms, emit_additions, ground_terms, judge_terms,
                                            link_terms, propose_terms)
 from rag_wright.ontology.matching import Embed, Judge
-from rag_wright.ontology.okf_import import bundle_units, read_bundle, type_terms
+from rag_wright.ontology.okf_import import bundle_units, read_bundle, schema_terms, type_terms
 from rag_wright.ontology.review import review_items
 from rag_wright.ontology.schema_import import import_ddl
 
@@ -69,7 +70,8 @@ def production_ontology_registry_derivation(*, embed: Embed, judge: Judge, decid
         if request.okf:
             concepts = read_bundle(request.okf)
             more, of = bundle_units(concepts, start=max((u.index for u in units), default=-1) + 1)
-            units, documents, declared = [*units, *more], [*documents, *of], type_terms(concepts, more, of)
+            units, documents = [*units, *more], [*documents, *of]
+            declared = [*type_terms(concepts, more, of), *schema_terms(concepts, more, of)]
         candidates = await propose_terms(units, model=request.model or model, structured=structured,
                                          seed=seed, embed=embed) if units else []
         return {"seed": seed, "units": units, "documents": documents, "declared": declared,

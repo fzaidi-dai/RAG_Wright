@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from rag_wright.contracts.ontology_derivation import DerivationRequest, OntologyProposal
-from rag_wright.ontology.okf_import import bundle_units, read_bundle, type_terms
+from rag_wright.ontology.okf_import import bundle_units, read_bundle, schema_terms, type_terms
 from rag_wright.subgraphs.ontology_registry_derivation import production_ontology_registry_derivation
 from tests.ontology_derivation.test_derivation_capability import NS, _decide, _embed, _judge, _structured, _unit
 
@@ -150,3 +150,92 @@ def test_A_PARAGRAPH_OVER_THE_BUDGET_IS_SPLIT_AT_ITS_LINES(tmp_path) -> None:
     assert len(units) > 1 and all(len(u.text) <= 600 + len("Events\n\n\n") for u in units)
     assert [line for u in units for s in u.spans[1:] for line in s.text.strip().split("\n")] == rows, \
         "every row once, in order"
+
+
+ORDERS = """---
+type: BigQuery Table
+title: Customer Orders
+description: One row per completed customer order.
+---
+
+# Schema
+
+| Column        | Type      | Description                              |
+|---------------|-----------|------------------------------------------|
+| `order_id`    | STRING    | Globally unique order identifier.        |
+| `customer_id` | STRING    | Foreign key into [customers](/tables/customers.md). |
+| **total_usd** | NUMERIC(18,4) | Order total in US dollars.           |
+| *items.sku*   | STRING    | A nested field.                          |
+| `placed_at`   | TIMESTAMP | When the customer submitted the order.   |
+
+# Joins
+
+| Table | Key |
+|---|---|
+| customers | customer_id |
+"""
+
+
+def _orders(tmp_path):
+    root = tmp_path / "b"
+    (root / "tables").mkdir(parents=True)
+    (root / "tables" / "orders.md").write_text(ORDERS)
+    (root / "datasets.md").write_text("---\ntype: Dataset\n---\n\n# Schema\n\n| Table ID | Description |\n|---|---|\n"
+                                      "| **[orders](tables/orders.md)** | Orders. |\n")
+    return read_bundle(root)
+
+
+def test_A_SCHEMA_TABLE_IS_A_CLASS_WITH_TYPED_PROPERTIES_EACH_CITED_TO_ITS_ROW(tmp_path) -> None:
+    """OD-19c: through the DDL import (its type map), no model; a table without a type column (a dataset's listing)
+    and a nested (dotted) field give none; a column linking another concept is an object property."""
+    concepts = _orders(tmp_path)
+    units, documents = bundle_units(concepts)
+    candidates = schema_terms(concepts, units, documents)
+    by = {c.label: c for c in candidates}
+    assert set(by) == {"Orders", "has order id", "has customer", "has total usd", "has placed at"}
+    assert by["Orders"].kind == "class" and by["Orders"].parent == "BigQuery Table"
+    assert by["Orders"].definition == "One row per completed customer order."
+    assert (by["has total usd"].kind, by["has total usd"].domain, by["has total usd"].range) == (
+        "datatype_property", "Orders", "http://www.w3.org/2001/XMLSchema#decimal")
+    assert by["has placed at"].range.endswith("#dateTime")
+    assert (by["has customer"].kind, by["has customer"].range) == ("object_property", "Customers")
+    spans = {s.span_id: s.text for u in units for s in u.spans}
+    for c in candidates:
+        assert documents[c.unit_index] == "okf:tables/orders" and c.evidence.unit_id == str(c.unit_index)
+        assert c.evidence.quote in spans[c.evidence.span_id] and c.quote == c.evidence.quote
+    assert by["has total usd"].quote == "| **total_usd** | NUMERIC(18,4) | Order total in US dollars.           |"
+    assert by["Orders"].quote == "Customer Orders", "the table's class cites the concept's title"
+
+
+async def test_SCHEMA_PROPERTIES_ARE_KEPT_UNJUDGED_IN_THE_PIPELINE(tmp_path) -> None:
+    asked: list[str] = []
+
+    async def decide(state, questions):
+        asked.append(str(state))
+        return await _decide(state, questions)
+
+    _orders(tmp_path)
+    graph = production_ontology_registry_derivation(embed=_embed, judge=_judge, decide=decide,
+                                                     structured=_structured, model="m")
+    out = await graph.ainvoke({"request": DerivationRequest(namespace=NS, okf=str(tmp_path / "b"))})
+    new = {t.label: t for t in OntologyProposal.model_validate(out["proposal"]).new_terms}
+    assert {"Orders", "has total usd", "has customer"} <= set(new)
+    assert not any("total usd" in s for s in asked), "a declared property is never judged"
+
+
+def test_A_SCHEMA_WRITTEN_AS_A_LIST_IS_READ_AS_A_TABLE_IS(tmp_path) -> None:
+    """The `stackoverflow` sample writes its schemas as `- `column`: description. (TYPE)`."""
+    root = tmp_path / "b"
+    root.mkdir()
+    (root / "tags.md").write_text("---\ntype: BigQuery Table\n---\n\n# Schema\n\n"
+                                  "- `tag_name`: The name of the tag (e.g., 'python'). (STRING)\n"
+                                  "- `wiki_post_id`: Joined with [posts](posts.md) table. (INTEGER)\n"
+                                  "*   `count`: `INTEGER` (REQUIRED) - How often it is used.\n"
+                                  "- `note`: no type given here. (NULLABLE)\n")
+    concepts = read_bundle(root)
+    units, documents = bundle_units(concepts)
+    by = {c.label: c for c in schema_terms(concepts, units, documents)}
+    assert set(by) == {"Tags", "has tag name", "has wiki post", "has count", "has note"}
+    assert by["has tag name"].range.endswith("#string") and by["has wiki post"].range == "Posts"
+    assert by["has count"].range.endswith("#long") and by["has note"].range is None, "no type: the range open"
+    assert by["has tag name"].quote == "- `tag_name`: The name of the tag (e.g., 'python'). (STRING)"

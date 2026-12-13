@@ -47,6 +47,10 @@ further units: one per concept (a concept over 2,000 characters, one per part of
 title; a paragraph over that, such as a markdown table, split at its lines), its document `okf:<concept path>`, so each
 term's evidence cites the concept and paragraph it is quoted from. Each concept's `type` is a class, declared without a
 model and kept unjudged as a schema's terms are; its evidence is the quote `type: <type>` in each concept carrying it.
+A concept's `# Schema` table (columns named with their type, or a list of `` `column`: description `` items) is read
+through the DDL import, also without a model: the concept a class named after its file, under its `type`, and each
+column a property with its type's XSD range, a column whose row links another concept an object property; each term
+cites its row.
 `index.md` and `log.md` are listings, not concepts, and are not read; code blocks are read as text.
 
 A schema's tables become classes, its columns attributes (typed as declared), its foreign keys relations and its

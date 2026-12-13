@@ -1,8 +1,9 @@
-"""OD-19a/b live: an OKF bundle derived through the `ontology_registry_derivation` capability by name, on a live
+"""OD-19a/b/c live: an OKF bundle derived through the `ontology_registry_derivation` capability by name, on a live
 workspace. The bundle is Google's public `ga4` sample from the OKF reference repository (`OKF_BUNDLE`, default the
 local clone); `OD19_CONCEPTS=2` is the smoke (the first concepts copied into a temporary bundle). No seed: the run
 derives from nothing, so this checks the path end to end (every concept read, every new term cited to a concept's
-paragraph or, for a concept's type, to the concepts carrying it, the additions load), not the quality of what is
+paragraph or, for a concept's type, to the concepts carrying it, each `# Schema` column a property cited to its row,
+the additions load), not the quality of what is
 proposed. Writes `eval_outputs/od19/`."""
 
 from __future__ import annotations
@@ -43,7 +44,8 @@ def _bundle(tmp_path: Path) -> Path:
 
 async def test_A_BUNDLE_IS_DERIVED_BY_NAME_WITH_EVERY_TERM_CITED_TO_ITS_CONCEPT(tmp_path) -> None:
     from rag_wright.api import ainvoke_subgraph, engine_capabilities, measure_usage, register_capability
-    from rag_wright.ontology.okf_import import bundle_units, read_bundle
+    from rag_wright.ontology.derivation import family
+    from rag_wright.ontology.okf_import import bundle_units, read_bundle, schema_terms
 
     if not BUNDLE.is_dir():
         pytest.skip(f"no OKF bundle at {BUNDLE}")
@@ -82,4 +84,10 @@ async def test_A_BUNDLE_IS_DERIVED_BY_NAME_WITH_EVERY_TERM_CITED_TO_ITS_CONCEPT(
                 assert t["kind"] == "class", t["label"]
                 cites.setdefault(e["quote"].removeprefix("type: "), set()).add(document_of[e["unit_id"]])
     assert set(cites) == set(types) and all(cites[k] <= types[k] for k in types), cites
+    # OD-19c: each schema term a new term of its family (a merge with a read term takes the more frequent wording and
+    # kind: a RECORD column read as a relation is an object property), its other wording kept as an alternative
+    schema = {(family(c.kind), c.label) for c in schema_terms(read_bundle(bundle), units, documents)}
+    found = {(family(t["kind"]), label) for t in new for label in [t["label"], *t["alt_labels"]]}
+    log(f"schema terms {len(schema)}, found {len(schema & found)}")
+    assert schema <= found, sorted(schema - found)
     assert len(Graph().parse(data=out["additions"], format="turtle")) > 0, "the additions load"

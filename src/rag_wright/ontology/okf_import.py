@@ -141,4 +141,105 @@ def type_terms(concepts: list[OkfConcept], units: list[Unit], documents: list[st
     return out
 
 
-__all__ = ["OkfConcept", "bundle_units", "read_bundle", "type_terms"]
+_SCHEMA = re.compile(r"^#\s+Schema\s*$", re.M | re.I)
+_HEADING = re.compile(r"^#\s", re.M)
+_LINK = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
+_NAMES = {"column", "column name", "field", "field name", "name"}
+_ITEM = re.compile(r"^[-*]\s+`(\w+)`:\s*(.*)$")  # - `column`: description, its type optional
+_TYPE = r"([A-Z][A-Z0-9_]*(?:\([\d, ]+\))?)"
+_ITEM_TYPE = re.compile(rf"^`{_TYPE}`|\({_TYPE}\)\s*$")  # `TYPE` first, or (TYPE) last
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _schema_rows(body: str) -> list[tuple[str, str, Optional[str], str]]:
+    """Each column under the body's `# Schema` heading, in a table naming a column and its type or a list item
+    `` - `column`: description `` (its type, where given, `` `TYPE` `` first or ``(TYPE)`` last): (column, type or "",
+    the concept the row links to or None, the row as written). A nested (dotted) field is left out."""
+    match = _SCHEMA.search(body)
+    if not match:
+        return []
+    end = _HEADING.search(body, match.end())
+    lines = body[match.end():end.start() if end else len(body)].split("\n")
+    rows, i = [], 0
+    while i < len(lines):
+        if not lines[i].strip().startswith("|"):
+            item = _ITEM.match(lines[i].strip())
+            if item:
+                typed = _ITEM_TYPE.search(item.group(2))
+                rows.append((item.group(1), (typed.group(1) or typed.group(2)) if typed else "", _linked(lines[i]),
+                             lines[i].strip()))
+            i += 1
+            continue
+        table = []
+        while i < len(lines) and lines[i].strip().startswith("|"):
+            table.append(lines[i].strip())
+            i += 1
+        header = [c.lower() for c in _cells(table[0])]
+        name = next((k for k, h in enumerate(header) if h in _NAMES), None)
+        if name is None or "type" not in header:
+            continue
+        for row in table[2:]:
+            cells = _cells(row)
+            if len(cells) != len(header):
+                continue
+            column = _LINK.sub(r"\1", cells[name]).replace("`", "").replace("*", "").strip()
+            if re.fullmatch(r"\w+", column):
+                rows.append((column, cells[header.index("type")].replace("`", ""), _linked(row), row))
+    return rows
+
+
+def _linked(row: str) -> Optional[str]:
+    """The concept a row first links to (its file name), or None."""
+    return next((Path(href).stem for _, href in _LINK.findall(row) if href.split("#")[0].endswith(".md")), None)
+
+
+def _sql_type(declared: str) -> str:
+    """A column's type as BigQuery SQL reads it, or JSON (no XSD counterpart: the range left open) when it gives none
+    or one the dialect does not know (a mode, `NULLABLE`, say)."""
+    from sqlglot import exp
+
+    try:
+        built = exp.DataType.build(declared, dialect="bigquery")
+    except Exception:  # noqa: BLE001 - a type the dialect cannot read leaves the range open, never fails the bundle
+        return "JSON"
+    return "JSON" if built.this == exp.DataType.Type.USERDEFINED else built.sql(dialect="bigquery")
+
+
+def schema_terms(concepts: list[OkfConcept], units: list[Unit], documents: list[str]) -> list[CandidateTerm]:
+    """OD-19c: each concept's `# Schema` table (a column, its type and its description per row) through the DDL
+    import, without a model: the concept a class named after its file (its `type` the parent, its description the
+    definition), each column a datatype property with the XSD range of its type, a column whose row links another
+    concept an object property ranging over that concept's class. Each term is cited to its row's span (the class to
+    the concept's title); the derivation keeps them unjudged, as it does a schema's terms."""
+    from rag_wright.ontology.schema_import import import_ddl
+
+    out = []
+    for concept in concepts:
+        rows = {column: (kind, ref, row) for column, kind, ref, row in _schema_rows(concept.body)}
+        if not rows:
+            continue
+        table = re.sub(r"\W", "_", Path(concept.id).name)
+        columns = ", ".join(f"`{c}` {_sql_type(k)}" + (f" REFERENCES `{re.sub(r'\W', '_', r)}`" if r else "")
+                            for c, (k, r, _) in rows.items())
+        spans = [(u.index, sp) for u, d in zip(units, documents) if d == f"okf:{concept.id}" for sp in u.spans]
+
+        def cite(quote: str) -> dict:
+            index, span = next((i, sp) for i, sp in spans if quote in sp.text)
+            return {"unit_index": index, "quote": quote,
+                    "evidence": Evidence(unit_id=str(index), span_id=span.span_id, quote=quote)}
+
+        for term in import_ddl(f"CREATE TABLE `{table}` ({columns});", dialect="bigquery"):
+            for m in term.members:
+                if m.quote.startswith("CREATE"):
+                    extra = {"parent": concept.type, "definition": concept.description or ""} \
+                        if m.kind == "class" else {}
+                    out.append(m.model_copy(update={**cite(concept.title), **extra}))
+                else:
+                    out.append(m.model_copy(update=cite(rows[m.quote.split()[0].strip("`")][2])))
+    return out
+
+
+__all__ = ["OkfConcept", "bundle_units", "read_bundle", "schema_terms", "type_terms"]
