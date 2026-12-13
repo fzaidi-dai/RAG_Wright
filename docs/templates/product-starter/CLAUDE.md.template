@@ -84,6 +84,9 @@ work.
 
 ## Skills: check for one before every task
 
+The order the phases come in, with their skills, is the engine's domain-adaptation guide
+(`docs/domain-adaptation/README.md` in the engine repo); this table says which skill a situation needs.
+
 | When | Skill |
 |---|---|
 | Calling the engine | `using-the-rag-wright-engine` |

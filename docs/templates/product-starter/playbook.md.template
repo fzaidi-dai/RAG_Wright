@@ -63,7 +63,8 @@ graphs and `{{PROJECT_FRONTEND_SKILL}}` if you have a front end.
 
 ## 3. The build workflow
 
-Each phase ends with our review.
+Each phase ends with our review. The engine's domain-adaptation guide (`docs/domain-adaptation/README.md` in the
+engine repo) gives the build phases inside Build, in order, with the skills, docs and gate of each.
 
 - **Plan:** `interview-me` → `{{SPEC}}` with `specifying-a-product-on-the-engine` (every requirement mapped to the
   engine) → `{{PLAN}}` in read-only plan mode.

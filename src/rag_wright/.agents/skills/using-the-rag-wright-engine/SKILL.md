@@ -154,7 +154,9 @@ generated **API reference** (`docs/api/`).
 
 ## 4. Follow the build sequence
 
-Work the domain-adaptation guide, grounding each engine call (step 2) and writing each capability's eval first:
+The phases, with the skills and gate of each, are in the domain-adaptation guide (`docs/domain-adaptation/README.md`);
+follow it. The steps below are what each engine-facing phase calls, grounding each call (step 2) and writing each
+capability's eval first:
 
 0. **Specify first** — turn the product's high-level spec into its low-level spec with the
    `specifying-a-product-on-the-engine` skill (every requirement mapped to an engine route, the capability catalog,

@@ -168,8 +168,8 @@ Add these sections beyond the generic ones:
 
 ## Step 6: let the order of the requirements carry the process
 
-A developer builds a product on the engine in a fixed order, and the spec's dependency column should make it
-visible:
+A developer builds a product on the engine in a fixed order, phase by phase with the skills and gate of each, in
+`docs/domain-adaptation/README.md`. The spec's dependency column should make that order visible:
 
 1. **Phase 0**: the repo, its own ArcadeDB, the engine dependency, the grounding lanes, the linked skills, the
    guard tests, the engine seam registering capabilities at startup.
@@ -183,7 +183,9 @@ visible:
 7. **The screens**, surface by surface, each shipped with its backend operation.
 8. **The success-criteria evals** end to end, then the findings.
 
-Tasks follow this order; the plan may interleave where a dependency allows.
+Tasks follow this order; the plan may interleave where a dependency allows. Two foundations come early: the
+backend's store, identity, tenancy, corpus tables and jobs before the first ingest, and the front end's scaffold and
+generated client before the first screen.
 
 **Keep the reconciliation live.** When the high-level spec changes (a fuller version arrives, a section is
 renumbered), re-walk it and update the table before anything else: a requirement that silently lost its source, or

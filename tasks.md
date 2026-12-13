@@ -33,7 +33,7 @@ this file lists where the work is now and what is still open. The full task hist
 | PS-33 | An `agent` capability kind for a harness compiled to a graph (ADR-0156); in progress as the agent-capabilities workstream | engine | `docs/specs/agent-capabilities/plan.md` |
 | openai 3 | Support openai 3: port the loop-local async HTTP client to its httpx (bounded `<3` today, RX-3a) | engine | `docs/specs/engine-slimming/plan.md`, "Found along the way" |
 | DOC-1 | One procedural guide for a product on the engine: `docs/domain-adaptation/README.md` rewritten as phases (goal, produces, skills in order, docs, gate) from spec to deploy and upgrades | engine | done 2026-12-13 |
-| DOC-2 | Point the other sequences at DOC-1's guide (the `specifying-a-product-on-the-engine` step 6, `using-the-rag-wright-engine` §4, the starter playbook §3 and CLAUDE.md skill table) so the order lives in one place | engine | todo |
+| DOC-2 | Point the other sequences at DOC-1's guide (the `specifying-a-product-on-the-engine` step 6, `using-the-rag-wright-engine` §4, the starter playbook §3 and CLAUDE.md skill table) so the order lives in one place | engine | done 2026-12-13 |
 | DOC-3 | A UI template for products: PARKED until TexWright and RuleWright share their front-end experience | engine | parked |
 | `ontology_registry_derivation` | Derive an ontology for a domain that has none ready-made, from its corpus, database schemas and more (roadmap; SPEC FR-C.8) | engine | `SPEC.md` section 16 |
 
