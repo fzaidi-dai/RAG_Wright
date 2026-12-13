@@ -2,7 +2,8 @@
 
         START -> propose -> consolidate -> judge -> link -> emit -> END
 
-- **propose**: Propose and Ground over the request's units (the seed's term sheets shown to the proposer);
+- **propose**: Propose and Ground over the request's units and the concepts of its OKF bundle (OD-19a: a concept a unit,
+  a large one several; the seed's term sheets shown to the proposer);
 - **consolidate**: the grounded candidates and any terms imported from the request's DDL (no model), one term per
   concept: a table the text also names is one term (OD-11: `batch` and `Batch` were two);
 - **judge**: termhood (keep, demote to a value, or reject for review); a term a schema declares is kept unjudged;
@@ -28,6 +29,7 @@ from rag_wright.evals.ontology import ontology_terms
 from rag_wright.ontology.derivation import (Decide, consolidate_terms, emit_additions, ground_terms, judge_terms,
                                            link_terms, propose_terms)
 from rag_wright.ontology.matching import Embed, Judge
+from rag_wright.ontology.okf_import import bundle_units, read_bundle
 from rag_wright.ontology.review import review_items
 from rag_wright.ontology.schema_import import import_ddl
 
@@ -37,6 +39,8 @@ SCHEMA_UNIT = -1  # the unit index of a candidate imported from the request's DD
 
 class DerivationState(TypedDict, total=False):
     request: DerivationRequest
+    units: list
+    documents: list
     seed: list
     candidates: list
     terms: list
@@ -57,14 +61,18 @@ def production_ontology_registry_derivation(*, embed: Embed, judge: Judge, decid
         for path in request.seed:
             seed_graph.parse(path)
         seed = ontology_terms(seed_graph)
-        candidates = await propose_terms(request.units, model=request.model or model, structured=structured,
-                                         seed=seed, embed=embed) if request.units else []
-        return {"seed": seed, "candidates": ground_terms(candidates, request.units)[0]}
+        units, documents = list(request.units), request.documents or [str(u.index) for u in request.units]
+        if request.okf:
+            more, of = bundle_units(read_bundle(request.okf), start=max((u.index for u in units), default=-1) + 1)
+            units, documents = [*units, *more], [*documents, *of]
+        candidates = await propose_terms(units, model=request.model or model, structured=structured,
+                                         seed=seed, embed=embed) if units else []
+        return {"seed": seed, "units": units, "documents": documents,
+                "candidates": ground_terms(candidates, units)[0]}
 
     async def consolidate(state: DerivationState) -> DerivationState:
         request = state["request"]
-        documents = request.documents or [str(u.index) for u in request.units]
-        document_of = {u.index: d for u, d in zip(request.units, documents)} | {SCHEMA_UNIT: "schema"}
+        document_of = {u.index: d for u, d in zip(state["units"], state["documents"])} | {SCHEMA_UNIT: "schema"}
         imported = [m.model_copy(update={"unit_index": SCHEMA_UNIT})
                     for t in (import_ddl(request.ddl, dialect=request.dialect) if request.ddl else []) for m in t.members]
         candidates = [*state["candidates"], *imported]

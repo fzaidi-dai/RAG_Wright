@@ -25,6 +25,7 @@ out = await ainvoke_subgraph("ontology_registry_derivation", {
     "units": [u.model_dump() for u in units],                 # your documents' extraction units
     "documents": document_ids,                                # the document each unit is from
     "ddl": schema_sql, "dialect": "postgres",                 # optional: a schema, imported without a model
+    "okf": "path/to/bundle",                                  # optional: an OKF bundle, its concepts read as units
 }, resources=ws)
 proposal = OntologyProposal.model_validate(out["proposal"])
 ```
@@ -40,6 +41,11 @@ it). The stages, in order:
 | Judge | the decision model keeps a term, demotes it to a value, or rejects it (kept for review, never dropped) |
 | Link | each term against the seed: covered (a synonym of a seed term), uncertain (for review), or new, placed under its seed parent |
 | Emit | the proposal, its review items and the additions `.ttl` |
+
+An OKF bundle (the Open Knowledge Format: a directory of markdown concepts, each with YAML frontmatter) is read as
+further units: one per concept (a concept over 2,000 characters, one per part of its paragraphs, each led by its
+title), its document `okf:<concept path>`, so each term's evidence cites the concept and paragraph it is quoted from.
+`index.md` and `log.md` are listings, not concepts, and are not read; code blocks are read as text.
 
 A schema's tables become classes, its columns attributes (typed as declared), its foreign keys relations and its
 closed lists (`CHECK ... IN`, `ENUM`) value sets; they join at Link. A `pg_dump --schema-only` script imports as

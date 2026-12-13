@@ -205,8 +205,9 @@ class DerivationRequest(BaseModel):
     """The `ontology_registry_derivation` capability's input (OD-10b). `units` are the corpus's extraction units and
     `documents` the document each one is from (default: each its own); `seed` the pack `.ttl` files to augment (read,
     never written; none: derive from nothing); `ddl` a schema script imported without a model (`dialect` as sqlglot
-    names it); `model` Propose's model (default: the workspace's structured-reasoning model); `place` whether a
-    decision model chooses each new class's or value's seed parent."""
+    names it); `okf` the path of an OKF bundle whose concepts are read as further units (OD-19a); `model` Propose's
+    model (default: the workspace's structured-reasoning model); `place` whether a decision model chooses each new
+    class's or value's seed parent."""
 
     namespace: str
     units: list[Unit] = Field(default_factory=list)
@@ -214,6 +215,7 @@ class DerivationRequest(BaseModel):
     seed: list[str] = Field(default_factory=list)
     ddl: Optional[str] = None
     dialect: Optional[str] = None
+    okf: Optional[str] = None
     model: Optional[str] = None
     place: bool = True
 

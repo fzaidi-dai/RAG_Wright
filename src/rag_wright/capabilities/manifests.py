@@ -288,7 +288,8 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
         kind="subgraph",
         display_name="Ontology derivation (augment a seed pack from a corpus)",
         description=(
-            "Derive ontology ADDITIONS from a corpus's extraction units (and, without a model, a SQL DDL script) "
+            "Derive ontology ADDITIONS from a corpus's extraction units or an OKF bundle's concepts (and, without a "
+            "model, a SQL DDL script) "
             "against a read-only seed pack (FR-C.8, ADR-0163): Propose (a model, each term with a verbatim quote), "
             "Ground (the quote must be in its unit), Consolidate, Judge (termhood), Link (covered, uncertain or new; "
             "new classes and values placed under their seed parent) and Emit. Returns the proposal, an additions "

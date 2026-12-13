@@ -49,6 +49,7 @@ dependencies = [
     "pydantic>=2.0",
     "pypdfium2>=5.11",
     "python-dotenv>=1.2",
+    "pyyaml>=6.0.3",
     "rdflib>=7.6",
     "requests>=2.34.2",
     "sentence-transformers>=6.1.0",
