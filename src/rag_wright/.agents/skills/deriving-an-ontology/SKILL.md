@@ -23,7 +23,7 @@ plan and results (ADR-0163, `docs/specs/ontology-registry-derivation/plan.md`), 
 | Derive a pack from nothing | `seed=[]` (every term is new) |
 | Augment your pack from documents | `seed=[your pack .ttl files]` |
 | Bring in a database schema | `ddl=...` (no model: tables, typed columns, foreign keys, closed lists; a `pg_dump --schema-only` script reads as written); with or without units |
-| Bring in an OKF bundle (curated markdown concepts with YAML frontmatter) | `okf="path/to/bundle"`: each concept read as a unit (a large one split at paragraphs, at most 2,000 characters a unit, each part led by the title), cited as `okf:<concept path>#c<part>#<paragraph>`; `index.md` and `log.md` skipped; with or without other units |
+| Bring in an OKF bundle (curated markdown concepts with YAML frontmatter) | `okf="path/to/bundle"`: each concept read as a unit (a large one split at paragraphs, a paragraph over the budget at its lines, at most 2,000 characters a unit, each part led by the title), cited as `okf:<concept path>#c<part>#<paragraph>`; each concept's `type` a class without a model, kept unjudged as a schema's terms are, citing the concepts carrying it by the quote `type: <type>`; `index.md` and `log.md` skipped; with or without other units |
 | Bring in a live PostgreSQL database | `ddl=postgres_ddl(conninfo)` (`rag-wright[postgres]`), plus, once you have reviewed them, the statements `infer_postgres(conninfo)` returns for the foreign keys and closed lists only the data shows (section 3); the connection stays with you |
 | Improve the pack while the product runs | `build_ingestion(units_hook=ontology_flagger(seed))` flags new and uncertain terms into the workspace's review queue; `update_term` applies a reviewer's decision as a numbered delta; both are agent tools (section 6) |
 
@@ -185,6 +185,8 @@ uncertain with its pack term as first candidate.
 - No SHACL, no confidence yet; attributes read from text are stored as STRING (a schema's are typed as declared).
 - A unit is bounded by Propose's reply (2,048 output tokens): a term-dense text of about 9.5 KB (an OKF table's
   full schema) overran it, and a reply that does not parse yields no term for that unit, with only a logged warning.
-  OKF concepts are split for this; size the units you pass yourself the same way.
-- An OKF concept's `type`, its `# Schema` tables and its links are read as text only so far (classes from types and
-  properties from schema tables are OD-19b and OD-19c).
+  OKF concepts are split for this (a markdown table is one paragraph, so it is split at its lines); size the units
+  you pass yourself the same way.
+- An OKF concept's `# Schema` tables and its links are read as text only so far (properties from schema tables are
+  OD-19c). A type merged with a term read from the text takes the more frequent wording (`BigQuery Dataset`
+  became `Dataset` in one run); the declared one is kept as an alternative label.

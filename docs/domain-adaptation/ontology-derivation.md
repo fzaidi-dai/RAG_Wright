@@ -44,7 +44,9 @@ it). The stages, in order:
 
 An OKF bundle (the Open Knowledge Format: a directory of markdown concepts, each with YAML frontmatter) is read as
 further units: one per concept (a concept over 2,000 characters, one per part of its paragraphs, each led by its
-title), its document `okf:<concept path>`, so each term's evidence cites the concept and paragraph it is quoted from.
+title; a paragraph over that, such as a markdown table, split at its lines), its document `okf:<concept path>`, so each
+term's evidence cites the concept and paragraph it is quoted from. Each concept's `type` is a class, declared without a
+model and kept unjudged as a schema's terms are; its evidence is the quote `type: <type>` in each concept carrying it.
 `index.md` and `log.md` are listings, not concepts, and are not read; code blocks are read as text.
 
 A schema's tables become classes, its columns attributes (typed as declared), its foreign keys relations and its

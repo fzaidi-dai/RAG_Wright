@@ -19,6 +19,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from rag_wright.contracts.ingestion import Span, Unit
+from rag_wright.contracts.ontology_derivation import CandidateTerm, Evidence
 
 log = logging.getLogger(__name__)
 
@@ -80,22 +81,36 @@ def read_bundle(path: str | Path) -> list[OkfConcept]:
 
 
 def _parts(blocks: list[str], budget: int) -> list[list[str]]:
-    """The body's paragraphs packed in order into parts of at most `budget` characters (a longer paragraph alone)."""
+    """`blocks` packed in order into parts of at most `budget` characters with a separator after each (a longer
+    block alone)."""
     parts: list[list[str]] = [[]]
     for block in blocks:
-        if parts[-1] and sum(map(len, parts[-1])) + len(block) > budget:
+        if parts[-1] and sum(len(b) + 1 for b in parts[-1]) + len(block) > budget:
             parts.append([])
         parts[-1].append(block)
     return parts
 
 
+def _paragraphs(body: str, budget: int) -> list[str]:
+    """The body's paragraphs, one over `budget` split at its lines (OD-19b live: a 5.4 KB markdown table is one
+    paragraph, and its unit's Propose reply lost its candidates)."""
+    out = []
+    for paragraph in (p.strip() for p in _PARAGRAPHS.split(body)):
+        if len(paragraph) > budget:
+            out.extend("\n".join(part) for part in _parts(paragraph.split("\n"), budget))
+        elif paragraph:
+            out.append(paragraph)
+    return out
+
+
 def bundle_units(concepts: list[OkfConcept], *, start: int = 0, budget: int = BUDGET) -> tuple[list[Unit], list[str]]:
     """The units of `concepts`, indexed from `start`, and the document each is from (`okf:<concept id>`). A concept
     is one unit, or, when its text is over `budget` characters, one per part of its paragraphs (each its own chunk,
-    each led by the concept's title), so no unit asks Propose for more terms than one reply holds."""
+    each led by the concept's title; a paragraph over `budget` split at its lines), so no unit asks Propose for more
+    terms than one reply holds."""
     units, documents = [], []
     for concept in concepts:
-        paragraphs = [p.strip() for p in _PARAGRAPHS.split(concept.body) if p.strip()]
+        paragraphs = _paragraphs(concept.body, budget)
         lead = [concept.description] if concept.description else []
         for k, part in enumerate(_parts([*lead, *paragraphs], budget)):
             blocks, chunk, spans, offset = [concept.title, *part], f"okf:{concept.id}#c{k}", [], 0
@@ -110,4 +125,20 @@ def bundle_units(concepts: list[OkfConcept], *, start: int = 0, budget: int = BU
     return units, documents
 
 
-__all__ = ["OkfConcept", "bundle_units", "read_bundle"]
+def type_terms(concepts: list[OkfConcept], units: list[Unit], documents: list[str]) -> list[CandidateTerm]:
+    """OD-19b: each concept's `type` a class candidate, without a model, cited to the concept's first unit (`units`
+    and `documents` as `bundle_units` returned them) by the quote `type: <type>`. Consolidated, a type is one class
+    whose support is the concepts carrying it; the derivation keeps it unjudged, as it does a schema's terms."""
+    first: dict[str, int] = {}
+    for unit, document in zip(units, documents):
+        first.setdefault(document, unit.index)
+    out = []
+    for concept in concepts:
+        if concept.type:
+            index, quote = first[f"okf:{concept.id}"], f"type: {concept.type}"
+            out.append(CandidateTerm(unit_index=index, kind="class", label=concept.type, quote=quote,
+                                     evidence=Evidence(unit_id=str(index), quote=quote)))
+    return out
+
+
+__all__ = ["OkfConcept", "bundle_units", "read_bundle", "type_terms"]

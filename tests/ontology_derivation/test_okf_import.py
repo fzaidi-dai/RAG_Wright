@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from rag_wright.contracts.ontology_derivation import DerivationRequest, OntologyProposal
-from rag_wright.ontology.okf_import import bundle_units, read_bundle
+from rag_wright.ontology.okf_import import bundle_units, read_bundle, type_terms
 from rag_wright.subgraphs.ontology_registry_derivation import production_ontology_registry_derivation
 from tests.ontology_derivation.test_derivation_capability import NS, _decide, _embed, _judge, _structured, _unit
 
@@ -99,3 +99,54 @@ def test_A_LARGE_CONCEPT_IS_SPLIT_AT_PARAGRAPHS_INTO_UNITS_OF_ONE_DOCUMENT(tmp_p
     assert [u.spans[0].parent_chunk_id for u in units] == [f"okf:events#c{k}" for k in range(len(units))]
     body = [s.text.strip() for u in units for s in u.spans[1:]]
     assert body == paragraphs, "every paragraph once, in order"
+
+
+def _typed_bundle(tmp_path):
+    root = _bundle(tmp_path)
+    (root / "procedures" / "backfill.md").write_text("---\ntype: Procedure\ntitle: Backfill\n---\n\nPits are backfilled.\n")
+    (root / "rig.md").write_text("---\ntype: Equipment\n---\n\nThe rig drills.\n")
+    return root
+
+
+def test_EACH_CONCEPTS_TYPE_IS_A_CLASS_CANDIDATE_CITED_TO_THAT_CONCEPT(tmp_path) -> None:
+    """OD-19b: no model; a concept with no `type` gives none."""
+    concepts = read_bundle(_typed_bundle(tmp_path))
+    units, documents = bundle_units(concepts)
+    first = {d: u.index for u, d in reversed(list(zip(units, documents)))}
+    candidates = type_terms(concepts, units, documents)
+    assert sorted((c.kind, c.label, documents[c.unit_index]) for c in candidates) == [
+        ("class", "Equipment", "okf:rig"), ("class", "Procedure", "okf:procedures/backfill"),
+        ("class", "Procedure", "okf:procedures/site_survey")]
+    for c in candidates:
+        assert c.unit_index == first[documents[c.unit_index]], "the concept's first unit"
+        assert c.evidence.unit_id == str(c.unit_index) and c.evidence.quote == c.quote == f"type: {c.label}"
+
+
+async def test_A_TYPE_IS_KEPT_UNJUDGED_AS_A_CLASS_SUPPORTED_BY_THE_CONCEPTS_CARRYING_IT(tmp_path) -> None:
+    asked: list[str] = []
+
+    async def decide(state, questions):
+        asked.append(str(state))
+        return await _decide(state, questions)
+
+    graph = production_ontology_registry_derivation(embed=_embed, judge=_judge, decide=decide,
+                                                     structured=_structured, model="m")
+    out = await graph.ainvoke({"request": DerivationRequest(namespace=NS, okf=str(_typed_bundle(tmp_path)))})
+    new = {t.label: t for t in OntologyProposal.model_validate(out["proposal"]).new_terms}
+    procedure = new["Procedure"]
+    assert procedure.kind == "class" and len({e.unit_id for e in procedure.evidence}) == 2, "two concepts carry it"
+    assert {e.quote for e in procedure.evidence} == {"type: Procedure"} and len(new["Equipment"].evidence) == 1
+    assert not any("Procedure" in s or "Equipment" in s for s in asked), "a declared type is never judged"
+
+
+def test_A_PARAGRAPH_OVER_THE_BUDGET_IS_SPLIT_AT_ITS_LINES(tmp_path) -> None:
+    """OD-19b live: the ga4 `events_` schema is one 5.4 KB markdown table, a single paragraph, and its unit's Propose
+    reply came back without its candidates on every attempt."""
+    root = tmp_path / "b"
+    root.mkdir()
+    rows = [f"| field_{i} | STRING | The {i}th field of an event, recorded as it was sent. |" for i in range(40)]
+    (root / "events.md").write_text("---\ntype: Table\ntitle: Events\n---\n\n" + "\n".join(rows) + "\n")
+    units, _ = bundle_units(read_bundle(root), budget=600)
+    assert len(units) > 1 and all(len(u.text) <= 600 + len("Events\n\n\n") for u in units)
+    assert [line for u in units for s in u.spans[1:] for line in s.text.strip().split("\n")] == rows, \
+        "every row once, in order"
