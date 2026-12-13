@@ -8,6 +8,7 @@ Network guard (ING-9): a test that is not marked live (`model`, `store`, `parse`
 must not reach the network. Unmocked model calls in the default suite cost real money twice (a vision-OCR
 escalation on a synthetic PDF), so any non-local lookup is blocked AND fails the test, naming the host.
 """
+import functools
 import os
 import re
 import socket
@@ -47,6 +48,29 @@ def _no_network_unless_live(request, monkeypatch):
     yield
     if attempts:
         pytest.fail(f"this test tried to reach {sorted(set(attempts))}: mock the call, or mark the test live")
+
+
+# ADR-0146: the harness registers and calls its decision model itself, so any hermetic test that starts an agent run
+# (the harness's own, and the MCP server's long runs, tenancy, metering and paywall tests) would really call it when
+# a key is set. Here the real capability's call fails and the decider routes as before, as for a deployment without
+# the credentials. A test that wants the router patches `ainvoke_model` or stubs the capability itself; a live test
+# (`model`) keeps the real one.
+@pytest.fixture(autouse=True)
+def _no_decision_model_unless_asked(request, monkeypatch):
+    if request.node.get_closest_marker("model"):
+        return
+    import rag_wright.api
+    import rag_wright.capabilities.jev_decision as jev
+
+    invoke, real = rag_wright.api.ainvoke_model, jev.jev_decision
+
+    @functools.wraps(invoke)  # the public surface still reads as itself (the API reference test)
+    async def no_decision_model(name: str, inputs: dict, **kwargs: object) -> object:
+        if name == "jev_decision" and jev.jev_decision is real:
+            raise RuntimeError("the decision model is not called in a hermetic test")
+        return await invoke(name, inputs, **kwargs)
+
+    monkeypatch.setattr(rag_wright.api, "ainvoke_model", no_decision_model)
 
 
 # ING-CLEAN: a live store test leaves no database behind. The databases created DURING a `store` test whose names
