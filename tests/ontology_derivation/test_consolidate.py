@@ -86,3 +86,18 @@ async def test_SUPPORT_COUNTS_DOCUMENTS_AND_UNITS_APART() -> None:
     (lot,) = await consolidate_terms([_c(0, "class", "Lot"), _c(1, "class", "Lot")], document_of=DOCS,
                                      embed=_embed, judge=FakeJudge())
     assert (lot.support_documents, lot.support_units) == (1, 2), "units 0 and 1 are both in document d1"
+
+
+async def test_A_DECLARED_MEMBER_GIVES_THE_TERM_ITS_LABEL_KIND_AND_DEFINITION() -> None:
+    """OD-19d: a schema's or a bundle's term merged with read wordings keeps the form it was declared in, however
+    often the text words it otherwise; the read wordings stay its alternative labels."""
+    declared = [_c(0, "class", "BigQuery Dataset", "as declared"),
+                _c(0, "datatype_property", "has privacy info", "as declared")]
+    read = [_c(1, "class", "Dataset"), _c(2, "class", "Dataset"), _c(3, "class", "Dataset"),
+            _c(1, "object_property", "has privacy info"), _c(2, "object_property", "has privacy info")]
+    judge = FakeJudge(("BigQuery Dataset", "Dataset"))
+    terms = await consolidate_terms([*read, *declared], document_of=DOCS, embed=_embed, judge=judge,
+                                    declared=declared)
+    by = {t.label: t for t in terms}
+    assert by["BigQuery Dataset"].alt_labels == ["Dataset"] and by["BigQuery Dataset"].definition == "as declared"
+    assert by["has privacy info"].kind == "datatype_property"

@@ -464,7 +464,7 @@ The value under the first column named `column` (exact match), or None.
 
 The `ontology_registry_derivation` capability's input (OD-10b). `units` are the corpus's extraction units and `documents` the document each one is from (default: each its own); `seed` the pack `.ttl` files to augment (read, never written; none: derive from nothing); `ddl` a schema script imported without a model (`dialect` as sqlglot names it); `okf` the path of an OKF bundle whose concepts are read as further units (OD-19a); `model` Propose's model (default: the workspace's structured-reasoning model); `place` whether a decision model chooses each new class's or value's seed parent.
 
-### `OntologyProposal(*, namespace: str, seed: Optional[str] = None, new_terms: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, covered: list[rag_wright.contracts.ontology_derivation.CoveredTerm] = <factory>, conflicts: list[rag_wright.contracts.ontology_derivation.Conflict] = <factory>, uncertain: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, rejected: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, schema_proposals: list[rag_wright.contracts.ontology_derivation.SchemaProposal] = <factory>, decisions: list[rag_wright.contracts.ontology_derivation.ReviewDecision] = <factory>) -> None`
+### `OntologyProposal(*, namespace: str, seed: Optional[str] = None, new_terms: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, covered: list[rag_wright.contracts.ontology_derivation.CoveredTerm] = <factory>, conflicts: list[rag_wright.contracts.ontology_derivation.Conflict] = <factory>, uncertain: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, rejected: list[rag_wright.contracts.ontology_derivation.ProposedTerm] = <factory>, schema_proposals: list[rag_wright.contracts.ontology_derivation.SchemaProposal] = <factory>, decisions: list[rag_wright.contracts.ontology_derivation.ReviewDecision] = <factory>, source_issues: list[rag_wright.contracts.ontology_derivation.SourceIssue] = <factory>) -> None`
 
 One derivation run's output. `namespace` is where new terms are minted; it is never the seed's.
 
@@ -476,9 +476,9 @@ A term the corpus supports. `value` is a member of a value set (a SKOS concept);
 
 The store entries one new term needs, with the reason a reviewer reads.
 
-### `ReviewItem(*, id: str, item: Literal['new_term', 'uncertain', 'rejected', 'conflict', 'store_property'], label: str, reason: str, proposed: dict[str, str | list[str] | None] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>) -> None`
+### `ReviewItem(*, id: str, item: Literal['new_term', 'uncertain', 'rejected', 'conflict', 'store_property', 'source_issue'], label: str, reason: str, proposed: dict[str, str | list[str] | None] = <factory>, evidence: list[rag_wright.contracts.ontology_derivation.Evidence] = <factory>) -> None`
 
-One thing a person decides (OD-10a). `id` is the term's id, a conflict's `conflict:<n>`, or a store property's `<vertex>.<property>`; `proposed` is what the run proposes, by name (parent, domain, range, kind, type).
+One thing a person decides (OD-10a). `id` is the term's id, a conflict's `conflict:<n>`, a store property's `<vertex>.<property>`, or a source issue's `source_issue:<n>` (OD-19d); `proposed` is what the run proposes, by name (parent, domain, range, kind, type).
 
 ### `ReviewDecision(*, id: str, action: Literal['accept', 'reject', 'synonym'], parent: Optional[str] = None, kind: Optional[Literal['class', 'object_property', 'datatype_property', 'value']] = None, seed_term: Optional[str] = None, name: Optional[str] = None, type: Optional[str] = None, direction: str = '', reviewer: str = '') -> None`
 

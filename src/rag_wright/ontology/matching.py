@@ -53,7 +53,7 @@ def family(kind: str) -> str:
 
 
 def _words_of(label: str) -> list[str]:
-    words = re.sub(r"[^\w]+", " ", label.lower()).split()
+    words = re.sub(r"[\W_]+", " ", label.lower()).split()  # `privacy_info` is "privacy info" (OD-19d live)
     while len(words) > 1 and words[0] in _LEADING:
         words = words[1:]
     return words

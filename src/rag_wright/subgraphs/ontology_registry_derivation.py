@@ -4,10 +4,11 @@
 
 - **propose**: Propose and Ground over the request's units and the concepts of its OKF bundle (OD-19a: a concept a unit,
   a large one several; the seed's term sheets shown to the proposer); each concept's `type` a class (OD-19b) and its
-  `# Schema` table a class with properties (OD-19c), both without a model;
+  `# Schema` table a class with properties (OD-19c), both without a model; what the bundle leaves out (a record with
+  no fields, an unknown type, a missing link, broken frontmatter) a source issue for review (OD-19d);
 - **consolidate**: the grounded candidates and the declared ones (the bundle's types and the terms imported from the
   request's DDL, no model), one term per concept: a table the text also names is one term (OD-11: `batch` and
-  `Batch` were two);
+  `Batch` were two), a declared term keeping its declared label and kind (OD-19d);
 - **judge**: termhood (keep, demote to a value, or reject for review); a term a schema or a bundle's types declare is
   kept unjudged;
 - **link**: the kept terms against the seed: covered, uncertain or new, each new class or value placed under its seed
@@ -32,7 +33,7 @@ from rag_wright.evals.ontology import ontology_terms
 from rag_wright.ontology.derivation import (Decide, consolidate_terms, emit_additions, ground_terms, judge_terms,
                                            link_terms, propose_terms)
 from rag_wright.ontology.matching import Embed, Judge
-from rag_wright.ontology.okf_import import bundle_units, read_bundle, schema_terms, type_terms
+from rag_wright.ontology.okf_import import bundle_issues, bundle_units, read_bundle, schema_terms, type_terms
 from rag_wright.ontology.review import review_items
 from rag_wright.ontology.schema_import import import_ddl
 
@@ -47,6 +48,7 @@ class DerivationState(TypedDict, total=False):
     seed: list
     candidates: list
     declared: list
+    issues: list
     terms: list
     kept: list
     rejected: list
@@ -66,15 +68,16 @@ def production_ontology_registry_derivation(*, embed: Embed, judge: Judge, decid
             seed_graph.parse(path)
         seed = ontology_terms(seed_graph)
         units, documents = list(request.units), request.documents or [str(u.index) for u in request.units]
-        declared = []
+        declared, issues = [], []
         if request.okf:
             concepts = read_bundle(request.okf)
             more, of = bundle_units(concepts, start=max((u.index for u in units), default=-1) + 1)
             units, documents = [*units, *more], [*documents, *of]
             declared = [*type_terms(concepts, more, of), *schema_terms(concepts, more, of)]
+            issues = bundle_issues(concepts, more, of)
         candidates = await propose_terms(units, model=request.model or model, structured=structured,
                                          seed=seed, embed=embed) if units else []
-        return {"seed": seed, "units": units, "documents": documents, "declared": declared,
+        return {"seed": seed, "units": units, "documents": documents, "declared": declared, "issues": issues,
                 "candidates": ground_terms(candidates, units)[0]}
 
     async def consolidate(state: DerivationState) -> DerivationState:
@@ -84,7 +87,8 @@ def production_ontology_registry_derivation(*, embed: Embed, judge: Judge, decid
                     for t in (import_ddl(request.ddl, dialect=request.dialect) if request.ddl else []) for m in t.members]
         declared = [*state["declared"], *imported]
         candidates = [*state["candidates"], *declared]
-        terms = await consolidate_terms(candidates, document_of=document_of, embed=embed, judge=judge) \
+        terms = await consolidate_terms(candidates, document_of=document_of, embed=embed, judge=judge,
+                                        declared=declared) \
             if candidates else []
         return {"terms": terms, "declared": declared}
 
@@ -100,6 +104,7 @@ def production_ontology_registry_derivation(*, embed: Embed, judge: Judge, decid
                                     embed=embed, judge=judge, rejected=state["rejected"],
                                     place=decide if request.place else None)
         proposal.seed = " ".join(request.seed) or None
+        proposal.source_issues = state["issues"]
         return {"proposal": proposal.model_dump()}
 
     async def emit(state: DerivationState) -> DerivationState:

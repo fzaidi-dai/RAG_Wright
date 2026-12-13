@@ -118,6 +118,20 @@ class Conflict(BaseModel):
     evidence: list[Evidence] = Field(default_factory=list)
 
 
+SourceIssueKind = Literal["empty_record", "untyped_column", "missing_link", "unparsed_frontmatter"]
+
+
+class SourceIssue(BaseModel):
+    """Something a source leaves out or gets wrong that only its owner can fix (OD-19d): an OKF record with no fields
+    listed, a column with no type the reader knows (its range left open), a link to a concept not in the bundle, or
+    frontmatter that does not parse. `source` is the document (`okf:<concept id>`); `evidence` where it is."""
+
+    source: str
+    issue: SourceIssueKind
+    note: str
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
 class SchemaProperty(BaseModel):
     name: str
     type: str
@@ -155,12 +169,12 @@ class SchemaProposal(BaseModel):
         return value
 
 
-ReviewItemKind = Literal["new_term", "uncertain", "rejected", "conflict", "store_property"]
+ReviewItemKind = Literal["new_term", "uncertain", "rejected", "conflict", "store_property", "source_issue"]
 
 
 class ReviewItem(BaseModel):
-    """One thing a person decides (OD-10a). `id` is the term's id, a conflict's `conflict:<n>`, or a store property's
-    `<vertex>.<property>`; `proposed` is what the run proposes, by name (parent, domain, range, kind, type)."""
+    """One thing a person decides (OD-10a). `id` is the term's id, a conflict's `conflict:<n>`, a store property's
+    `<vertex>.<property>`, or a source issue's `source_issue:<n>` (OD-19d); `proposed` is what the run proposes, by name (parent, domain, range, kind, type)."""
 
     id: str
     item: ReviewItemKind
@@ -198,6 +212,7 @@ class OntologyProposal(BaseModel):
     rejected: list[ProposedTerm] = Field(default_factory=list)  # judged not a domain term: kept for review (OD-7a)
     schema_proposals: list[SchemaProposal] = Field(default_factory=list)
     decisions: list[ReviewDecision] = Field(default_factory=list)  # applied review decisions (OD-10a)
+    source_issues: list[SourceIssue] = Field(default_factory=list)  # for the sources' owners to fix (OD-19d)
 
 
 
@@ -306,4 +321,4 @@ class QuestionCoverage(BaseModel):
 
 __all__ = ["ARCADEDB_PROPERTY_TYPES", "CandidateTerm", "Conflict", "ConsolidatedTerm", "CoverageRequest", "CoveredTerm", "DerivationRequest", "DroppedCandidate", "Evidence", "FlagRequest", "FlagsRequest", "OntologyProposal", "ProposedTerm", "QuestionCoverage",
            "ReviewDecision", "ReviewItem", "ReviewItemKind",
-           "SchemaProperty", "SchemaProposal", "TermDelta", "TermFlag", "TermKind", "TermRef", "TermUpdateRequest"]
+           "SchemaProperty", "SchemaProposal", "SourceIssue", "SourceIssueKind", "TermDelta", "TermFlag", "TermKind", "TermRef", "TermUpdateRequest"]

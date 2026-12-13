@@ -49,8 +49,14 @@ term's evidence cites the concept and paragraph it is quoted from. Each concept'
 model and kept unjudged as a schema's terms are; its evidence is the quote `type: <type>` in each concept carrying it.
 A concept's `# Schema` table (columns named with their type, or a list of `` `column`: description `` items) is read
 through the DDL import, also without a model: the concept a class named after its file, under its `type`, and each
-column a property with its type's XSD range, a column whose row links another concept an object property; each term
-cites its row.
+column a property with its type's XSD range, a column whose row links another concept an object property. A nested
+record (a `RECORD` row, or the prefix of a dotted field such as `device.web_info.browser`) is a class named by its table
+and path (`Events device web info`; two tables' records of one name are one class only if Consolidate's judge says
+so), its fields its properties, and its own field an object property ranging over it. Each term cites
+its row. A declared term (a type, a schema's) keeps its label and kind when wordings read from the text merge into it;
+those stay its alternative labels. What the bundle leaves out is a source issue for its owner, cited where it is:
+a record with no fields listed, a column with no type the reader knows, a schema row linking a concept not in the
+bundle, frontmatter that does not parse.
 `index.md` and `log.md` are listings, not concepts, and are not read; code blocks are read as text.
 
 A schema's tables become classes, its columns attributes (typed as declared), its foreign keys relations and its
@@ -73,7 +79,8 @@ placement use the decision model (`jev_decision`), so set its key as the decisio
 ## 2. Review it
 
 `out["review"]` lists what a person decides (`review_items(proposal)` gives the same): every new term (until a run
-sets confidence), each uncertain, rejected and conflicting term, and every proposed store property. Record each
+sets confidence), each uncertain, rejected and conflicting term, every proposed store property, and each source issue
+(accept keeps it, reject dismisses it). Record each
 decision as a `ReviewDecision` (accept, optionally with a new parent, kind, or store name and type; reject; or
 synonym of a seed term, with free-text directions) and apply them:
 

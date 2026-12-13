@@ -120,6 +120,8 @@ def test_SCHEMA_PROPOSALS_ONLY_TAKE_REAL_ARCADEDB_TYPES_AND_STORE_IDENTIFIERS() 
 def test_THE_KEY_LEMMATISES_AND_JOINS_BUT_DECIDES_ONLY_A_UNIQUE_KEY() -> None:
     assert term_key("Award criteria") == term_key("award criterion")
     assert term_key("has Lots") == term_key("lot") and term_key("Framework agreements") == term_key("framework agreement")
+    assert term_key("privacy_info") == term_key("Privacy info") == term_key("has_privacy_info"), \
+        "a column name's underscores part its words (OD-19d)"
     terms = [Term("x:definesReviewer", "object_property", "defines Reviewer"),
              Term("x:specifiesReviewer", "object_property", "specifies Reviewer"), Term("x:Lot", "class", "Lot")]
     matcher = TermMatcher(terms, embed=lambda t: [[1.0, 0.0]] * len(t), judge=None)

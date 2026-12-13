@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from rag_wright.contracts.ontology_derivation import DerivationRequest, OntologyProposal
-from rag_wright.ontology.okf_import import bundle_units, read_bundle, schema_terms, type_terms
+from rag_wright.ontology.okf_import import bundle_issues, bundle_units, read_bundle, schema_terms, type_terms
 from rag_wright.subgraphs.ontology_registry_derivation import production_ontology_registry_derivation
 from tests.ontology_derivation.test_derivation_capability import NS, _decide, _embed, _judge, _structured, _unit
 
@@ -187,12 +187,13 @@ def _orders(tmp_path):
 
 def test_A_SCHEMA_TABLE_IS_A_CLASS_WITH_TYPED_PROPERTIES_EACH_CITED_TO_ITS_ROW(tmp_path) -> None:
     """OD-19c: through the DDL import (its type map), no model; a table without a type column (a dataset's listing)
-    and a nested (dotted) field give none; a column linking another concept is an object property."""
+    gives none; a column linking another concept is an object property; a nested field is its record's (OD-19d)."""
     concepts = _orders(tmp_path)
     units, documents = bundle_units(concepts)
     candidates = schema_terms(concepts, units, documents)
     by = {c.label: c for c in candidates}
-    assert set(by) == {"Orders", "has order id", "has customer", "has total usd", "has placed at"}
+    assert set(by) == {"Orders", "has order id", "has customer", "has total usd", "has placed at", "Orders items",
+                       "has items", "has sku"}
     assert by["Orders"].kind == "class" and by["Orders"].parent == "BigQuery Table"
     assert by["Orders"].definition == "One row per completed customer order."
     assert (by["has total usd"].kind, by["has total usd"].domain, by["has total usd"].range) == (
@@ -239,3 +240,115 @@ def test_A_SCHEMA_WRITTEN_AS_A_LIST_IS_READ_AS_A_TABLE_IS(tmp_path) -> None:
     assert by["has tag name"].range.endswith("#string") and by["has wiki post"].range == "Posts"
     assert by["has count"].range.endswith("#long") and by["has note"].range is None, "no type: the range open"
     assert by["has tag name"].quote == "- `tag_name`: The name of the tag (e.g., 'python'). (STRING)"
+
+
+EVENTS = """---
+type: BigQuery Table
+---
+
+# Schema
+
+| Field name | Type | Mode | Description |
+|---|---|---|---|
+| **event_name** | STRING | NULLABLE | The name of the event. |
+| **event_params** | RECORD | REPEATED | Key-value parameters associated with the event. |
+| *event_params.key* | STRING | NULLABLE | The name of the parameter. |
+| *event_params.value* | RECORD | NULLABLE | The value of the parameter, nested by data type. |
+| *event_params.value.int_value* | INTEGER | NULLABLE | Parameter value if it is an integer. |
+| **privacy_info** | RECORD | NULLABLE | Consent and privacy settings. |
+| *privacy_info.analytics_storage* | INTEGER | NULLABLE | Status of analytics storage consent. |
+| **app_info** | RECORD | NULLABLE | Application specific information. |
+| *device.web_info.browser* | STRING | NULLABLE | Web browser name. |
+| *inputs.***index** | INTEGER | REQUIRED | 0-indexed number of an input. |
+"""
+
+
+def test_A_NESTED_FIELD_IS_A_PROPERTY_OF_ITS_RECORDS_CLASS_AND_THE_RECORD_A_RELATION_TO_IT(tmp_path) -> None:
+    """OD-19d: each record (a `RECORD` row, or a prefix of a dotted field, written or not) a class named by its table
+    and path (unique: two tables' `details` are two classes until Consolidate's judge says they are one), with its
+    fields as properties, and its field in the parent an object property ranging over it; a record with no
+    fields listed still a class; each term cited to its row (a record not written, to its first field's)."""
+    root = tmp_path / "b"
+    root.mkdir()
+    (root / "events_.md").write_text(EVENTS)
+    concepts = read_bundle(root)
+    units, documents = bundle_units(concepts)
+    candidates = schema_terms(concepts, units, documents)
+    classes = {c.label for c in candidates if c.kind == "class"}
+    assert classes == {"Events", "Events event params", "Events event params value", "Events privacy info",
+                       "Events app info", "Events device", "Events device web info", "Events inputs"}
+    rel = {(c.label, c.domain, c.range) for c in candidates if c.kind == "object_property"}
+    E = "Events "
+    assert {("has event params", "Events", E + "event params"),
+            ("has value", E + "event params", E + "event params value"),
+            ("has privacy info", "Events", E + "privacy info"), ("has app info", "Events", E + "app info"),
+            ("has device", "Events", E + "device"), ("has web info", E + "device", E + "device web info"),
+            ("has inputs", "Events", E + "inputs")} == rel
+    data = {(c.label, c.domain): c for c in candidates if c.kind == "datatype_property"}
+    assert data[("has int value", E + "event params value")].range.endswith("#long")
+    assert data[("has analytics storage", E + "privacy info")].range.endswith("#long")
+    assert data[("has browser", E + "device web info")].range.endswith("#string")
+    assert data[("has index", E + "inputs")].range.endswith("#long")
+    assert ("has key", E + "event params") in data and ("has event name", "Events") in data
+    spans = {s.span_id: s.text for u in units for s in u.spans}
+    for c in candidates:
+        assert c.evidence.quote in spans[c.evidence.span_id] and c.quote == c.evidence.quote
+    by = {(c.kind, c.label): c for c in candidates}
+    assert by[("class", "Events privacy info")].quote == "| **privacy_info** | RECORD | NULLABLE | Consent and privacy settings. |"
+    assert by[("class", "Events device web info")].quote == "| *device.web_info.browser* | STRING | NULLABLE | Web browser name. |"
+    assert by[("class", "Events")].quote == "events_", "the table's class cites the concept's title"
+
+
+def test_A_RECORD_OF_TWO_RECORDS_IS_A_CLASS_NOT_A_JOIN_TABLE(tmp_path) -> None:
+    """The DDL import reads a table of two references as a join table (one relation, no class); a record is not one."""
+    root = tmp_path / "b"
+    root.mkdir()
+    (root / "t.md").write_text("---\ntype: T\n---\n\n# Schema\n\n| Field name | Type | Description |\n|---|---|---|\n"
+                               "| *a.b.x* | STRING | x |\n| *a.c.y* | STRING | y |\n")
+    concepts = read_bundle(root)
+    units, documents = bundle_units(concepts)
+    rel = {(c.label, c.domain, c.range) for c in schema_terms(concepts, units, documents) if c.kind == "object_property"}
+    assert rel == {("has a", "T", "T a"), ("has b", "T a", "T a b"), ("has c", "T a", "T a c")}
+
+
+def test_WHAT_THE_BUNDLE_LEAVES_OUT_IS_AN_ISSUE_FOR_ITS_OWNER_CITED_TO_WHERE_IT_IS(tmp_path) -> None:
+    """OD-19d: a record with no fields listed, a column with no type or one the reader does not know, a link to a
+    concept not in the bundle, and frontmatter that does not parse are each an issue cited to its row (the frontmatter
+    to the concept's title), not a silent open range or a log line."""
+    root = tmp_path / "b"
+    root.mkdir()
+    (root / "events_.md").write_text(EVENTS + "| **note** | GIZMO | NULLABLE | A type nobody knows. |\n"
+                                     "| **user_ref** | STRING | NULLABLE | See [users](users.md). |\n")
+    (root / "broken.md").write_text("---\ntype: [unclosed\n---\n\nBody.\n")
+    concepts = read_bundle(root)
+    units, documents = bundle_units(concepts)
+    issues = bundle_issues(concepts, units, documents)
+    got = {(i.issue, i.source, i.evidence[0].quote) for i in issues}
+    assert got == {
+        ("empty_record", "okf:events_", "| **app_info** | RECORD | NULLABLE | Application specific information. |"),
+        ("untyped_column", "okf:events_", "| **note** | GIZMO | NULLABLE | A type nobody knows. |"),
+        ("missing_link", "okf:events_", "| **user_ref** | STRING | NULLABLE | See [users](users.md). |"),
+        ("unparsed_frontmatter", "okf:broken", "broken")}
+    spans = {s.span_id: s.text for u in units for s in u.spans}
+    assert all(e.quote in spans[e.span_id] for i in issues for e in i.evidence)
+    assert all(i.note for i in issues)
+
+
+async def test_THE_BUNDLES_ISSUES_ARE_REVIEW_ITEMS_A_REVIEWER_CAN_DISMISS(tmp_path) -> None:
+    from rag_wright.contracts.ontology_derivation import ReviewDecision
+    from rag_wright.ontology.review import apply_decisions, review_items
+
+    root = tmp_path / "b"
+    root.mkdir()
+    (root / "events_.md").write_text(EVENTS)
+    graph = production_ontology_registry_derivation(embed=_embed, judge=_judge, decide=_decide,
+                                                     structured=_structured, model="m")
+    out = await graph.ainvoke({"request": DerivationRequest(namespace=NS, okf=str(root))})
+    proposal = OntologyProposal.model_validate(out["proposal"])
+    assert [i.issue for i in proposal.source_issues] == ["empty_record"]
+    (item,) = [i for i in review_items(proposal) if i.item == "source_issue"]
+    assert item.id == "source_issue:0" and "app_info" in item.reason and item.evidence
+    assert [i["item"] for i in out["review"]].count("source_issue") == 1
+    assert apply_decisions(proposal, [ReviewDecision(id=item.id, action="reject")]).source_issues == []
+    assert apply_decisions(proposal, [ReviewDecision(id=item.id, action="accept")]).source_issues == \
+        proposal.source_issues

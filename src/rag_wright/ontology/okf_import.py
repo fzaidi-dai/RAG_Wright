@@ -19,7 +19,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from rag_wright.contracts.ingestion import Span, Unit
-from rag_wright.contracts.ontology_derivation import CandidateTerm, Evidence
+from rag_wright.contracts.ontology_derivation import CandidateTerm, Evidence, SourceIssue, SourceIssueKind
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +38,7 @@ class OkfConcept(BaseModel):
     description: Optional[str] = None
     frontmatter: dict[str, Any] = Field(default_factory=dict)
     body: str = ""
+    frontmatter_error: Optional[str] = None  # why its frontmatter was read as body (a source issue, OD-19d)
 
 
 def _text(value: Any) -> Optional[str]:
@@ -46,20 +47,22 @@ def _text(value: Any) -> Optional[str]:
     return str(value).strip() or None
 
 
-def _split(path: Path) -> tuple[dict[str, Any], str]:
+def _split(path: Path) -> tuple[dict[str, Any], str, Optional[str]]:
+    """The frontmatter, the body, and why the frontmatter was read as body (None when it was not)."""
     text = path.read_text(encoding="utf-8")
     match = _FRONTMATTER.match(text)
     if not match:
-        return {}, text.strip()
+        return {}, text.strip(), None
     try:
         frontmatter = yaml.safe_load(match.group(1)) or {}
     except yaml.YAMLError as e:
-        log.warning("OKF concept %s: frontmatter does not parse (%s); read as body", path, e)
-        return {}, text.strip()
-    if not isinstance(frontmatter, dict):
-        log.warning("OKF concept %s: frontmatter is not a mapping; read as body", path)
-        return {}, text.strip()
-    return frontmatter, text[match.end():].strip()
+        error = f"its frontmatter does not parse ({str(e).splitlines()[0]})"
+    else:
+        if isinstance(frontmatter, dict):
+            return frontmatter, text[match.end():].strip(), None
+        error = "its frontmatter is not a mapping"
+    log.warning("OKF concept %s: %s; read as body", path, error)
+    return {}, text.strip(), error
 
 
 def read_bundle(path: str | Path) -> list[OkfConcept]:
@@ -72,11 +75,11 @@ def read_bundle(path: str | Path) -> list[OkfConcept]:
         relative = file.relative_to(root)
         if file.name in _RESERVED or any(part.startswith(".") for part in relative.parts):
             continue
-        frontmatter, body = _split(file)
+        frontmatter, body, error = _split(file)
         concepts.append(OkfConcept(id=relative.with_suffix("").as_posix(), type=_text(frontmatter.get("type")),
                                    title=_text(frontmatter.get("title")) or file.stem,
                                    description=_text(frontmatter.get("description")), frontmatter=frontmatter,
-                                   body=body))
+                                   body=body, frontmatter_error=error))
     return concepts
 
 
@@ -145,7 +148,7 @@ _SCHEMA = re.compile(r"^#\s+Schema\s*$", re.M | re.I)
 _HEADING = re.compile(r"^#\s", re.M)
 _LINK = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
 _NAMES = {"column", "column name", "field", "field name", "name"}
-_ITEM = re.compile(r"^[-*]\s+`(\w+)`:\s*(.*)$")  # - `column`: description, its type optional
+_ITEM = re.compile(r"^[-*]\s+`(\w+(?:\.\w+)*)`:\s*(.*)$")  # - `column`: description, its type optional
 _TYPE = r"([A-Z][A-Z0-9_]*(?:\([\d, ]+\))?)"
 _ITEM_TYPE = re.compile(rf"^`{_TYPE}`|\({_TYPE}\)\s*$")  # `TYPE` first, or (TYPE) last
 
@@ -157,7 +160,7 @@ def _cells(line: str) -> list[str]:
 def _schema_rows(body: str) -> list[tuple[str, str, Optional[str], str]]:
     """Each column under the body's `# Schema` heading, in a table naming a column and its type or a list item
     `` - `column`: description `` (its type, where given, `` `TYPE` `` first or ``(TYPE)`` last): (column, type or "",
-    the concept the row links to or None, the row as written). A nested (dotted) field is left out."""
+    the concept the row links to or None, the row as written). A nested field is its dotted path."""
     match = _SCHEMA.search(body)
     if not match:
         return []
@@ -186,7 +189,7 @@ def _schema_rows(body: str) -> list[tuple[str, str, Optional[str], str]]:
             if len(cells) != len(header):
                 continue
             column = _LINK.sub(r"\1", cells[name]).replace("`", "").replace("*", "").strip()
-            if re.fullmatch(r"\w+", column):
+            if re.fullmatch(r"\w+(?:\.\w+)*", column):
                 rows.append((column, cells[header.index("type")].replace("`", ""), _linked(row), row))
     return rows
 
@@ -208,38 +211,115 @@ def _sql_type(declared: str) -> str:
     return "JSON" if built.this == exp.DataType.Type.USERDEFINED else built.sql(dialect="bigquery")
 
 
+def _record(declared: str) -> bool:
+    return declared.upper().startswith(("RECORD", "STRUCT"))
+
+
+def _typed(declared: str) -> bool:
+    """Whether a column gives a type the reader knows (else its range is left open)."""
+    return _sql_type(declared) != "JSON" or declared.strip().upper() == "JSON"
+
+
+def _layout(concept: OkfConcept) -> tuple[dict[str, tuple[str, Optional[str], str]], list[str], list[str]]:
+    """A concept's `# Schema`: its rows by path ({path: (type, linked concept, row)}), every path in order (a record
+    only its fields name, `web_info` of `device.web_info.browser`, included) and the paths that are records."""
+    rows = {path: (kind, ref, row) for path, kind, ref, row in _schema_rows(concept.body)}
+    paths = list(dict.fromkeys(".".join(p.split(".")[:i + 1]) for p in rows for i in range(p.count(".") + 1)))
+    records = [p for p in paths if any(q.startswith(p + ".") for q in paths) or _record(rows.get(p, ("",))[0])]
+    return rows, paths, records
+
+
+def _citer(concept: OkfConcept, units: list[Unit], documents: list[str]):
+    """`cite(quote)`: a candidate's unit, quote and evidence for the first span of `concept` holding `quote`."""
+    spans = [(u.index, sp) for u, d in zip(units, documents) if d == f"okf:{concept.id}" for sp in u.spans]
+
+    def cite(quote: str) -> dict:
+        index, span = next((i, sp) for i, sp in spans if quote in sp.text)
+        return {"unit_index": index, "quote": quote,
+                "evidence": Evidence(unit_id=str(index), span_id=span.span_id, quote=quote)}
+
+    return cite
+
+
 def schema_terms(concepts: list[OkfConcept], units: list[Unit], documents: list[str]) -> list[CandidateTerm]:
     """OD-19c: each concept's `# Schema` table (a column, its type and its description per row) through the DDL
     import, without a model: the concept a class named after its file (its `type` the parent, its description the
     definition), each column a datatype property with the XSD range of its type, a column whose row links another
-    concept an object property ranging over that concept's class. Each term is cited to its row's span (the class to
-    the concept's title); the derivation keeps them unjudged, as it does a schema's terms."""
+    concept an object property ranging over that concept's class. OD-19d: a record (a `RECORD` or `STRUCT` row, or
+    the prefix of a dotted field, written or not) is a class named by its table and path (`Events privacy info`: two
+    tables' `details` are two classes, one only if Consolidate's judge says so), its fields its properties, and its
+    own field an object property ranging over it. Each term is cited to its row's span (the concept's class to its
+    title, a record not written to its first field's row); the derivation keeps them unjudged, as a schema's terms."""
     from rag_wright.ontology.schema_import import import_ddl
 
     out = []
     for concept in concepts:
-        rows = {column: (kind, ref, row) for column, kind, ref, row in _schema_rows(concept.body)}
+        rows, paths, records = _layout(concept)
         if not rows:
             continue
-        table = re.sub(r"\W", "_", Path(concept.id).name)
-        columns = ", ".join(f"`{c}` {_sql_type(k)}" + (f" REFERENCES `{re.sub(r'\W', '_', r)}`" if r else "")
-                            for c, (k, r, _) in rows.items())
-        spans = [(u.index, sp) for u, d in zip(units, documents) if d == f"okf:{concept.id}" for sp in u.spans]
+        root = re.sub(r"\W", "_", Path(concept.id).name)
+        table_of = {"": root} | {p: re.sub(r"\W", "_", f"{root}_{p}") for p in records}
+        path_of = {t: p for p, t in table_of.items()}
 
-        def cite(quote: str) -> dict:
-            index, span = next((i, sp) for i, sp in spans if quote in sp.text)
-            return {"unit_index": index, "quote": quote,
-                    "evidence": Evidence(unit_id=str(index), span_id=span.span_id, quote=quote)}
+        def row_of(path: str) -> str:
+            return rows[path][2] if path in rows else next(r for p, (_, _, r) in rows.items() if p.startswith(path + "."))
 
-        for term in import_ddl(f"CREATE TABLE `{table}` ({columns});", dialect="bigquery"):
+        def column(path: str) -> str:
+            name = path.rsplit(".", 1)[-1]
+            if path in records:  # made a relation after the import: as a reference, a record of two records read as
+                return f"`{name}` JSON"  # a join table (no class)
+            kind, ref, _ = rows[path]
+            return f"`{name}` {_sql_type(kind)}" + (f" REFERENCES `{re.sub(r'\W', '_', ref)}`" if ref else "")
+
+        ddl = " ".join(f"CREATE TABLE `{table}` ({', '.join(column(p) for p in paths if p.rpartition('.')[0] == parent)});"
+                       for parent, table in table_of.items())
+        cite = _citer(concept, units, documents)
+        terms = import_ddl(ddl, dialect="bigquery")
+        class_of = {m.evidence.unit_id: t.label for t in terms if t.kind == "class" for m in t.members}
+        for term in terms:
             for m in term.members:
-                if m.quote.startswith("CREATE"):
+                within = path_of[m.evidence.unit_id]  # the DDL import's unit is the table a term is declared in
+                if m.quote.startswith("CREATE"):  # the concept's class, cited to its title, or a record's, to its row
                     extra = {"parent": concept.type, "definition": concept.description or ""} \
-                        if m.kind == "class" else {}
-                    out.append(m.model_copy(update={**cite(concept.title), **extra}))
+                        if m.kind == "class" and not within else {}
+                    out.append(m.model_copy(update={**cite(row_of(within) if within else concept.title), **extra}))
                 else:
-                    out.append(m.model_copy(update=cite(rows[m.quote.split()[0].strip("`")][2])))
+                    path = (within + "." if within else "") + m.quote.split()[0].strip("`")
+                    record = {"kind": "object_property", "range": class_of[table_of[path]]} if path in records else {}
+                    out.append(m.model_copy(update={**cite(row_of(path)), **record}))
     return out
 
 
-__all__ = ["OkfConcept", "bundle_units", "read_bundle", "schema_terms", "type_terms"]
+def bundle_issues(concepts: list[OkfConcept], units: list[Unit], documents: list[str]) -> list[SourceIssue]:
+    """OD-19d: what the bundle leaves out, for its owner to fix, each cited where it is (`units` and `documents` as
+    `bundle_units` returned them): a record with no fields listed (a class with no properties), a column with no
+    type or one the reader does not know (its range open), a schema row linking a concept not in the bundle, and
+    frontmatter that does not parse (the concept read as body, cited to its title)."""
+    names = {Path(c.id).name for c in concepts}
+    out = []
+    for concept in concepts:
+        cite, source = _citer(concept, units, documents), f"okf:{concept.id}"
+
+        def issue(kind: SourceIssueKind, note: str, *quotes: str) -> None:
+            out.append(SourceIssue(source=source, issue=kind, note=note, evidence=[cite(q)["evidence"] for q in quotes]))
+
+        if concept.frontmatter_error:
+            issue("unparsed_frontmatter", f"{concept.id}: {concept.frontmatter_error}; read as body, its type and "
+                  "description lost", concept.title)
+        rows, paths, records = _layout(concept)
+        untyped = {}  # one issue for a concept's untyped columns: a bundle that never gives types is one per table
+        for path, (kind, ref, row) in rows.items():
+            if path in records and not any(q.startswith(path + ".") for q in paths):
+                issue("empty_record", f"`{path}` in {concept.id} is a record with no fields listed: add them",
+                      row)
+            elif path not in records and not _typed(kind):
+                untyped[f"`{path}`" + (f" (`{kind}`)" if kind.strip() else "")] = row
+            if ref and ref not in names:
+                issue("missing_link", f"`{path}` in {concept.id} links `{ref}`, not a concept in the bundle", row)
+        if untyped:
+            issue("untyped_column", f"{len(untyped)} column(s) in {concept.id} give no type the reader knows, so "
+                  f"their range is left open: {', '.join(untyped)}", *untyped.values())
+    return out
+
+
+__all__ = ["OkfConcept", "bundle_issues", "bundle_units", "read_bundle", "schema_terms", "type_terms"]

@@ -270,15 +270,20 @@ def _votes(values: Sequence[Optional[str]]) -> dict[str, int]:
     return dict(Counter(v for v in values if v).most_common())
 
 
-def _term(members: Sequence[CandidateTerm], document_of: Mapping[int, str]) -> ConsolidatedTerm:
+def _term(members: Sequence[CandidateTerm], document_of: Mapping[int, str],
+          declared: Sequence[CandidateTerm] = ()) -> ConsolidatedTerm:
+    """The members as one term: its label, kind and definition the most frequent among the declared members where any
+    is declared (OD-19d: a schema's form is not outvoted by the text's wordings), else among all."""
     labels = [m.label for m in members]
-    label = _most_common(labels)
+    form = [m for m in members if m in declared] or members
+    label = _most_common([m.label for m in form])
     keys = sorted({f"{family(m.kind)}:{term_key(m.label)}" for m in members})
     return ConsolidatedTerm(
         id="t" + hashlib.sha256("|".join(keys).encode()).hexdigest()[:12],
-        kind=_most_common([m.kind for m in members]), label=label,
+        kind=_most_common([m.kind for m in form]), label=label,
         alt_labels=[v for v in dict.fromkeys(sorted(labels, key=lambda v: -labels.count(v))) if v != label],
-        definition=_most_common([m.definition for m in members if m.definition]), members=list(members),
+        definition=_most_common([m.definition for m in form if m.definition]
+                                or [m.definition for m in members if m.definition]), members=list(members),
         support_documents=len({document_of[m.unit_index] for m in members}),
         support_units=len({m.unit_index for m in members}),
         parent=_votes([m.parent for m in members]), domain=_votes([m.domain for m in members]),
@@ -287,8 +292,9 @@ def _term(members: Sequence[CandidateTerm], document_of: Mapping[int, str]) -> C
 
 async def consolidate_terms(candidates: Sequence[CandidateTerm], *, document_of: Mapping[int, str], embed: Embed,
                             judge: Judge, k: int = 5, merge_at: float = 0.8, lang: str = "en",
-                            concurrency: int = 8) -> list[ConsolidatedTerm]:
-    """Consolidate: one term per concept, most supported first (documents, then units, then label)."""
+                            concurrency: int = 8, declared: Sequence[CandidateTerm] = ()) -> list[ConsolidatedTerm]:
+    """Consolidate: one term per concept, most supported first (documents, then units, then label). A term with a
+    member in `declared` (a schema's or a bundle's) takes that member's label, kind and definition."""
     groups: dict[tuple[str, str], list[CandidateTerm]] = {}
     for c in candidates:
         groups.setdefault((family(c.kind), term_key(c.label, lang=lang)), []).append(c)
@@ -302,7 +308,7 @@ async def consolidate_terms(candidates: Sequence[CandidateTerm], *, document_of:
         return gid
 
     if len(keyed) > 1:
-        heads = {gid: _term(members, document_of) for gid, members in keyed.items()}
+        heads = {gid: _term(members, document_of, declared) for gid, members in keyed.items()}
         matcher = TermMatcher([Term(gid, t.kind, t.label, t.definition) for gid, t in heads.items()], embed=embed,
                               judge=judge, k=k, merge_at=merge_at, lang=lang, concurrency=concurrency)
         wordings = [Wording(gid, t.kind, t.label, t.definition) for gid, t in heads.items()]
@@ -312,7 +318,7 @@ async def consolidate_terms(candidates: Sequence[CandidateTerm], *, document_of:
     clusters: dict[str, list[CandidateTerm]] = {}
     for gid, members in keyed.items():
         clusters.setdefault(root(gid), []).extend(members)
-    terms = [_term(members, document_of) for members in clusters.values()]
+    terms = [_term(members, document_of, declared) for members in clusters.values()]
     return sorted(terms, key=lambda t: (-t.support_documents, -t.support_units, t.label))
 
 

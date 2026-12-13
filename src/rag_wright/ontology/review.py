@@ -6,7 +6,7 @@ vertex, name and type). `apply_decisions` applies a reviewer's decisions to a co
 
 - a term: accept (into `new_terms`, minted in the run's namespace if it was not; a decision may give its parent or
   kind), reject (into `rejected`) or synonym (into `covered`, as a wording of `seed_term`);
-- a conflict: reject drops it; accept keeps it;
+- a conflict or a source issue (OD-19d): reject drops it; accept keeps it;
 - a store property: accept (optionally renamed or retyped; renaming the key renames the unique index) or reject.
 
 The store schema is recomputed from the reviewed terms, keeping an earlier review's schema for a class still there,
@@ -40,6 +40,8 @@ def review_items(proposal: OntologyProposal, *, sure: float = 0.5) -> list[Revie
     items += [_term_item(t, "rejected", "judged not a term of the domain") for t in proposal.rejected]
     items += [ReviewItem(id=f"conflict:{i}", item="conflict", label=c.seed_term, reason=c.note, evidence=c.evidence)
               for i, c in enumerate(proposal.conflicts)]
+    items += [ReviewItem(id=f"source_issue:{i}", item="source_issue", label=x.source, reason=x.note,
+                         evidence=x.evidence, proposed={"issue": x.issue}) for i, x in enumerate(proposal.source_issues)]
     items += [ReviewItem(id=f"{s.vertex_name}.{p.name}", item="store_property", label=p.name, reason=s.reason,
                          proposed={"vertex": s.vertex_name, "name": p.name, "type": p.type})
               for s in _schema(proposal) for p in s.properties]
@@ -52,7 +54,7 @@ def apply_decisions(proposal: OntologyProposal, decisions: list[ReviewDecision])
     out = proposal.model_copy(deep=True)
     terms = {t.id: t for t in out.new_terms + out.uncertain + out.rejected}
     placed: dict[str, list] = {}  # term id -> the list it now belongs in (None: covered)
-    conflicts_dropped: set[int] = set()
+    dropped: set[str] = set()  # the conflicts and source issues rejected
     store: list[ReviewDecision] = []
     for d in decisions:
         item = items.get(d.id)
@@ -62,9 +64,9 @@ def apply_decisions(proposal: OntologyProposal, decisions: list[ReviewDecision])
             if d.action == "synonym":
                 raise ValueError(f"a store property is accepted or rejected, not a synonym: {d.id!r}")
             store.append(d)
-        elif item.item == "conflict":
+        elif item.item in ("conflict", "source_issue"):
             if d.action == "reject":
-                conflicts_dropped.add(int(d.id.split(":", 1)[1]))
+                dropped.add(d.id)
         elif d.action == "synonym" and not d.seed_term:
             raise ValueError(f"a synonym names its seed_term: {d.id!r}")
         else:
@@ -87,7 +89,8 @@ def apply_decisions(proposal: OntologyProposal, decisions: list[ReviewDecision])
             t.id = out.namespace + _local_name(t.label, taken)
         home.append(t)
     out.new_terms, out.uncertain, out.rejected = new, uncertain, rejected
-    out.conflicts = [c for i, c in enumerate(out.conflicts) if i not in conflicts_dropped]
+    out.conflicts = [c for i, c in enumerate(out.conflicts) if f"conflict:{i}" not in dropped]
+    out.source_issues = [x for i, x in enumerate(out.source_issues) if f"source_issue:{i}" not in dropped]
     schema = {s.vertex_name: s for s in _schema(out)}
     for d in store:
         vertex, name = d.id.split(".", 1)
