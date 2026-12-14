@@ -4,6 +4,67 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.22.0...0.23.0) (2026-12-14)
+
+
+### Features
+
+* **AG-1:** the agent capability kind, with its typed boundary on the manifest (ADR-0161, ADR-0041) ([b975ab0](https://github.com/fzaidi-dai/RAG_Wright/commit/b975ab0948e9840688e1ff434bef1c160750451d))
+* **AG-2:** agent capabilities invoked by name; the worker entry; suspend and resume (ADR-0161) ([2c51d67](https://github.com/fzaidi-dai/RAG_Wright/commit/2c51d67de0a47379afd6742ccfc874c61ebb3cf0))
+* **AG-3:** harnesses nest; limits down, spend and questions up, depth-capped (ADR-0161) ([2650046](https://github.com/fzaidi-dai/RAG_Wright/commit/26500466a7764cfa3e22f3bf163a55fbd946bdf4))
+* **AG-4:** agent cards published with their contracts; agent capabilities served over MCP (ADR-0161) ([653ce1e](https://github.com/fzaidi-dai/RAG_Wright/commit/653ce1e41414958a4505f68e6541f90946328547))
+* **AG-5:** a worked agent capability on public data, its live eval; a program's call always runs (ADR-0161) ([bb3921b](https://github.com/fzaidi-dai/RAG_Wright/commit/bb3921ba82d8777fed912f95393453942ae6c76f))
+* **AG-C1:** a worker may act by writing code, in QuickJS, with every call the run's (ADR-0161) ([c0447ce](https://github.com/fzaidi-dai/RAG_Wright/commit/c0447cef6f044d4510200f78e4d2eff71773d474))
+* **AG-C2:** sandbox profiles and the Modal backend; a worker may run Python in one (ADR-0161) ([6aeb51c](https://github.com/fzaidi-dai/RAG_Wright/commit/6aeb51c4c3451b9023f5c7ceee942fadc9a70787))
+* **AG-C3:** sandboxed Python calls the worker's tools through the host (ADR-0161) ([3b99ba8](https://github.com/fzaidi-dai/RAG_Wright/commit/3b99ba885a533d1f4c910d1f63540457afe2d861))
+* **AG-C4:** RLM as a code-acting mode; one llm_query shared with the engine's RLM; KI-1 lock lifted (ADR-0161) ([4143bdf](https://github.com/fzaidi-dai/RAG_Wright/commit/4143bdf2df7c8ea09e88d5ba971f207d05e7e655))
+* **AG-C5:** Daytona as the second sandbox provider, by profile alone (ADR-0161) ([8521eed](https://github.com/fzaidi-dai/RAG_Wright/commit/8521eed060f0c72e0d06861bd28f7fcf54769b58))
+* **CM-1:** the chat-manager talks, delegates and relays; every operation is a worker's (ADR-0160) ([636656f](https://github.com/fzaidi-dai/RAG_Wright/commit/636656fc2ae6bce1abaed6357ca57c3942dfc50c))
+* **CR-1:** every call served over MCP is metered to a usage record (ADR-0162) ([f6d9572](https://github.com/fzaidi-dai/RAG_Wright/commit/f6d9572f4af049048d92bce575528bef07ad0f0f))
+* **CR-2:** the direct capability server serves many tenants and many capabilities (ADR-0162) ([4a48133](https://github.com/fzaidi-dai/RAG_Wright/commit/4a481339e6dde511106626c2e070bdf6d0931639))
+* **CR-3:** an optional price in credits on a capability, published on its card (ADR-0162) ([7b9ef3f](https://github.com/fzaidi-dai/RAG_Wright/commit/7b9ef3f246a1c5c81f06afbc42a88e74a5d62873))
+* **CR-4:** the credit ledger, its SQLite and in-memory forms and its conformance check (ADR-0162) ([aee4127](https://github.com/fzaidi-dai/RAG_Wright/commit/aee4127dab29bea9bc457d5e36fbacdc5f48892c))
+* **CR-5:** charge each MCP call from prepaid credits, refusing before it runs (ADR-0162) ([d8dbb32](https://github.com/fzaidi-dai/RAG_Wright/commit/d8dbb32091b8f1f68bdce531147a23da657a9def))
+* **CR-6:** credits bought with Stripe Checkout, granted from its signed webhook (ADR-0162) ([58fcaba](https://github.com/fzaidi-dai/RAG_Wright/commit/58fcaba85f344e1f1600f3f4a620500b08a53830))
+* **CR-7:** typed inputs and long agent runs on the direct capability server (ADR-0162) ([afcc9ed](https://github.com/fzaidi-dai/RAG_Wright/commit/afcc9ed05aa271b4b6e1be5da1dad9886db944f3))
+* **CR-8:** an MCP front for a remote product backend, as a skill section and template (ADR-0162) ([2805d87](https://github.com/fzaidi-dai/RAG_Wright/commit/2805d873db0364bf7a44f2c86cdb0ea91403a28d))
+* **CR-9:** the plate desk sold by the call, end to end; MCP credits complete (ADR-0162) ([0e45d3f](https://github.com/fzaidi-dai/RAG_Wright/commit/0e45d3f77dd40b5755fe446ce2e857fae8d6b7ef))
+* **MCP-1:** the harness behind one door, entry tier by configuration, served over MCP ([129905d](https://github.com/fzaidi-dai/RAG_Wright/commit/129905d5171c63633c8e2e6b11a77d7e8f8132c4))
+* **MCP-2:** ask an MCP client inline when it can be asked ([e360c72](https://github.com/fzaidi-dai/RAG_Wright/commit/e360c7223760ec6988166efc652323f7efc6a560))
+* **MCP-3:** long runs over MCP: progress, MCP tasks, background runs, liveness on Valkey ([18d9e39](https://github.com/fzaidi-dai/RAG_Wright/commit/18d9e39c081cbd48fefa51f7e37a8d5af54944aa))
+* **MCP-4:** a product's operations as typed MCP tools beside its agent ([df39cc9](https://github.com/fzaidi-dai/RAG_Wright/commit/df39cc9e73a80040f0bc50a1e8d31d3d31d9ed2a))
+* **MCP-5:** OAuth 2.1 for the MCP servers, by configuration, for Claude and ChatGPT ([beae3c4](https://github.com/fzaidi-dai/RAG_Wright/commit/beae3c41d5237e25db01dc769e1e123991781f97))
+* **OD-10a:** review export and import for ontology proposals (FR-C.8, ADR-0163) ([6d67504](https://github.com/fzaidi-dai/RAG_Wright/commit/6d675045fd699901bb0f910c3e4d298e49a1fbf9))
+* **OD-10b:** ontology_registry_derivation as a registered subgraph (FR-C.8, ADR-0163) ([6cc604b](https://github.com/fzaidi-dai/RAG_Wright/commit/6cc604ba115c9688f9c34e93c3ead2558bfd7ab8))
+* **OD-11:** ontology derivation guide, skill and worked example (FR-C.8, ADR-0163) ([2b69354](https://github.com/fzaidi-dai/RAG_Wright/commit/2b6935458faaeaad04ea0e70aad3a1bbe0707eb2))
+* **OD-13:** ontology review queue and ingestion flag hook (FR-C.8, ADR-0163) ([d6f5fc4](https://github.com/fzaidi-dai/RAG_Wright/commit/d6f5fc4234c48ed2260b34d215afdd041977fa41))
+* **OD-14:** apply a review decision as a one-term update (FR-C.8, ADR-0163) ([037392c](https://github.com/fzaidi-dai/RAG_Wright/commit/037392c85cddec3b019ec9728315382a0182d349))
+* **OD-15:** the ontology review loop as agent tools (FR-C.8, ADR-0163) ([96d2520](https://github.com/fzaidi-dai/RAG_Wright/commit/96d2520021e48dfcbe83a07eb7bb70f8984292a6))
+* **OD-16:** question coverage into the review queue (FR-C.8, ADR-0163) ([2963196](https://github.com/fzaidi-dai/RAG_Wright/commit/2963196edc2fc48920dbccefdfc3388bf664d132))
+* **OD-17:** review drift on deltas (FR-C.8, ADR-0163) ([2c161da](https://github.com/fzaidi-dai/RAG_Wright/commit/2c161da496acc61c40b2190fc9d0de99a7a2a129))
+* **OD-19a:** read an OKF bundle into the derivation's units (FR-C.8, ADR-0163) ([cd1f0df](https://github.com/fzaidi-dai/RAG_Wright/commit/cd1f0df4951c1fddb61f543d567c181aa843eecc))
+* **OD-19b:** OKF concept types as classes (FR-C.8, ADR-0163) ([c60b081](https://github.com/fzaidi-dai/RAG_Wright/commit/c60b081d2c49da3adcba37bbdb35b67a330623d5))
+* **OD-19c:** OKF # Schema tables as classes and properties (FR-C.8, ADR-0163) ([ced3625](https://github.com/fzaidi-dai/RAG_Wright/commit/ced36254a5e016bbc875cbbdcb1abfbec0315c6f))
+* **OD-19d:** OKF nested fields as classes, declared terms keep their form, bundle gaps as source issues (FR-C.8, ADR-0163) ([8a7a6a0](https://github.com/fzaidi-dai/RAG_Wright/commit/8a7a6a063249c6af71078283663e7c5511f32cbb))
+* **OD-2:** the ontology derivation eval and its three-step term matcher (FR-C.8, ADR-0163) ([cf66d5d](https://github.com/fzaidi-dai/RAG_Wright/commit/cf66d5debf99ff8b4ce68cbc38076abe3f944b7e))
+* **OD-4:** Propose terms per unit and Ground them on verbatim quotes (FR-C.8, ADR-0163) ([f5da13e](https://github.com/fzaidi-dai/RAG_Wright/commit/f5da13ecc6f85dac8bc8105eca394bc9c2dbae90))
+* **OD-5:** Consolidate grounded candidates into one term per concept (FR-C.8, ADR-0163) ([d48ddec](https://github.com/fzaidi-dai/RAG_Wright/commit/d48ddecceff4c5a134493d808d170115d0cb0049))
+* **OD-6:** Link consolidated terms to the seed; text-supported gold and factored recall (FR-C.8, ADR-0163) ([290588c](https://github.com/fzaidi-dai/RAG_Wright/commit/290588c31898b5c261c833a13211885dda23c9ae))
+* **OD-7a:** Judge each consolidated term: domain term and kind (FR-C.8, ADR-0163) ([8f244ab](https://github.com/fzaidi-dai/RAG_Wright/commit/8f244ab148878c3e1f85d5260df123017ddf6013))
+* **OD-7b:** Propose reads a term sheet of the nearest seed terms (FR-C.8, ADR-0163) ([2edc6f7](https://github.com/fzaidi-dai/RAG_Wright/commit/2edc6f71ee7656b256b2a6b4c72264c35eb3cbc4))
+* **OD-7c:** placement diagnostics; attachment gates parents, domains and ranges (FR-C.8, ADR-0163) ([3ee6fc2](https://github.com/fzaidi-dai/RAG_Wright/commit/3ee6fc2b73628a181b5f603754b6e1d32d9d0fda))
+* **OD-7d:** parent choice as ranking among seed candidates (FR-C.8, ADR-0163) ([2798478](https://github.com/fzaidi-dai/RAG_Wright/commit/27984781e98afb2a40ba59ebc54670927c795e05))
+* **OD-7e:** one termhood test in Judge (FR-C.8, ADR-0163) ([eb69b7b](https://github.com/fzaidi-dai/RAG_Wright/commit/eb69b7b7750291a097d2d7fd6bdb7b9c624dc3f2))
+* **OD-8:** emit additions .ttl and schema proposals (FR-C.8, ADR-0163) ([c9cd7f4](https://github.com/fzaidi-dai/RAG_Wright/commit/c9cd7f406f587a692c8266896f4945613ed6601e))
+* **OD-9b:** declared types, a live PostgreSQL catalog and keys inferred from the data (FR-C.8, ADR-0163) ([dfc3a28](https://github.com/fzaidi-dai/RAG_Wright/commit/dfc3a28e813b22c0c18fb02ed04cbf4c4d7ff6b5))
+* **OD-9:** deterministic SQL DDL schema importer (FR-C.8, ADR-0163) ([7b20e0a](https://github.com/fzaidi-dai/RAG_Wright/commit/7b20e0a3ac582df0835306c6e2a1bae2f867a0ac))
+
+
+### Bug Fixes
+
+* **OD-15:** never place a term under a narrower kind of itself (FR-C.8, ADR-0163) ([58f6ec5](https://github.com/fzaidi-dai/RAG_Wright/commit/58f6ec5204d502c59189536024db41210d3da548))
+* **sandboxes:** Daytona close waits for the delete; live suites check nothing is left running (ADR-0161) ([aa12739](https://github.com/fzaidi-dai/RAG_Wright/commit/aa1273979b1e93bfe5bf5815750bf9a52caa3f14))
+
 ## [0.22.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.21.0...0.22.0) (2026-12-06)
 
 
