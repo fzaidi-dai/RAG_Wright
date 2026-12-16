@@ -127,3 +127,10 @@ full suite pass, and the docs read as one consistent, shorter set.
 - **Support openai 3 (engine).** The engine is bounded to `openai<3` (RX-3a). Porting `models.seam._LoopLocalAsyncClient`
   to openai 3's HTTP layer (httpx2), tested on both majors, lifts the bound. Its own task, after this plan or when a
   product needs openai 3. RuleWright and TexWright hold openai 2.54 in their locks today.
+  **Done 2026-12-16:** the client now subclasses openai's own `DefaultAsyncHttpxClient` (httpx under 2, httpx2 under
+  3); the bound is `openai>=2.26,<4`. Measured on openai 2.44, 3.0.0 + langchain-openai 1.5.0 and 3.71 +
+  langchain-openai 1.8.10: the event-loop tests, the hermetic suite on 3.71, and live calls on two loops. Found along
+  the way (langchain-openai 1.8 brings langchain-core 1.9): core now reports a cancelled model call to `on_llm_error`
+  with its `CancelledError`, so the harness recorder closed a cut-off attempt as an error; it closes it as abandoned
+  again (`harness.models`). langchain-openai 1.8 raises its own subclass of `openai.BadRequestError`, which the
+  seam's error handling still catches.

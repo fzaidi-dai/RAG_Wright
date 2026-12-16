@@ -24,12 +24,12 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Optional
 
-import httpx
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.runnables import Runnable, RunnableLambda
 from langchain_openai import ChatOpenAI
 from langchain_openai.chat_models._client_utils import _build_async_httpx_client, _resolve_socket_options
-from openai import APIConnectionError, APITimeoutError, BadRequestError, InternalServerError, RateLimitError
+from openai import (APIConnectionError, APITimeoutError, BadRequestError, DefaultAsyncHttpxClient, InternalServerError,
+                    RateLimitError)
 from pydantic import PrivateAttr
 
 from rag_wright.models.profiles import profile_for
@@ -222,23 +222,26 @@ class _CostCapturingChatOpenAI(ChatOpenAI):
         return super()._convert_chunk_to_generation_chunk(chunk, default_chunk_class, base_generation_info)
 
 
-class _LoopLocalAsyncClient(httpx.AsyncClient):
+class _LoopLocalAsyncClient(DefaultAsyncHttpxClient):
     """PS-24: sends each request through an async client of the running event loop.
 
     langchain_openai's default async client is shared across the process, and its pooled connections belong to
     the loop that opened them, so a call on a second loop (a second `asyncio.run`, a backend's loop beside a
     worker's) reuses a dead connection and fails with `APIConnectionError`. Each loop here gets its own client,
     built as langchain_openai builds its default, and dropped with the loop.
+
+    It subclasses openai's own default client, so it is the HTTP library openai builds requests for: `httpx` under
+    openai 2, `httpx2` under openai 3, whose requests a legacy `httpx` client cannot send.
     """
 
     def __init__(self, base_url: str, timeout: Any) -> None:
         super().__init__()
         self._key = (base_url, timeout)
-        self._per_loop: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient] = (
+        self._per_loop: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, DefaultAsyncHttpxClient] = (
             weakref.WeakKeyDictionary())
         _LOOP_LOCAL_CLIENTS.add(self)
 
-    def _current(self) -> httpx.AsyncClient:
+    def _current(self) -> DefaultAsyncHttpxClient:
         loop = asyncio.get_running_loop()
         client = self._per_loop.get(loop)
         if client is None:
@@ -246,7 +249,7 @@ class _LoopLocalAsyncClient(httpx.AsyncClient):
             self._per_loop[loop] = client
         return client
 
-    async def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:  # type: ignore[override]
+    async def send(self, request: Any, **kwargs: Any) -> Any:  # an httpx or httpx2 request, as openai built it
         return await self._current().send(request, **kwargs)
 
 

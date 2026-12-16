@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import openai
 import pytest
 from langchain_core.tools import tool
 
@@ -184,9 +185,9 @@ def test_a_failed_call_closes_its_generation(monkeypatch):
     monkeypatch.setattr(tracing, "finish_generation", lambda gen, **kw: finished.append(kw))
     m = _model(lambda request: httpx.Response(400, json={"error": {"message": "bad"}}),
                "qwen3.8-27b-modal-or", max_retries=0)
-    with pytest.raises(Exception):
+    with pytest.raises(openai.BadRequestError) as raised:  # langchain-openai 1.8 raises its own subclass of it
         m.invoke("hi")
-    assert len(opened) == 1 and finished[0]["metadata"]["error"] == "BadRequestError"
+    assert len(opened) == 1 and finished[0]["metadata"]["error"] == type(raised.value).__name__
 
 
 def test_tracing_off_opens_nothing(monkeypatch):

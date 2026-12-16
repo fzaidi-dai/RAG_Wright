@@ -37,6 +37,7 @@ measured* (`priced=False`), never a per-token figure from Langfuse's table.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from typing import Any
@@ -471,7 +472,13 @@ class GenerationRecorder(BaseCallbackHandler):
     def on_llm_error(self, error: BaseException, *, run_id: Any = None, **kwargs: Any) -> None:
         """**A call that FAILED is closed as an error, not left for the abandoned sweep** (PS-32). Left open, the
         retry that follows closed it as "abandoned before it returned", which is a different thing: it did return,
-        with an error, and the error's type is what a reader needs."""
+        with an error, and the error's type is what a reader needs.
+
+        A cancellation is not a failure: langchain-core 1.9 and later report a cancelled call here with its
+        `CancelledError` (earlier releases reported nothing), so it is closed as abandoned, as before."""
+        if isinstance(error, asyncio.CancelledError):
+            self._close_one(run_id)
+            return
         self._turn.pop(run_id, None)
         span = self._spans.pop(run_id, None)
         started = self._started.pop(run_id, None)
