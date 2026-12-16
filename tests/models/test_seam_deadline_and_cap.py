@@ -136,3 +136,16 @@ def test_A_REASONING_DEEPSEEK_SETS_FREE_TEXT_REASONING_EXPLICITLY() -> None:
     from rag_wright.models.profiles import PROFILES
 
     assert PROFILES["deepseek/deepseek-v4.1-flash"].text_extra_body == {"reasoning": {"enabled": False}}
+
+
+def test_THE_DATED_V4_1_FLASH_AND_THE_FLASH_ALIAS_ARE_DRIVEN_LIKE_V4_1_FLASH() -> None:
+    """The 2026-12-14 release and OpenRouter's moving alias: unregistered, they would lose throughput routing and,
+    on the free-text path, the explicit reasoning-off issue 0020 needs."""
+    from rag_wright.models.profiles import profile_for
+
+    base = profile_for("deepseek/deepseek-v4.1-flash")
+    for model_id in ("deepseek/deepseek-v4.1-flash-1214", "~deepseek/deepseek-flash-latest"):
+        p = profile_for(model_id)
+        assert p.model_id == model_id
+        assert (p.extra_body, p.text_extra_body, p.structured_extra_body) == (
+            base.extra_body, base.text_extra_body, base.structured_extra_body)

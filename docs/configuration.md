@@ -83,6 +83,10 @@ provider flag.
 - **Resolution order:** the workspace's `EngineConfig.models`, then `RAG_MODEL_<ROLE>`, then `RAG_MODEL_ALL`, then
   the default. Calls that take a workspace run under its models; wrap a call that does not (for example
   `parse_document_bytes`) in `with use_workspace_models(ws):`.
+- **DeepSeek Flash:** `deepseek/deepseek-v4.1-flash-1214` (the 2026-12-14 release) and
+  `~deepseek/deepseek-flash-latest` (OpenRouter's alias for the newest Flash) are registered with the same handling.
+  Pin the dated id for evals and production, since the alias moves to the next release without notice and a changed
+  score could then be the model, not your code; use the alias in development.
 - **Serving backend:** `RAG_SERVING=openrouter` (default, needs `OPENROUTER_API_KEY`) or `vllm` (needs
   `VLLM_BASE_URL` and `VLLM_API_KEY`). This and the timeouts are per process.
 - **Structured output** is parsed client-side from tags; provider flags live in the profile.

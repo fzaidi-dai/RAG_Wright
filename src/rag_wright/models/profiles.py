@@ -171,6 +171,14 @@ PROFILES: dict[str, ModelProfile] = {
         extra_body={"provider": {"sort": "throughput"}},
         text_extra_body={"reasoning": {"enabled": False}},
     ),
+    # The V4.1 Flash release of 2026-12-14 and OpenRouter's moving alias for the newest DeepSeek Flash (it resolved
+    # to `-1214` on 2026-12-16), driven like V4.1 Flash (smoke-tested: forced structured, tag-parse, free text).
+    # Pin the dated id for evals and production; the alias moves to the next release without notice.
+    **{model_id: ModelProfile(
+        model_id=model_id,
+        extra_body={"provider": {"sort": "throughput"}},
+        text_extra_body={"reasoning": {"enabled": False}},
+    ) for model_id in ("deepseek/deepseek-v4.1-flash-1214", "~deepseek/deepseek-flash-latest")},
     # Gemma 4 26b-a4b takes the forced tool call cleanly (default function_calling, no extra_body);
     # 0 structured-output errors across the 20-clause bench (ADR-0023).
     "google/gemma-4-26b-a4b-it": ModelProfile(model_id="google/gemma-4-26b-a4b-it"),  # a cheap Gemma (dev override)
