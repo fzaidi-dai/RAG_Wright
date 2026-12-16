@@ -5,12 +5,17 @@ Since OD-7a it runs Judge between Consolidate and Link, and since OD-7b Propose 
 (the held-out terms never reach a prompt: asserted), and since OD-7d a decision model places each new class or
 value under its most specific seed parent; recall, duplicates and attachment are printed beside the
 agreed go/no-go bars (gated after OD-7).
+
+OD-7f confirms the bars on frozen code with four settings: `OD7F_SALT` (the hold-out's salt, default `od-2`),
+`OD7F_HOLD_OUT` (the share held out; `1` holds out every supported term and passes no seed: the derive run),
+`OD7F_NOTICES` (default 60; a smoke runs a few) and `OD7F_RUN` (the output folder under `eval_outputs/od6/`).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from pathlib import Path
 
@@ -27,7 +32,7 @@ pytestmark = [pytest.mark.model, pytest.mark.embed]
 GOLD = Path(__file__).parent / "gold"
 CPV = "http://data.europa.eu/cpv/cpv/"
 NS = "http://derived.example/procurement#"
-OUT = Path(__file__).resolve().parents[2] / "eval_outputs" / "od6"
+OUT = Path(__file__).resolve().parents[2] / "eval_outputs" / "od6" / os.getenv("OD7F_RUN", "")
 
 
 def log(message: str) -> None:
@@ -62,23 +67,25 @@ async def _heartbeat(spent, started: float) -> None:
 async def _run(started: float) -> None:
     from rag_wright.capabilities.embedding import BGEM3Embedder
 
-    gold = procurement_gold()
-    seed = [t for t in gold_terms(gold) if t.id not in gold.held_out]
-    units = _units(60)
+    gold = procurement_gold(hold_out=float(os.getenv("OD7F_HOLD_OUT", 1 / 3)), salt=os.getenv("OD7F_SALT", "od-2"))
+    derive = float(os.getenv("OD7F_HOLD_OUT", 1 / 3)) >= 1  # derive from nothing: every supported term held out
+    seed = [] if derive else [t for t in gold_terms(gold) if t.id not in gold.held_out]
+    units = _units(int(os.getenv("OD7F_NOTICES", "60")))
     log(f"start: {len(units)} notices, seed {len(seed)} terms, {len(gold.held_out)} held out")
 
     embedder = BGEM3Embedder()
     embed = lambda texts: embedder.encode_batch(texts)[0]  # noqa: E731
-    sheets = seed_sheets(units, seed, embed, k=10, siblings=3)
-    held_lines = {f"- {gold.terms[i].labels[0]} (" for i in gold.held_out}
-    assert not any(h in s for h in held_lines for s in sheets), "a held-out term reached a prompt"
-    log(f"seed sheets: {sum(s.count(chr(10) + '- ') for s in sheets) / len(sheets):.0f} terms per unit, "
-        "no held-out term")
+    if seed:  # a derive run has no seed, so Propose reads no sheet
+        sheets = seed_sheets(units, seed, embed, k=10, siblings=3)
+        held_lines = {f"- {gold.terms[i].labels[0]} (" for i in gold.held_out}
+        assert not any(h in s for h in held_lines for s in sheets), "a held-out term reached a prompt"
+        log(f"seed sheets: {sum(s.count(chr(10) + '- ') for s in sheets) / len(sheets):.0f} terms per unit, "
+            "no held-out term")
     proposed = await propose_terms(units, model="qwen3.8-27b-modal-or", seed=seed, embed=embed)
     kept, dropped = ground_terms(proposed, units)
     seed_labels = {t.label.lower() for t in seed}
     echoes = sum(c.label.lower() in seed_labels for c in kept)
-    log(f"propose+ground 60/60: {len(proposed)} proposed, {len(kept)} kept, {len(dropped)} unquoted; "
+    log(f"propose+ground {len(units)}/{len(units)}: {len(proposed)} proposed, {len(kept)} kept, {len(dropped)} unquoted; "
         f"{echoes} kept candidates reuse a seed label ({time.perf_counter() - started:.0f}s)")
     terms = await consolidate_terms(kept, document_of={u.index: str(u.index) for u in units}, embed=embed,
                                     judge=jev_judge())

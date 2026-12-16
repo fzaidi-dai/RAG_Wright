@@ -61,10 +61,11 @@ def text_supported_codes() -> set[str]:
     return text_support()[0]
 
 
-def procurement_gold(hold_out: float = 1 / 3):
+def procurement_gold(hold_out: float = 1 / 3, salt: str = "od-2"):
     """The gold over the 60 notices: terms the prose names in their sense, plus the cited codes the text names."""
     from rag_wright.evals.ontology import build_ontology_gold
 
     prose = [json.dumps({k: v for k, v in n.items() if k != "classification-cpv"}) for n in notices()]
     cited, other_sense = text_support()
-    return build_ontology_gold(graph(), prose, hold_out=hold_out, also_supported=cited, not_supported=other_sense)
+    return build_ontology_gold(graph(), prose, hold_out=hold_out, salt=salt, also_supported=cited,
+                               not_supported=other_sense)
