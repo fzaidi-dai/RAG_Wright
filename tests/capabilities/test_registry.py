@@ -127,7 +127,7 @@ def test_mcp_tool_media_type():
 def test_agent_skill_is_loaded_no_response_bounds():
     reg = CapabilityRegistry()
     skel = reg.register("rlm_synthesis", contract=ChunkRecord, kind="agent_skill").skeleton
-    assert skel.media_type == "application/ai-skill+md"
+    assert skel.media_type == "application/agent-skills+md"  # ARD v0.91 section 3.3
     assert skel.response_bounds is None
 
 

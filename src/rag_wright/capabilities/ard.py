@@ -41,7 +41,7 @@ CALLABLE_KINDS: frozenset[str] = frozenset(
 
 # kind -> ARD `type` (an IANA media type). Standard types where one exists, vendor types otherwise.
 MEDIA_TYPE_BY_KIND: dict[str, str] = {
-    "agent_skill": "application/ai-skill+md",
+    "agent_skill": "application/agent-skills+md",  # ARD v0.91 section 3.3 (v0.9 used application/ai-skill+md)
     "mcp_tool": "application/mcp-server-card+json",
     "function": "application/vnd.dreamai.graphwright.function+json",
     "model": "application/vnd.dreamai.graphwright.model+json",

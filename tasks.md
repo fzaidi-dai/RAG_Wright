@@ -28,7 +28,7 @@ this file lists where the work is now and what is still open. The full task hist
 | Id | What | Owner | Where it is tracked |
 |---|---|---|---|
 | AG-5a | The plate desk eval's asks-back gate failed by rounding in one repeat (4 of 6 asked back, against 67%; 6 of 6 in the other): make asking back on open questions repeatable (the measure is `tests/harness/test_agent_example_eval_live.py`) | engine | `docs/specs/agent-capabilities/plan.md` |
-| ARD-091 | ARD v0.91 renamed the skill media type to `application/agent-skills+md`; the mirror still writes v0.9's `application/ai-skill+md` (found in AG-1) | engine | `src/rag_wright/capabilities/ard.py` |
+| ARD-091 | ARD v0.91 renamed the skill media type to `application/agent-skills+md`; the mirror still writes v0.9's `application/ai-skill+md` (found in AG-1) | engine | done 2026-12-16 |
 | EV-7 | Human labels from a Langfuse annotation queue into a gold set, with an agreement report (optional) | engine | `docs/specs/evals/plan.md` |
 | PS-33 | An `agent` capability kind for a harness compiled to a graph (ADR-0156); in progress as the agent-capabilities workstream | engine | `docs/specs/agent-capabilities/plan.md` |
 | openai 3 | Support openai 3: port the loop-local async HTTP client to its httpx (bounded `<3` today, RX-3a) | engine | `docs/specs/engine-slimming/plan.md`, "Found along the way" |
