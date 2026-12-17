@@ -92,9 +92,16 @@ payments = [
 postgres = [
     "psycopg[binary]>=3.3.6",
 ]
+# MA-1 (ADR-0164): Prefab views for MCP Apps. Custom HTML views need nothing; prefab-ui is 0.x and released often,
+# so it is bounded to the range the engine is tested on (tests/arch/test_dependency_bounds.py).
+apps = [
+    "fastmcp[apps]>=3.4.6",
+    "prefab-ui>=0.22,<0.23",
+]
 
 [dependency-groups]
 dev = [
+    "prefab-ui>=0.22,<0.23",
     "daytona[v0-sdk]>=2,<3",
     "fastapi>=0.141.1",
     "google-cloud-storage>=3.17.3",

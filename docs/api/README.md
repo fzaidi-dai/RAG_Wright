@@ -294,6 +294,18 @@ What one call, or one segment of an agent run, spent.
 
 The record as JSON-ready data.
 
+### `HtmlView(*, visibility: Annotated[list[Literal['model', 'app']], MinLen(min_length=1)] = <factory>, html: str | pathlib.Path, csp: rag_wright.api.views.ViewCSP = <factory>, permissions: list[typing.Literal['camera', 'microphone', 'geolocation', 'clipboard_write']] = <factory>, prefers_border: Optional[bool] = None) -> None`
+
+The product's own page for a tool: its HTML (or a path to it), its CSP and the permissions it asks for.
+
+### `PrefabView(*, visibility: Annotated[list[Literal['model', 'app']], MinLen(min_length=1)] = <factory>, render: collections.abc.Callable[[typing.Any], typing.Any], text: Optional[collections.abc.Callable[[Any], str]] = None) -> None`
+
+A tool's output rendered with Prefab: `render(output)` returns a Prefab component (or a `PrefabApp`); `text(output)` is the answer a host without views shows, and the model reads (default: the output as JSON).
+
+### `ViewCSP(*, connect_domains: list[str] = <factory>, resource_domains: list[str] = <factory>, frame_domains: list[str] = <factory>, base_uri_domains: list[str] = <factory>) -> None`
+
+The origins a view may reach; with none, the host blocks every network connection (the spec's default).
+
 ### `UsageTotals(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, sandbox_seconds: 'float' = 0.0, by_model: 'dict[str, ModelUsage]' = <factory>, _lock: 'threading.Lock' = <factory>) -> None`
 
 The usage accumulated within one `measure_usage()` block: top-level totals (calls, tokens, `cost_usd` for the calls whose cost is known, `calls_without_cost`, latency) + a per-model breakdown in `by_model`. Decision-model (Jev) calls and vision-OCR pages are counted too (OCR pages as calls without a cost).
@@ -894,6 +906,12 @@ A FastMCP middleware that meters every tool call (see `metered`), and charges th
 
 A FastMCP `ToolResult` (or plain data) with `records` in its `_meta`.
 
+### `add_views(server: 'Any', views: 'Mapping[str, HtmlView | PrefabView]') -> 'Any'`
+
+Give the tools named in `views` their views on `server` (a FastMCP server): registers each view's `ui://` resource, links the tool to it, and renders a Prefab view's output. Returns `server`.
+
+Raises `ImportError` naming `rag-wright[apps]` when a Prefab view is asked for without it, and `ValueError` when the server's name cannot be part of a `ui://` URI.
+
 ### `caller_of(token: 'Any') -> 'str | None'`
 
 Who an access token belongs to: its subject, else its client id; `None` for no token.
@@ -1124,9 +1142,9 @@ Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` when given, 
 
 Raises `KeyError` for an unknown slug; `ValueError` for a non-invokable kind, for both `resources` and `resources_for`, or for `auth` without `scope_for`.
 
-### `build_catalog_mcp(slugs: 'Iterable[str]', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str' = 'rag-wright-capabilities', usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True) -> 'FastMCP'`
+### `build_catalog_mcp(slugs: 'Iterable[str]', *, resources: 'WorkspaceHandle | None' = None, resources_for: 'Callable[[Any], Any] | None' = None, scope_for: 'Callable[[Any], Any] | None' = None, auth: 'Any' = None, name: 'str' = 'rag-wright-capabilities', usage: 'UsageSink | None' = None, paywall: 'Paywall | None' = None, tasks: 'bool' = True, views: 'Mapping[str, HtmlView | PrefabView] | None' = None) -> 'FastMCP'`
 
-`build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three).
+`build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three). `views` (`{tool name: HtmlView | PrefabView}`, ADR-0164) shows a tool's result in a view on hosts that support MCP Apps.
 
 ### `scope_resolver(scope_for: 'Callable[[Any], Any] | None', auth: 'Any') -> 'Callable[[], Any]'`
 

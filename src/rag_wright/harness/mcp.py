@@ -36,7 +36,7 @@ from typing import Any
 
 from fastmcp import Context
 
-from rag_wright.api import PaymentRequired, collected, credits_of, meter_calls, payment_required, scope_resolver, with_usage
+from rag_wright.api import PaymentRequired, add_views, collected, credits_of, meter_calls, payment_required, scope_resolver, with_usage
 
 from rag_wright.harness.door import AgentDoor, NoSuchRun
 from rag_wright.harness.events import RunEvent, _results_in
@@ -191,7 +191,8 @@ def _credits_tool(mcp: Any, paywall: Any, scope: Callable[[], RunScope]) -> None
 
 def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], RunScope],
                          resources_for: Callable[[Any], Any], name: str = "operations", auth: Any = None,
-                         usage: Any = None, paywall: Any = None, pricing: Mapping[str, Any] | None = None) -> Any:
+                         usage: Any = None, paywall: Any = None, pricing: Mapping[str, Any] | None = None,
+                         views: Mapping[str, Any] | None = None) -> Any:
     """The product's operations `only` (names on `surface.exposed_names`) as typed MCP tools, for a caller that wants
     an operation itself rather than the agent.
 
@@ -205,6 +206,9 @@ def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], 
     Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` (a `rag_wright.api.UsageSink`) when given,
     and back in the result's `_meta`. With a `paywall`, the operations `pricing` names (`{tool name: Pricing}`) are
     charged from the caller's credits, and a `credits` tool reads the caller's balance.
+
+    `views` (`{tool name: HtmlView | PrefabView}`, ADR-0164) shows a tool's result in a view on hosts that support
+    MCP Apps (`rag_wright.api.add_views`).
 
     Raises `ValueError` when `only` names an operation the surface does not expose.
     """
@@ -222,7 +226,7 @@ def build_operations_mcp(surface: Any, *, only: Any, scope_for: Callable[[Any], 
                                    pricing_for=lambda tool, _arguments: (prices[tool], True) if tool in prices else None))
     mcp.add_provider(_SurfaceTools(surface, wanted, scope, resources_for))
     _credits_tool(mcp, paywall, scope)
-    return mcp
+    return add_views(mcp, views or {})
 
 
 def _SurfaceTools(surface: Any, only: frozenset[str], scope: Callable[[], RunScope],

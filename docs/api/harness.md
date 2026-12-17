@@ -882,13 +882,15 @@ The agent capability `slug` as a worker's tool: its input contract in, its outpu
 
 An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False` returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task.
 
-### `build_operations_mcp(surface: 'Any', *, only: 'Any', scope_for: 'Callable[[Any], RunScope]', resources_for: 'Callable[[Any], Any]', name: 'str' = 'operations', auth: 'Any' = None, usage: 'Any' = None, paywall: 'Any' = None, pricing: 'Mapping[str, Any] | None' = None) -> 'Any'`
+### `build_operations_mcp(surface: 'Any', *, only: 'Any', scope_for: 'Callable[[Any], RunScope]', resources_for: 'Callable[[Any], Any]', name: 'str' = 'operations', auth: 'Any' = None, usage: 'Any' = None, paywall: 'Any' = None, pricing: 'Mapping[str, Any] | None' = None, views: 'Mapping[str, Any] | None' = None) -> 'Any'`
 
 The product's operations `only` (names on `surface.exposed_names`) as typed MCP tools, for a caller that wants an operation itself rather than the agent.
 
 **They are the agent's own tools.** Each request builds them with `surface.build(context, resources, only=only)` for the caller's scope, as an agent run does, so a tool is typed from its own signature, answers exactly as the agent's does, and is bound to the scope before the caller sees it: no tool has a scope parameter. `only` is required, because serving an operation to other agents is a decision (an operation that writes, reached from another agent, is a write no person of this product confirmed). Mount it beside the agent with `agent_server.mount(operations_server, namespace=...)`.
 
 Every call is metered (ADR-0162): its `UsageRecord` goes to `usage` (a `rag_wright.api.UsageSink`) when given, and back in the result's `_meta`. With a `paywall`, the operations `pricing` names (`{tool name: Pricing}`) are charged from the caller's credits, and a `credits` tool reads the caller's balance.
+
+`views` (`{tool name: HtmlView | PrefabView}`, ADR-0164) shows a tool's result in a view on hosts that support MCP Apps (`rag_wright.api.add_views`).
 
 Raises `ValueError` when `only` names an operation the surface does not expose.
 

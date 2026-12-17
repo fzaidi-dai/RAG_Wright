@@ -121,3 +121,16 @@ async def test_AN_AGENT_RUN_IS_THE_CALLERS_AND_ANOTHER_TENANT_CANNOT_READ_OR_ANS
             await client.call_tool("swatch_planner_status", {"run_id": asked["run_id"]})
         with pytest.raises(ToolError):
             await client.call_tool("swatch_planner_answer", {"run_id": asked["run_id"], "answer": "SS26"})
+
+
+async def test_A_CATALOG_TOOL_CAN_HAVE_A_VIEW() -> None:
+    """MA-1 (ADR-0164)."""
+    from rag_wright.api import HtmlView
+
+    _tagger_registered()
+    server = build_catalog_mcp(["tenant_tagger"], resources="ws", name="desk",
+                               views={"tenant_tagger": HtmlView(html="<p>tags</p>")})
+    async with Client(server) as client:
+        [tool] = await client.list_tools()
+        [page] = await client.read_resource("ui://desk/tenant_tagger.html")
+    assert tool.meta["ui"] == {"resourceUri": "ui://desk/tenant_tagger.html"} and page.text == "<p>tags</p>"

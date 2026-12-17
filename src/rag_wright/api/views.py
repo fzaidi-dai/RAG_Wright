@@ -1,0 +1,148 @@
+"""MA-1 (ADR-0164): views on the tools a product serves over MCP (MCP Apps, extension `io.modelcontextprotocol/ui`).
+
+A host that supports MCP Apps shows a tool's result in its view, a sandboxed HTML page, inside the conversation; a
+host that does not shows the tool's text. A view is chosen per tool:
+
+- `PrefabView`: the tool's output rendered as Prefab components (the `rag-wright[apps]` extra). The quickest start:
+  tables, forms, metrics and charts with no HTML. Its renderer loads from a CDN (`cdn.jsdelivr.net`, declared in the
+  view's CSP) unless `PREFAB_BUNDLED_RENDERER` is set, which serves it self-contained.
+- `HtmlView`: the product's own page, with the domains it may reach (`ViewCSP`) and the browser permissions it asks
+  for. It receives the tool's typed output (`structuredContent`) through the MCP Apps protocol.
+
+`add_views(server, views)` attaches them to any FastMCP server; `build_operations_mcp` and `build_catalog_mcp` take
+`views=`. A view changes nothing about who may call a tool or what it costs: a call made from a view reaches the same
+tool, with the same scope, metering and paywall.
+"""
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Visibility = Literal["model", "app"]
+Permission = Literal["camera", "microphone", "geolocation", "clipboard_write"]
+
+_APPS_EXTRA = "rag-wright[apps]"
+
+
+class ViewCSP(BaseModel):
+    """The origins a view may reach; with none, the host blocks every network connection (the spec's default)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    connect_domains: list[str] = Field(default_factory=list)  # fetch / WebSocket
+    resource_domains: list[str] = Field(default_factory=list)  # scripts, styles, images, fonts
+    frame_domains: list[str] = Field(default_factory=list)  # nested iframes
+    base_uri_domains: list[str] = Field(default_factory=list)
+
+
+class _View(BaseModel):
+    model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
+
+    # Who may call the tool: the model, the view, or both (the default). `["app"]` hides it from the model, but it is
+    # no security boundary: the server cannot tell who called, so the tool keeps its own checks.
+    visibility: list[Visibility] = Field(default_factory=lambda: ["model", "app"], min_length=1)
+
+
+class HtmlView(_View):
+    """The product's own page for a tool: its HTML (or a path to it), its CSP and the permissions it asks for."""
+
+    html: str | Path
+    csp: ViewCSP = Field(default_factory=ViewCSP)
+    permissions: list[Permission] = Field(default_factory=list)
+    prefers_border: Optional[bool] = None  # None: the host decides
+
+
+class PrefabView(_View):
+    """A tool's output rendered with Prefab: `render(output)` returns a Prefab component (or a `PrefabApp`);
+    `text(output)` is the answer a host without views shows, and the model reads (default: the output as JSON)."""
+
+    render: Callable[[Any], Any]
+    text: Optional[Callable[[Any], str]] = None
+
+
+def add_views(server: Any, views: Mapping[str, HtmlView | PrefabView]) -> Any:
+    """Give the tools named in `views` their views on `server` (a FastMCP server): registers each view's `ui://`
+    resource, links the tool to it, and renders a Prefab view's output. Returns `server`.
+
+    Raises `ImportError` naming `rag-wright[apps]` when a Prefab view is asked for without it, and `ValueError` when
+    the server's name cannot be part of a `ui://` URI."""
+    if not views:
+        return server
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", server.name or ""):
+        raise ValueError(f"a server with views needs a name usable in a ui:// URI (letters, digits, . _ -): "
+                         f"{server.name!r}")
+    prefab = {name for name, view in views.items() if isinstance(view, PrefabView)}
+    links: dict[str, dict[str, Any]] = {}
+    for name, view in views.items():
+        uri = f"ui://{server.name}/{'prefab' if name in prefab else name}.html"
+        links[name] = {"resourceUri": uri, **({} if view.visibility == ["model", "app"]
+                                              else {"visibility": list(view.visibility)})}
+        if isinstance(view, HtmlView):
+            _html_resource(server, uri, view)
+    if prefab:
+        _prefab_resource(server, f"ui://{server.name}/prefab.html")
+    server.add_middleware(_Views()(links, {name: views[name] for name in prefab}))
+    return server
+
+
+def _html_resource(server: Any, uri: str, view: HtmlView) -> None:
+    from fastmcp.apps import AppConfig, ResourceCSP, ResourcePermissions
+
+    page = view.html.read_text() if isinstance(view.html, Path) else view.html
+    csp = {k: v for k, v in view.csp.model_dump().items() if v}
+    config = AppConfig(csp=ResourceCSP(**csp) if csp else None,
+                        permissions=ResourcePermissions(**{p: {} for p in view.permissions}) if view.permissions
+                        else None, prefersBorder=view.prefers_border)
+    server.resource(uri, app=config)(lambda: page)
+
+
+def _prefab_resource(server: Any, uri: str) -> None:
+    """One Prefab renderer page for every Prefab view on the server; the call's result says what to draw."""
+    try:
+        from prefab_ui.renderer import get_renderer_csp, get_renderer_html
+    except ImportError as missing:
+        raise ImportError(f"a PrefabView needs the {_APPS_EXTRA} extra: install {_APPS_EXTRA}") from missing
+    from fastmcp.apps import AppConfig, ResourceCSP
+
+    page, csp = get_renderer_html(), {k: v for k, v in get_renderer_csp().items() if v}
+    server.resource(uri, app=AppConfig(csp=ResourceCSP(**csp) if csp else None))(lambda: page)
+
+
+def _Views() -> type:
+    from fastmcp.server.middleware import Middleware
+
+    class Views(Middleware):
+        """Links each viewed tool to its view in `tools/list`, and renders a Prefab view's result."""
+
+        def __init__(self, links: dict[str, dict[str, Any]], prefab: dict[str, PrefabView]) -> None:
+            self.links, self.prefab = links, prefab
+
+        async def on_list_tools(self, context: Any, call_next: Any) -> Any:
+            return [t.model_copy(update={"meta": {**(t.meta or {}), "ui": self.links[t.name]}})
+                    if t.name in self.links else t for t in await call_next(context)]
+
+        async def on_call_tool(self, context: Any, call_next: Any) -> Any:
+            result = await call_next(context)
+            view = self.prefab.get(context.message.name)
+            if view is None or getattr(result, "is_error", False) or result.structured_content is None:
+                return result
+            return _rendered(view, result)
+
+    return Views
+
+
+def _rendered(view: PrefabView, result: Any) -> Any:
+    """The result with its output drawn by the view, and a real text answer (never Prefab's placeholder)."""
+    from fastmcp.tools.tool import ToolResult
+    from prefab_ui.app import PrefabApp
+
+    output = result.structured_content
+    drawn = view.render(output)
+    app = drawn if isinstance(drawn, PrefabApp) else PrefabApp(view=drawn)
+    text = view.text(output) if view.text is not None else json.dumps(output, default=str)
+    return ToolResult(content=text, structured_content=app.to_json(), meta=result.meta)

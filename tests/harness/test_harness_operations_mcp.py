@@ -130,3 +130,24 @@ async def test_THE_OPERATIONS_MOUNT_BESIDE_THE_AGENT_ON_ONE_SERVER() -> None:
 
     assert names == {"ask", "answer", "status", "shop_whose_swatches"}
     assert served["colour"] == "indigo" and asked["outcome"] == "complete"
+
+
+async def test_AN_OPERATION_WITH_A_PREFAB_VIEW_IS_RENDERED_AND_STILL_METERED() -> None:
+    """MA-1 (ADR-0164): the view is added inside the metering, so the call's usage still reaches its result."""
+    from fastmcp import Client
+    from prefab_ui.components import Metric
+
+    from rag_wright.api import USAGE_META, PrefabView
+    from rag_wright.harness.mcp import build_operations_mcp
+
+    view = PrefabView(render=lambda out: Metric(label=out["colour"], value=out["limit"]),
+                      text=lambda out: f"{out['limit']} {out['colour']} swatches")
+    server = build_operations_mcp(ShopSurface(), only=("shop.whose_swatches",), resources_for=lambda c: _resources(),
+                                  scope_for=lambda token: _context(), name="shop", views={"whose_swatches": view})
+    async with Client(server) as client:
+        [tool] = await client.list_tools()
+        result = await client.call_tool("whose_swatches", {"colour": "indigo"})
+
+    assert tool.meta["ui"] == {"resourceUri": "ui://shop/prefab.html"}
+    assert [c.text for c in result.content] == ["3 indigo swatches"] and "$prefab" in result.structured_content
+    assert USAGE_META in result.meta

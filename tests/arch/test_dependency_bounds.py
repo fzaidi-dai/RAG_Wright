@@ -21,3 +21,10 @@ def test_the_engine_allows_the_openai_majors_it_is_tested_on_and_no_other():
     assert "2.54.0" in openai.specifier  # the version the products have locked
     assert "3.0.0" in openai.specifier and "3.71.0" in openai.specifier
     assert "4.0.0" not in openai.specifier
+
+
+def test_THE_APPS_EXTRA_BOUNDS_PREFAB_TO_THE_RANGE_IT_IS_TESTED_ON() -> None:
+    """MA-1 (ADR-0164): prefab-ui is 0.x and released often; FastMCP leaves it unbounded."""
+    extras = tomllib.loads(_PYPROJECT.read_text())["project"]["optional-dependencies"]
+    [prefab] = [r for r in map(Requirement, extras["apps"]) if r.name == "prefab-ui"]
+    assert "0.22.0" in prefab.specifier and "0.23.0" not in prefab.specifier

@@ -201,4 +201,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0161](0161-agents-act-by-code-in-modes-over-sandbox-profiles.md) | Agents may act by writing code, in modes over named sandbox profiles | accepted | 2026-12-07 |
 | [0162](0162-prepaid-credits-metered-mcp.md) | Capabilities served over MCP are metered and charged from prepaid credits | accepted | 2026-12-08 |
 | [0163](0163-ontology-derivation-proposes-never-edits.md) | Ontology derivation is one pipeline that proposes additions and schema entries, never edits | accepted | 2026-12-10 |
+| [0164](0164-views-on-served-mcp-tools.md) | Views on served MCP tools (MCP Apps): the engine attaches them, the product writes them | accepted | 2026-12-17 |
 <!-- adr-index:end -->

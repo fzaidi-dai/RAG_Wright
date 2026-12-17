@@ -26,7 +26,7 @@ import asyncio
 import contextvars
 import logging
 import uuid
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
 
 from fastmcp import Context, FastMCP
@@ -35,6 +35,7 @@ from fastmcp.exceptions import ToolError
 from rag_wright.api.invoke import AgentLimits, _index, ainvoke_agent, ainvoke_subgraph, aread_agent, invoke_model
 from rag_wright.api.credits import Paywall
 from rag_wright.api.metering import UsageSink, caller_of, credits_of, meter_calls, metered, reserve
+from rag_wright.api.views import HtmlView, PrefabView, add_views
 from rag_wright.api.workspace import WorkspaceHandle
 
 _INVOKABLE_KINDS = ("subgraph", "model", "agent")
@@ -98,8 +99,11 @@ def build_capability_mcp(slug: str, *, resources: WorkspaceHandle | None = None,
 def build_catalog_mcp(slugs: Iterable[str], *, resources: WorkspaceHandle | None = None,
                       resources_for: Callable[[Any], Any] | None = None, scope_for: Callable[[Any], Any] | None = None,
                       auth: Any = None, name: str = "rag-wright-capabilities", usage: UsageSink | None = None,
-                      paywall: Paywall | None = None, tasks: bool = True) -> FastMCP:
-    """`build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three)."""
+                      paywall: Paywall | None = None, tasks: bool = True,
+                      views: Mapping[str, HtmlView | PrefabView] | None = None) -> FastMCP:
+    """`build_capability_mcp` for several capabilities on one server: each its own tool (an agent its three).
+    `views` (`{tool name: HtmlView | PrefabView}`, ADR-0164) shows a tool's result in a view on hosts that support
+    MCP Apps."""
     if resources is not None and resources_for is not None:
         raise ValueError("pass resources (one tenant) or resources_for (each caller's scope), not both")
     if auth is not None and scope_for is None:
@@ -143,7 +147,7 @@ def build_catalog_mcp(slugs: Iterable[str], *, resources: WorkspaceHandle | None
                                               "and where to buy more.")
         async def credits() -> dict:
             return await credits_of(paywall, scope())
-    return mcp
+    return add_views(mcp, views or {})
 
 
 def _spec(slug: str) -> Any:
