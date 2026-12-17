@@ -4,6 +4,22 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.23.0...0.24.0) (2026-12-17)
+
+
+### Features
+
+* **MA-1:** views on served MCP tools (HtmlView, PrefabView, add_views; the rag-wright[apps] extra) ([e49e9d6](https://github.com/fzaidi-dai/RAG_Wright/commit/e49e9d63f5f1e538999312cbe41c3ec2b4171c2b))
+* **MA-2:** calls from a view keep scope, payment and a text answer; Prefab's placeholder refused ([3ea27a4](https://github.com/fzaidi-dai/RAG_Wright/commit/3ea27a4026c21cfdbb5d6902ec3c44bf78896ce8))
+* **MA-3:** the engine's run view for the agent server (build_agent_mcp(view=True)) ([8194d95](https://github.com/fzaidi-dai/RAG_Wright/commit/8194d95684f91a8f03661170307e637846b2e45e))
+* **models:** register DeepSeek V4.1 Flash 1214 and the deepseek-flash-latest alias ([619f197](https://github.com/fzaidi-dai/RAG_Wright/commit/619f1974abcfa90f8452a00f45aba0bf09ad9d02))
+* **openai 3:** support openai 3 alongside 2; the harness recorder keeps cancelled attempts as abandoned on langchain-core 1.9 ([0ac42ef](https://github.com/fzaidi-dai/RAG_Wright/commit/0ac42ef829f375347bd9e7490c17bad902ca41ab))
+
+
+### Bug Fixes
+
+* **ARD-091:** publish skills under ARD v0.91's application/agent-skills+md ([0166021](https://github.com/fzaidi-dai/RAG_Wright/commit/016602196c04ccb372fb8ac488c08318e52f1a7e))
+
 ## [0.23.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.22.0...0.23.0) (2026-12-14)
 
 
