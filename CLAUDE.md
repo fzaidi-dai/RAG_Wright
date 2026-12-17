@@ -55,13 +55,14 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 
 ## Start of every session
 
-> **CURRENT STATE (2026-12-14).** `rag-wright` 0.23.0 is the last release (2026-12-14, PR #32); release only when we
-> ask (`docs/releasing.md`). The last workstream, **MCP credits** (`docs/specs/mcp-credits/plan.md`, ADR-0162), is
-> COMPLETE 2026-12-09: every MCP call metered, prices in credits on capabilities, a ledger, the paywall, Stripe
-> Checkout purchases, long runs on the direct server, an MCP front for a remote backend, and `examples/paid_desk.py`.
-> Before it, **agent capabilities** (`docs/specs/agent-capabilities/plan.md`, ADR-0160, ADR-0161) and **harness over
-> MCP** (`docs/specs/harness-mcp/plan.md`, ADR-0159). No workstream is active, so agree the next one first. TexWright
-> adopts 0.23.0 against `docs/specs/public-surface/migration-0.23.0.md`. Before it, **engine slimming** was COMPLETED
+> **CURRENT STATE (2026-12-17).** `rag-wright` 0.24.0 is the last release (2026-12-17, PR #33); release only when we
+> ask (`docs/releasing.md`). The last workstream, **MCP Apps** (`docs/specs/mcp-apps/plan.md`, ADR-0164), is
+> COMPLETE 2026-12-17: views on served MCP tools (`HtmlView`, `PrefabView` with the `rag-wright[apps]` extra,
+> `add_views`), the agent's run view (`build_agent_mcp(view=True)`), the `building-an-mcp-app` skill and
+> `examples/mcp_app.py`, live in MCPJam and in claude.ai behind OAuth. Before it, **MCP credits**
+> (`docs/specs/mcp-credits/plan.md`, ADR-0162), **agent capabilities** (`docs/specs/agent-capabilities/plan.md`,
+> ADR-0160, ADR-0161) and **harness over MCP** (`docs/specs/harness-mcp/plan.md`, ADR-0159). No workstream is active,
+> so agree the next one first. TexWright adopts 0.24.0 against `docs/specs/public-surface/migration-0.24.0.md`. Before it, **engine slimming** was COMPLETED
 > (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
 > (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
 > the doc set, the user guides, the skills and this file). `tasks.md` is the short live ledger: where the work is and the open items (EV-7,

@@ -14,7 +14,7 @@ this file lists where the work is now and what is still open. The full task hist
   MA-0 to MA-5 COMPLETE 2026-12-17, live in MCPJam and in claude.ai behind OAuth.
 - **Earlier workstream:** MCP credits, `docs/specs/mcp-credits/plan.md` (ADR-0162): metered capabilities over MCP,
   charged from prepaid credits the tenant buys on the product's portal. CR-1 to CR-9 (metering, tenancy, prices, ledger, paywall, Stripe purchases, long runs on the direct server, an MCP front for a remote backend, the paid desk example) COMPLETE 2026-12-09; 0.23.0 waits for TexWright to migrate.
-- **Last release:** `rag-wright` 0.23.0 (2026-12-14, PR #32); TexWright adopts and tests against it. Release only when asked (`docs/releasing.md`).
+- **Last release:** `rag-wright` 0.24.0 (2026-12-17, PR #33; migration guide `docs/specs/public-surface/migration-0.24.0.md`); TexWright adopts and tests against it. Release only when asked (`docs/releasing.md`).
 - **Earlier workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`, COMPLETE 2026-12-07 (ADR-0159): one door
   with the entry tier by configuration, the agent served over MCP (questions inline or returned; long runs as
   progress, MCP tasks or background runs with liveness on Valkey) the product's operations as typed MCP tools,
