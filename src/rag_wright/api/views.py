@@ -53,6 +53,7 @@ class HtmlView(_View):
     """The product's own page for a tool: its HTML (or a path to it), its CSP and the permissions it asks for."""
 
     html: str | Path
+    page: Optional[str] = None  # its name in `ui://<server>/<page>.html`; tools sharing a page share it (default: the tool's)
     csp: ViewCSP = Field(default_factory=ViewCSP)
     permissions: list[Permission] = Field(default_factory=list)
     prefers_border: Optional[bool] = None  # None: the host decides
@@ -79,11 +80,14 @@ def add_views(server: Any, views: Mapping[str, HtmlView | PrefabView]) -> Any:
                          f"{server.name!r}")
     prefab = {name for name, view in views.items() if isinstance(view, PrefabView)}
     links: dict[str, dict[str, Any]] = {}
+    pages: set[str] = set()
     for name, view in views.items():
-        uri = f"ui://{server.name}/{'prefab' if name in prefab else name}.html"
+        page = "prefab" if name in prefab else (view.page or name)
+        uri = f"ui://{server.name}/{page}.html"
         links[name] = {"resourceUri": uri, **({} if view.visibility == ["model", "app"]
                                               else {"visibility": list(view.visibility)})}
-        if isinstance(view, HtmlView):
+        if isinstance(view, HtmlView) and uri not in pages:
+            pages.add(uri)
             _html_resource(server, uri, view)
     if prefab:
         _prefab_resource(server, f"ui://{server.name}/prefab.html")

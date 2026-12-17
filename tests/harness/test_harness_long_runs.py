@@ -314,3 +314,51 @@ async def test_A_CLIENT_THAT_KNOWS_NOTHING_OF_TASKS_IS_SERVED_BOTH_WAYS() -> Non
             await _until(complete)
 
     assert waited["outcome"] == "complete" and waited["answer"] == "Three jerseys."
+
+
+# --- MA-3 (ADR-0164): the run view -----------------------------------------------------------------------
+
+
+async def test_THE_AGENT_SERVER_CAN_SHOW_ITS_RUNS_IN_ONE_VIEW() -> None:
+    """`view=True` links `ask`, `answer` and `status` to one engine page, which loads the MCP Apps SDK it declares."""
+    from fastmcp import Client
+
+    from rag_wright.harness.mcp import RUN_VIEW_SDK, build_agent_mcp
+
+    server = build_agent_mcp(_door(scripted(AIMessage(content="Here are three jerseys."))),
+                             scope_for=lambda token: _context(), name="desk", view=True)
+    async with Client(server) as client:
+        links = {t.name: (t.meta or {}).get("ui") for t in await client.list_tools()}
+        [page] = await client.read_resource("ui://desk/run.html")
+        done = await client.call_tool("ask", {"message": "Find me a jersey."})
+
+    assert links == {name: {"resourceUri": "ui://desk/run.html"} for name in ("ask", "answer", "status")}
+    assert page.mimeType == "text/html;profile=mcp-app" and RUN_VIEW_SDK in page.text
+    assert page.meta["ui"]["csp"] == {"resourceDomains": ["https://cdn.jsdelivr.net"]}
+    assert done.structured_content["outcome"] == "complete"  # the view reads the same envelope
+
+
+async def test_THE_RUN_VIEW_USES_ONLY_WHAT_THE_SDK_PROVIDES() -> None:
+    """The page's calls, checked against `@modelcontextprotocol/ext-apps` 2.1.0's `App` (grounded 2026-12-17), and
+    the tools it calls are the server's own."""
+    from importlib.resources import files
+
+    page = files("rag_wright.harness").joinpath("views/run.html").read_text()
+    for used in ("new App(", "app.ontoolresult", "app.onhostcontextchanged", "app.callServerTool(", "app.openLink(",
+                 "app.sendMessage(", "applyHostStyleVariables(", "applyDocumentTheme(", "app.connect("):
+        assert used in page, used
+    for tool in ('call("status"', 'call("answer"'):
+        assert tool in page, tool
+
+
+def test_WITHOUT_A_VIEW_THE_AGENT_SERVER_IS_UNCHANGED() -> None:
+    import asyncio
+
+    from fastmcp import Client
+
+    async def links():
+        async with Client(_server(_door(scripted(AIMessage(content="Hi."))))) as client:
+            return [(t.meta or {}).get("ui") for t in await client.list_tools()], await client.list_resources()
+
+    tools, resources = asyncio.run(links())
+    assert tools == [None, None, None] and resources == []

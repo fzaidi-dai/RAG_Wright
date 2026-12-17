@@ -878,9 +878,9 @@ The run id stays the PUBLIC identity: it is what `usage_run.correlation_id` join
 
 The agent capability `slug` as a worker's tool: its input contract in, its output contract (or degrade value) out. `resources` is what its factory is given, as `ainvoke_agent(resources=)`.
 
-### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None, ask_inline: 'bool' = True, tasks: 'bool' = True) -> 'Any'`
+### `build_agent_mcp(door: 'AgentDoor', *, scope_for: 'Callable[[Any], RunScope]', name: 'str' = 'agent', instructions: 'str | None' = None, auth: 'Any' = None, ask_inline: 'bool' = True, tasks: 'bool' = True, view: 'bool' = False) -> 'Any'`
 
-An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False` returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task.
+An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False` returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task. `view=True` shows `ask`, `answer` and `status` in the engine's run view on hosts that support MCP Apps (ADR-0164): where the run is, its question answered in place, and its answer.
 
 ### `build_operations_mcp(surface: 'Any', *, only: 'Any', scope_for: 'Callable[[Any], RunScope]', resources_for: 'Callable[[Any], Any]', name: 'str' = 'operations', auth: 'Any' = None, usage: 'Any' = None, paywall: 'Any' = None, pricing: 'Mapping[str, Any] | None' = None, views: 'Mapping[str, Any] | None' = None) -> 'Any'`
 

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent run</title>
+<!-- MA-3 (ADR-0164): the engine's view of an agent run, served by build_agent_mcp(view=True) for ask, answer and
+     status. It shows where the run is, polls status while it runs, answers its question in place, shows the answer
+     (links opened through the host) and can send "dig into this" back to the conversation. Domain-free. -->
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 12px 14px; font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+         color: var(--color-text-primary, CanvasText); background: var(--color-background-primary, Canvas); }
+  .state { font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+           color: var(--color-text-secondary, GrayText); margin-bottom: 6px; }
+  .answer { white-space: pre-wrap; }
+  .question { font-weight: 600; margin: 4px 0 8px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 60px; font: inherit; padding: 6px; }
+  button { font: inherit; margin-top: 8px; padding: 4px 12px; cursor: pointer; }
+  .error { color: var(--color-text-danger, #b00020); }
+  ul { padding-left: 18px; margin: 6px 0; }
+  a { color: var(--color-text-info, LinkText); }
+</style>
+</head>
+<body>
+<div id="state" class="state">Waiting for the run</div>
+<div id="body"></div>
+<script type="module">
+import { App, applyHostStyleVariables, applyDocumentTheme }
+  from "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/ext-apps@2.1.0/dist/src/app-with-deps.js";
+
+const app = new App({ name: "rag-wright-run", version: "1.0.0" });
+const stateEl = document.getElementById("state");
+const bodyEl = document.getElementById("body");
+let polling = null;
+
+function themed(context) {
+  if (context?.theme) applyDocumentTheme(context.theme);
+  if (context?.styles?.variables) applyHostStyleVariables(context.styles.variables);
+}
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+// The answer as text, each URL in it a link the host opens (a sandboxed view cannot navigate itself).
+function linked(text) {
+  const out = el("div", undefined, "answer");
+  let last = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s)\]>"']+/g)) {
+    out.append(text.slice(last, match.index));
+    const a = el("a", match[0]);
+    a.href = match[0];
+    a.addEventListener("click", (event) => { event.preventDefault(); app.openLink({ url: match[0] }); });
+    out.append(a);
+    last = match.index + match[0].length;
+  }
+  out.append(text.slice(last));
+  return out;
+}
+
+async function call(name, args) {
+  const result = await app.callServerTool({ name, arguments: args });
+  if (result.isError) throw new Error(result.content?.map((c) => c.text).join(" ") || `${name} failed`);
+  return result.structuredContent;
+}
+
+function stopPolling() { if (polling) { clearTimeout(polling); polling = null; } }
+
+function poll(runId) {
+  stopPolling();
+  polling = setTimeout(async () => {
+    try { show(await call("status", { run_id: runId })); } catch (error) { failed(error); }
+  }, 2000);
+}
+
+function failed(error) {
+  stopPolling();
+  stateEl.textContent = "Error";
+  bodyEl.replaceChildren(el("div", String(error.message || error), "error"));
+}
+
+function show(run) {
+  if (!run || !run.outcome) return;
+  bodyEl.replaceChildren();
+  stateEl.textContent = run.outcome.replaceAll("_", " ");
+  if (run.outcome === "running") {
+    bodyEl.append(el("div", "The agent is working on it."));
+    poll(run.run_id);
+    return;
+  }
+  stopPolling();
+  if (run.waiting_on) {
+    const box = el("textarea");
+    const send = el("button", "Answer");
+    send.addEventListener("click", async () => {
+      if (!box.value.trim()) return;
+      send.disabled = true;
+      try { show(await call("answer", { run_id: run.run_id, answer: box.value, wait: false })); }
+      catch (error) { failed(error); }
+    });
+    bodyEl.append(el("div", run.waiting_on.question, "question"), box, send);
+  }
+  if (run.answer) {
+    const more = el("button", "Dig into this");
+    more.addEventListener("click", () => app.sendMessage({
+      role: "user", content: [{ type: "text", text: `Tell me more about this answer: ${run.answer.slice(0, 300)}` }],
+    }));
+    bodyEl.append(linked(run.answer), more);
+  }
+  if (run.finished?.length) {
+    const list = el("ul");
+    for (const item of run.finished) list.append(el("li", typeof item === "string" ? item : JSON.stringify(item)));
+    bodyEl.append(el("div", "Finished before the run stopped:"), list);
+  }
+  if (run.error) bodyEl.append(el("div", run.error, "error"));
+}
+
+app.ontoolresult = (result) => show(result.structuredContent);
+app.onhostcontextchanged = themed;
+app.onteardown = () => { stopPolling(); return {}; };
+await app.connect();
+themed(app.getHostContext());
+</script>
+</body>
+</html>

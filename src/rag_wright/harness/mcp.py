@@ -102,10 +102,12 @@ async def _asked_inline(door: AgentDoor, scope: Callable[[], RunScope], result: 
 
 def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], name: str = "agent",
                     instructions: str | None = None, auth: Any = None, ask_inline: bool = True,
-                    tasks: bool = True) -> Any:
+                    tasks: bool = True, view: bool = False) -> Any:
     """An MCP server over `door`. `scope_for(access_token)` gives each call's scope; `auth` is a FastMCP auth
     provider (none: every call gets `scope_for(None)`, for a single-tenant or local server). `ask_inline=False`
-    returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task."""
+    returns every pause instead of asking a client that can be asked. `tasks=False` serves no tool as an MCP task.
+    `view=True` shows `ask`, `answer` and `status` in the engine's run view on hosts that support MCP Apps
+    (ADR-0164): where the run is, its question answered in place, and its answer."""
     from fastmcp import FastMCP
     from fastmcp.server.tasks import TaskConfig
 
@@ -172,7 +174,22 @@ def build_agent_mcp(door: AgentDoor, *, scope_for: Callable[[Any], RunScope], na
         return await status_of(scope(), run_id)
 
     _credits_tool(mcp, door.paywall, scope)
+    if view:
+        add_views(mcp, dict.fromkeys(("ask", "answer", "status"), _run_view()))
     return mcp
+
+
+#: The MCP Apps SDK the run view loads (`@modelcontextprotocol/ext-apps`, MIT), pinned; its origin is in the CSP.
+RUN_VIEW_SDK = "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/ext-apps@2.1.0/dist/src/app-with-deps.js"
+
+
+def _run_view() -> Any:
+    from importlib.resources import files
+
+    from rag_wright.api import HtmlView, ViewCSP
+
+    page = files("rag_wright.harness").joinpath("views/run.html").read_text()
+    return HtmlView(html=page, page="run", csp=ViewCSP(resource_domains=["https://cdn.jsdelivr.net"]))
 
 
 def _credits_tool(mcp: Any, paywall: Any, scope: Callable[[], RunScope]) -> None:

@@ -294,7 +294,7 @@ What one call, or one segment of an agent run, spent.
 
 The record as JSON-ready data.
 
-### `HtmlView(*, visibility: Annotated[list[Literal['model', 'app']], MinLen(min_length=1)] = <factory>, html: str | pathlib.Path, csp: rag_wright.api.views.ViewCSP = <factory>, permissions: list[typing.Literal['camera', 'microphone', 'geolocation', 'clipboard_write']] = <factory>, prefers_border: Optional[bool] = None) -> None`
+### `HtmlView(*, visibility: Annotated[list[Literal['model', 'app']], MinLen(min_length=1)] = <factory>, html: str | pathlib.Path, page: Optional[str] = None, csp: rag_wright.api.views.ViewCSP = <factory>, permissions: list[typing.Literal['camera', 'microphone', 'geolocation', 'clipboard_write']] = <factory>, prefers_border: Optional[bool] = None) -> None`
 
 The product's own page for a tool: its HTML (or a path to it), its CSP and the permissions it asks for.
 
