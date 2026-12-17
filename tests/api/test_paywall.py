@@ -266,3 +266,28 @@ async def test_A_RUN_IN_THE_BACKGROUND_IS_CHARGED_FROM_THE_HOLD_MADE_BEFORE_IT_L
     assert reserved_at_start == 50, "held before the run went to the background: per_call 10 + maximum 40"
     assert [e.credits for e in await ledger.history("acme-mills") if e.kind == "charge"] == [10]
     assert (await ledger.balance("acme-mills")).held == 0
+
+
+async def test_A_CALL_FROM_A_VIEW_IS_CHARGED_ONCE_AND_A_VIEW_ONLY_TOOL_IS_STILL_PRICED() -> None:
+    """MA-2 (ADR-0164): the server cannot tell a view's call from the model's, so both pay the same, once."""
+    from prefab_ui.components import Metric
+
+    from rag_wright.api import HtmlView, PrefabView
+    from rag_wright.harness.mcp import build_operations_mcp
+    from tests.harness.fabric import _resources
+    from tests.harness.test_harness_operations_mcp import ShopSurface
+
+    ledger = await _funded(10, "acme-mills")
+    paywall = Paywall(ledger=ledger, credits_per_usd=1000, top_up_url=TOP_UP)
+    operations = build_operations_mcp(
+        ShopSurface(), only=("shop.whose_swatches", "shop.order_swatch"), resources_for=lambda c: _resources(),
+        scope_for=lambda token: _context(), paywall=paywall, name="shop",
+        pricing={"whose_swatches": Pricing(per_call=4), "order_swatch": Pricing(per_call=3)},
+        views={"whose_swatches": PrefabView(render=lambda out: Metric(label="limit", value=out["limit"])),
+               "order_swatch": HtmlView(html="<p>order</p>", visibility=["app"])})
+    async with Client(operations) as client:
+        drawn = await client.call_tool("whose_swatches", {"colour": "navy"})
+        ordered = await client.call_tool("order_swatch", {"swatch": "navy-12"})
+    assert "$prefab" in drawn.structured_content and ordered.structured_content == {"ordered": "navy-12"}
+    charges = [e.credits for e in await ledger.history("acme-mills") if e.kind == "charge"]
+    assert sorted(charges) == [3, 4] and (await ledger.balance("acme-mills")).credits == 3

@@ -128,3 +128,55 @@ def test_A_VIEW_SHOWN_TO_NOBODY_IS_REFUSED() -> None:
 def test_A_SERVER_NAME_THAT_CANNOT_BE_A_URI_IS_REFUSED() -> None:
     with pytest.raises(ValueError, match="ui://"):
         add_views(FastMCP(name="my desk"), {"suppliers": HtmlView(html=_HTML)})
+
+
+async def test_A_TOOL_WITH_AN_HTML_VIEW_STILL_ANSWERS_IN_TEXT() -> None:
+    """MA-2: a host without MCP Apps shows the text; FastMCP writes the typed output as JSON when a tool gives none."""
+    mcp = _server()
+    add_views(mcp, {"suppliers": HtmlView(html=_HTML)})
+    async with Client(mcp) as client:
+        result = await client.call_tool("suppliers", {})
+    assert json.loads(result.content[0].text) == {"rows": [{"name": "Acme"}, {"name": "Birch"}]}
+
+
+async def test_PREFABS_PLACEHOLDER_IS_REFUSED_AS_AN_ANSWER() -> None:
+    """MA-2: a tool registered with FastMCP's own `app=True` answers `[Rendered Prefab UI]`, which tells a host
+    without views (and the model) nothing; on a server with views it is refused, naming the fix."""
+    mcp = _server()
+
+    @mcp.tool(app=True)
+    def chart():
+        """A chart."""
+        return _table({"rows": [{"name": "Acme"}]})
+
+    add_views(mcp, {"suppliers": HtmlView(html=_HTML)})
+    async with Client(mcp) as client:
+        result = await client.call_tool("chart", {}, raise_on_error=False)
+    assert result.is_error and "PrefabView" in result.content[0].text
+
+
+async def test_A_CALLER_WITHOUT_A_SCOPE_CANNOT_REACH_A_VIEW_ONLY_TOOL() -> None:
+    """MA-2: `visibility=["app"]` hides a tool from the model, but the tool keeps its own checks."""
+    from rag_wright.harness.mcp import build_operations_mcp
+    from tests.harness.fabric import _resources
+    from tests.harness.test_harness_operations_mcp import ShopSurface
+
+    def nobody(token):
+        raise PermissionError("no scope for this caller")
+
+    server = build_operations_mcp(ShopSurface(), only=("shop.order_swatch",), resources_for=lambda c: _resources(),
+                                  scope_for=nobody, name="shop",
+                                  views={"order_swatch": HtmlView(html=_HTML, visibility=["app"])})
+    async with Client(server) as client:
+        assert await client.list_tools() == []
+        refused = await client.call_tool("order_swatch", {"swatch": "navy-12"}, raise_on_error=False)
+    assert refused.is_error and "no scope" in refused.content[0].text
+
+
+def test_THE_PLACEHOLDER_MATCHES_FASTMCPS() -> None:
+    """A canary: FastMCP keeps the text private; if it changes, the guard above would stop firing silently."""
+    from fastmcp.tools.base import _PREFAB_TEXT_FALLBACK
+
+    from rag_wright.api.views import PREFAB_PLACEHOLDER
+
+    assert PREFAB_PLACEHOLDER == _PREFAB_TEXT_FALLBACK

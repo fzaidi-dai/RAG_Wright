@@ -27,6 +27,7 @@ Visibility = Literal["model", "app"]
 Permission = Literal["camera", "microphone", "geolocation", "clipboard_write"]
 
 _APPS_EXTRA = "rag-wright[apps]"
+PREFAB_PLACEHOLDER = "[Rendered Prefab UI]"  # FastMCP's text for a Prefab result (a test keeps it in step)
 
 
 class ViewCSP(BaseModel):
@@ -128,12 +129,28 @@ def _Views() -> type:
 
         async def on_call_tool(self, context: Any, call_next: Any) -> Any:
             result = await call_next(context)
+            if _placeholder(result):
+                return _refused(f"tool {context.message.name!r} answered only with Prefab's placeholder, which tells a "
+                                "host without views (and the model) nothing: serve it with a PrefabView and a text")
             view = self.prefab.get(context.message.name)
             if view is None or getattr(result, "is_error", False) or result.structured_content is None:
                 return result
             return _rendered(view, result)
 
     return Views
+
+
+def _placeholder(result: Any) -> bool:
+    """Whether a result's only text is FastMCP's stand-in for a Prefab component (a tool registered `app=True`)."""
+    content = getattr(result, "content", None) or []
+    return len(content) == 1 and getattr(content[0], "text", None) == PREFAB_PLACEHOLDER
+
+
+def _refused(message: str) -> Any:
+    from fastmcp.tools.tool import ToolResult
+    from mcp.types import TextContent
+
+    return ToolResult(content=[TextContent(type="text", text=message)], is_error=True)
 
 
 def _rendered(view: PrefabView, result: Any) -> Any:
