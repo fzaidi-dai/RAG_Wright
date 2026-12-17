@@ -140,8 +140,8 @@ that, an operation, its agent tool and its screen ship together, one end to end 
 |---|---|
 | Goal | The product's agent on `rag_wright.harness`, its tools being the operations of phase 9 |
 | Produces | An `AgentDefinition` (tool surface, workers, prompts, rules), run with your checkpointer and memory store; optionally registered as an `agent` capability, served over MCP and sold by the call from prepaid credits |
-| Skills | `building-an-agent-harness` |
-| Docs | [The harness](../harness.md), `examples/harness_quickstart.py`, `examples/agent_quickstart.py`, `examples/paid_desk.py` |
+| Skills | `building-an-agent-harness`; `building-an-mcp-app` for views on the tools it serves over MCP |
+| Docs | [The harness](../harness.md), `examples/harness_quickstart.py`, `examples/agent_quickstart.py`, `examples/paid_desk.py`, `examples/mcp_app.py` |
 | Gate | The agent's eval passes over repeats |
 
 ### 11. The front end

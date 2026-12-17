@@ -32,6 +32,7 @@ SHIPPED = (
     "qwen-vllm-modal",
     "deploying-on-modal-for-engine-products",
     "deriving-an-ontology",
+    "building-an-mcp-app",
 )
 QWEN_SCRIPT = "qwen-vllm-modal/scripts/modal_qwen3_vllm_server.py"
 # PS-51: the frontend skill ships its shell scaffold, since a source scan cannot produce a layout.

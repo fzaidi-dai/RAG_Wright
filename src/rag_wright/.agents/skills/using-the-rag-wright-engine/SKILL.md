@@ -277,7 +277,7 @@ engine PR:
 `specifying-a-product-on-the-engine` (your high-level spec into a SPEC mapped to the engine, first),
 `creating-evals` (eval-first), `building-an-ingestion-capability` (your ingestion hooks),
 `classifier-opportunity-analysis` → `decision-model` (ask a decision model) or `setfit`/`laya` (train one),
-`authoring-a-capability` (register a cap), `deriving-an-ontology` (propose and review additions to your pack), `building-an-agent-harness` (your agent on `rag_wright.harness`),
+`authoring-a-capability` (register a cap), `deriving-an-ontology` (propose and review additions to your pack), `building-an-agent-harness` (your agent on `rag_wright.harness`), `building-an-mcp-app` (views on the tools you serve over MCP),
 `building-a-product-backend` and `building-a-product-frontend` (the backend's operation layer and the front end's
 architecture), `deploying-on-modal-for-engine-products` (a model server, web app or job on Modal),
 `qwen-vllm-modal` (bulk teacher-labeling substrate, with its Modal deploy script). They ship inside the installed engine, at `rag_wright/.agents/skills/<name>/` (the convention

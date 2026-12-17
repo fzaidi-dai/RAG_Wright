@@ -249,6 +249,13 @@ path. The redirect URIs of Claude, ChatGPT and loopback clients (Claude Code) ar
 to your scope. `scope_for` turns the request's access token
 (`None` without `auth`) into the run's scope on every call; no tool takes a scope (ADR-0159).
 
+**Views, on hosts that support MCP Apps** (ADR-0164). `build_agent_mcp(..., view=True)` shows `ask`, `answer` and
+`status` in the engine's run view: where a run is, its question answered in place, and its answer with its links; a
+run started with `wait: false` is followed by the view itself. `build_operations_mcp(..., views={tool: view})` gives
+an operation a `PrefabView` (Prefab components, the `rag-wright[apps]` extra) or an `HtmlView` (your own page), and a
+call from a view runs the same scope, metering and paywall as any call. The `building-an-mcp-app` skill covers both;
+`examples/mcp_app.py` serves the quickstart's workspace with one of each.
+
 ---
 
 ## 6. Where the substrate goes quiet: build workers with `definition=`

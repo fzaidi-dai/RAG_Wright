@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer</title>
+<!-- The product's own view for `ask` (examples/mcp_app.py): the answer and the passages it cites. A product writes
+     this page; the engine serves it as an MCP App resource (HtmlView). -->
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 12px 14px; font: 14px/1.5 var(--font-sans, system-ui, sans-serif);
+         color: var(--color-text-primary, CanvasText); background: var(--color-background-primary, Canvas); }
+  .question { color: var(--color-text-secondary, GrayText); font-size: 12px; }
+  .answer { margin: 6px 0 10px; white-space: pre-wrap; }
+  .cite { border-left: 3px solid var(--color-border-primary, GrayText); padding: 2px 8px; margin: 6px 0;
+          font-size: 13px; }
+  .doc { font-size: 11px; color: var(--color-text-secondary, GrayText); }
+  button { font: inherit; padding: 4px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="view">Waiting for the answer</div>
+<script type="module">
+import { App, applyHostStyleVariables, applyDocumentTheme }
+  from "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/ext-apps@2.1.0/dist/src/app-with-deps.js";
+
+const app = new App({ name: "quality-desk-answer", version: "1.0.0" });
+const view = document.getElementById("view");
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function themed(context) {
+  if (context?.theme) applyDocumentTheme(context.theme);
+  if (context?.styles?.variables) applyHostStyleVariables(context.styles.variables);
+}
+
+app.ontoolresult = ({ structuredContent: out }) => {
+  if (!out) return;
+  view.replaceChildren(el("div", out.question, "question"),
+                       el("div", out.abstained ? "The reports do not say." : out.answer, "answer"));
+  for (const c of out.citations) {
+    const cite = el("div", c.text.slice(0, 280), "cite");
+    cite.prepend(el("div", c.document, "doc"));
+    view.append(cite);
+  }
+  const more = el("button", "Dig into this");
+  more.addEventListener("click", () => app.sendMessage({
+    role: "user", content: [{ type: "text", text: `Follow up on: ${out.question}` }],
+  }));
+  view.append(more);
+};
+app.onhostcontextchanged = themed;
+await app.connect();
+themed(app.getHostContext());
+</script>
+</body>
+</html>
