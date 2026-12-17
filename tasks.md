@@ -8,7 +8,11 @@ this file lists where the work is now and what is still open. The full task hist
 
 ## Now
 
-- **Last workstream:** MCP credits, `docs/specs/mcp-credits/plan.md` (ADR-0162): metered capabilities over MCP,
+- **Last workstream:** MCP Apps, `docs/specs/mcp-apps/plan.md` (ADR-0164): views on the tools a product serves over
+  MCP (`HtmlView`, `PrefabView` with the `rag-wright[apps]` extra, `add_views`, `views=` on the builders), the engine's
+  run view for the agent (`build_agent_mcp(view=True)`), the `building-an-mcp-app` skill and `examples/mcp_app.py`.
+  MA-0 to MA-5 COMPLETE 2026-12-17, live in MCPJam and in claude.ai behind OAuth.
+- **Earlier workstream:** MCP credits, `docs/specs/mcp-credits/plan.md` (ADR-0162): metered capabilities over MCP,
   charged from prepaid credits the tenant buys on the product's portal. CR-1 to CR-9 (metering, tenancy, prices, ledger, paywall, Stripe purchases, long runs on the direct server, an MCP front for a remote backend, the paid desk example) COMPLETE 2026-12-09; 0.23.0 waits for TexWright to migrate.
 - **Last release:** `rag-wright` 0.23.0 (2026-12-14, PR #32); TexWright adopts and tests against it. Release only when asked (`docs/releasing.md`).
 - **Earlier workstream:** harness over MCP, `docs/specs/harness-mcp/plan.md`, COMPLETE 2026-12-07 (ADR-0159): one door

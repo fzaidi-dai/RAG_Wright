@@ -3,7 +3,7 @@
 Two tools, two kinds of view:
   - `sections`: the pack's records, shown as a Prefab table (`PrefabView`, the `rag-wright[apps]` extra);
   - `ask`: a cited answer, shown in the product's own page (`HtmlView`, `mcp_app_data/answer.html`), whose
-    "Dig into this" button sends a follow-up into the conversation.
+    follow-up buttons ("Explain the sources", "Check the other reports") each send their intent into the conversation.
 A host that supports MCP Apps (Claude, ChatGPT, VS Code, MCPJam) shows the views; any other host shows the text.
 Everything is imported from `rag_wright.api`.
 
@@ -56,9 +56,10 @@ def sections_table(output: dict):
                      rows=output["sections"], search=True)
 
 
-def build_server(ws, name: str = "quality-desk") -> FastMCP:
-    """The workspace's tools, each with its view."""
-    server = FastMCP(name=name)
+def build_server(ws, name: str = "quality-desk", auth=None) -> FastMCP:
+    """The workspace's tools, each with its view. To serve it remotely (to Claude or ChatGPT), pass
+    `auth=mcp_auth(McpAuth(...))` from `rag_wright.harness` (docs/harness.md)."""
+    server = FastMCP(name=name, auth=auth)
 
     @server.tool
     def sections() -> dict:

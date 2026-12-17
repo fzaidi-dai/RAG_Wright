@@ -10,7 +10,7 @@ The original phased build plan (Phase 0 to 5, July 2026) is complete or retired,
 
 | Workstream | Plan and ledger | State |
 |---|---|---|
-| MCP Apps | `docs/specs/mcp-apps/plan.md` | active 2026-12-17 |
+| MCP Apps | `docs/specs/mcp-apps/plan.md` | complete 2026-12-17 |
 | MCP credits | `docs/specs/mcp-credits/plan.md` | complete 2026-12-09 |
 | Ontology and registry derivation | `docs/specs/ontology-registry-derivation/plan.md` | active 2026-12-10 |
 | Harness over MCP | `docs/specs/harness-mcp/plan.md` | done |

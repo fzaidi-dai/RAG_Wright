@@ -79,6 +79,9 @@ await app.connect();
 - **Call back** with `app.callServerTool({ name, arguments })`; **post into the chat** with
   `app.sendMessage({ role: "user", content: [{ type: "text", text }] })`; **open a link** with
   `app.openLink({ url })` (a sandboxed page cannot navigate itself).
+- **A message a view posts says what the person wants**: one button per follow-up ("Explain the sources", "Check
+  the other reports"), each sending its intent and the ids it concerns. Claude, reviewing a live run, found a bare
+  "Follow up on: <question>" left it guessing which call to make next.
 - **Theme from the host**: use its CSS variables (`--color-text-primary`, `--color-background-primary`, ...) with a
   fallback, so the page matches light and dark hosts.
 - **Write text with `textContent`**, never `innerHTML` with data from a tool.
@@ -96,11 +99,13 @@ scripts, styles, images and fonts, `frame_domains`, `base_uri_domains`). With no
   domain). `PREFAB_RENDERER_URL` points at a copy you host.
 - Browser permissions (`camera`, `microphone`, `geolocation`, `clipboard_write`) are asked for, not granted; the page
   must work without them.
+- A host's inspector may report blocked `eval` in a view that loads the SDK: the bundle probes whether it may use
+  `eval` and works without it (seen in MCPJam, 2026-12-17). Do not widen the CSP to silence it.
 
 ## 6. The agent's run view
 
 `build_agent_mcp(door, ..., view=True)` shows `ask`, `answer` and `status` in the engine's own page: where a run is,
-its question answered in place, the answer with its links, and "Dig into this" back into the chat. A run started with
+its question answered in place, the answer with its links, and "Explain how it got this" back into the chat. A run started with
 `wait: false` is followed by the view itself, polling `status`, while the model sees only `running`. Write your own
 `HtmlView` for the agent's tools when the product needs more (its sources as cards, its own actions).
 
@@ -119,3 +124,7 @@ its question answered in place, the answer with its links, and "Dig into this" b
 - Host support for individual features varies; the text answer is what every host shows.
 - A tool served as an MCP task gets no Prefab rendering (its result arrives later); give such a tool an `HtmlView`.
 - The run's result carries no structured sources, so the run view links the URLs in the answer's text.
+- **Not yet tried in a host** (2026-12-17): display modes other than inline (fullscreen, picture-in-picture, a
+  host's sidebar), and tools a view exposes to the host itself (the SDK's `onlisttools` / `oncalltool`, which Claude
+  lists as widget tools: filtering a view by document, expanding a citation). Check them in your host before relying
+  on them.

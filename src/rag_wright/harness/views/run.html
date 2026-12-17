@@ -105,9 +105,11 @@ function show(run) {
     bodyEl.append(el("div", run.waiting_on.question, "question"), box, send);
   }
   if (run.answer) {
-    const more = el("button", "Dig into this");
+    // The message says what the person wants, so the model knows which call to make next.
+    const more = el("button", "Explain how it got this");
     more.addEventListener("click", () => app.sendMessage({
-      role: "user", content: [{ type: "text", text: `Tell me more about this answer: ${run.answer.slice(0, 300)}` }],
+      role: "user", content: [{ type: "text", text: `For run ${run.run_id}: explain what this answer rests on and `
+        + `what you checked to reach it: "${run.answer.slice(0, 300)}"` }],
     }));
     bodyEl.append(linked(run.answer), more);
   }

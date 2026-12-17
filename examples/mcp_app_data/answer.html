@@ -48,11 +48,17 @@ app.ontoolresult = ({ structuredContent: out }) => {
     cite.prepend(el("div", c.document, "doc"));
     view.append(cite);
   }
-  const more = el("button", "Dig into this");
-  more.addEventListener("click", () => app.sendMessage({
-    role: "user", content: [{ type: "text", text: `Follow up on: ${out.question}` }],
-  }));
-  view.append(more);
+  // Each follow-up says what the person wants, so the model knows which call to make next.
+  const documents = [...new Set(out.citations.map((c) => c.document))].join(", ");
+  const followUps = [
+    ["Explain the sources", `For "${out.question}": explain how each passage you cited (${documents}) supports the answer.`],
+    ["Check the other reports", `For "${out.question}": check whether any other report says something different.`],
+  ];
+  for (const [label, text] of followUps) {
+    const button = el("button", label);
+    button.addEventListener("click", () => app.sendMessage({ role: "user", content: [{ type: "text", text }] }));
+    view.append(button, " ");
+  }
 };
 app.onhostcontextchanged = themed;
 await app.connect();
