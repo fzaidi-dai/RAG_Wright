@@ -109,6 +109,39 @@ its question answered in place, the answer with its links, and "Explain how it g
 `wait: false` is followed by the view itself, polling `status`, while the model sees only `running`. Write your own
 `HtmlView` for the agent's tools when the product needs more (its sources as cards, its own actions).
 
+## 6a. Your own chat as the host (ADR-0166)
+
+When your product's chat runs the engine's agent itself, it is the host:
+
+1. **Views.** Put the views on the definition, keyed by the name each tool is called by:
+   `AgentDefinition(..., views={...})`. Pass the same mapping to `build_operations_mcp(views=definition.views)`, so
+   Claude and your chat show the same view.
+2. **Events.** Stream the run with `door.ask(..., on_event=...)`. A `view` event carries `tool`, `call_id`, `input`,
+   `kind`, `output` and `text`. A turn can also end on a question (`result.waiting_on`), and the next message
+   answers it with `door.answer`.
+3. **Two back-end routes.** `door.view_resource(tool)` returns the page and its `_meta.ui`.
+   `door.call_from_view(context, tool, arguments)` runs a tool the view calls, with the request's scope, metered and
+   priced (`tool_pricing`).
+4. **The front end.** Use the SDK's host side (`AppBridge` and `PostMessageTransport` from
+   `@modelcontextprotocol/ext-apps/app-bridge`, pinned):
+   - Render the page in an iframe with `sandbox="allow-scripts"` and a CSP built from `_meta.ui.csp`.
+   - In `oninitialized`, send `sendToolInput` and `sendToolResult` (the event's `text` and `output`).
+   - Route `oncalltool` to your call route.
+   - Make `onmessage` your next turn.
+   - Resize on `onsizechange`.
+   - Tear a view down when the same tool shows a newer one in the turn: a worker that searches five times would
+     otherwise stack five views.
+
+`examples/chat_with_views.py` (its pages are in `examples/chat_with_views_data/`) is all of this in one file, tested
+by `tests/harness/test_chat_with_views_example.py`. It ran live in Chrome:
+- a Prefab table and the product's own page rendered;
+- the page called a tool back;
+- the page's message became a turn;
+- a paused run was answered.
+
+A Prefab-viewed tool called from another view returns its drawn view, so read its `content` text there, not its
+`structuredContent`.
+
 ## 7. Testing
 
 1. **Hermetic:** with `fastmcp.Client(server)`, check each tool's `_meta.ui`, read each `ui://` page, and call each

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Similar faults</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1c1f24; --muted: #5d6570; --line: #d9dde3; --accent: #2457c5; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #e8eaee; --muted: #a3abb6; --line: #39404a; --accent: #7aa2ff; } }
+  body { margin: 0; padding: 12px 14px; font: 14px/1.45 system-ui, sans-serif; color: var(--ink); background: transparent; }
+  h2 { margin: 0 0 8px; font-size: 15px; }
+  ul { margin: 0 0 10px; padding: 0; list-style: none; }
+  li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .muted { color: var(--muted); }
+  button { font: inherit; padding: 4px 10px; margin-right: 6px; border: 1px solid var(--line); border-radius: 6px;
+           background: transparent; color: var(--accent); cursor: pointer; }
+  #note { margin-top: 8px; }
+</style>
+</head>
+<body>
+<h2 id="title">Similar faults</h2>
+<ul id="faults"><li class="muted">Waiting for the result…</li></ul>
+<button id="open">Open tickets here</button>
+<button id="ask">Ask about this</button>
+<div id="note" class="muted"></div>
+<script type="module">
+  import { App, applyDocumentTheme } from "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/ext-apps@2.1.0/dist/src/app-with-deps.js";
+
+  const app = new App({ name: "similar-faults", version: "1.0.0" }, {}, { autoResize: true });
+  let symptom = "";
+
+  app.ontoolinput = ({ arguments: args }) => { symptom = args?.symptom ?? ""; };
+  app.ontoolresult = ({ structuredContent }) => {
+    const found = structuredContent ?? {};
+    symptom = found.symptom ?? symptom;
+    document.getElementById("title").textContent = `Past tickets like “${symptom}”`;
+    const list = document.getElementById("faults");
+    list.replaceChildren(...((found.similar ?? []).length ? found.similar : ["None found"]).map((ticket) => {
+      const item = document.createElement("li");
+      item.textContent = ticket;
+      return item;
+    }));
+  };
+  // A call from the view reaches the product's own tool, under the signed-in user's scope.
+  document.getElementById("open").onclick = async () => {
+    const result = await app.callServerTool({ name: "list_open_tickets", arguments: {} });
+    // `list_open_tickets` has a Prefab view of its own, so its structured result is drawn for that view: read its text.
+    document.getElementById("note").textContent = result.isError ? "Could not read the open tickets."
+      : result.content?.[0]?.text ?? "";
+  };
+  // A message from the view becomes the person's next turn in the chat.
+  document.getElementById("ask").onclick = () => app.sendMessage({
+    role: "user", content: [{ type: "text", text: `Which open tickets look like “${symptom}”, and what fixed it before?` }] });
+
+  await app.connect();
+  const theme = app.getHostContext()?.theme;
+  if (theme) applyDocumentTheme(theme);
+</script>
+</body>
+</html>

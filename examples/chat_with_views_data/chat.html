@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance desk</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f9; --card: #ffffff; --ink: #1c1f24; --muted: #5d6570; --line: #d9dde3;
+          --me: #e7eefc; --accent: #2457c5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181d; --card: #1e2229; --ink: #e8eaee; --muted: #a3abb6; --line: #39404a; --me: #24314d; --accent: #7aa2ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; min-height: 100vh; }
+  h1 { font-size: 18px; margin: 4px 0 12px; }
+  #log { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+  .turn { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .me { background: var(--me); align-self: flex-end; max-width: 85%; }
+  .status { color: var(--muted); font-size: 13px; }
+  iframe { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--card); height: 160px; }
+  .view-label { color: var(--muted); font-size: 12px; margin: 2px 0 4px; }
+  form { display: flex; gap: 8px; position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); }
+  input { flex: 1; font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px;
+          background: var(--card); color: var(--ink); }
+  button { font: inherit; padding: 9px 14px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Maintenance desk</h1>
+  <div id="log"></div>
+  <form id="ask"><input id="q" autocomplete="off" placeholder="Ask about the tickets" aria-label="Your question">
+    <button>Send</button></form>
+</main>
+<script type="module">
+  // The MCP Apps SDK's host side, pinned. The views are the product's own pages and Prefab's renderer.
+  import { AppBridge, PostMessageTransport, buildAllowAttribute }
+    from "https://cdn.jsdelivr.net/npm/@modelcontextprotocol/ext-apps@2.1.0/dist/src/app-bridge.js/+esm";
+
+  const log = document.getElementById("log");
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  let runId = null, waiting = false;
+  let shown = new Map();  // this turn's views, one per tool: a tool called again replaces its view
+
+  function bubble(text, cls = "turn") {
+    const div = document.createElement("div");
+    div.className = cls;
+    div.textContent = text;
+    log.append(div);
+    div.scrollIntoView({ block: "end" });
+    return div;
+  }
+
+  // The sandbox's CSP, from the view's declared domains (`_meta.ui.csp`); with none declared, nothing is reachable.
+  function cspFor(csp = {}) {
+    const res = (csp.resourceDomains ?? []).join(" ");
+    return [`default-src 'none'`, `script-src 'unsafe-inline' ${res}`, `style-src 'unsafe-inline' ${res}`,
+            `img-src data: ${res}`, `font-src ${res}`, `connect-src ${(csp.connectDomains ?? []).join(" ") || "'none'"}`,
+            `frame-src ${(csp.frameDomains ?? []).join(" ") || "'none'"}`].join("; ");
+  }
+
+  // One view: its page in a sandboxed frame (an opaque origin: no cookies, no access to this page), and a bridge
+  // that gives it the call's input and result, runs the tools it calls, and turns its messages into turns.
+  async function showView(event) {
+    const page = await (await fetch(`/views/${event.tool}`)).json();
+    const ui = page._meta?.ui ?? {};
+    const label = document.createElement("div");
+    label.className = "view-label";
+    label.textContent = event.tool;
+    const frame = document.createElement("iframe");
+    const earlier = shown.get(event.tool);
+    if (earlier) { await earlier.bridge.teardownResource({}).catch(() => {}); earlier.label.remove(); earlier.frame.remove(); }
+    frame.setAttribute("sandbox", "allow-scripts");
+    if (ui.permissions) frame.setAttribute("allow", buildAllowAttribute(ui.permissions));
+    const meta = `<meta http-equiv="Content-Security-Policy" content="${cspFor(ui.csp)}">`;
+    frame.srcdoc = page.text.replace(/<head[^>]*>/i, (head) => head + meta);
+    log.append(label, frame);
+
+    const bridge = new AppBridge(null, { name: "maintenance-desk", version: "1.0.0" },
+      { serverTools: {}, openLinks: {}, message: { text: {} } },
+      { hostContext: { theme: dark ? "dark" : "light", displayMode: "inline" } });
+    bridge.oninitialized = async () => {
+      await bridge.sendToolInput({ arguments: event.input });
+      await bridge.sendToolResult({ content: [{ type: "text", text: event.text }], structuredContent: event.output });
+    };
+    bridge.oncalltool = async ({ name, arguments: args }) => {
+      const reply = await fetch(`/tools/${name}`, { method: "POST", headers: { "content-type": "application/json" },
+                                                   body: JSON.stringify({ arguments: args ?? {} }) });
+      return reply.ok ? reply.json() : { content: [{ type: "text", text: await reply.text() }], isError: true };
+    };
+    bridge.onmessage = async ({ content }) => {
+      const text = content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
+      if (text) ask(text);
+      return {};
+    };
+    bridge.onopenlink = async ({ url }) => { window.open(url, "_blank", "noopener"); return {}; };
+    bridge.onsizechange = ({ height }) => { if (height) frame.style.height = `${Math.min(height + 4, 600)}px`; };
+    shown.set(event.tool, { bridge, label, frame });
+    await bridge.connect(new PostMessageTransport(frame.contentWindow, frame.contentWindow));
+  }
+
+  async function ask(question) {
+    bubble(question, "turn me");
+    const status = bubble("Working…", "status");
+    shown = new Map();
+    const reply = await fetch("/ask", { method: "POST", headers: { "content-type": "application/json" },
+                                        body: JSON.stringify({ question, run_id: runId, answering: waiting }) });
+    const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      let cut;
+      while ((cut = buffer.indexOf("\n\n")) >= 0) {
+        const frame = JSON.parse(buffer.slice(0, cut).replace(/^data: /, ""));
+        buffer = buffer.slice(cut + 2);
+        if (frame.name === "tool") status.textContent = `Working… (${frame.data.tool})`;
+        if (frame.name === "view") await showView(frame.data);
+        if (frame.name === "answer") { runId = frame.data.run_id; waiting = false; bubble(frame.data.text); }
+        if (frame.name === "question") { runId = frame.data.run_id; waiting = true; bubble(frame.data.text); }
+        if (frame.name === "error") bubble(frame.data.text, "turn status");
+      }
+    }
+    status.remove();
+  }
+
+  document.getElementById("ask").onsubmit = (event) => {
+    event.preventDefault();
+    const input = document.getElementById("q");
+    if (input.value.trim()) ask(input.value.trim());
+    input.value = "";
+  };
+</script>
+</body>
+</html>
