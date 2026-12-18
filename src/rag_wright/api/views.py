@@ -96,26 +96,44 @@ def add_views(server: Any, views: Mapping[str, HtmlView | PrefabView]) -> Any:
 
 
 def _html_resource(server: Any, uri: str, view: HtmlView) -> None:
-    from fastmcp.apps import AppConfig, ResourceCSP, ResourcePermissions
-
-    page = view.html.read_text() if isinstance(view.html, Path) else view.html
-    csp = {k: v for k, v in view.csp.model_dump().items() if v}
-    config = AppConfig(csp=ResourceCSP(**csp) if csp else None,
-                        permissions=ResourcePermissions(**{p: {} for p in view.permissions}) if view.permissions
-                        else None, prefersBorder=view.prefers_border)
+    page, config = _page(view)
     server.resource(uri, app=config)(lambda: page)
 
 
 def _prefab_resource(server: Any, uri: str) -> None:
     """One Prefab renderer page for every Prefab view on the server; the call's result says what to draw."""
-    try:
-        from prefab_ui.renderer import get_renderer_csp, get_renderer_html
-    except ImportError as missing:
-        raise ImportError(f"a PrefabView needs the {_APPS_EXTRA} extra: install {_APPS_EXTRA}") from missing
-    from fastmcp.apps import AppConfig, ResourceCSP
+    page, config = _page(PrefabView(render=lambda output: output))
+    server.resource(uri, app=config)(lambda: page)
 
-    page, csp = get_renderer_html(), {k: v for k, v in get_renderer_csp().items() if v}
-    server.resource(uri, app=AppConfig(csp=ResourceCSP(**csp) if csp else None))(lambda: page)
+
+def _page(view: HtmlView | PrefabView) -> tuple[str, Any]:
+    """A view's page and its `AppConfig` (CSP, permissions, border): the product's HTML, or Prefab's one renderer."""
+    from fastmcp.apps import AppConfig, ResourceCSP, ResourcePermissions
+
+    if isinstance(view, PrefabView):
+        try:
+            from prefab_ui.renderer import get_renderer_csp, get_renderer_html
+        except ImportError as missing:
+            raise ImportError(f"a PrefabView needs the {_APPS_EXTRA} extra: install {_APPS_EXTRA}") from missing
+        csp = {k: v for k, v in get_renderer_csp().items() if v}
+        return get_renderer_html(), AppConfig(csp=ResourceCSP(**csp) if csp else None)
+    page = view.html.read_text() if isinstance(view.html, Path) else view.html
+    csp = {k: v for k, v in view.csp.model_dump().items() if v}
+    return page, AppConfig(csp=ResourceCSP(**csp) if csp else None,
+                           permissions=ResourcePermissions(**{p: {} for p in view.permissions}) if view.permissions
+                           else None, prefersBorder=view.prefers_border)
+
+
+def view_page(server: str, tool: str, view: HtmlView | PrefabView) -> dict[str, Any]:
+    """A view's page as an MCP host reads it (`resources/read`): its `ui://` URI, the MCP App MIME type, the HTML, and
+    `_meta.ui` (CSP, permissions, border) for the host's sandbox. For a product's own chat hosting its views
+    (ADR-0166); a served tool's page is read the same way from its MCP server."""
+    from fastmcp.apps import UI_MIME_TYPE
+
+    page, config = _page(view)
+    name = "prefab" if isinstance(view, PrefabView) else (view.page or tool)
+    return {"uri": f"ui://{server}/{name}.html", "mimeType": UI_MIME_TYPE, "text": page,
+            "_meta": {"ui": config.model_dump(by_alias=True, exclude_none=True)}}
 
 
 def _Views() -> type:

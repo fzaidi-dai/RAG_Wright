@@ -169,6 +169,17 @@ result, which becomes the view's `structuredContent`; for a `PrefabView` it is t
 told the tool's text as before. A result held by reference reaches the view whole. A failed call, or a repeat served
 from the record, shows no view. A view that fails to draw is logged and the answer stands.
 
+**The product's chat is the host.** Its back end serves two routes over `AgentDoor`:
+- **`view_resource(tool)`** returns the view's page as an MCP host reads it: `uri`, `mimeType`, `text` and
+  `_meta.ui` (the CSP, permissions and border to build the sandboxed frame with).
+- **`call_from_view(context, tool, arguments)`** runs a tool the view calls (`tools/call`) under the caller's scope.
+  It is metered and charged with `paywall` at `tool_pricing`, and returns `content`, `structuredContent` and
+  `isError` for the view.
+
+A tool whose view is `visibility=["model"]` is refused to views, and so is a tool the surface does not offer the
+scope. The front end renders the page in a sandboxed iframe with the MCP Apps host bridge, and passes the `view`
+event's input and output to it.
+
 Builders:
 
 <!-- generated:builders -->

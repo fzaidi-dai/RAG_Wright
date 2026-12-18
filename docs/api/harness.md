@@ -58,7 +58,7 @@ What a paused run is waiting on: one `question` to show, and the `needs` behind 
 
 `kind` says which pause: `ask_the_user` (the chat-manager asked), `confirm_view` (the view moved) or `batched_needs` (the workers' needs, batched by the orchestrator, or several questions pending at once). `needs` is never empty: a single question is its own one need, so a product renders fields from it alone.
 
-### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', worker: 'str | None' = None, checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None, usage: 'Any' = None, name: 'str' = 'agent', paywall: 'Any' = None, pricing: 'Any' = None, runs: 'RunRegistry' = <factory>) -> None`
+### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', worker: 'str | None' = None, checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None, usage: 'Any' = None, name: 'str' = 'agent', paywall: 'Any' = None, pricing: 'Any' = None, runs: 'RunRegistry' = <factory>, tool_pricing: 'dict[str, Any]' = <factory>) -> None`
 
 One product's agent, opened at the tier `entry` names, for any surface to drive.
 
@@ -85,6 +85,16 @@ Whether a call is working on the run now, and the error its last attempt ended w
 #### `AgentDoor.read(self, context: 'RunScope', run_id: 'str') -> 'RunResult'`
 
 Where a run got to. Raises `NoSuchRun` for no run by that id in this scope.
+
+#### `AgentDoor.view_resource(self, tool: 'str') -> 'dict[str, Any]'`
+
+The page of `tool`'s view, as an MCP host reads it: `uri`, `mimeType`, `text` (the HTML) and `_meta.ui` (the CSP, permissions and border its sandboxed frame is built with). Raises `KeyError` for a tool with no view.
+
+#### `AgentDoor.call_from_view(self, context: 'RunScope', tool: 'str', arguments: 'dict[str, Any]') -> 'dict[str, Any]'`
+
+Run `tool` for a view (its `tools/call`), under the caller's scope, built as a run builds it: metered, and charged with `paywall` at `tool_pricing`. Returns the call's result as an MCP host passes it to the view (`content`, `structuredContent`, `isError`), a viewed tool's output drawn for its view. A failure the product explains (`definition.message_for`) is an error result; any other is raised.
+
+Raises `PermissionError` for a tool the surface does not offer this scope, or whose view hides it from views (`visibility=["model"]`), and `PaymentRequired` for a priced call the account cannot cover.
 
 ### `AgentCapability(door: 'AgentDoor', context: 'RunScope', *, output: 'type', message_for: 'Callable[[Any], str] | None' = None, read_output: 'Callable[[RunResult], dict | None] | None' = None) -> 'None'`
 

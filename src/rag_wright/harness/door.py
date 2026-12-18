@@ -127,6 +127,9 @@ class AgentDoor:
     #: Whether a run is still going. **Pass a `ValkeyRuns` when several server processes share the runs**; the
     #: default knows only this process's.
     runs: RunRegistry = field(default_factory=InMemoryRuns)
+    #: `{tool name: Pricing}`: what a call from a view (`call_from_view`) is charged, with `paywall` (ADR-0166). A tool
+    #: not named is metered and free, as on `build_operations_mcp`.
+    tool_pricing: dict[str, Any] = field(default_factory=dict)
     _carried: dict[str, dict[str, Any]] = field(default_factory=dict, init=False, repr=False)
     _background: set[Any] = field(default_factory=set, init=False, repr=False)
 
@@ -214,6 +217,55 @@ class AgentDoor:
             self._carried.pop(thread_for(context, run_id), None)
             raise NoSuchRun(f"no run {run_id!r} in this scope")
         return found
+
+    # --- hosting the views in the product's own chat (ADR-0166) ----------------------------------------
+
+    def view_resource(self, tool: str) -> dict[str, Any]:
+        """The page of `tool`'s view, as an MCP host reads it: `uri`, `mimeType`, `text` (the HTML) and `_meta.ui` (the
+        CSP, permissions and border its sandboxed frame is built with). Raises `KeyError` for a tool with no view."""
+        from rag_wright.api.views import view_page
+
+        if tool not in self.definition.views:
+            raise KeyError(f"tool {tool!r} has no view")
+        return view_page(self.name, tool, self.definition.views[tool])
+
+    async def call_from_view(self, context: RunScope, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Run `tool` for a view (its `tools/call`), under the caller's scope, built as a run builds it: metered, and
+        charged with `paywall` at `tool_pricing`. Returns the call's result as an MCP host passes it to the view
+        (`content`, `structuredContent`, `isError`), a viewed tool's output drawn for its view. A failure the product
+        explains (`definition.message_for`) is an error result; any other is raised.
+
+        Raises `PermissionError` for a tool the surface does not offer this scope, or whose view hides it from views
+        (`visibility=["model"]`), and `PaymentRequired` for a priced call the account cannot cover."""
+        import json
+
+        from rag_wright.api import metered
+        from rag_wright.api.views import drawn
+
+        validate_scope(context)
+        view = self.definition.views.get(tool)
+        if view is not None and "app" not in view.visibility:
+            raise PermissionError(f"tool {tool!r} is the model's only: its view does not let a view call it")
+        found = next((t for t in self.definition.surface.build(context, self.resources_for(context)) if t.name == tool),
+                     None)
+        if found is None:
+            raise PermissionError(f"no tool {tool!r} a view may call in this scope")
+        try:
+            async with metered(self.usage, scope=context, caller=getattr(context, "caller", None),
+                               capability=f"{self.name}/{tool}", run_id=None, paywall=self.paywall,
+                               pricing=self.tool_pricing.get(tool)):
+                output = await found.ainvoke(arguments)
+        except Exception as error:  # noqa: BLE001 - told to the view only when the product explains it
+            told = self.definition.message_for(error)
+            if told is None:
+                raise
+            return {"content": [{"type": "text", "text": told}], "isError": True}
+        if view is not None:
+            structured, text = drawn(view, output)
+        else:
+            structured = output if isinstance(output, dict) else {"result": output}
+            text = json.dumps(output, default=str)
+        return {"content": [{"type": "text", "text": text}], "structuredContent": structured, "isError": False}
 
     # --- the work, with and without a caller waiting on it ---------------------------------------------
 

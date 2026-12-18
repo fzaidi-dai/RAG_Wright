@@ -1,6 +1,6 @@
 # Chat views: MCP Apps inside a product's own chat, and capabilities as MCP servers
 
-**Status:** IN PROGRESS (CV-1, CV-2 built 2026-12-18) · **Builds on:** ADR-0164 (MCP Apps views), ADR-0159 (the harness over MCP),
+**Status:** IN PROGRESS (CV-1 to CV-3 built 2026-12-18) · **Builds on:** ADR-0164 (MCP Apps views), ADR-0159 (the harness over MCP),
 ADR-0160/0161 (agent capabilities), ADR-0162 (metering), ADR-0117 (the capability MCP adapter) · **Decides:**
 ADR-0166
 
