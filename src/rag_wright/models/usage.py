@@ -35,6 +35,10 @@ class ModelUsage:
     cost_usd: float = 0.0
     calls_without_cost: int = 0  # calls the backend/model returned NO cost for -> unknown, NOT free
     latency_ms_total: float = 0.0  # sum of per-call wall-clock ms; avg = latency_ms_total / calls
+    #: The models the provider says served these calls (PS-99): a moving alias such as `~deepseek/...-latest`
+    #: resolves to a dated release, so a score that changes can be traced to the model rather than the code.
+    #: A list, not a set, so the row stays JSON-serializable where it is copied out (`asdict` in metering).
+    served_models: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -55,12 +59,14 @@ class UsageTotals:
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def _add(self, model: str, input_tokens: int, output_tokens: int,
-             cost: Optional[float], latency_ms: Optional[float]) -> None:
+             cost: Optional[float], latency_ms: Optional[float], served_model: Optional[str] = None) -> None:
         with self._lock:
             per = self.by_model.get(model)
             if per is None:
                 per = ModelUsage()
                 self.by_model[model] = per
+            if served_model and served_model not in per.served_models:
+                per.served_models.append(served_model)
             for tgt in (self, per):  # same shared counters on the top-level totals and this model's row
                 tgt.calls += 1
                 tgt.input_tokens += int(input_tokens or 0)
@@ -98,12 +104,14 @@ def usage_capturing() -> bool:
 
 
 def record_usage(model: str, *, input_tokens: int = 0, output_tokens: int = 0,
-                 cost: Optional[float] = None, latency_ms: Optional[float] = None) -> None:
+                 cost: Optional[float] = None, latency_ms: Optional[float] = None,
+                 served_model: Optional[str] = None) -> None:
     """Record one model call into every active scope (a no-op when none is active, so it is safe to call on
     every model call regardless of tracing). `cost=None` means the backend surfaced no cost (counted as
-    `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths."""
+    `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths;
+    `served_model` is the model the provider reports having run, when it reports one."""
     for totals in _STACK.get():
-        totals._add(model, input_tokens, output_tokens, cost, latency_ms)
+        totals._add(model, input_tokens, output_tokens, cost, latency_ms, served_model)
 
 
 def record_sandbox_seconds(seconds: float) -> None:

@@ -310,7 +310,7 @@ The origins a view may reach; with none, the host blocks every network connectio
 
 The usage accumulated within one `measure_usage()` block: top-level totals (calls, tokens, `cost_usd` for the calls whose cost is known, `calls_without_cost`, latency) + a per-model breakdown in `by_model`. Decision-model (Jev) calls and vision-OCR pages are counted too (OCR pages as calls without a cost).
 
-### `ModelUsage(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0) -> None`
+### `ModelUsage(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, served_models: 'list[str]' = <factory>) -> None`
 
 Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
@@ -860,9 +860,9 @@ Judge whether each span addresses `condition`, concurrently, one verdict per spa
 
 Accumulate the model usage of every engine call made inside the block; read the returned `UsageTotals` after it. Nesting is additive, so a task-level scope totals everything while an inner per-call scope attributes its slice. Capturing is opt-in: with no active scope, the engine records usage nowhere (zero overhead).
 
-### `record_usage(model: 'str', *, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost: 'Optional[float]' = None, latency_ms: 'Optional[float]' = None) -> 'None'`
+### `record_usage(model: 'str', *, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost: 'Optional[float]' = None, latency_ms: 'Optional[float]' = None, served_model: 'Optional[str]' = None) -> 'None'`
 
-Record one model call into every active scope (a no-op when none is active, so it is safe to call on every model call regardless of tracing). `cost=None` means the backend surfaced no cost (counted as `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths.
+Record one model call into every active scope (a no-op when none is active, so it is safe to call on every model call regardless of tracing). `cost=None` means the backend surfaced no cost (counted as `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths; `served_model` is the model the provider reports having run, when it reports one.
 
 ### `record_sandbox_seconds(seconds: 'float') -> 'None'`
 

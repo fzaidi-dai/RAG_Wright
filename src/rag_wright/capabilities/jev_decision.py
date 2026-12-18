@@ -44,6 +44,7 @@ async def _decide(prof: Any, inputs: dict) -> dict:
     """One decision model asked, its reply with `answered_by`, the profile that answered (PS-89)."""
     import httpx
 
+    from rag_wright.models import tracing
     from rag_wright.models.usage import record_usage
 
     api_key = os.environ.get(prof.api_key_env)
@@ -52,14 +53,24 @@ async def _decide(prof: Any, inputs: dict) -> dict:
     body = {"model": prof.served, "state": inputs["state"], "questions": inputs["questions"]}
     timeout = float(os.environ.get("RAG_JEV_TIMEOUT_S", str(prof.timeout_s)))
     started = time.perf_counter()
-    async with httpx.AsyncClient() as client:
-        r = await client.post(prof.endpoint, headers={"Authorization": f"Bearer {api_key}"}, json=body, timeout=timeout)
-        r.raise_for_status()
-        out = r.json()
+    # PS-99: traced like any model call, so a run's routing and a decision eval are visible in the trace.
+    gen = tracing.start_generation(model=prof.model_id, input=body, stage="decision")
+    try:
+        async with httpx.AsyncClient() as client:
+            r = await client.post(prof.endpoint, headers={"Authorization": f"Bearer {api_key}"}, json=body,
+                                  timeout=timeout)
+            r.raise_for_status()
+            out = r.json()
+    except Exception as exc:
+        tracing.finish_generation(gen, latency_ms=(time.perf_counter() - started) * 1000,
+                                  metadata={"error": type(exc).__name__})
+        raise
     # ING-4c: meter the call like any model call (the endpoint reports its own usage + cost), so a paid decision is
     # never invisible to `measure_usage`; a response with no cost counts as uncosted, never as free.
     usage = out.get("usage") or {} if isinstance(out, dict) else {}
-    record_usage(prof.model_id, input_tokens=int(usage.get("input_tokens") or 0),
-                 output_tokens=int(usage.get("output_tokens") or 0), cost=usage.get("cost"),
-                 latency_ms=(time.perf_counter() - started) * 1000)
+    latency_ms = (time.perf_counter() - started) * 1000
+    tokens = {"input": int(usage.get("input_tokens") or 0), "output": int(usage.get("output_tokens") or 0)}
+    record_usage(prof.model_id, input_tokens=tokens["input"], output_tokens=tokens["output"], cost=usage.get("cost"),
+                 latency_ms=latency_ms)
+    tracing.finish_generation(gen, output=out, usage=tokens, cost=usage.get("cost"), latency_ms=latency_ms)
     return {**out, "answered_by": prof.model_id}

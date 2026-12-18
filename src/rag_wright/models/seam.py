@@ -366,7 +366,8 @@ def build_structured(
         raw = result.get("raw") if isinstance(result, dict) else None
         inp, out, cost = _usage_from_raw(raw)
         # issue 0042: record into any active usage scope (no-op if none) -- always, regardless of tracing.
-        usage_acct.record_usage(model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms)
+        usage_acct.record_usage(model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms,
+                                served_model=_served_model(raw))
         if gen is not None:  # ISSUE-0025 / 0048: end the generation opened before the call (real span duration)
             parsed = result.get("parsed") if isinstance(result, dict) else None
             gid = _provider_gen_id(raw)  # 0048: OpenRouter generation id for queue-vs-gen attribution
@@ -442,6 +443,14 @@ def _usage_from_raw(raw: Any) -> tuple[int, int, Any]:
     um = getattr(raw, "usage_metadata", None) or {}
     token_usage = (getattr(raw, "response_metadata", {}) or {}).get("token_usage") or {}
     return int(um.get("input_tokens", 0) or 0), int(um.get("output_tokens", 0) or 0), token_usage.get("cost")
+
+
+def _served_model(raw: Any) -> Optional[str]:
+    """The model the provider says ran the call (`response_metadata.model_name`), e.g. the dated release a moving
+    OpenRouter alias resolved to (PS-99); None when the response carries none."""
+    if raw is None:
+        return None
+    return (getattr(raw, "response_metadata", {}) or {}).get("model_name") or None
 
 
 def _provider_gen_id(raw: Any) -> Optional[str]:
@@ -555,6 +564,7 @@ async def astream_text(model_id: str, prompt: Any, *, temperature: float = 0.0,
     usage: dict[str, Any] = {}
     ttft: list[Any] = []  # 0048: wall-clock of the FIRST content token (time to first token), for the queue/decode split
     gid: list[str] = []   # 0048: the provider generation id (OpenRouter) off the stream, for call attribution
+    served: list[str] = []  # PS-99: the model the provider says ran the call (a moving alias resolves to a release)
 
     async def _consume() -> str:
         import datetime as _dt
@@ -565,6 +575,8 @@ async def astream_text(model_id: str, prompt: Any, *, temperature: float = 0.0,
                 ttft.append(_dt.datetime.now(_dt.timezone.utc))
             if not gid and getattr(chunk, "id", None):
                 gid.append(chunk.id)
+            if not served and (name := _served_model(chunk)):
+                served.append(name)
             parts.append(c)
             um = getattr(chunk, "usage_metadata", None)
             if um:
@@ -583,7 +595,8 @@ async def astream_text(model_id: str, prompt: Any, *, temperature: float = 0.0,
     # so a substituted client (tests / a non-cost-capturing class) degrades to no cost rather than raising.
     cost = getattr(client, "_cost_holder", {}).get("cost")
     # issue 0042: record into any active usage scope (no-op if none), regardless of tracing.
-    usage_acct.record_usage(model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms)
+    usage_acct.record_usage(model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms,
+                            served_model=served[0] if served else None)
     if gen is not None:  # 0048: end the generation opened above -> real span duration + time-to-first-token
         u = {"input": inp, "output": out} if usage else None
         tracing.finish_generation(gen, output=result, usage=u, cost=cost, latency_ms=latency_ms,
@@ -620,6 +633,18 @@ def _call_usage(response: Any) -> tuple[int, int, Optional[float]]:
     return int(inp or 0), int(out or 0), (float(cost) if cost is not None else None)
 
 
+def _agent_output(response: Any) -> Any:
+    """An agent turn's output as traced: its text, or its text and tool calls when it called tools (PS-99), so a
+    tool-call turn -- a worker's report among them -- is not recorded as empty."""
+    if not response.generations:
+        return None
+    generation = response.generations[0][0]
+    calls = getattr(getattr(generation, "message", None), "tool_calls", None)
+    if not calls:
+        return generation.text
+    return {"text": generation.text, "tool_calls": [{"name": c["name"], "args": c.get("args", {})} for c in calls]}
+
+
 class _AgentCallMeter(BaseCallbackHandler):
     """PS-36: meters and traces every call an agent's chat model makes, whoever makes it (the agent loop, a
     subagent, a tool-bound runnable). Inline, so the caller's `usage_scope` and trace context are the ones in force.
@@ -644,9 +669,12 @@ class _AgentCallMeter(BaseCallbackHandler):
         t0, gen = self._open.pop(run_id, (time.monotonic(), None))
         latency_ms = (time.monotonic() - t0) * 1000.0
         inp, out, cost = _call_usage(response)
-        usage_acct.record_usage(self.model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms)
+        message = getattr(response.generations[0][0], "message", None) if response.generations else None
+        served = (response.llm_output or {}).get("model_name") or _served_model(message)
+        usage_acct.record_usage(self.model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms,
+                                served_model=served)
         if gen is not None:
-            tracing.finish_generation(gen, output=response.generations[0][0].text if response.generations else None,
+            tracing.finish_generation(gen, output=_agent_output(response),
                                       usage={"input": inp, "output": out}, cost=cost, latency_ms=latency_ms)
 
     def on_llm_error(self, error: BaseException, *, run_id: Any, **kwargs: Any) -> None:

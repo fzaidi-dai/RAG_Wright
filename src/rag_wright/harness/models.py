@@ -255,6 +255,16 @@ def token_usage_of(response: LLMResult) -> dict[str, int]:
 THE_TOP_TIER = "the tier invoked directly"
 
 
+def _output_of(response: LLMResult) -> Any:
+    """A call's output as recorded: its text, or, when it called tools, the message with its calls (PS-99). Keeping
+    only the text recorded nothing for a tool-call turn, which hid every worker's final report from the trace."""
+    if not response.generations:
+        return None
+    generation = response.generations[0][0]
+    message = getattr(generation, "message", None)
+    return _as_recorded(message) if getattr(message, "tool_calls", None) else generation.text
+
+
 def _as_recorded(message: Any) -> dict[str, Any]:
     """One message, in a shape a person can read back weeks later.
 
@@ -441,7 +451,7 @@ class GenerationRecorder(BaseCallbackHandler):
                 # **Gated on `verbose` inside `record_generation`, and it stays that way.** Prompts are a
                 # customer's content; supplying one here does not widen where it is sent.
                 input=asked,
-                output=response.generations[0][0].text if response.generations else None,
+                output=_output_of(response),
                 usage=token_usage_of(response),
                 cost=cost,
                 latency_ms=latency_ms,

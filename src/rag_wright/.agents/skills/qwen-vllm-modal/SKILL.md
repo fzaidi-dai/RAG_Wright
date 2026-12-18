@@ -75,8 +75,9 @@ The script refuses to deploy without `VLLM_API_KEY`: Modal's web endpoint is pub
 `VLLM_BASE_URL=https://<workspace>--rw-qwen3-modal-serve.modal.run/v1` and the same `VLLM_API_KEY`; the profile
 `qwen3.8-27b-modal` routes there (the seam also refuses an unset key). When to stop it: "Cold start & cost" below.
 
-**The engine does NOT reach Modal by default.** Every role's default is `_PRODUCT_LLM = "qwen3.8-27b-modal-or"`,
-the same model routed through OpenRouter (a Modal cold start can still take minutes when Modal builds a snapshot). To send calls to the Modal server, put
+**The engine does NOT reach Modal by default.** Every role's default is `_PRODUCT_LLM = "deepseek-flash"`, the newest
+DeepSeek Flash through OpenRouter (ADR-0165); the same Qwen routed through OpenRouter is `qwen3.8-27b-modal-or` (a
+Modal cold start can still take minutes when Modal builds a snapshot). To send calls to the Modal server, put
 `server.model_id` in `EngineConfig.models` (the API route), or on the raw route set `RAG_MODEL_ALL=qwen3.8-27b-modal`
 (all roles) or a per-role `RAG_MODEL_<ROLE>`. For bulk
 closed-vocab labeling, the reasoning-off profile `qwen3.8-27b-modal-nothink` exists (opt-in; see the reasoning

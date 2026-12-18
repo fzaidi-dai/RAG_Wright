@@ -58,6 +58,27 @@ def build_vlm_ocr_converter(vlm_options: Any = None, *, model_id: Optional[str] 
         format_options={InputFormat.PDF: PdfFormatOption(pipeline_cls=VlmPipeline, pipeline_options=vopts)})
 
 
+def _converted(conv: Any, source: Any, model_id: Optional[str] = None, **kw: Any) -> Any:
+    """One VLM conversion, traced (PS-99) and metered. docling sends the page images itself, so the trace is one
+    generation per conversion with its page count and wall-clock latency; docling surfaces no tokens or cost."""
+    import time
+
+    from rag_wright.models import tracing
+
+    model_id = model_id or model_for(ModelRole.VISION_OCR)
+    started = time.perf_counter()
+    gen = tracing.start_generation(model=model_id, stage="vlm_ocr", metadata={"source": Path(str(source)).name})
+    try:
+        document = conv.convert(str(source), **kw).document
+    except Exception as exc:
+        tracing.finish_generation(gen, latency_ms=(time.perf_counter() - started) * 1000,
+                                  metadata={"error": type(exc).__name__})
+        raise
+    tracing.finish_generation(gen, latency_ms=(time.perf_counter() - started) * 1000,
+                              metadata={"pages": len(getattr(document, "pages", None) or {})})
+    return _metered(document, model_id)
+
+
 def _metered(document: Any, model_id: Optional[str] = None) -> Any:
     """docling makes the VLM request itself, so meter it here: one call per page transcribed, uncosted (docling
     does not surface tokens/cost), keyed by the engine model id -- so OCR spend shows in `measure_usage`."""
@@ -73,7 +94,7 @@ def vlm_ocr(data: bytes, name: str = "scan.pdf", *, converter: Any = None, model
     conv = converter or build_vlm_ocr_converter(model_id=model_id)
     tmp = Path(tempfile.mkdtemp(prefix="vlmocr_")) / name
     tmp.write_bytes(data)
-    return _metered(conv.convert(str(tmp)).document, model_id).export_to_markdown()
+    return _converted(conv, tmp, model_id).export_to_markdown()
 
 
 class VlmOCRParser:
@@ -85,13 +106,13 @@ class VlmOCRParser:
 
     def convert(self, source):
         conv = self._converter or build_vlm_ocr_converter()
-        return _metered(conv.convert(str(source)).document)
+        return _converted(conv, source)
 
     def parse_range(self, source, page_range):
         """PARSE-3: VLM-parse only pages `page_range` (1-based, inclusive), so the tiered path escalates just the
         degraded pages instead of the whole document."""
         conv = self._converter or build_vlm_ocr_converter()
-        return _metered(conv.convert(str(source), page_range=page_range).document)
+        return _converted(conv, source, page_range=page_range)
 
 
 def register_vlm_ocr(registry) -> None:

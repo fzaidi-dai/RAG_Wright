@@ -79,14 +79,15 @@ provider flag.
 
 - **Roles:** `STRUCTURED_REASONING`, `STRUCTURED_REASONING_SECONDARY`, `GENERAL`, `SUMMARIZATION`,
   `FUNCTION_CLASSIFY`, `VISION_OCR` (scanned-page OCR; must be a vision model). Every role defaults to one model,
-  Qwen3.8-27B through OpenRouter (profile `qwen3.8-27b-modal-or`).
+  the profile `deepseek-flash`: OpenRouter's alias `~deepseek/deepseek-flash-latest`, which follows each new DeepSeek
+  Flash release (`deepseek/deepseek-v4.1-flash-1214` on 2026-12-18), text and images (ADR-0165). Qwen3.8-27B stays
+  selectable as `qwen3.8-27b-modal-or` (for example `RAG_MODEL_ALL=qwen3.8-27b-modal-or`).
 - **Resolution order:** the workspace's `EngineConfig.models`, then `RAG_MODEL_<ROLE>`, then `RAG_MODEL_ALL`, then
   the default. Calls that take a workspace run under its models; wrap a call that does not (for example
   `parse_document_bytes`) in `with use_workspace_models(ws):`.
-- **DeepSeek Flash:** `deepseek/deepseek-v4.1-flash-1214` (the 2026-12-14 release) and
-  `~deepseek/deepseek-flash-latest` (OpenRouter's alias for the newest Flash) are registered with the same handling.
-  Pin the dated id for evals and production, since the alias moves to the next release without notice and a changed
-  score could then be the model, not your code; use the alias in development.
+- **A moving default:** a new Flash release becomes the default with no engine change, so a score can move with it.
+  `measure_usage()` records which release served each model's calls (`by_model[...].served_models`). Pin the dated
+  id (`deepseek/deepseek-v4.1-flash-1214`, also registered) for an eval or production run that must not move.
 - **Serving backend:** `RAG_SERVING=openrouter` (default, needs `OPENROUTER_API_KEY`) or `vllm` (needs
   `VLLM_BASE_URL` and `VLLM_API_KEY`). This and the timeouts are per process.
 - **Structured output** is parsed client-side from tags; provider flags live in the profile.

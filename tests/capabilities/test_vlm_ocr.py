@@ -29,9 +29,9 @@ def test_openrouter_vlm_options_defaults_to_the_vision_ocr_role(monkeypatch):
     monkeypatch.delenv("RAG_MODEL_ALL", raising=False)
     o = openrouter_vlm_options(api_key="k")
     # the role's PROFILE is resolved: OpenRouter's served id, free-text reasoning OFF, the profile's provider pin
-    assert o.params["model"] == "qwen/qwen3.8-27b" and "openrouter.ai" in str(o.url)
+    assert o.params["model"] == "~deepseek/deepseek-flash-latest" and "openrouter.ai" in str(o.url)
     assert o.params["reasoning"] == {"enabled": False}
-    assert "provider" not in o.params  # no provider routing on the Qwen profile (ADR-0125)
+    assert o.params["provider"] == {"sort": "throughput"}  # the deepseek-flash profile's routing (ADR-0165)
 
 
 def test_a_self_hosted_profile_routes_ocr_to_its_vllm_server(monkeypatch):
@@ -102,3 +102,24 @@ def test_every_ocr_page_is_metered_as_one_vision_call(monkeypatch):
         VlmOCRParser(_Paged()).parse_range("scan.pdf", (1, 3))
     assert u.calls == 3 and u.calls_without_cost == 3
     assert list(u.by_model) == [model_for(ModelRole.VISION_OCR)]
+
+
+def test_an_ocr_conversion_is_traced_with_its_pages(monkeypatch):
+    """PS-99: docling sends the page images itself, so OCR was metered but never traced. One generation per
+    conversion, with its page count and wall-clock latency (docling surfaces no tokens)."""
+    from rag_wright.capabilities.vlm_ocr import VlmOCRParser
+    from rag_wright.models import tracing
+
+    opened, finished = [], []
+    monkeypatch.setattr(tracing, "start_generation", lambda **kw: opened.append(kw) or "gen")
+    monkeypatch.setattr(tracing, "finish_generation", lambda gen, **kw: finished.append(kw))
+
+    class _Paged:
+        def convert(self, path, page_range=None):
+            class _Res:
+                document = type("D", (), {"pages": {1: None, 2: None}})()
+            return _Res()
+
+    VlmOCRParser(converter=_Paged()).convert("scan.pdf")
+    assert opened[0]["stage"] == "vlm_ocr" and finished[0]["metadata"]["pages"] == 2
+    assert finished[0]["latency_ms"] >= 0

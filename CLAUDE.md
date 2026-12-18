@@ -55,8 +55,10 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 
 ## Start of every session
 
-> **CURRENT STATE (2026-12-17).** `rag-wright` 0.24.0 is the last release (2026-12-17, PR #33); release only when we
-> ask (`docs/releasing.md`). The last workstream, **MCP Apps** (`docs/specs/mcp-apps/plan.md`, ADR-0164), is
+> **CURRENT STATE (2026-12-18).** `rag-wright` 0.24.0 is the last release (2026-12-17, PR #33); release only when we
+> ask (`docs/releasing.md`). Since it, **PS-99** (ADR-0165): every role defaults to the named profile `deepseek-flash`
+> (OpenRouter's newest DeepSeek Flash; Qwen stays selectable), and every model-call path traces to Langfuse when
+> tracing is on. The last workstream, **MCP Apps** (`docs/specs/mcp-apps/plan.md`, ADR-0164), is
 > COMPLETE 2026-12-17: views on served MCP tools (`HtmlView`, `PrefabView` with the `rag-wright[apps]` extra,
 > `add_views`), the agent's run view (`build_agent_mcp(view=True)`), the `building-an-mcp-app` skill and
 > `examples/mcp_app.py`, live in MCPJam and in claude.ai behind OAuth. Before it, **MCP credits**

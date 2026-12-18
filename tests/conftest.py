@@ -34,6 +34,9 @@ def _no_network_unless_live(request, monkeypatch):
     if _LIVE_MARKERS & {m.name for m in request.node.iter_markers()}:
         yield
         return
+    # PS-99: a hermetic test's scripted turns are not a run anyone needs to read, so tracing is off for it even when
+    # `.env` turns tracing on for the live runs (a test of tracing patches the emitter itself).
+    monkeypatch.setenv("RAG_TRACE_LEVEL", "off")
     attempts: list[str] = []
     real_getaddrinfo = socket.getaddrinfo
 

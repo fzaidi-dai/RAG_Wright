@@ -31,6 +31,7 @@ this file lists where the work is now and what is still open. The full task hist
 
 | Id | What | Owner | Where it is tracked |
 |---|---|---|---|
+| PS-99 | The engine-wide default becomes `deepseek-flash` (OpenRouter's `~deepseek/deepseek-flash-latest`, ADR-0165); each call records the release that served it (`served_models`); every model-call path traces (harness runs started without settings, tool-call turns, decisions, OCR); the fabric test product's contradictory wording fixed (live: CM-1 3 of 3, two levels passing; `rlm` 5 of 7; plate desk eval passed, $0.26) | engine | done 2026-12-18 |
 | AG-5a | The plate desk eval's asks-back gate failed by rounding in one repeat (4 of 6 asked back, against 67%; 6 of 6 in the other): make asking back on open questions repeatable (the measure is `tests/harness/test_agent_example_eval_live.py`) | engine | `docs/specs/agent-capabilities/plan.md` |
 | ARD-091 | ARD v0.91 renamed the skill media type to `application/agent-skills+md`; the mirror still writes v0.9's `application/ai-skill+md` (found in AG-1) | engine | done 2026-12-16 |
 | EV-7 | Human labels from a Langfuse annotation queue into a gold set, with an agreement report (optional) | engine | `docs/specs/evals/plan.md` |

@@ -140,3 +140,36 @@ async def test_through_the_real_middleware_a_retried_turn_beside_a_parallel_agen
     completed = [r["generation"] for r in recorder.recorded]
     assert len(abandoned) == 1                       # only A's cut-off attempt
     assert len(completed) == 2 and None not in completed and not set(completed) & set(abandoned)
+
+
+def test_a_run_started_without_settings_is_still_traced():
+    """PS-99: the recorder was attached only when the caller passed `settings`, so a run started as
+    `start_run(agent, context, message=...)` emitted no generation at all (measured: a chat-manager run and an `rlm`
+    worker's calls absent from Langfuse). Whether a run is traced is the engine's switch, not the caller's argument."""
+    from rag_wright.harness.models import GenerationRecorder
+    from rag_wright.harness.runs import _config
+    from tests.harness.test_greenfield_conformance import _a_context
+
+    config = _config(None, "run-1", _a_context())
+    assert [type(c) for c in config["callbacks"]] == [GenerationRecorder]
+
+
+def test_a_turn_that_calls_a_tool_records_the_call_as_its_output(recorder):
+    """PS-99: the output kept only the text, so a tool-call turn recorded nothing -- 651 of 916 generations in one
+    live run, among them every worker's final report (`status: blocked`, its `need`), the turn that decides a run."""
+    turn = uuid.uuid4()
+    call = _start(recorder, turn)
+    report = AIMessage(content="", tool_calls=[{"name": "MillFindings", "id": "c1",
+                                                "args": {"status": "blocked", "need": "Which season?"}}])
+    recorder.on_llm_end(LLMResult(generations=[[ChatGeneration(message=report)]], llm_output={}),
+                        run_id=call, parent_run_id=turn)
+    (recorded,) = recorder.recorded
+    assert recorded["output"]["tool_calls"] == [{"name": "MillFindings",
+                                                 "args": {"status": "blocked", "need": "Which season?"}}]
+
+
+def test_a_turn_that_only_answers_still_records_its_text(recorder):
+    turn = uuid.uuid4()
+    call = _start(recorder, turn)
+    recorder.on_llm_end(_result(), run_id=call, parent_run_id=turn)
+    assert recorder.recorded[0]["output"] == "ok"

@@ -137,7 +137,7 @@ Generated from each ADR's status line; do not edit by hand.
 | 0097 | the ingest extraction models are caller-configurable (extract_model / list_model / samples) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-10 |
 | 0098 | the `documents` workspace scope is per-invoke on typed-property retrieval (not build-time) | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-10 |
 | [0099](0099-mcp-tools-never-take-a-model-supplied-tenant.md) | an MCP tool never takes a model-supplied tenant; the store is caller-bound per session | accepted, amended by ADR-0117 | 2026-09-11 |
-| [0100](0100-profile-based-model-routing.md) | a model string carries its own access — profile-based per-model routing | accepted, amended by ADR-0125 | 2026-09-11 |
+| [0100](0100-profile-based-model-routing.md) | a model string carries its own access — profile-based per-model routing | accepted, amended by ADR-0125, amended by ADR-0165 | 2026-09-11 |
 | 0101 | untagged spans reach clause extraction; the aspect gate is removed | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-12 |
 | 0102 | open descriptive list-dims retain verbatim; damage synonyms via the ontology | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-12 |
 | 0103 | a Clause is a PROVISION (numbered section), not a span | moved to the RuleWright reference implementation (ADR-0150) | 2026-09-12 |
@@ -202,4 +202,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0162](0162-prepaid-credits-metered-mcp.md) | Capabilities served over MCP are metered and charged from prepaid credits | accepted | 2026-12-08 |
 | [0163](0163-ontology-derivation-proposes-never-edits.md) | Ontology derivation is one pipeline that proposes additions and schema entries, never edits | accepted | 2026-12-10 |
 | [0164](0164-views-on-served-mcp-tools.md) | Views on served MCP tools (MCP Apps): the engine attaches them, the product writes them | accepted | 2026-12-17 |
+| [0165](0165-deepseek-flash-default.md) | The engine-wide default is `deepseek-flash`, the newest DeepSeek Flash on OpenRouter | accepted | 2026-12-18 |
 <!-- adr-index:end -->

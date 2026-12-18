@@ -20,6 +20,8 @@ from typing import Any
 
 import pytest
 
+from rag_wright.models.profiles import ModelRole, model_for
+
 import examples.agent_quickstart as desk
 from rag_wright.api import GoldItem, GoldSet, ScorerResult, ainvoke_agent, arun_eval
 from rag_wright.capabilities import manifests as m
@@ -27,7 +29,7 @@ from rag_wright.capabilities import registry as r
 
 pytestmark = pytest.mark.model
 
-MODEL = "qwen3.8-27b-modal-or"
+MODEL = model_for(ModelRole.GENERAL)  # the engine default (PS-99: deepseek-flash)
 P = desk.plates()
 
 

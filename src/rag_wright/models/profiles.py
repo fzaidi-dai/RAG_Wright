@@ -114,7 +114,7 @@ DEFAULT_SUMMARIZATION = "deepseek/deepseek-v4-flash"  # the smaller/faster DeepS
 # PS-22: the structured-output cap for a thinking model. Correct ContractNLI verdicts took up to ~7k tokens; a
 # looping one runs on until stopped (2026-10-11 sampling A/B). Leaves room for the answer after the reasoning.
 _THINKING_CAP = 8192
-_PRODUCT_LLM = "qwen3.8-27b-modal-or"  # engine-wide default (ADR-0100): Qwen via OpenRouter for now
+_PRODUCT_LLM = "deepseek-flash"  # engine-wide default (ADR-0165): the newest DeepSeek Flash via OpenRouter
 
 _ROLE_ENV: dict[ModelRole, tuple[str, str]] = {
     ModelRole.STRUCTURED_REASONING: ("RAG_MODEL_STRUCTURED_REASONING", _PRODUCT_LLM),
@@ -179,6 +179,18 @@ PROFILES: dict[str, ModelProfile] = {
         extra_body={"provider": {"sort": "throughput"}},
         text_extra_body={"reasoning": {"enabled": False}},
     ) for model_id in ("deepseek/deepseek-v4.1-flash-1214", "~deepseek/deepseek-flash-latest")},
+    # THE ENGINE-WIDE DEFAULT (`_PRODUCT_LLM` points here, ADR-0165, amending ADR-0100's Qwen default). A named
+    # profile over OpenRouter's moving alias, so selecting `deepseek-flash` always reaches the newest DeepSeek Flash
+    # (`-1214` on 2026-12-18). Text and images. Each call records the dated release it resolved to
+    # (`ModelUsage.served_models`); pin the dated id instead for an eval that must not move.
+    "deepseek-flash": ModelProfile(
+        model_id="deepseek-flash", backend="openrouter", served_model_id="~deepseek/deepseek-flash-latest",
+        extra_body={"provider": {"sort": "throughput"}},
+        text_extra_body={"reasoning": {"enabled": False}},
+        agent_extra_body={"reasoning": {"enabled": True}},  # PS-36: an agent turn reasons about its tool call
+        forced_tool_choice=True,
+        code_modes=frozenset({"react", "ptc", "codeact", "rlm"}),
+    ),
     # Gemma 4 26b-a4b takes the forced tool call cleanly (default function_calling, no extra_body);
     # 0 structured-output errors across the 20-clause bench (ADR-0023).
     "google/gemma-4-26b-a4b-it": ModelProfile(model_id="google/gemma-4-26b-a4b-it"),  # a cheap Gemma (dev override)
@@ -264,7 +276,7 @@ PROFILES: dict[str, ModelProfile] = {
         structured_extra_body={"chat_template_kwargs": {"enable_thinking": False}},
         text_extra_body={"chat_template_kwargs": {"enable_thinking": False}},
     ),
-    # THE ENGINE-WIDE DEFAULT (`_PRODUCT_LLM` points here, ADR-0100).
+    # The engine-wide default from ADR-0100 until ADR-0165; still registered, selectable by configuration.
     # "-modal-or": the model destined for our Modal/vLLM deployment, routed via OPENROUTER FOR NOW (ADR-0125). The
     # self-hosted server now cold-starts from a GPU snapshot (ADR-0132); to move to it, flip THIS ONE entry's
     # `backend` to "vllm" + `served_model_id="Qwen/Qwen3.8-27B"` + the vLLM reasoning flags, and every default

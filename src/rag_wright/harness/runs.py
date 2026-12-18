@@ -473,14 +473,13 @@ def _config(settings: Any, run_id: str, context: RunScope) -> dict[str, Any]:
     """The invocation config: the thread, plus the callbacks that emit and price this run's generations."""
     from rag_wright.harness.models import GenerationRecorder
 
-    config: dict[str, Any] = {"configurable": {"thread_id": thread_for(context, run_id)}}
-    if settings is not None:
-        # **One recorder, emitting our own generations.** Langfuse's LangChain handler was tried first and
-        # cannot carry a real cost: it creates observations with `start_observation` and never
-        # `start_as_current_observation`, so nothing can attach one afterwards. Running both would double
-        # every token in `usage_since`, so this is the only emitter.
-        config["callbacks"] = [GenerationRecorder(settings)]
-    return config
+    # **One recorder, emitting our own generations.** Langfuse's LangChain handler was tried first and
+    # cannot carry a real cost: it creates observations with `start_observation` and never
+    # `start_as_current_observation`, so nothing can attach one afterwards. Running both would double
+    # every token in `usage_since`, so this is the only emitter.
+    # **Always attached** (PS-99): it was attached only when the caller passed `settings`, so a run started without
+    # them went untraced. Whether to trace is the engine's switch (`tracing_on`); off, the recorder emits nothing.
+    return {"configurable": {"thread_id": thread_for(context, run_id)}, "callbacks": [GenerationRecorder(settings)]}
 
 
 def _close_abandoned_attempts(config: dict[str, Any]) -> None:

@@ -19,6 +19,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+
+from rag_wright.models.profiles import ModelRole, model_for
 from langchain_core.tools import StructuredTool
 from pydantic import Field
 
@@ -28,7 +30,7 @@ from tests.harness.fabric import _a_context, _fabric, _resources, _settings
 
 pytestmark = pytest.mark.model
 
-MODEL = "qwen3.8-27b-modal-or"
+MODEL = model_for(ModelRole.GENERAL)  # the engine default (PS-99: deepseek-flash)
 MILLS = ("Asha Mills", "Brightloom", "Cotton Crest", "Deccan Weaves", "Everfine")
 TESTS = ("tensile strength", "pilling", "colourfastness to washing", "dimensional stability", "pH")
 FAILED = ("failed", "did not meet the requirement", "was out of specification", "fell below the limit")

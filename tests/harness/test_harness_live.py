@@ -12,6 +12,8 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+
+from rag_wright.models.profiles import ModelRole, model_for
 from pydantic import BaseModel
 
 from rag_wright.api import measure_usage
@@ -20,7 +22,7 @@ from tests.harness.test_greenfield_conformance import _a_context, _fabric, _reso
 
 pytestmark = pytest.mark.model
 
-MODEL = "qwen3.8-27b-modal-or"
+MODEL = model_for(ModelRole.GENERAL)  # the engine default (PS-99: deepseek-flash)
 
 
 async def test_a_chat_run_waits_on_a_person_and_resumes_to_an_answer():
@@ -409,7 +411,8 @@ async def test_TWO_LEVELS_OF_HARNESS_THE_INNER_ONE_INVOKED_BY_NAME_FROM_A_WORKER
 
     def season_planner(context, resources, ledger=None):
         return worker_spec("season_planner", "Plans a season's fabrics by asking the swatch finder.",
-                           "You plan a season's fabrics. Use swatch_finder to find the compositions, then report them.",
+                           "You plan a season's fabrics. Use swatch_finder to find the matching compositions, then report "
+                           "their ids in `swatches`.",
                            [agent_tool("swatch_finder", resources)], FabricFindings, ledger=ledger,
                            definition=_fabric())
 

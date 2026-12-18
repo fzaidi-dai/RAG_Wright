@@ -132,10 +132,10 @@ def test_dropped_foundation_models_stay_registered_for_dev_override(monkeypatch)
     product = profiles.model_for(ModelRole.STRUCTURED_REASONING)
     assert product == profiles._PRODUCT_LLM
     assert profiles.profile_for(product).model_id == product
-    # the qwen3.8-27b-modal-or product default (ADR-0100) carries NO provider routing (ADR-0125, superseding ADR-0111's
-    # hard pin): OpenRouter routes it by default. Reasoning is split by call class (on for the structured judge, off
-    # for free-text extraction).
-    prof = profiles.profile_for(product)
+    # the qwen3.8-27b-modal-or profile (the default until ADR-0165) carries NO provider routing (ADR-0125, superseding
+    # ADR-0111's hard pin): OpenRouter routes it by default. Reasoning is split by call class (on for the structured
+    # judge, off for free-text extraction).
+    prof = profiles.profile_for("qwen3.8-27b-modal-or")
     assert prof.extra_body is None
     assert prof.structured_extra_body == {"reasoning": {"enabled": True}}
     assert prof.text_extra_body == {"reasoning": {"enabled": False}}

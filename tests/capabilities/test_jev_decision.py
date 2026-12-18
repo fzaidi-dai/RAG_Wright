@@ -212,3 +212,16 @@ async def test_A_PROFILE_WITH_NO_FALLBACK_FAILS_AS_BEFORE(monkeypatch):
     with pytest.raises(_Down):
         await jd.jev_decision(None, {**_Q, "model": "pplx-decider-v1.2"})
     assert asked == ["perplexity/pplx-decider-v1.2"]
+
+
+async def test_a_decision_is_traced_as_a_generation(_stub_http, monkeypatch):
+    """PS-99: a decision was metered but never traced, so a run's routing and a decision eval left no trace."""
+    from rag_wright.models import tracing
+
+    opened, finished = [], []
+    monkeypatch.setattr(tracing, "start_generation", lambda **kw: opened.append(kw) or "gen")
+    monkeypatch.setattr(tracing, "finish_generation", lambda gen, **kw: finished.append((gen, kw)))
+    await jd.jev_decision(None, {"state": "s", "questions": {"q": {"type": "noul"}}})
+    assert opened[0]["model"] == "jev-1.14" and opened[0]["stage"] == "decision"  # the profile id, as metered
+    gen, done = finished[0]
+    assert gen == "gen" and done["cost"] == 1e-5 and done["output"]["answers"]["operative"]["noul"] == 0.93
