@@ -4,6 +4,19 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.24.0...0.25.0) (2026-12-18)
+
+
+### Features
+
+* **CV-1:** one view registry on AgentDefinition, shared with the operations server (ADR-0166) ([6b65544](https://github.com/fzaidi-dai/RAG_Wright/commit/6b65544b28b0b0c7c2756ac000fcac999d7168be))
+* **CV-2:** a viewed tool's result reaches the client as a view run event (ADR-0166) ([b2b3dc0](https://github.com/fzaidi-dai/RAG_Wright/commit/b2b3dc0976ff654f8c740ddfa8445865119dc196))
+* **CV-3:** AgentDoor.view_resource and call_from_view, the host's server calls for a product's own chat (ADR-0166) ([4e78646](https://github.com/fzaidi-dai/RAG_Wright/commit/4e78646d59befcbc8c957db81d72fa81a900bebc))
+* **CV-4:** a reference host for MCP App views in a product's own chat (ADR-0166) ([3442825](https://github.com/fzaidi-dai/RAG_Wright/commit/34428252b1475e73e2ec0e75d0cf5ee325603b6f))
+* **CV-5:** MCP servers as a tool surface, with the caller's credentials and the served views (ADR-0166) ([95b1a80](https://github.com/fzaidi-dai/RAG_Wright/commit/95b1a80ca6f6fca4f75050faff18a7d51271ec35))
+* **CV-6:** function capabilities and agent skills served over MCP (ADR-0166) ([db7f550](https://github.com/fzaidi-dai/RAG_Wright/commit/db7f550a17b7fca378356c5bf04a28ff4bdc1a5a))
+* **PS-99:** deepseek-flash is the default model; every model call is traced (ADR-0165) ([bc2df72](https://github.com/fzaidi-dai/RAG_Wright/commit/bc2df72841ba6fa99b9294d1053f6819a5eb786c))
+
 ## [0.24.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.23.0...0.24.0) (2026-12-17)
 
 
