@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-120 public names; `AgentDefinition` has 19 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`); `AgentPrompts` has 11 fields, every one required.
+120 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -77,6 +77,7 @@ which operation comes from the workers themselves.
 | `hold_over` | `int \| None` | Results longer than this, as JSON characters, are held by reference: a product tool's result where the tool runs, and a worker report's field on the orchestrator. The model is shown a reference and the result's own summary (`result`/`detail`/`answer`/`note`) or its shape; the data stays in the LangGraph store, so a durable run needs `store=`. `None` turns holding off: every result is shown in full. |
 | `shown_in_full` | `frozenset[str]` | Tools whose results are always shown in full, for a worker that must reason over the whole of one. |
 | `same_question` | `dict[str, SameQuestion]` | `{tool: SameQuestion}`: when two calls to a `repeatable` tool written differently ask the same question, so the second is served from the record: an argument whose order does not matter, and a page size with the product's test of whether a page held every match. A tool not listed is the same question only byte for byte. |
+| `views` | `dict[str, Any]` | `{operation: HtmlView \| PrefabView}` (ADR-0166): how an operation's result is shown, in a run's client and on any MCP host. One registry for both: pass it to `build_operations_mcp(views=definition.views)` too. |
 <!-- /generated -->
 
 ---

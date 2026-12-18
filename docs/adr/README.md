@@ -203,4 +203,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0163](0163-ontology-derivation-proposes-never-edits.md) | Ontology derivation is one pipeline that proposes additions and schema entries, never edits | accepted | 2026-12-10 |
 | [0164](0164-views-on-served-mcp-tools.md) | Views on served MCP tools (MCP Apps): the engine attaches them, the product writes them | accepted | 2026-12-17 |
 | [0165](0165-deepseek-flash-default.md) | The engine-wide default is `deepseek-flash`, the newest DeepSeek Flash on OpenRouter | accepted | 2026-12-18 |
+| [0166](0166-views-in-a-products-own-chat.md) | MCP App views in a product's own chat, and capabilities as MCP servers | accepted | 2026-12-18 |
 <!-- adr-index:end -->
