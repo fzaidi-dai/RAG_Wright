@@ -8,7 +8,10 @@ this file lists where the work is now and what is still open. The full task hist
 
 ## Now
 
-- **Last workstream:** MCP Apps, `docs/specs/mcp-apps/plan.md` (ADR-0164): views on the tools a product serves over
+- **Last workstream:** chat views, `docs/specs/chat-views/plan.md` (ADR-0166), CV-1 to CV-7 COMPLETE 2026-12-18:
+  MCP App views in a product's own chat, MCP servers as worker tools, every capability kind served over MCP. Live on
+  deepseek-flash and in Chrome. TexWright's note: `docs/specs/public-surface/texwright-chat-views.md`.
+- **Earlier workstream:** MCP Apps, `docs/specs/mcp-apps/plan.md` (ADR-0164): views on the tools a product serves over
   MCP (`HtmlView`, `PrefabView` with the `rag-wright[apps]` extra, `add_views`, `views=` on the builders), the engine's
   run view for the agent (`build_agent_mcp(view=True)`), the `building-an-mcp-app` skill and `examples/mcp_app.py`.
   MA-0 to MA-5 COMPLETE 2026-12-17, live in MCPJam and in claude.ai behind OAuth.
@@ -31,7 +34,7 @@ this file lists where the work is now and what is still open. The full task hist
 
 | Id | What | Owner | Where it is tracked |
 |---|---|---|---|
-| CV-1..7 | Chat views: MCP App views inside a product's own chat (views on the agent's tools, a `view` run event, the host's server calls on `AgentDoor`, a reference host), MCP servers as a tool surface, and every capability kind servable over MCP | engine | `docs/specs/chat-views/plan.md` (CV-1 to CV-6 done 2026-12-18) |
+| CV-1..7 | Chat views: MCP App views inside a product's own chat (views on the agent's tools, a `view` run event, the host's server calls on `AgentDoor`, a reference host), MCP servers as a tool surface, and every capability kind servable over MCP | engine | done 2026-12-18 (`docs/specs/chat-views/plan.md`; TexWright note `docs/specs/public-surface/texwright-chat-views.md`) |
 | PS-99 | The engine-wide default becomes `deepseek-flash` (OpenRouter's `~deepseek/deepseek-flash-latest`, ADR-0165); each call records the release that served it (`served_models`); every model-call path traces (harness runs started without settings, tool-call turns, decisions, OCR); the fabric test product's contradictory wording fixed (live: CM-1 3 of 3, two levels passing; `rlm` 5 of 7; plate desk eval passed, $0.26) | engine | done 2026-12-18 |
 | AG-5a | The plate desk eval's asks-back gate failed by rounding in one repeat (4 of 6 asked back, against 67%; 6 of 6 in the other): make asking back on open questions repeatable (the measure is `tests/harness/test_agent_example_eval_live.py`) | engine | `docs/specs/agent-capabilities/plan.md` |
 | ARD-091 | ARD v0.91 renamed the skill media type to `application/agent-skills+md`; the mirror still writes v0.9's `application/ai-skill+md` (found in AG-1) | engine | done 2026-12-16 |
