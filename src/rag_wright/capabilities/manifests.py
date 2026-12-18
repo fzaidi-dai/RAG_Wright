@@ -67,7 +67,7 @@ class CapabilityManifest:
     # "module:attr" import pointer to a `(resources, inputs) -> result` callable (model factories ignore resources).
     # ARD stays metadata-only (ADR-0003): this is a STRING pointer, not a callable. The invoker resolves + imports it
     # lazily, so there is no central engine-owned adapter dict — a developer registering a cap with an impl_ref makes
-    # it invocable with zero engine edits. None for non-invokable kinds (function/agent_skill/mcp_tool) + reserved.
+    # it invocable with zero engine edits. A function may declare one (ADR-0166); none for agent_skill/mcp_tool + reserved.
     impl_ref: Optional[str] = None
     # ADR-0161: an `agent`'s boundary -- its contracts, pausing, degrade value, entry, mode and sandbox profile.
     # Required on an agent, refused on any other kind.
@@ -77,6 +77,9 @@ class CapabilityManifest:
     # CR-7: a `subgraph`/`model`'s input contract, a "module:attr" pointer to a Pydantic model. Optional: with one,
     # its MCP tool takes typed inputs (the contract's JSON Schema) and refuses inputs that do not fit.
     input_contract: Optional[str] = None
+    # ADR-0166: an `agent_skill`'s SKILL.md, as "package:relative/path" (read with `importlib.resources`), so it can be
+    # served over MCP as a prompt and a resource. Optional: a skill with none is catalogued but not served.
+    skill_ref: Optional[str] = None
 
     def __post_init__(self) -> None:
         # ING-5: fail where the manifest is written; `author()` would otherwise drop the bounds silently
@@ -93,9 +96,11 @@ class CapabilityManifest:
             raise ValueError(f"{self.slug!r}: only an agent carries a boundary (agent=...), not a {self.kind}")
         if self.pricing is not None and self.kind not in CALLABLE_KINDS:
             raise ValueError(f"{self.slug!r}: only a kind that is called carries a price; a {self.kind} is loaded")
-        if self.input_contract is not None and self.kind not in ("subgraph", "model"):
-            raise ValueError(f"{self.slug!r}: input_contract is for a subgraph or a model; an agent declares its "
-                             f"contracts on its boundary, and a {self.kind} takes no inputs from the invoker")
+        if self.input_contract is not None and self.kind not in ("subgraph", "model", "function"):
+            raise ValueError(f"{self.slug!r}: input_contract is for a subgraph, a model or a function; an agent "
+                             f"declares its contracts on its boundary, and a {self.kind} takes no inputs from the invoker")
+        if self.skill_ref is not None and self.kind != "agent_skill":
+            raise ValueError(f"{self.slug!r}: skill_ref names an agent_skill's SKILL.md, not a {self.kind}'s")
 
 
 # One entry per capability, added at that capability's task. T15 registers the shared RLM method
@@ -104,6 +109,7 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
     CapabilityManifest(
         slug="rlm_method",
         kind="agent_skill",
+        skill_ref="rag_wright.skills.rlm:SKILL.md",
         display_name="RLM divide-and-conquer method",
         description=(
             "The general recursive-language-model method (FR-C.10): load a working set into an "
@@ -196,6 +202,7 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
     CapabilityManifest(
         slug="generation",
         kind="agent_skill",  # a single grounded/cited LLM act; loaded, not called (CAP-REG-1)
+        skill_ref="rag_wright.skills.generation:SKILL.md",
         display_name="Answer generation (grounded, cited, abstains)",
         description=(
             "Produce a grounded, cited answer from the retrieved evidence — no claim without a citation, "
@@ -221,6 +228,7 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
     CapabilityManifest(
         slug="vision_to_text",
         kind="agent_skill",  # a single grounded vision-language act; SKILL.md, applied via the seam (SKILL-SPLIT)
+        skill_ref="rag_wright.skills.vision_to_text:SKILL.md",
         display_name="Vision-to-text (scanned-image transcription; authored skill)",
         description=(
             "Transcribe a scanned filing's images to text at ingestion on the GENERAL-role model (FR-C.9), "
@@ -246,6 +254,7 @@ _ENGINE_SPECS: tuple[CapabilityManifest, ...] = (
     CapabilityManifest(
         slug="span_relevance_judgment",
         kind="agent_skill",  # a single grounded LLM relevance judgement; SKILL.md, applied via the seam (issue 0023)
+        skill_ref="rag_wright.skills.span_relevance_judgment:SKILL.md",
         display_name="Span relevance judgment (span x condition -> verdict; authored skill)",
         description=(
             "Decide whether ONE retrieved span (a passage of a document) actually addresses ONE structured "
@@ -492,3 +501,13 @@ def publish(slug: str, *, root: Optional[Path] = None) -> Path:
 def publish_all(*, root: Optional[Path] = None) -> list[Path]:
     """Author and write every specified manifest into the root. Returns the written paths."""
     return [publish(slug, root=root) for slug in MANIFEST_SPECS]
+
+
+def skill_text(manifest: CapabilityManifest) -> str:
+    """An `agent_skill`'s SKILL.md, from its `skill_ref` (ADR-0166). Raises `ValueError` for a skill with none."""
+    from importlib.resources import files
+
+    if not manifest.skill_ref:
+        raise ValueError(f"{manifest.slug!r} declares no skill_ref, the SKILL.md it is served from")
+    package, _, path = manifest.skill_ref.partition(":")
+    return files(package).joinpath(path).read_text(encoding="utf-8")

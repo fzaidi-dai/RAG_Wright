@@ -94,8 +94,8 @@ def test_model_capability_exposed_as_an_mcp_tool(monkeypatch):
 
 
 def test_rejects_a_non_invokable_kind():
-    with pytest.raises(ValueError):  # agent_skill has no invoker adapter -> not exposable generically
-        build_capability_mcp("generation", resources=_handle())
+    with pytest.raises(ValueError):  # a skill with no SKILL.md to serve (no skill_ref); one with it is served (ADR-0166)
+        build_capability_mcp("rlm_chunking", resources=_handle())
     with pytest.raises(ValueError):  # an mcp_tool is already an MCP tool
         build_capability_mcp("neutral_retrieval_mcp", resources=_handle())
 

@@ -314,7 +314,7 @@ The usage accumulated within one `measure_usage()` block: top-level totals (call
 
 Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
-### `CapabilityManifest(slug: 'str', kind: 'EntryKind', display_name: 'str', description: 'str', representative_queries: 'tuple[str, ...]', tags: 'tuple[str, ...]' = (), requires: 'tuple[str, ...]' = (), skill_runtime: 'Optional[SkillRuntime]' = None, golden_eval_ref: 'Optional[str]' = None, response_bounds: 'Optional[ResponseBounds]' = None, capability_interface: 'Optional[CapabilityInterface]' = None, impl_ref: 'Optional[str]' = None, agent: 'Optional[AgentBoundary]' = None, pricing: 'Optional[Pricing]' = None, input_contract: 'Optional[str]' = None) -> None`
+### `CapabilityManifest(slug: 'str', kind: 'EntryKind', display_name: 'str', description: 'str', representative_queries: 'tuple[str, ...]', tags: 'tuple[str, ...]' = (), requires: 'tuple[str, ...]' = (), skill_runtime: 'Optional[SkillRuntime]' = None, golden_eval_ref: 'Optional[str]' = None, response_bounds: 'Optional[ResponseBounds]' = None, capability_interface: 'Optional[CapabilityInterface]' = None, impl_ref: 'Optional[str]' = None, agent: 'Optional[AgentBoundary]' = None, pricing: 'Optional[Pricing]' = None, input_contract: 'Optional[str]' = None, skill_ref: 'Optional[str]' = None) -> None`
 
 The committed ARD authoring data for one capability (what registration cannot derive).
 
@@ -763,6 +763,10 @@ Invoke a model-kind capability by name (SYNCHRONOUSLY). Validated against the AR
 ### `ainvoke_model(name: 'str', inputs: 'dict', *, resources: 'WorkspaceHandle', sem: 'asyncio.Semaphore | None' = None) -> 'Any'`
 
 Invoke a model-kind capability by name, ASYNCHRONOUSLY -- the async surface for model caps (the subgraph legs already have `ainvoke_subgraph`). A model impl is one of two shapes, and this routes each honestly: * SYNC (CPU-bound local inference -- a classifier/XGBoost fleet): run OFF the event loop in a worker thread (`asyncio.to_thread`), so a big batch never blocks the loop; * ASYNC (I/O-bound -- an LLM-backed cap calling OpenRouter or a local vLLM client): AWAITED directly, so the I/O concurrency is real (not a thread wrapping a blocking call). `sem` (an `asyncio.Semaphore`) bounds total in-flight work when a caller fans out a batch -- the same backpressure the ingestion pipeline applies. Usage is the caller's `measure_usage()` scope (EP-API-5).
+
+### `ainvoke_function(name: 'str', inputs: 'dict', *, resources: 'Any') -> 'Any'`
+
+Invoke a function-kind capability by name (ADR-0166): its `impl_ref` is a `(resources, inputs) -> result` callable, awaited when async and run in a worker thread when not, inside a trace span.
 
 ### `capability_index() -> 'dict[str, dict]'`
 

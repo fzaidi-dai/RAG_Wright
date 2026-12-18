@@ -72,6 +72,17 @@ def invoke_model(name: str, inputs: dict, *, resources: WorkspaceHandle) -> Any:
         return factory(resources, inputs)
 
 
+async def ainvoke_function(name: str, inputs: dict, *, resources: Any) -> Any:
+    """Invoke a function-kind capability by name (ADR-0166): its `impl_ref` is a `(resources, inputs) -> result`
+    callable, awaited when async and run in a worker thread when not, inside a trace span."""
+    _validate(name, "function")
+    factory = capability_impl(name)
+    with traced_step(f"invoke:{name}"):
+        if asyncio.iscoroutinefunction(factory):
+            return await factory(resources, inputs)
+        return await asyncio.to_thread(factory, resources, inputs)
+
+
 async def ainvoke_model(name: str, inputs: dict, *, resources: WorkspaceHandle,
                         sem: asyncio.Semaphore | None = None) -> Any:
     """Invoke a model-kind capability by name, ASYNCHRONOUSLY -- the async surface for model caps (the subgraph

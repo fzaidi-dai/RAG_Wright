@@ -81,7 +81,7 @@ from rag_wright.contracts.ontology_derivation import (DerivationRequest, Ontolog
                                                       CoverageRequest, QuestionCoverage)
 from rag_wright.store.seam import NOT_NULL, Contains, KgEdge, KgNode, Range
 from rag_wright.api.invoke import (MAX_AGENT_DEPTH, AgentLimits, AgentResult, AgentTurn, ainvoke_agent, answer_as,
-                                   aread_agent, ainvoke_model, ainvoke_subgraph,
+                                   aread_agent, ainvoke_function, ainvoke_model, ainvoke_subgraph,
                                    capability_index, invoke_model)
 from rag_wright.api.kg import (aspan_search, entities_by_name, kg_count, kg_delete, kg_edges, kg_read, kg_update,
                                kg_write, span_positions, span_search)
@@ -134,7 +134,7 @@ __all__ = [
     "SandboxProfile", "HostCopy", "BucketMount", "ProviderCapabilities", "SandboxRun", "SandboxSession", "SandboxBackend", "OutputStore", "register_sandbox_profile", "register_sandbox_backend", "register_output_store", "sandbox_profile", "sandbox_backend", "output_store", "OUTPUTS", "WORK", "SubQueries", "SubQueryRefused",
     "query_embedder",  # PS-39: the process-wide query embedder, for a seam that holds no workspace
     "ModelRole",  # PS-1 (G17): WorkspaceHandle.model_id(role) and EngineConfig.models need it
-    "ainvoke_subgraph", "invoke_model", "ainvoke_model", "capability_index", "discover", "Discovered",
+    "ainvoke_subgraph", "invoke_model", "ainvoke_model", "ainvoke_function", "capability_index", "discover", "Discovered",
     "kg_read", "kg_write", "kg_edges", "kg_count", "kg_delete", "kg_update", "entities_by_name", "span_positions", "span_search", "aspan_search", "SpanHit", "KgNode", "KgEdge", "NOT_NULL", "Range", "Contains",
     "document_of", "decode_bbox",
     "source_document", "parse_document", "aparse_document", "parse_document_bytes", "pdf_page_count", "aparse_document_bytes",

@@ -10,12 +10,13 @@ A pack may still hand-write its own MCP servers: they offer a CURATED tool signa
 adapter takes one `inputs` object: typed by the capability's input contract when its manifest declares one
 (`input_contract`, CR-7), else an opaque dict dispatched straight to the invoker.
 
-`subgraph`, `model` and `agent` kinds are supported (the kinds the invoker can dispatch). An `agent` (ADR-0161) gets
+`subgraph`, `model`, `function` and `agent` kinds are supported (the kinds the invoker can dispatch). An `agent` (ADR-0161) gets
 a typed tool from its input contract, and `<slug>_answer` and `<slug>_status` beside it: its tool returns its
 `AgentResult` -- done with its output, suspended with a question to answer, or degraded. A long agent run outlasts
 the call (CR-7) as on the harness's server: MCP progress per run event, the tools served as MCP tasks, and
-`wait: false`, which starts it in the background (`running`) to be followed with `<slug>_status`. An `mcp_tool` is already an
-MCP tool; `function`/`agent_skill` have no invoker adapter yet (EP-API-2c) -- all rejected with a clear error.
+`wait: false`, which starts it in the background (`running`) to be followed with `<slug>_status`. A `function` with an
+`impl_ref` is a tool like a subgraph (ADR-0166). An `agent_skill` with a `skill_ref` is served as a prompt and the
+resource `skill://<slug>/SKILL.md`. An `mcp_tool` is already an MCP tool, and is rejected with a clear error.
 
 Store binding is server-side via the `WorkspaceHandle` (issue 0035): the calling agent never supplies a tenant or
 store; the workspace is bound when the server is built. Multi-tenant request routing is a product concern (a product
@@ -32,13 +33,14 @@ from typing import Any
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ToolError
 
-from rag_wright.api.invoke import AgentLimits, _index, ainvoke_agent, ainvoke_subgraph, aread_agent, invoke_model
+from rag_wright.api.invoke import (AgentLimits, _index, ainvoke_agent, ainvoke_function, ainvoke_subgraph, aread_agent,
+                                   invoke_model)
 from rag_wright.api.credits import Paywall
 from rag_wright.api.metering import UsageSink, caller_of, credits_of, meter_calls, metered, reserve
 from rag_wright.api.views import HtmlView, PrefabView, add_views
 from rag_wright.api.workspace import WorkspaceHandle
 
-_INVOKABLE_KINDS = ("subgraph", "model", "agent")
+_INVOKABLE_KINDS = ("subgraph", "model", "function", "agent")
 
 
 def _jsonable(obj: Any) -> Any:
@@ -140,6 +142,8 @@ def build_catalog_mcp(slugs: Iterable[str], *, resources: WorkspaceHandle | None
         if spec.kind == "agent":
             _agent_tools(mcp, spec, bound, _Later(spec.slug, priced.get(spec.slug), usage, paywall),
                          tasks=tasks)
+        elif spec.kind == "agent_skill":
+            _skill(mcp, spec)
         else:
             _capability_tool(mcp, spec, bound)
     if paywall is not None:
@@ -155,11 +159,28 @@ def _spec(slug: str) -> Any:
     if slug not in idx:
         raise KeyError(f"unknown capability {slug!r} (not in the ARD catalog)")
     spec = idx[slug]
+    if spec.kind == "agent_skill":
+        from rag_wright.capabilities import manifests
+
+        if not manifests.MANIFEST_SPECS[slug].skill_ref:
+            raise ValueError(f"skill {slug!r} declares no skill_ref, the SKILL.md it would be served from")
+        return spec
     if spec.kind not in _INVOKABLE_KINDS:
         raise ValueError(
-            f"capability {slug!r} is kind {spec.kind!r}; only {_INVOKABLE_KINDS} are exposable via the generic "
-            f"MCP adapter (an mcp_tool is already an MCP tool; function/agent-skill have no invoker adapter yet)")
+            f"capability {slug!r} is kind {spec.kind!r}; only {_INVOKABLE_KINDS} and an agent_skill with a skill_ref "
+            f"are exposable via the generic MCP adapter (an mcp_tool is already an MCP tool)")
     return spec
+
+
+def _skill(mcp: FastMCP, spec: Any) -> None:
+    """An agent_skill served as what MCP has for authored instructions (ADR-0166): a prompt carrying its SKILL.md, for
+    a client to load into its own agent, and the same text as a resource, `skill://<slug>/SKILL.md`."""
+    from rag_wright.capabilities import manifests
+
+    text = manifests.skill_text(manifests.MANIFEST_SPECS[spec.slug])
+    mcp.prompt(name=spec.slug, title=spec.display_name, description=spec.description)(lambda: text)
+    mcp.resource(f"skill://{spec.slug}/SKILL.md", name=spec.slug, description=spec.description,
+                 mime_type="text/markdown")(lambda: text)
 
 
 def _capability_tool(mcp: FastMCP, spec: Any, bound: Callable[[], tuple[Any, Any]]) -> None:
@@ -176,6 +197,8 @@ def _capability_tool(mcp: FastMCP, spec: Any, bound: Callable[[], tuple[Any, Any
         given = inputs.model_dump() if contract is not None else inputs
         if kind == "subgraph":
             out = await ainvoke_subgraph(slug, given, resources=resources)
+        elif kind == "function":
+            out = await ainvoke_function(slug, given, resources=resources)
         else:  # model -- sync invoker; offload so the event loop is not blocked by local inference
             out = await asyncio.to_thread(invoke_model, slug, given, resources=resources)
         return {"result": _jsonable(out)}

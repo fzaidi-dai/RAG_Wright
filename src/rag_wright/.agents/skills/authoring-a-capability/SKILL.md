@@ -53,8 +53,8 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
    too: `pack_store(resources, lambda store: production_x(store=store, ...))`. The handle's underscored attributes
    are engine-internal; the incidents journey's factories (`tests/journey/incidents_domain.py`) show the public
    form. The manifest's `impl_ref="module:attr"` points to it. The invoker imports
-   it LAZILY and calls it; there is **no central adapter dict**. A plain function, agent_skill or mcp_tool
-   declares no `impl_ref`.
+   it LAZILY and calls it; there is **no central adapter dict**. A `function` declares one too, to be invoked by name
+   (`ainvoke_function`) and served over MCP; an agent_skill or mcp_tool declares none.
 3. **ARD manifest + register it** — a `CapabilityManifest(slug, kind, display_name, description,
    representative_queries=(2-5…), tags=…, impl_ref=…)`. **The catalog ships empty:** call
    `register_capability(manifest)` at runtime to add it (a product registers its own). `representative_queries` is the field ARD discovery ranks on — write real,
@@ -116,9 +116,9 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
 
 ### function — a plain, typed callable
 - **Home:** `capabilities/<slug>.py` (generic) or `src/<product>/pack/capabilities/<slug>.py` (domain). A deterministic or model-backed callable with a Pydantic in/out contract.
-- A `function` capability is registered and discoverable but not invoked by name (ADR-0156: only subgraph and
-  model capabilities are invokable; a function invoker is built when a first consumer needs one). Compose functions
-  inside subgraphs or model capabilities. Still register and manifest it.
+- With an `impl_ref` (a `(resources, inputs) -> result` callable, sync or async) a `function` is invoked by name with
+  `ainvoke_function` and served as an MCP tool by `build_catalog_mcp`, typed when it declares an `input_contract`
+  (ADR-0166). Without one it is registered and discoverable only; compose it inside subgraphs or model capabilities.
 
 ### model — a trained checkpoint behind a seam
 - **Home:** a GENERIC engine model capability lives in `capabilities/` (e.g. `capabilities/jev_decision.py`, whose
@@ -137,7 +137,9 @@ MCP) follows automatically for invokable kinds; 4b (a bespoke MCP server) is opt
   `skills/generation/SKILL.md`) or `src/<product>/pack/skills/<slug>/SKILL.md` (domain) + the agent runtime (e.g. `skills/rlm/`). It is LOADED (progressive
   disclosure), not called: no `ResponseBounds`. Declare `requires=(...)` for a closure over other skills and
   `skill_runtime` (`SkillRuntime`, from `rag_wright.pack_sdk`) for its intrinsic runtime.
-- An `agent_skill` is not invoked by name (ADR-0156). A whole agent is the `agent` kind, below.
+- An `agent_skill` is not invoked by name (ADR-0156). With `skill_ref="package:relative/SKILL.md"`,
+  `build_catalog_mcp` serves it as an MCP prompt and as the resource `skill://<slug>/SKILL.md`, for another agent to
+  load (ADR-0166). A whole agent is the `agent` kind, below.
 
 ### agent — a product's agent, with a typed boundary
 - **What it is** (ADR-0161, ADR-0041 amended): more than one model call, and **the chaining is the model's own** (a
