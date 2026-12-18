@@ -22,11 +22,12 @@ from __future__ import annotations
 from typing import Any
 
 from rag_wright.harness.clarify import clarification_tool
+from rag_wright.harness.shown import shows_its_views
 
 
 
 #: Keyed on the facts the ANSWER depends on, and deliberately not on the context. See below.
-_WORKER_OPERATIONS: dict[tuple, frozenset[str]] = {}
+_WORKER_OPERATIONS: dict[tuple, tuple[frozenset[str], frozenset[str]]] = {}
 
 
 def worker_operations(definition: Any, context: Any) -> frozenset[str]:
@@ -41,6 +42,15 @@ def worker_operations(definition: Any, context: Any) -> frozenset[str]:
     thrown away. Keying on it would make the cache miss on every run, and deriving this uncached added
     ~45 seconds to the fast suite when it was measured.
     """
+    return _held(definition, context)[0]
+
+
+def worker_tools(definition: Any, context: Any) -> frozenset[str]:
+    """The names of the tools some worker holds (cached as `worker_operations` is)."""
+    return _held(definition, context)[1]
+
+
+def _held(definition: Any, context: Any) -> tuple[frozenset[str], frozenset[str]]:
     key = (definition.workers, frozenset(definition.surface.exposed_names), definition.surface)
     if key not in _WORKER_OPERATIONS:
         _WORKER_OPERATIONS[key] = _worker_operations(definition, context)
@@ -59,8 +69,8 @@ class _NothingIsNeededHere:
         return None
 
 
-def _worker_operations(definition: Any, context: Any) -> frozenset[str]:
-    """The operations some worker holds, derived from the workers themselves.
+def _worker_operations(definition: Any, context: Any) -> tuple[frozenset[str], frozenset[str]]:
+    """The operations some worker holds, and their tools' names, derived from the workers themselves.
 
     **The caller's cache is not premature.** Deriving this builds every worker and every bound tool, and
     it is consulted on each `build_orchestrator`; uncached it added ~45 seconds to the fast suite. The
@@ -73,7 +83,7 @@ def _worker_operations(definition: Any, context: Any) -> frozenset[str]:
     resources = _NothingIsNeededHere()
     held = {tool.name for worker in definition.workers for tool in worker(context, resources)["tools"]}
     return frozenset(name for name in definition.surface.exposed_names
-                     if definition.surface.build(context, resources, only=[name])[0].name in held)
+                     if definition.surface.build(context, resources, only=[name])[0].name in held), frozenset(held)
 
 
 def refuse_unworked(definition: Any, context: Any) -> None:
@@ -86,6 +96,10 @@ def refuse_unworked(definition: Any, context: Any) -> None:
     if missing:
         raise ValueError(f"no worker holds {sorted(missing)}: every exposed operation must be held by a worker, "
                          "since the chat-manager holds no product tool and the orchestrator calls none")
+    unviewed = set(definition.views) - worker_tools(definition, context)
+    if unviewed:
+        raise ValueError(f"views name {sorted(unviewed)}, which no worker's tool is called: a view is keyed by the "
+                         "name its tool is called by")
 
 
 def orchestrator_thinking() -> Any:
@@ -174,8 +188,9 @@ def build_orchestrator(
     tally = spent if spent is not None else WhatTheRunSpent()
     # **One holder of the run's call records**, and each worker's taken into it under its name (PS-91).
     calls = seen if seen is not None else WhatTheRunCalled()
-    workers = [with_its_model(_with_code(budgeted(_graded_worker(calls.keep_the_workers(
-                   worker(context, resources, decisions)), definition, settings, grading), tally, definition.budget),
+    workers = [with_its_model(_with_code(budgeted(_graded_worker(shows_its_views(calls.keep_the_workers(
+                   worker(context, resources, decisions)), definition), definition, settings, grading), tally,
+                   definition.budget),
                    model=model, model_id=definition.model_id_for(settings) if model is None else None,
                    settings=settings), settings)
                for worker in definition.workers]

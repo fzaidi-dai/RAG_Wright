@@ -160,10 +160,19 @@ def _refused(message: str) -> Any:
 def _rendered(view: PrefabView, result: Any) -> Any:
     """The result with its output drawn by the view, and a real text answer (never Prefab's placeholder)."""
     from fastmcp.tools.tool import ToolResult
+
+    structured, text = drawn(view, result.structured_content)
+    return ToolResult(content=text, structured_content=structured, meta=result.meta)
+
+
+def drawn(view: HtmlView | PrefabView, output: Any) -> tuple[Any, str]:
+    """What a view is given for a tool's `output`, and its text: a Prefab view's output drawn as Prefab's JSON, and an
+    HTML view's output as it is (its `structuredContent`). The text is a Prefab view's `text(output)`, else the output
+    as JSON."""
+    text = view.text(output) if isinstance(view, PrefabView) and view.text is not None else json.dumps(output, default=str)
+    if isinstance(view, HtmlView):
+        return output, text
     from prefab_ui.app import PrefabApp
 
-    output = result.structured_content
-    drawn = view.render(output)
-    app = drawn if isinstance(drawn, PrefabApp) else PrefabApp(view=drawn)
-    text = view.text(output) if view.text is not None else json.dumps(output, default=str)
-    return ToolResult(content=text, structured_content=app.to_json(), meta=result.meta)
+    shown = view.render(output)
+    return (shown if isinstance(shown, PrefabApp) else PrefabApp(view=shown)).to_json(), text

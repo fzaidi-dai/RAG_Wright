@@ -61,12 +61,14 @@ def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, mod
     schema, so it is read back and resumed like any tier and carries the run's scope."""
     from rag_wright.harness.budget import WhatTheRunSpent
     from rag_wright.harness.seen import WhatTheRunCalled
+    from rag_wright.harness.shown import shows_its_views
     from rag_wright.harness.workers import build_worker
 
     specs = {spec["name"]: spec for spec in (factory(context, resources, ledger) for factory in definition.workers)}
     if worker not in specs:
         raise ValueError(f"no worker {worker!r} in this definition; its workers are {sorted(specs)}")
-    spec = (seen if seen is not None else WhatTheRunCalled()).keep_the_workers(specs[worker])
+    spec = shows_its_views((seen if seen is not None else WhatTheRunCalled()).keep_the_workers(specs[worker]),
+                           definition)
     child = build_worker(spec, settings, model=model, model_id=None if model is not None else
                          definition.model_id_for(settings), spent=spent if spent is not None else WhatTheRunSpent(),
                          budget=definition.budget)

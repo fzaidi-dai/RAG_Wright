@@ -1,6 +1,6 @@
 # Chat views: MCP Apps inside a product's own chat, and capabilities as MCP servers
 
-**Status:** IN PROGRESS (CV-1 built 2026-12-18) · **Builds on:** ADR-0164 (MCP Apps views), ADR-0159 (the harness over MCP),
+**Status:** IN PROGRESS (CV-1, CV-2 built 2026-12-18) · **Builds on:** ADR-0164 (MCP Apps views), ADR-0159 (the harness over MCP),
 ADR-0160/0161 (agent capabilities), ADR-0162 (metering), ADR-0117 (the capability MCP adapter) · **Decides:**
 ADR-0166
 
@@ -55,7 +55,7 @@ the agent itself.
 
 | Id | What | Gap | Verify |
 |---|---|---|---|
-| CV-1 | `AgentDefinition.views`; one registry validated against `surface.exposed_names`; `build_operations_mcp` defaults its views to it | G1 | unit tests |
+| CV-1 | `AgentDefinition.views`, keyed by the name a tool is called by (as `add_views` is), refused at agent build when no worker's tool has the name; passed to `build_operations_mcp(views=)` too | G1 | unit tests |
 | CV-2 | The `view` run event from any tier (namespace, call id, input, output, URI; Prefab drawn; whole when held over) | G2 | unit tests plus a live DeepSeek run with a viewed operation, traced |
 | CV-3 | `AgentDoor.view_resource` and `AgentDoor.call_from_view` (scope, metering, paywall, `["app"]` visibility) | G3 | unit tests (tenancy and refusals) |
 | CV-4 | Reference host: `examples/chat_with_views.py` (FastAPI back end plus one page with the MCP Apps host bridge), and a skill section "your own chat as the host" | G4 | live: an `HtmlView` and a `PrefabView` rendered in Chrome from a real run, and a view calling a tool back |

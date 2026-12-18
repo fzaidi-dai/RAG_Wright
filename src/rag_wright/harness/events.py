@@ -63,6 +63,9 @@ def translate(namespace: Any, mode: str, chunk: Any) -> list[RunEvent]:
     if mode == "custom" and isinstance(chunk, dict) and isinstance(chunk.get("progress"), dict):
         # a program's batch of sub-model calls (`llm_query_batch`), as X/N; other custom writes are not the client's
         return [RunEvent("progress", dict(chunk["progress"]), where)]
+    if mode == "custom" and isinstance(chunk, dict) and isinstance(chunk.get("view"), dict):
+        # a viewed tool's result, for the client to show (ADR-0166); never passed through the model
+        return [RunEvent("view", dict(chunk["view"]), where)]
     return []
 
 

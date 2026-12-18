@@ -77,7 +77,7 @@ which operation comes from the workers themselves.
 | `hold_over` | `int \| None` | Results longer than this, as JSON characters, are held by reference: a product tool's result where the tool runs, and a worker report's field on the orchestrator. The model is shown a reference and the result's own summary (`result`/`detail`/`answer`/`note`) or its shape; the data stays in the LangGraph store, so a durable run needs `store=`. `None` turns holding off: every result is shown in full. |
 | `shown_in_full` | `frozenset[str]` | Tools whose results are always shown in full, for a worker that must reason over the whole of one. |
 | `same_question` | `dict[str, SameQuestion]` | `{tool: SameQuestion}`: when two calls to a `repeatable` tool written differently ask the same question, so the second is served from the record: an argument whose order does not matter, and a page size with the product's test of whether a page held every match. A tool not listed is the same question only byte for byte. |
-| `views` | `dict[str, Any]` | `{operation: HtmlView \| PrefabView}` (ADR-0166): how an operation's result is shown, in a run's client and on any MCP host. One registry for both: pass it to `build_operations_mcp(views=definition.views)` too. |
+| `views` | `dict[str, Any]` | `{tool name: HtmlView \| PrefabView}` (ADR-0166): how a tool's result is shown, in a run's client (a `view` run event) and on any MCP host. One registry for both: pass it to `build_operations_mcp(views=definition.views)` too. Keyed by the name the tool is called by; a name no worker's tool has is refused when the agent is built. |
 <!-- /generated -->
 
 ---
@@ -160,6 +160,14 @@ shows the question). `kind` is `ask_the_user` (the chat-manager asked), `confirm
 `batched_needs` (workers' needs, asked by the orchestrator); `question` is the message to show and `needs` the
 questions behind it, for a form. Two questions pending at once are one `batched_needs`, and the one answer goes to
 each. On the stream, `translate` emits one `waiting` event with the same fields.
+
+**A viewed tool's result is sent to the client as a view** (ADR-0166). For each tool named in
+`AgentDefinition.views` (`{tool name: HtmlView | PrefabView}`, the registry `build_operations_mcp(views=)` takes
+too), a successful call emits a `view` event in the namespace of the worker that called it. It carries `tool`,
+`call_id`, `input`, `kind` (`html` or `prefab`), `output` and `text`. For an `HtmlView` the output is the tool's
+result, which becomes the view's `structuredContent`; for a `PrefabView` it is the drawn Prefab JSON. The model is
+told the tool's text as before. A result held by reference reaches the view whole. A failed call, or a repeat served
+from the record, shows no view. A view that fails to draw is logged and the answer stands.
 
 Builders:
 

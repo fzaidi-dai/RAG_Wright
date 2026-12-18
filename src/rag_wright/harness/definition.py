@@ -191,15 +191,17 @@ class SameQuestion:
                              "is the product's to say, and a page that did not cannot answer a larger one")
 
 
-def _check_views(views: dict[str, Any], exposed: set[str]) -> None:
+def _check_views(views: dict[str, Any]) -> None:
     from rag_wright.api import HtmlView, PrefabView
 
-    unknown = sorted(set(views) - exposed)
-    if unknown:
-        raise ValueError(f"views name {unknown}, which the surface does not expose: no run can call them")
     wrong = sorted(name for name, view in views.items() if not isinstance(view, (HtmlView, PrefabView)))
     if wrong:
         raise TypeError(f"the views for {wrong} are not an HtmlView or PrefabView")
+    if any(isinstance(view, PrefabView) for view in views.values()):
+        try:
+            import prefab_ui  # noqa: F401 - drawn in the run; missing, every view would be lost there in silence
+        except ImportError as missing:
+            raise ImportError("a PrefabView needs the rag-wright[apps] extra: install rag-wright[apps]") from missing
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,12 +270,13 @@ class AgentDefinition:
     #: second is served from the record: an argument whose order does not matter, and a page size with the
     #: product's test of whether a page held every match. A tool not listed is the same question only byte for byte.
     same_question: dict[str, SameQuestion] = field(default_factory=dict)
-    #: `{operation: HtmlView | PrefabView}` (ADR-0166): how an operation's result is shown, in a run's client
-    #: and on any MCP host. One registry for both: pass it to `build_operations_mcp(views=definition.views)` too.
+    #: `{tool name: HtmlView | PrefabView}` (ADR-0166): how a tool's result is shown, in a run's client (a `view` run
+    #: event) and on any MCP host. One registry for both: pass it to `build_operations_mcp(views=definition.views)`
+    #: too. Keyed by the name the tool is called by; a name no worker's tool has is refused when the agent is built.
     views: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        _check_views(self.views, set(self.surface.exposed_names))
+        _check_views(self.views)
         unserved = sorted(set(self.same_question) - set(self.repeatable))
         if unserved:
             raise ValueError(f"same_question names {unserved}, which `repeatable` does not: a tool not repeatable is "

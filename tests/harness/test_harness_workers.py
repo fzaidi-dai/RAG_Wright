@@ -249,6 +249,9 @@ NOT_MIDDLEWARE = {
     "budgeted",
     # where large results are held (PS-96): picks the store, or refuses a durable run with none; builds no middleware
     "store_for_holding",
+    # adds `ShowTheViews` to a worker whose tools have views (ADR-0166): a worker's own, never a tier's (no tier
+    # holds a product tool), so there is nothing on a tier for workers to carry
+    "shows_its_views",
 }
 
 
