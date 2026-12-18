@@ -71,6 +71,40 @@ Then:
 Each call carries the signed-in user's own credentials, never a shared one. A third party's MCP App renders in your
 chat the same way as your own.
 
+## Your code against this (surveyed 2026-12-18, read-only)
+
+Converting is configuration for most of what you have. Five things in your code need a decision or a change first.
+
+| What you have | Serve it with | What it needs |
+|---|---|---|
+| The agent's 11 read operations (`OperationSurface`, `agent_tools()`: `count-records`, `measure-records`, `rank-by-count`, `filter-trials`, `query-records`, `bulk-case-dossiers`, `similar-by-document`, `similar-by-case`, `settings-by-precedent`, `compare-cases`, `search-reports`) | `build_operations_mcp(OperationSurface(), only=..., scope_for=..., resources_for=...)` | Nothing new. Choose `only` and the prices. |
+| The 7 `texwright_*` capabilities (5 subgraphs, 2 models), all with an `impl_ref` | `build_catalog_mcp([...])` | An `input_contract` on each, or callers get untyped inputs. The three ingestion subgraphs write to the store and the two models are ingestion helpers, so serving them to outside agents is a choice, not a default. |
+| The agent | `build_agent_mcp(door, ...)` | An `AgentDoor` over `DEFINITION`. Today chat runs through `agent/asking.py`, not a door. |
+| Your SKILL.md files | — | Nothing to serve: they are development guides, not domain skills. |
+
+**Decisions and changes first:**
+
+1. **Operations off the agent surface.** The 9 writes and `case-dossier`, `open-document`, `draft-inquiry`, `saved-inquiry`, `list-saved-inquiries` and `upload-batch` are unreachable through `OperationSurface`. Its `build` and `exposed_names` come from `agent_tools()`, which drops every write by construction (AC-17), so `only` cannot widen it.
+   - **To serve them,** use a second surface over the whole registry, served by its own `build_operations_mcp`.
+   - **The writes are a product decision.** Serving one means another agent can make a change no person in TexWright confirmed. Our recommendation is to keep the writes off any served surface until the intake slice and sign-in exist.
+   - **`open-document` returns the whole file.** Give it a page or an excerpt first.
+2. **Identity.** A served call's scope comes from its access token (`scope_for(token)`), and there is no sign-in yet: chat keys a run by the client's session id. Until PR-35 brings real identity:
+   - `scope_for` can only be `context_for(<session or constant>)`;
+   - `McpToolSurface`'s `headers_for` could only forward the shared Basic credential, which the engine's rule (no shared credential) is there to stop.
+
+   Treat real per-user auth as the prerequisite for serving anything beyond a trusted internal client. `build_agent_mcp` and the builders already take `auth=` with OAuth when you have it.
+3. **Scope does not restrict data in your operations.** Your tools ignore `context` and `resources`; the single-tenant workspace is resolved through your seam. That is right for one pilot tenant. For a second tenant, the operations must read the tenant from the run's context.
+4. **Your chat has no run stream.** `POST /api/chat` returns `Answered` when the run ends, so a `view` event has nowhere to go.
+   - **What views need:** stream the turn with `door.ask(..., on_event=...)` (server-sent events, as `examples/chat_with_views.py` does) and render `view` frames in `Chat.tsx`.
+   - **What it also gives you:** live progress, not just `RunState`.
+   - **This is the biggest piece of work, and it is yours.** The engine side is done.
+5. **Large results.** `filter-trials` is capped only by the agent wrapper's defaults (`AGENT_DEFAULTS`). A served tool, or a `view` event, carries what the operation returns. Cap the operation itself.
+
+**Where your components fit:**
+- `DataTable`, `Provenance`, `DocumentView`, `CaseDossier`, `SimilarCases` and `CaseComparison` are natural `HtmlView` pages for `query-records`, `bulk-case-dossiers`, `similar-by-case` and `compare-cases`.
+- Build each as its own small page that reads the tool's output through the MCP Apps SDK's `App`. The rest of your bundle doesn't go into the view's sandbox.
+- Prefab covers quick tables, such as `count-records` and `rank-by-count`.
+
 ## What to check when you adopt it
 
 - **Views are keyed by tool name**, not operation name. A name no worker's tool has is refused when the agent is built.
