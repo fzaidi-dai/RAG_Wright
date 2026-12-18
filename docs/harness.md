@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-120 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+122 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -179,6 +179,17 @@ from the record, shows no view. A view that fails to draw is logged and the answ
 A tool whose view is `visibility=["model"]` is refused to views, and so is a tool the surface does not offer the
 scope. The front end renders the page in a sandboxed iframe with the MCP Apps host bridge, and passes the `view`
 event's input and output to it.
+
+**MCP servers are a tool surface.** `await McpToolSurface.connect({name: connection}, headers_for=...)` reads each
+server's tools and views once. It is then a `ToolSurface`: a worker is given `surface.build(context, resources,
+only=["<server>.<tool>"])`, and `CombinedSurface(own_surface, mcp_surface)` serves both as the definition's
+`surface`.
+- **Credentials.** Every call sends `headers_for(context)`, the caller's own credentials. A context with none
+  (`None`) gets no tools, and is never given a shared credential.
+- **Views.** A served tool's view (its `ui://` page, CSP and permissions) is in `surface.views`, for
+  `AgentDefinition(views={**own, **surface.views})`.
+- **View-only tools.** A tool only a view may call (`visibility: ["app"]`) is never offered to the model.
+  `call_from_view` still reaches it.
 
 Builders:
 

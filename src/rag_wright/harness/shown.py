@@ -49,7 +49,7 @@ class ShowTheViews(AgentMiddleware):
         view = self._views.get(call.get("name"))
         if view is None or not isinstance(result, ToolMessage) or result.status == "error":
             return
-        output = _parsed(result.content) if isinstance(result.content, str) else result.content
+        output = _output(result)
         try:
             shown, text = drawn(view, output)
         except Exception:  # noqa: BLE001 - the product's render failed: the answer stands, the view is lost
@@ -60,6 +60,17 @@ class ShowTheViews(AgentMiddleware):
             write({"view": {"tool": call.get("name"), "call_id": call.get("id"), "input": call.get("args") or {},
                             "kind": "html" if isinstance(view, HtmlView) else "prefab", "output": shown,
                             "text": text}})
+
+
+def _output(result: ToolMessage) -> Any:
+    """What the tool returned: an MCP tool's `structuredContent` (its message's artifact), else its content, parsed
+    from JSON when it is JSON text (a product tool's dict, or an MCP tool's text blocks)."""
+    if isinstance(result.artifact, dict) and result.artifact.get("structured_content") is not None:
+        return result.artifact["structured_content"]
+    content = result.content
+    if isinstance(content, list):
+        content = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
+    return _parsed(content) if isinstance(content, str) else content
 
 
 def shows_its_views(spec: dict[str, Any], definition: Any) -> dict[str, Any]:

@@ -246,8 +246,10 @@ class AgentDoor:
         view = self.definition.views.get(tool)
         if view is not None and "app" not in view.visibility:
             raise PermissionError(f"tool {tool!r} is the model's only: its view does not let a view call it")
-        found = next((t for t in self.definition.surface.build(context, self.resources_for(context)) if t.name == tool),
-                     None)
+        surface, resources = self.definition.surface, self.resources_for(context)
+        # an MCP surface's tools only a view may call (`visibility: ["app"]`) are never the model's, so not in `build`
+        offered = [*surface.build(context, resources), *getattr(surface, "app_tools", lambda c, r: [])(context, resources)]
+        found = next((t for t in offered if t.name == tool), None)
         if found is None:
             raise PermissionError(f"no tool {tool!r} a view may call in this scope")
         try:

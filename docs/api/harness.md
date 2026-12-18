@@ -126,6 +126,30 @@ The run is not waiting on an answer, so there is nothing to resume.
 
 A call is working on the run now; ask or answer it once that call has finished.
 
+### `McpToolSurface(connections: 'dict[str, dict[str, Any]]', headers_for: 'Callable[[Any], dict[str, str] | None]', _served: 'dict[str, _Served]' = <factory>, views: 'dict[str, Any]' = <factory>) -> None`
+
+A `ToolSurface` over MCP servers: made by `connect`, not by hand.
+
+#### `McpToolSurface.build(self, context: 'Any', resources: 'Any', *, only: 'Any' = None) -> 'list[Any]'`
+
+This run's tools the model may call (`only`: some of `exposed_names`), each call sending the run's headers.
+
+#### `McpToolSurface.app_tools(self, context: 'Any', resources: 'Any') -> 'list[Any]'`
+
+The tools only a view may call (`visibility: ["app"]`), for `AgentDoor.call_from_view`.
+
+### `CombinedSurface(*surfaces: 'Any') -> 'None'`
+
+Several surfaces as one (the product's own and its MCP servers'): each builds the operations it exposes.
+
+#### `CombinedSurface.build(self, context: 'Any', resources: 'Any', *, only: 'Any' = None) -> 'list[Any]'`
+
+_(no docstring)_
+
+#### `CombinedSurface.app_tools(self, context: 'Any', resources: 'Any') -> 'list[Any]'`
+
+_(no docstring)_
+
 ### `Live(running: 'bool', error: 'str | None' = None) -> None`
 
 A run's liveness: whether a call is working on it now, and the error its last attempt ended with.

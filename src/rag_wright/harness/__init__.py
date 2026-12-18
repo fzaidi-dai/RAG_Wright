@@ -41,6 +41,7 @@ from rag_wright.harness.grading import GRADER_ERROR, GradeThisTier, Grading, Ver
 from rag_wright.harness.handover import aforget_held, forget_held
 from rag_wright.harness.liveness import InMemoryRuns, Live, RunRegistry, ValkeyRuns
 from rag_wright.harness.mcp import RUNNING, build_agent_mcp, build_operations_mcp, envelope
+from rag_wright.harness.mcp_surface import CombinedSurface, McpToolSurface
 from rag_wright.harness.oauth import DEFAULT_CLIENT_REDIRECTS, McpAuth, mcp_auth
 from rag_wright.harness.memory import MemoryWithoutTenancy, scope_namespace_of, shared_namespace_of
 from rag_wright.harness.models import agent_chat_model
@@ -96,6 +97,8 @@ __all__ = [
     "Pending",
     # one door over the agent, opened at a configured tier, and the same agent served over MCP
     "AgentDoor", "AgentCapability", "agent_tool", "NESTED_AGENT", "ENTRIES", "NoSuchRun", "NotWaiting", "RunBusy", "build_agent_mcp", "build_operations_mcp", "envelope", "RUNNING",
+    # MCP servers as tools a worker calls, beside the product's own (ADR-0166)
+    "McpToolSurface", "CombinedSurface",
     # whether a run is still going, in one process or shared through Valkey
     "RunRegistry", "Live", "InMemoryRuns", "ValkeyRuns",
     # OAuth 2.1 for the MCP servers, by configuration
