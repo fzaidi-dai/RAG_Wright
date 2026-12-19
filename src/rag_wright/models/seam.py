@@ -656,6 +656,13 @@ class _AgentCallMeter(BaseCallbackHandler):
         self.model_id = model_id
         self.trace = trace
         self._open: dict[Any, tuple[float, Any]] = {}
+        #: The served model off a streamed call's first chunk that names one. The finished message is its chunks added
+        #: together, which joins their `model_name` strings into "<id><id>" (PS-106).
+        self._served: dict[Any, str] = {}
+
+    def on_llm_new_token(self, token: str, *, chunk: Any = None, run_id: Any, **kwargs: Any) -> None:
+        if run_id not in self._served and (name := _served_model(getattr(chunk, "message", None))):
+            self._served[run_id] = name
 
     def on_chat_model_start(self, serialized: dict[str, Any], messages: list, *, run_id: Any, **kwargs: Any) -> None:
         from rag_wright.models import tracing
@@ -670,7 +677,8 @@ class _AgentCallMeter(BaseCallbackHandler):
         latency_ms = (time.monotonic() - t0) * 1000.0
         inp, out, cost = _call_usage(response)
         message = getattr(response.generations[0][0], "message", None) if response.generations else None
-        served = (response.llm_output or {}).get("model_name") or _served_model(message)
+        served = self._served.pop(run_id, None) or (response.llm_output or {}).get("model_name") \
+            or _served_model(message)
         usage_acct.record_usage(self.model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms,
                                 served_model=served)
         if gen is not None:
@@ -680,6 +688,7 @@ class _AgentCallMeter(BaseCallbackHandler):
     def on_llm_error(self, error: BaseException, *, run_id: Any, **kwargs: Any) -> None:
         from rag_wright.models import tracing
         t0, gen = self._open.pop(run_id, (time.monotonic(), None))
+        self._served.pop(run_id, None)
         if gen is not None:
             tracing.finish_generation(gen, latency_ms=(time.monotonic() - t0) * 1000.0,
                                       metadata={"error": type(error).__name__})

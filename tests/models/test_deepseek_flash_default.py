@@ -67,3 +67,47 @@ def test_the_engine_agent_meter_records_a_tool_call_turn(monkeypatch):
     report = AIMessage(content="", tool_calls=[{"name": "Report", "id": "c1", "args": {"status": "done"}}])
     meter.on_llm_end(LLMResult(generations=[[ChatGeneration(message=report)]], llm_output={}), run_id=run)
     assert finished[0]["output"] == {"text": "", "tool_calls": [{"name": "Report", "args": {"status": "done"}}]}
+
+
+def test_a_streamed_agent_turn_records_its_model_once():
+    """PS-106 (TexWright, 2026-12-20): a streamed turn's message is its chunks added together, and adding chunks joins
+    their `model_name` strings, so `served_models` read `"<id><id>"` and matched nothing by equality. The meter takes
+    the name off the first chunk, as the text path does."""
+    import uuid
+
+    from langchain_core.messages import AIMessageChunk
+    from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, LLMResult
+
+    from rag_wright.models.seam import _AgentCallMeter
+
+    served = "deepseek/deepseek-v4.1-flash-1214"
+    chunks = [AIMessageChunk(content="Mill ", response_metadata={"model_name": served}),
+              AIMessageChunk(content="B.", response_metadata={"model_name": served, "finish_reason": "stop"})]
+    meter, run = _AgentCallMeter("deepseek-flash", trace=False), uuid.uuid4()
+    with usage.usage_scope() as u:
+        meter.on_chat_model_start({}, [[]], run_id=run)
+        for chunk in chunks:
+            meter.on_llm_new_token(chunk.content, chunk=ChatGenerationChunk(message=chunk), run_id=run)
+        meter.on_llm_end(LLMResult(generations=[[ChatGeneration(message=chunks[0] + chunks[1])]]), run_id=run)
+    assert u.by_model["deepseek-flash"].served_models == [served]
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.model
+def test_a_live_streamed_agent_call_records_the_release_once():
+    """PS-106 live: one streamed call through the engine's agent model records the dated release it ran on, once."""
+    import asyncio
+
+    from dotenv import load_dotenv
+
+    from rag_wright.models.seam import build_agent_model
+
+    load_dotenv(".env")
+    model = build_agent_model("deepseek-flash", trace=False, streaming=True)
+    with usage.usage_scope() as u:
+        asyncio.run(model.ainvoke("Say hello in three words."))
+    (served,) = u.by_model["deepseek-flash"].served_models
+    print(f"\nserved: {served}")
+    assert served.startswith("deepseek/") and served.count("deepseek/") == 1
