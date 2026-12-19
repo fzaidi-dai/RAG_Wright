@@ -148,7 +148,11 @@ A Prefab-viewed tool called from another view returns its drawn view, so read it
    tool to check its text and its `structuredContent`.
 2. **In a real host, locally:** serve over HTTP (`server.run_http_async(port=...)`) and connect MCPJam
    (`npx @mcpjam/inspector`, a version a few weeks old). Its Tools page calls a tool; **views render only in its
-   Chat**, where a model calls the tool.
+   Chat**, where a model calls the tool. Its own models need no key. To have the model your users run call the
+   tools (an OpenRouter model, for example), sign in to MCPJam and add the key under Organization → AI providers;
+   MCPJam keeps it with your organization, and its chat never reads `.env`. The model then appears under "Your
+   providers" in a pane's model picker (tested with DeepSeek Flash, 2026-12-19: both views, the filter and the
+   follow-up button).
 3. **In the hosts your users have:** Claude or ChatGPT reach a remote server (with OAuth, `docs/harness.md`). Hosts
    differ in display modes, consent prompts and what they defer; check each one you ship to.
 
