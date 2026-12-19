@@ -46,3 +46,44 @@ def test_a_live_graded_turn_is_stored_and_regraded_offline():
     assert live["graded_by"] == again["graded_by"] == "decision_model"
     assert again["result"] == live["result"] == "satisfied"
     assert flipped["result"] == "needs_revision"
+
+
+SAYS_WHERE_FROM = Rule(id="says-where-from", applies_to=("chat-manager",), instruction="Say where the mills came from.",
+                       criterion="The answer is about mills")
+
+
+def test_a_stored_run_regraded_one_rule_per_call_settles_each_rule_on_its_own(monkeypatch):
+    """`rules_per_call` on the real decision model (TexWright, 2026-12-20): two rules, one call each, gathered, and
+    each criterion settled by the decision model; then both in one call, as the default asks."""
+    from dotenv import load_dotenv
+
+    import rag_wright.api
+    from rag_wright.api import engine_capabilities, register_capability
+
+    load_dotenv(".env")
+    register_capability(next(m for m in engine_capabilities() if m.slug == "jev_decision"))
+    rules = (LISTS_THE_MILLS, SAYS_WHERE_FROM)
+    definition = dataclasses.replace(_fabric(), rules=rules, routing=None, model_id_for=lambda settings: MODEL)
+    saved: list = []
+    agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition,
+                             grading=Grading(on_evaluation=lambda verdict: None, on_recording=saved.append,
+                                             rules_per_call=1))
+    asyncio.run(start_run(agent, _a_context(), message="Which mills can we order from?"))
+    stored = json.loads(json.dumps(saved[0]))
+
+    calls: list = []
+    real = rag_wright.api.ainvoke_model
+
+    async def counted(name, inputs, **kwargs):
+        calls.append(sorted(q["instructions"]["rule"] for q in inputs["questions"].values()))
+        return await real(name, inputs, **kwargs)
+
+    monkeypatch.setattr(rag_wright.api, "ainvoke_model", counted)
+    per_rule = asyncio.run(regrade(stored, rules=rules, rules_per_call=1))
+    asked_per_rule, calls[:] = list(calls), []
+    together = asyncio.run(regrade(stored, rules=rules))
+    print(f"\nper rule: {len(asked_per_rule)} calls, {[(c['name'], c['graded_by'], c['passed']) for c in per_rule['criteria']]}"
+          f"\ntogether: {len(calls)} call, {[(c['name'], c['graded_by'], c['passed']) for c in together['criteria']]}")
+    assert len(asked_per_rule) == 2 and len(calls) == 1
+    assert [c["graded_by"] for c in per_rule["criteria"]] == ["decision_model", "decision_model"]
+    assert per_rule["result"] == together["result"] == "satisfied"

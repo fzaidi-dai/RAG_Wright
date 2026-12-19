@@ -114,7 +114,7 @@ def test_A_CHAT_MANAGERS_OWN_RULE_IS_GRADED_ON_ITS_OWN_TURN() -> None:
     assert verdict["tier"] == "chat-manager"
     assert verdict["result"] == "needs_revision"
     assert verdict["criteria"] == [{"name": "answers-from-a-tool", "passed": False,
-                                    "gap": "answered without calling any tool"}]
+                                    "gap": "answered without calling any tool", "graded_by": "code"}]
     # PS-79: a rule with a detector is settled in code, from this tier's recording, so the LLM grader is not asked
     assert asked == [] and verdict["graded_by"] == "code"
 

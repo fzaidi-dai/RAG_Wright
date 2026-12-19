@@ -450,8 +450,13 @@ class GradeThisTier(AgentMiddleware):
                  decider: Any = None,
                  threshold: float = DECIDED_AT,
                  #: Handed what this tier's grade is taken from, as JSON, before grading (see `Grading`).
-                 on_recording: Any = None) -> None:
+                 on_recording: Any = None,
+                 #: How many judgement rules one decision-model call carries (see `Grading`). None: all of them.
+                 rules_per_call: int | None = None) -> None:
         super().__init__()
+        if rules_per_call is not None and rules_per_call < 1:
+            msg = f"rules_per_call must be at least 1, not {rules_per_call}"
+            raise ValueError(msg)
         self._tier = tier
         self._rubric = rubric_for(tier, rules)
         self._recording = recording
@@ -467,6 +472,7 @@ class GradeThisTier(AgentMiddleware):
         self._decider = decider
         self._threshold = threshold
         self._on_recording = on_recording
+        self._rules_per_call = rules_per_call
         self._grader: Any = None
 
     @property
@@ -575,51 +581,73 @@ class GradeThisTier(AgentMiddleware):
         return ""
 
     async def _graded(self, messages: list[Any], run: str) -> dict[str, Any]:
-        """The verdict: by the rules' detectors and the decision model when they settle every rule, else by the
-        LLM grader."""
-        if self._decider is not None:
-            decided = await self._decided(messages, run)
-            if decided is not None:
-                return decided
-        return {**await self._graded_by_the_llm(messages), "graded_by": "llm"}
+        """The verdict: by the rules' detectors and the decision model, and by the LLM grader for whatever they leave
+        unsettled. Each criterion says which settled it, `graded_by`."""
+        if self._decider is None:
+            return _by(await self._graded_by_the_llm(messages, self._rubric), "llm")
+        return await self._decided(messages, run)
 
-    async def _decided(self, messages: list[Any], run: str) -> dict[str, Any] | None:
-        """The verdict with no LLM grader, or None when the decision model cannot settle a judgement rule.
+    async def _decided(self, messages: list[Any], run: str) -> dict[str, Any]:
+        """The verdict with the LLM grader asked only about the rules the decision model left unsettled.
 
         **A rule with a detector is settled in code**: the LLM grader only ever copied the detector's answer. **A
-        judgement rule is a yes/no per part of its criterion** (split on `;`), and each sentence of the
-        answer is asked whether it breaks the rule, in the same call, so a fail names its sentence. A part the
-        decision model is unsure of, below the product's threshold, or the decision model unavailable, sends the whole
-        tier to the LLM grader.
+        judgement rule is a yes/no per part of its criterion** (split on `;`), and each sentence of the answer is asked
+        whether it breaks the rule, in the same call, so a fail names its sentence. **A rule the decision model is
+        unsure of** (a part below the product's threshold), or cannot be asked about, goes to the LLM grader alone:
+        one unsure part once sent the whole tier there (PS-104).
         """
         rules = rules_for(self._tier, self._rules)
         found = broken(self._recording, tier=self._tier, rules=self._rules)
         judged = [rule for rule in rules if not rule.structural]
-        parts, sentences, questions = _questions(judged, _sentences_of(messages))
-        held: dict[str, float] = {}
-        if questions:
-            state = what_the_decision_model_reads(self._tier, messages, self._recording.get("tools_described") or {})
-            held = await self._decider.yes_no(run, state, questions)
-            if held is None or any(_kept(asked, held, self._threshold) is None for asked in parts.values()):
-                return None
+        settled = await self._settled(judged, messages, run)
         criteria = []
         for rule in rules:
-            gap = (found.get(rule.id, "") if rule.structural
-                   else _judged_gap(parts[rule.id], sentences[rule.id], held, self._threshold))
-            criteria.append({"name": rule.id, "passed": not gap, "gap": gap})
+            if rule.structural:
+                criteria.append({"name": rule.id, "passed": not found.get(rule.id), "gap": found.get(rule.id, ""),
+                                 "graded_by": "code"})
+            elif settled[rule.id] is not None:
+                criteria.append({"name": rule.id, "passed": not settled[rule.id], "gap": settled[rule.id],
+                                 "graded_by": "decision_model"})
+        left = tuple(rule for rule in judged if settled[rule.id] is None)
+        by_llm = _by(await self._graded_by_the_llm(messages, rubric_for(self._tier, left)), "llm") if left else None
+        criteria += by_llm["criteria"] if by_llm else []
         failed = [c["name"] for c in criteria if not c["passed"]]
-        return {"result": "needs_revision" if failed else "satisfied",
-                "explanation": f"Broke {', '.join(failed)}." if failed else "Every rule held.",
-                "criteria": criteria, "graded_by": "decision_model" if judged else "code"}
+        explanation = f"Broke {', '.join(failed)}." if failed else "Every rule held."
+        return {"result": "needs_revision" if failed or (by_llm and by_llm["result"] != "satisfied") else "satisfied",
+                "explanation": f"{explanation} {by_llm['explanation']}" if by_llm else explanation,
+                "criteria": criteria,
+                "graded_by": "llm" if left else "decision_model" if judged else "code"}
 
-    async def _graded_by_the_llm(self, messages: list[Any]) -> dict[str, Any]:
+    async def _settled(self, judged: list[Rule], messages: list[Any], run: str) -> dict[str, str | None]:
+        """Each judgement rule's gap as the decision model settled it ("" when it held), or None when unsettled.
+
+        **The rules are asked `rules_per_call` at a time, the calls gathered** (PS-104): one call carrying every rule
+        of a tier left 8 of 69 of TexWright's gold tiers settled, where one rule per call settled 9 of 9 on the same
+        recordings. Where the knee sits is a property of a product's rules, so the product sets it.
+        """
+        if not judged:
+            return {}
+        sentences = _sentences_of(messages)
+        state = what_the_decision_model_reads(self._tier, messages, self._recording.get("tools_described") or {})
+        size = self._rules_per_call or len(judged)
+
+        async def batch(rules: list[Rule]) -> dict[str, str | None]:
+            parts, said, questions = _questions(rules, sentences)
+            held = await self._decider.yes_no(run, state, questions)
+            return {rule.id: None if held is None or _kept(parts[rule.id], held, self._threshold) is None
+                    else _judged_gap(parts[rule.id], said[rule.id], held, self._threshold) for rule in rules}
+
+        asked = await asyncio.gather(*(batch(judged[i:i + size]) for i in range(0, len(judged), size)))
+        return {rule: gap for answered in asked for rule, gap in answered.items()}
+
+    async def _graded_by_the_llm(self, messages: list[Any], rubric: str) -> dict[str, Any]:
         """One grading pass, with ONE second chance if the format came back wrong.
 
         **The complaint goes back to the model**, naming the defect rather than refusing. A
         model that is present and talking can fix its own formatting; a second miss is a real
         `grader_error`.
         """
-        asked, nonce = what_the_grader_is_asked(self._rubric, messages)
+        asked, nonce = what_the_grader_is_asked(rubric, messages)
         grader = self._the_grader()
         conversation: list[Any] = [HumanMessage(content=asked)]
 
@@ -718,6 +746,12 @@ def _questions(judged: list[Rule], sentences: list[str]) -> tuple[dict, dict, di
     return parts, said, questions
 
 
+def _by(verdict: dict[str, Any], graded_by: str) -> dict[str, Any]:
+    """`verdict` with `graded_by` on it and on each of its criteria."""
+    return {**verdict, "graded_by": graded_by,
+            "criteria": [{**criterion, "graded_by": graded_by} for criterion in verdict["criteria"]]}
+
+
 def _kept(parts: list, held: dict[str, float], threshold: float) -> bool | None:
     """A judgement rule's verdict from its parts (PS-95): broken once any part is surely broken, kept only when every
     part surely held, else unsettled. A rule breaks when one part does, so a part the decision model is unsure of
@@ -750,9 +784,10 @@ class Grading:
     (`definition.model_id_for`), whichever model the graded tier ran on.
 
     **Graded by the decision model first**: a rule with a detector is settled in code, and a judgement rule is
-    asked of the decision model, one yes/no per part of its criterion (parts separated by `;`). The LLM grader judges a
-    tier only when a part's answer is below `threshold`, or the decision model is unavailable. The verdict says which
-    did, `graded_by`: `code`, `decision_model` or `llm`.
+    asked of the decision model, one yes/no per part of its criterion (parts separated by `;`), `rules_per_call` rules
+    to a call, the calls made together. The LLM grader judges only the rules the decision model left unsettled (a part's
+    answer below `threshold`, or the decision model unavailable). Each criterion says which settled it, `graded_by`:
+    `code`, `decision_model` or `llm`; the verdict's own `graded_by` is the costliest of them.
     """
 
     on_evaluation: Callable[[dict[str, Any]], Any]
@@ -762,6 +797,10 @@ class Grading:
     #: `{"tier", "label", "model", "recording", "messages"}`. `regrade` grades it again, offline, so criteria wording,
     #: thresholds and deciders are compared at decider prices instead of re-running agent turns (TexWright, 2026-12-19).
     on_recording: Callable[[dict[str, Any]], Any] | None = None
+    #: How many judgement rules one decision-model call carries; None (the default) asks all of a tier's in one. Fewer
+    #: per call settles more (TexWright measured one rule per call settling 9 of 9 where all in one settled 8 of 69
+    #: tiers) at more calls, gathered so the latency is one call's. Find yours offline with `regrade(rules_per_call=)`.
+    rules_per_call: int | None = None
 
 
 def graded(tier: Tier, label: str, definition: Any, settings: Any, grading: Grading | None, *,
@@ -786,27 +825,31 @@ def graded(tier: Tier, label: str, definition: Any, settings: Any, grading: Grad
                                                                                "model": ran_on}),
                           retry_on=definition.retry_on, model_id=products,
                           rules=definition.rules, decider=Decider(), threshold=grading.threshold,
+                          rules_per_call=grading.rules_per_call,
                           on_recording=None if grading.on_recording is None
                           else lambda run: grading.on_recording({**run, "label": label, "model": ran_on}))]
 
 
 async def regrade(saved: dict[str, Any], *, rules: tuple[Any, ...], threshold: float = DECIDED_AT,
                   decision_model: str | None = None, model: Any = None, settings: Any = None,
-                  model_id: str | None = None, retry_on: tuple[type[BaseException], ...] = ()) -> dict[str, Any]:
+                  model_id: str | None = None, retry_on: tuple[type[BaseException], ...] = (),
+                  rules_per_call: int | None = None) -> dict[str, Any]:
     """Grade a run `Grading.on_recording` handed back, again, with no agent run: the same path a live tier is graded on
-    (detectors, then the decision model, then the LLM grader only if a part is unsettled), returning the same verdict.
+    (detectors, then the decision model, then the LLM grader for any rule it left unsettled), returning the same verdict.
 
     `rules` are the ones to grade against now, so a criterion can be reworded. `decision_model` names the
     decision-model profile, so two can be compared; None asks the default. `model`, `settings` and
     `model_id` are the LLM grader's, as `Grading` and the definition give them live; it is asked only when the decision
-    model does not settle every rule. Each call asks afresh.
+    model does not settle every rule. `rules_per_call` is `Grading`'s, so a product finds its own offline. Each call
+    asks afresh.
     """
     import uuid
 
     from rag_wright.harness.decider import Decider
 
     grader = GradeThisTier(saved["tier"], saved["recording"], settings, model=model, rules=rules,
-                           decider=Decider(model=decision_model), threshold=threshold, model_id=model_id, retry_on=retry_on)
+                           decider=Decider(model=decision_model), threshold=threshold, model_id=model_id, retry_on=retry_on,
+                           rules_per_call=rules_per_call)
     verdict = await grader._graded(messages_from_dict(saved["messages"]), f"regrade-{uuid.uuid4().hex}")
     return {**verdict, "tier": saved.get("label", saved["tier"]), "model": saved.get("model")}
 

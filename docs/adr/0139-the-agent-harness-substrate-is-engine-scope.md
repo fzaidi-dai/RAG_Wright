@@ -303,3 +303,13 @@ seven judgement rules, pass and planted fail, short and with twelve unrelated ea
 `jev-1.14` calls): settled 64 of 84 against 60, none wrong in either arm, mean state 1,753 characters against 18,238.
 PS-95's gold set had been lost with a scratchpad; this one is committed with its builder
 (`scripts/build_grading_gold.py`) and measurement (`scripts/measure_decider_bounds.py`).
+
+## Amendment (2026-12-20, PS-104)
+
+Every judgement rule of a tier was asked in one decision-model call, and one unsure part sent the whole tier to the LLM
+grader. TexWright measured (request `2026-12-20-grade-a-tier-one-rule-per-decider-call-in-parallel`, jev-1.16, threshold
+0.8): one rule per call settled 9 of 9 rules, every rule in one call settled 8 of 69 gold tiers. `Grading(rules_per_call=N)`
+groups the rules into calls of at most N, gathered; None (the default) keeps one call. The LLM grader is now asked only
+about the rules left unsettled, with a rubric naming just those; detector rules are settled in code whenever a decision
+model is configured. Each criterion carries `graded_by` (`code`, `decision_model`, `llm`); the verdict's `graded_by` is
+the costliest. `regrade(rules_per_call=)` lets a product find its N offline.

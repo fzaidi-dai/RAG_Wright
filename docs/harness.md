@@ -417,13 +417,17 @@ orchestrator, each worker) is recorded and graded when it finishes, and each ver
   fields: what was asked, each tool's description, every call in order with arguments, result and failure, the
   latest six turns cut to 500 characters each, and the answer's first 20 sentences. A rule breaks when one part is surely broken and holds only when every part surely held. Write short,
   literal parts; "rather than" and "not about" clauses are where it is least sure.
-- The LLM grader judges only when a part's answer is below `Grading(threshold=...)` (0.8) or the decision model is
-  unavailable. `graded_by` says which: `code`, `decision_model` or `llm`. `Grading(model=...)` sets the LLM grader's
+- `Grading(rules_per_call=N)` sets how many judgement rules one decision-model call carries, the calls made
+  together; the default, None, asks all of a tier's rules in one. Fewer per call settles more: TexWright measured one
+  rule per call settling 9 of 9 where every rule in one call settled 8 of 69 tiers. Find your N with `regrade`.
+- The LLM grader judges only the rules the decision model left unsettled: a part's answer below
+  `Grading(threshold=...)` (0.8), or the decision model unavailable. Each criterion's `graded_by` says which settled
+  it, `code`, `decision_model` or `llm`, and the verdict's `graded_by` is the costliest. `Grading(model=...)` sets the LLM grader's
   model, else your `model_id_for`. `grading_middleware`, for an eval grading its own arms, keeps the LLM grader on
   every rule.
 - **Grading again without the run.** `Grading(on_recording=...)` is handed, per graded tier, what its grade is taken
   from, as JSON you can store: `{"tier", "label", "model", "recording", "messages"}`. `await regrade(saved,
-  rules=..., threshold=..., decision_model=...)` grades it again on the same path and returns the same
+  rules=..., threshold=..., decision_model=..., rules_per_call=...)` grades it again on the same path and returns the same
   verdict, so reworded criteria, another threshold or another decision model cost a grading, not an agent turn.
 
 `applies_to` names `chat-manager`, `orchestrator`, `worker`, or `coded` (an arm an eval drives itself). Grading

@@ -61,11 +61,13 @@ def decides(monkeypatch: pytest.MonkeyPatch):
     return install
 
 
-def _graded(*rules: Rule, answer: str = ANSWER, threshold: float = 0.8) -> tuple[dict, list]:
+def _graded(*rules: Rule, answer: str = ANSWER, threshold: float = 0.8,
+            rules_per_call: int | None = None) -> tuple[dict, list]:
     verdicts: list = []
     asked: list = []
     _ask(_chat_only(*rules), scripted(AIMessage(content=answer)),
-         Grading(on_evaluation=verdicts.append, model=_grader(asked), threshold=threshold))
+         Grading(on_evaluation=verdicts.append, model=_grader(asked), threshold=threshold,
+                 rules_per_call=rules_per_call))
     (verdict,) = verdicts
     return verdict, asked
 
@@ -102,7 +104,7 @@ def test_A_DETECTOR_RULE_IS_DECIDED_WITH_NO_MODEL_CALL(decides) -> None:
     assert asked == [] and decision.asked == [], "a rule settled in code needs neither model"
     assert verdict["result"] == "needs_revision" and verdict["graded_by"] == "code"
     assert verdict["criteria"] == [{"name": "answers-from-a-tool", "passed": False,
-                                    "gap": "answered without calling any tool"}]
+                                    "gap": "answered without calling any tool", "graded_by": "code"}]
 
 
 def test_A_JUDGEMENT_RULE_IS_ASKED_OF_THE_DECISION_MODEL_AND_ITS_ANSWER_IS_THE_VERDICT(decides) -> None:
@@ -115,7 +117,8 @@ def test_A_JUDGEMENT_RULE_IS_ASKED_OF_THE_DECISION_MODEL_AND_ITS_ANSWER_IS_THE_V
     assert decision.asked[0]["state"]["answer"] == ANSWER, "the decision model reads the run"
     assert _parts(decision) == [FROM_THE_RECORD.criterion]
     assert verdict == {"result": "satisfied", "explanation": "Every rule held.", "graded_by": "decision_model",
-                       "criteria": [{"name": "from-the-record", "passed": True, "gap": ""}],
+                       "criteria": [{"name": "from-the-record", "passed": True, "gap": "",
+                                     "graded_by": "decision_model"}],
                        "tier": "chat-manager", "model": verdict["model"]}
 
 
@@ -280,6 +283,62 @@ def test_ONE_PART_SURELY_BROKEN_BREAKS_THE_RULE_WHATEVER_THE_OTHERS(decides) -> 
     assert len(_parts(decision)) == 3
 
 
+# --- how many rules one call carries, and falling back per rule (TexWright, 2026-12-20) -------------------------------
+
+ANSWERED_PLAINLY = Rule(id="answered-plainly", applies_to=("chat-manager",), instruction="Answer plainly.",
+                        criterion="The answer was written in plain words.")
+
+
+def _rules_asked(decision: Decides) -> list[set[str]]:
+    """Per decision-model call, the rules its questions were about."""
+    rules = {FROM_THE_RECORD.criterion: FROM_THE_RECORD.id, ANSWERED_PLAINLY.criterion: ANSWERED_PLAINLY.id}
+    return [{rules[q["instructions"]["rule"]] for q in call["questions"].values()} for call in decision.asked]
+
+
+def test_BY_DEFAULT_EVERY_RULE_OF_A_TIER_IS_ONE_CALL(decides) -> None:
+    decision = decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+
+    _graded(FROM_THE_RECORD, ANSWERED_PLAINLY)
+
+    assert _rules_asked(decision) == [{"from-the-record", "answered-plainly"}]
+
+
+def test_RULES_PER_CALL_GROUPS_THE_RULES_INTO_CALLS(decides) -> None:
+    """**TexWright measured one rule per call settling 9 of 9 where every rule in one call settled 8 of 69 tiers**: the
+    product sets how many rules share a call, and each call carries those rules' parts and sentence questions."""
+    decision = decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+
+    verdict, asked = _graded(FROM_THE_RECORD, ANSWERED_PLAINLY, rules_per_call=1)
+
+    assert sorted(_rules_asked(decision), key=sorted) == [{"answered-plainly"}, {"from-the-record"}]
+    assert asked == [] and verdict["graded_by"] == "decision_model" and verdict["result"] == "satisfied"
+    assert [c["name"] for c in verdict["criteria"]] == ["from-the-record", "answered-plainly"], "in the rules' order"
+
+
+def test_ONLY_AN_UNSETTLED_RULE_GOES_TO_THE_LLM_GRADER(decides) -> None:
+    """**One unsure part sent the whole tier, transcript and every rule, to the LLM grader.** Now a rule the decision
+    model settled stays settled, the LLM grader is asked about the rest alone, and each criterion says which settled
+    it."""
+    decides(lambda question: 0.02 if SENTENCE in question else 0.6 if "plain words" in question else 0.97)
+
+    verdict, asked = _graded(ANSWERS_FROM_A_TOOL, FROM_THE_RECORD, ANSWERED_PLAINLY)
+
+    (question,) = asked
+    assert "[answered-plainly]" in question
+    assert "[from-the-record]" not in question and "[answers-from-a-tool]" not in question, "settled rules not re-asked"
+    assert [(c["name"], c["graded_by"]) for c in verdict["criteria"]] == [
+        ("answers-from-a-tool", "code"), ("from-the-record", "decision_model"), ("answered-plainly", "llm")]
+    assert verdict["graded_by"] == "llm" and verdict["result"] == "needs_revision"
+    assert "answers-from-a-tool" in verdict["explanation"]
+
+
+def test_RULES_PER_CALL_IS_AT_LEAST_ONE() -> None:
+    from rag_wright.harness.grading import GradeThisTier
+
+    with pytest.raises(ValueError, match="at least 1"):
+        GradeThisTier("chat-manager", {}, None, rules_per_call=0)
+
+
 # --- a graded run handed back and graded again offline (TexWright, 2026-12-19) ---------------------------------------
 
 
@@ -332,6 +391,21 @@ def test_A_REGRADE_ASKS_THE_NEW_WORDING_WITH_NO_AGENT_RUN(decides) -> None:
 
     assert _parts(decision) == [reworded.criterion]
     assert again["graded_by"] == "decision_model" and again["result"] == "satisfied"
+
+
+def test_A_REGRADE_TAKES_RULES_PER_CALL(decides) -> None:
+    """So a product finds the number of rules per call that still settles, offline, on recordings it holds."""
+    import asyncio
+
+    from rag_wright.harness import regrade
+
+    decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+    saved, _ = _saved(FROM_THE_RECORD, ANSWERED_PLAINLY)
+    decision = decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+
+    asyncio.run(regrade(saved[0], rules=(FROM_THE_RECORD, ANSWERED_PLAINLY), rules_per_call=1))
+
+    assert len(decision.asked) == 2
 
 
 def test_A_RECORDING_CALLBACK_THAT_RAISES_COSTS_THE_RUN_NOTHING(decides) -> None:
