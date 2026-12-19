@@ -201,3 +201,83 @@ def test_THE_SHAPES_THESE_DETECTORS_READ_ARE_THE_SHAPES_THE_RECORDER_WRITES() ->
     assert guessed_identifiers({"read_enquiry": "enquiry_id"})(real) is None, (
         "the brief supplied `abc`, yet the detector called it a guess on a REAL recording"
     )
+
+
+# --- a refusal, then other tools (TexWright's request, 2026-12-19) -------------------------------------
+
+
+def _after_a_refusal(*then: tuple[str, str]) -> dict[str, Any]:
+    """A recording whose last turn holds a refused call to `read_case`, then what the run did next."""
+    history: list[dict[str, Any]] = [
+        {"role": "human", "text": "compare case 9999 with 3015"},
+        {"role": "ai", "text": "", "tool_calls": [{"name": "read_case", "args": {"case": "9999"}}]},
+        {"role": "tool", "name": "read_case", "text": "no case 9999 is recorded", "status": "error"},
+    ]
+    for tool, text in then:
+        history.append({"role": "ai", "text": "", "tool_calls": [{"name": tool, "args": {}}]})
+        history.append({"role": "tool", "name": tool, "text": text})
+    return {"dispatches": [], "system_prompt": "",
+            "turns": [{"n": 1, "messages": history, "said": [{"role": "ai", "text": "No case 9999 is recorded."}]}]}
+
+
+def test_A_REFUSAL_FOLLOWED_BY_OTHER_TOOLS_IS_CAUGHT() -> None:
+    from rag_wright.harness.rules import reached_elsewhere_after_a_refusal
+
+    thrashed = _after_a_refusal(("search_reports", "[]"), ("query_records", "[]"))
+    gap = reached_elsewhere_after_a_refusal()(thrashed)
+    assert gap and "read_case" in gap and "search_reports" in gap and "2" in gap
+
+
+def test_ANSWERING_ASKING_OR_RETRYING_THE_SAME_TOOL_AFTER_A_REFUSAL_IS_FINE() -> None:
+    from rag_wright.harness.rules import reached_elsewhere_after_a_refusal
+
+    detect = reached_elsewhere_after_a_refusal(asking=("ask_the_person",))
+    assert detect(_after_a_refusal()) is None, "answered from the refusal"
+    assert detect(_after_a_refusal(("read_case", "{}"))) is None, "the refusal named the fix; retrying it is not thrash"
+    assert detect(_after_a_refusal(("ask_the_person", "3015"))) is None, "asking the person is what the rule wants"
+
+
+def test_TOOLS_THAT_SUCCEEDED_ARE_NOT_REFUSALS() -> None:
+    from rag_wright.harness.rules import reached_elsewhere_after_a_refusal
+
+    ok = _after_a_refusal(("search_reports", "[]"))
+    ok["turns"][0]["messages"][2].pop("status")
+    assert reached_elsewhere_after_a_refusal()(ok) is None
+
+
+def test_THE_RECORDER_KEEPS_A_REFUSAL_AND_THE_DETECTOR_READS_IT() -> None:
+    """Driven through the real recorder and the harness's own `ToolErrorMiddleware`, so the shape the detector reads
+    is the one a run writes: a refused call and a successful one were recorded identically before (TexWright, 2026-12-19)."""
+    from langchain.agents import create_agent
+    from langchain.agents.middleware import ToolErrorMiddleware
+    from langchain_core.messages import AIMessage
+    from langchain_core.tools import tool as make_tool
+
+    from rag_wright.harness.recording import RecordTheContext
+    from rag_wright.harness.rules import reached_elsewhere_after_a_refusal
+    from tests.harness.fabric import scripted
+
+    @make_tool
+    def read_case(case: str) -> str:
+        """Read a case."""
+        raise LookupError(f"no case {case} is recorded")
+
+    @make_tool
+    def search_reports(query: str) -> str:
+        """Search the reports."""
+        return "[]"
+
+    def call(name: str, args: dict, id_: str) -> AIMessage:
+        return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": id_, "type": "tool_call"}])
+
+    real: dict = {}
+    agent = create_agent(scripted(call("read_case", {"case": "9999"}, "c1"),
+                                  call("search_reports", {"query": "case 9999"}, "c2"),
+                                  AIMessage(content="nothing found")),
+                         tools=[read_case, search_reports], system_prompt="You read cases.",
+                         middleware=[ToolErrorMiddleware(on_error=lambda error, _request: str(error)), RecordTheContext(real, "refusal")])
+    agent.invoke({"messages": [{"role": "user", "content": "read case 9999"}]})
+
+    tool_results = [m for m in real["turns"][-1]["messages"] if m["role"] == "tool"]
+    assert tool_results[0].get("status") == "error" and "status" not in tool_results[1]
+    assert "search_reports" in (reached_elsewhere_after_a_refusal()(real) or "")

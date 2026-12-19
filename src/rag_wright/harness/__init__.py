@@ -60,6 +60,7 @@ from rag_wright.harness.rules import (
     broken,
     dispatched_more_than_once,
     guessed_identifiers,
+    reached_elsewhere_after_a_refusal,
     instructions_for,
     reached_for_the_filesystem,
     rule_named,
@@ -121,7 +122,7 @@ __all__ = [
     "ModelTooSlow", "ModelAttemptTooSlow", "ModelTurnTooSlow", "error_middleware",
     # the rules a run is graded against, and the decisions it records
     "Rule", "dispatched_more_than_once", "reached_for_the_filesystem", "wrote_a_program_for_a_single_call",
-    "guessed_identifiers", "blocked_without_saying_what_it_needs", "rule_named", "broken", "instructions_for", "DecisionPoint", "ANY_WORKER",
+    "guessed_identifiers", "reached_elsewhere_after_a_refusal", "blocked_without_saying_what_it_needs", "rule_named", "broken", "instructions_for", "DecisionPoint", "ANY_WORKER",
     "WhatTheRunDecided", "RecordTheDecisions",
     # what a run spent, tier by tier (PS-80)
     "WhatTheRunSpent", "RunSpend", "TierSpend",

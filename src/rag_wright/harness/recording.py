@@ -26,8 +26,9 @@ The shape, as the detectors read it::
      "turns": [{"n": int, "context_chars": int, "new": [message], "messages": [message],
                 "tools_offered": [str] | None, "said": [message], "tokens": {"input": int, "output": int}}]}
 
-where a message is `{"role", "text", "tool_calls"?: [{"name", "args", "received"?}], "name"?, "clipped_from"?}`, and
-`received` is a call's arguments as the tool receives them, when they name a result held by reference (PS-96).
+where a message is `{"role", "text", "tool_calls"?: [{"name", "args", "received"?}], "name"?, "status"?,
+"clipped_from"?}`, `received` is a call's arguments as the tool receives them, when they name a result held by reference
+(PS-96), and `status` is kept on a tool result only when it is not `success` (`error` for a refused call).
 """
 
 from __future__ import annotations

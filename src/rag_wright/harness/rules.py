@@ -192,6 +192,39 @@ def guessed_identifiers(arguments: dict[str, str]) -> Callable[[dict[str, Any]],
     return guessed_an_identifier
 
 
+def reached_elsewhere_after_a_refusal(asking: Sequence[str] = ()) -> Callable[[dict[str, Any]], str | None]:
+    """A detector for a run that, after a tool refused, went on to call OTHER tools instead of answering from the
+    refusal or asking the person.
+
+    **The costliest thrash measured**: TexWright saw 0.8M and 1.9M input tokens on single questions this way, against
+    18k and 29k for questions that did not thrash. A refusal is a tool result recorded with `status: "error"` (what
+    `ToolErrorMiddleware` produces), so this needs no product's wording of its refusals.
+
+    Calling the refused tool again is allowed: a refusal that names the fix is answered by using it. `asking` names
+    the tools that put a question to the person, which is what the rule wants after a refusal. Read from the last
+    turn's whole context, so a run whose context was summarised away is judged on what is left.
+    """
+
+    def reached_elsewhere(recording: dict[str, Any]) -> str | None:
+        turns = recording.get("turns") or []
+        if not turns:
+            return None
+        history = [*(turns[-1].get("messages") or []), *(turns[-1].get("said") or [])]
+        refused_at = next((i for i, m in enumerate(history) if m.get("role") == "tool" and m.get("status") == "error"),
+                          None)
+        if refused_at is None:
+            return None
+        refused = history[refused_at].get("name", "?")
+        elsewhere = [call["name"] for m in history[refused_at + 1:] for call in (m.get("tool_calls") or [])
+                     if call["name"] != refused and call["name"] not in asking]
+        if not elsewhere:
+            return None
+        return (f"after `{refused}` refused, the run made {len(elsewhere)} call(s) to other tools instead of answering "
+                f"from the refusal or asking: {elsewhere[:5]}")
+
+    return reached_elsewhere
+
+
 def _by_reference(call: dict[str, Any], argument: str) -> bool:
     """Whether `argument` of a recorded call was written as a reference and resolved to a held value (PS-96)."""
     return "@h" in str(call["args"].get(argument, "")) and argument in (call.get("received") or {})

@@ -1126,6 +1126,14 @@ A detector for ids a tier used that nobody supplied, over the tool arguments the
 
 **An id passed by reference was supplied, by code**: a reference names a result the run holds, and the recording carries what it resolved to, so an argument that resolved is not reported, however the reference was narrowed from the one in the brief.
 
+### `reached_elsewhere_after_a_refusal(asking: 'Sequence[str]' = ()) -> 'Callable[[dict[str, Any]], str | None]'`
+
+A detector for a run that, after a tool refused, went on to call OTHER tools instead of answering from the refusal or asking the person.
+
+**The costliest thrash measured**: TexWright saw 0.8M and 1.9M input tokens on single questions this way, against 18k and 29k for questions that did not thrash. A refusal is a tool result recorded with `status: "error"` (what `ToolErrorMiddleware` produces), so this needs no product's wording of its refusals.
+
+Calling the refused tool again is allowed: a refusal that names the fix is answered by using it. `asking` names the tools that put a question to the person, which is what the rule wants after a refusal. Read from the last turn's whole context, so a run whose context was summarised away is judged on what is left.
+
 ### `blocked_without_saying_what_it_needs(recording: 'dict[str, Any]') -> 'str | None'`
 
 Reported `blocked` with an empty `need`, which tells the caller nothing.

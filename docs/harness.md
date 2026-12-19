@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-122 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+123 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -429,6 +429,12 @@ every served one.
 **A rule's instruction is yours to deliver.** Put it in the prompt of the tier it applies to (`carried_by` records
 where) and test it: `instructions_for(tier, rules)` lists what each tier must be told, and
 `broken(recording, tier=, rules=)` runs the detectors over a recording offline.
+
+**Detectors the harness ships**, each a `Rule.detect` for your own rule: `guessed_identifiers({tool: argument})` (an id
+nobody supplied) and `reached_elsewhere_after_a_refusal(asking=(...))` (after a tool refused, the run called other
+tools instead of answering from the refusal or asking the person; calling the refused tool again is allowed, and
+`asking` names your tools that put a question to the person). A refusal is a tool result your `message_for` turned
+into a message for the model: the recording keeps it with `status: "error"`.
 
 **Grading is not answer scoring.** A rule is a property of how a run behaved; whether an answer was the right kind
 (answered, refused, declined) is an eval with `arun_eval` and `score_classification` ([evals](evals.md)).

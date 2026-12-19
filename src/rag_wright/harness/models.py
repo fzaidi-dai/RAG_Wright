@@ -283,6 +283,11 @@ def _as_recorded(message: Any) -> dict[str, Any]:
     named = getattr(message, "name", None)
     if named:
         recorded["name"] = named
+    # **A refused call is kept apart from a result**: without it the two are the same shape, and a detector could
+    # only tell them apart by matching each product's wording of its refusals (TexWright, 2026-12-19).
+    status = getattr(message, "status", None)
+    if status and status != "success":
+        recorded["status"] = status
     return recorded
 
 
