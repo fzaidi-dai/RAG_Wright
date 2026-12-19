@@ -1188,7 +1188,7 @@ A one-screen summary of what an agent was given.
 
 Grade a run `Grading.on_recording` handed back, again, with no agent run: the same path a live tier is graded on (detectors, then the decision model, then the LLM grader for any rule it left unsettled), returning the same verdict.
 
-`rules` are the ones to grade against now, so a criterion can be reworded. `decision_model` names the decision-model profile, so two can be compared; None asks the default. `model`, `settings` and `model_id` are the LLM grader's, as `Grading` and the definition give them live; it is asked only when the decision model does not settle every rule. `rules_per_call` is `Grading`'s, so a product finds its own offline. Each call asks afresh.
+`rules` are the ones to grade against now, so a criterion can be reworded. `decision_model` names the decision-model profile, so two can be compared; None asks the default. `model`, `settings` and `model_id` are the LLM grader's, as `Grading` and the definition give them live; it is asked only when the decision model does not settle every rule. `rules_per_call` is `Grading`'s, so a product finds its own offline. Each call asks afresh. **A grading that fails is returned as a `GRADER_ERROR` verdict**, as the live path reports it, so one failure does not end a sweep.
 
 ### `grading_middleware(tier: 'Tier', recording: 'dict[str, Any]', settings: 'Any', *, on_evaluation: 'Any' = None, consulted: 'list[dict[str, Any]] | None' = None, retry_on: 'tuple[type[BaseException], ...]' = (), model_id: 'str | None' = None, rules: 'tuple[Any, ...]' = ()) -> 'list[AgentMiddleware]'`
 

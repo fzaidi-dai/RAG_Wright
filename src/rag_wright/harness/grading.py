@@ -552,9 +552,6 @@ class GradeThisTier(AgentMiddleware):
         if self._on_evaluation is not None:
             self._on_evaluation(verdict)
 
-    def _failed(self, why: str) -> None:
-        """A grade we could not take. **Reported, never silent** -- silence reads as a pass."""
-        self._report({"result": GRADER_ERROR, "explanation": why, "criteria": []})
 
     def _verdict_from(self, graded: Any) -> dict[str, Any]:
         if isinstance(graded, Verdict):
@@ -680,18 +677,23 @@ class GradeThisTier(AgentMiddleware):
     async def aafter_agent(self, state: Any, runtime: Any) -> None:
         """Grade this tier's run. Returns no state update, ever -- see the class."""
         self._hand_back(state.get("messages") or [])
+        self._report(await self._verdict(state.get("messages") or [], _run_of(runtime)))
+
+    async def _verdict(self, messages: list[Any], run: str) -> dict[str, Any]:
+        """The verdict within the pass deadline, or `GRADER_ERROR` saying why there is none. **Never raises**: the live
+        path reports it and the run goes on; `regrade` returns it and a sweep goes on (TexWright, 2026-12-20)."""
         try:
             async with asyncio.timeout(self._deadline):
-                self._report(await self._graded(state.get("messages") or [], _run_of(runtime)))
+                return await self._graded(messages, run)
         except TimeoutError as exc:
             # only this pass's clock raises a bare `TimeoutError`; a model call's clock (`ModelTooSlow`) is reported as
             # what it is, or a 25 s attempt reads as the 120 s pass deadline (measured live, PS-79)
-            self._failed(f"grading the {self._tier} tier passed its {self._deadline:.0f}s deadline and was abandoned; "
-                         "the run was left untouched" if type(exc) is TimeoutError
-                         else f"the {self._tier} grader raised {type(exc).__name__}: {exc}")
+            return _not_graded(f"grading the {self._tier} tier passed its {self._deadline:.0f}s deadline and was "
+                               "abandoned; the run was left untouched" if type(exc) is TimeoutError
+                               else f"the {self._tier} grader raised {type(exc).__name__}: {exc}")
         except Exception as exc:
             logger.warning("grader_failed", exc_info=True)
-            self._failed(f"the {self._tier} grader raised {type(exc).__name__}: {exc}")
+            return _not_graded(f"the {self._tier} grader raised {type(exc).__name__}: {exc}")
 
     def after_agent(self, state: Any, runtime: Any) -> None:
         """**Not a no-op, and not a lie either.**
@@ -702,6 +704,11 @@ class GradeThisTier(AgentMiddleware):
         already produced their answer. Production drives these agents with `ainvoke`.
         """
         return
+
+
+def _not_graded(why: str) -> dict[str, Any]:
+    """A grade we could not take. **Reported, never silent** -- silence reads as a pass."""
+    return {"result": GRADER_ERROR, "explanation": why, "criteria": []}
 
 
 def _run_of(runtime: Any) -> str:
@@ -841,7 +848,8 @@ async def regrade(saved: dict[str, Any], *, rules: tuple[Any, ...], threshold: f
     decision-model profile, so two can be compared; None asks the default. `model`, `settings` and
     `model_id` are the LLM grader's, as `Grading` and the definition give them live; it is asked only when the decision
     model does not settle every rule. `rules_per_call` is `Grading`'s, so a product finds its own offline. Each call
-    asks afresh.
+    asks afresh. **A grading that fails is returned as a `GRADER_ERROR` verdict**, as the live path reports it, so one
+    failure does not end a sweep.
     """
     import uuid
 
@@ -850,7 +858,7 @@ async def regrade(saved: dict[str, Any], *, rules: tuple[Any, ...], threshold: f
     grader = GradeThisTier(saved["tier"], saved["recording"], settings, model=model, rules=rules,
                            decider=Decider(model=decision_model), threshold=threshold, model_id=model_id, retry_on=retry_on,
                            rules_per_call=rules_per_call)
-    verdict = await grader._graded(messages_from_dict(saved["messages"]), f"regrade-{uuid.uuid4().hex}")
+    verdict = await grader._verdict(messages_from_dict(saved["messages"]), f"regrade-{uuid.uuid4().hex}")
     return {**verdict, "tier": saved.get("label", saved["tier"]), "model": saved.get("model")}
 
 

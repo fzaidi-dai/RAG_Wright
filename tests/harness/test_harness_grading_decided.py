@@ -444,3 +444,26 @@ def test_THE_DECIDERS_CONVERSATION_AND_ANSWER_HAVE_THEIR_OWN_BOUND() -> None:
     assert all(len(turn["text"]) < DECIDER_CHARS_PER_TURN + 20 for turn in state["turns"])
     assert state["request"] == "question 0", "the request is kept whatever the turns hold"
     assert state["answer"].endswith(f"Sentence {DECIDER_ANSWER_SENTENCES - 1}.") and len(state["answer"]) < len(answer)
+
+
+def test_A_REGRADE_THAT_FAILS_RETURNS_A_GRADER_ERROR_VERDICT(decides) -> None:
+    """**As the live path reports it** (TexWright, 2026-12-20): an LLM grader fallback that ran out of time raised out of
+    `regrade` and ended a 69-recording sweep at recording 30, losing the thirty results."""
+    import asyncio
+
+    from rag_wright.harness import regrade
+    from rag_wright.harness.grading import GRADER_ERROR
+    from rag_wright.harness.errors import ModelAttemptTooSlow
+
+    decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+    saved, _ = _saved(FROM_THE_RECORD)
+    decides(lambda question: 0.02 if SENTENCE in question else 0.6)  # unsure, so the LLM grader is asked
+
+    class TooSlow(type(_grader([]))):
+        def _generate(self, *args: Any, **kwargs: Any) -> Any:
+            raise ModelAttemptTooSlow("one grading attempt passed its deadline")
+
+    again = asyncio.run(regrade(saved[0], rules=(FROM_THE_RECORD,), model=TooSlow(messages=iter([]), asked=[])))
+
+    assert again["result"] == GRADER_ERROR and "ModelAttemptTooSlow" in again["explanation"]
+    assert again["tier"] == "chat-manager" and again["criteria"] == []

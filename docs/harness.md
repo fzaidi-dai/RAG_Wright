@@ -428,7 +428,7 @@ orchestrator, each worker) is recorded and graded when it finishes, and each ver
 - **Grading again without the run.** `Grading(on_recording=...)` is handed, per graded tier, what its grade is taken
   from, as JSON you can store: `{"tier", "label", "model", "recording", "messages"}`. `await regrade(saved,
   rules=..., threshold=..., decision_model=..., rules_per_call=...)` grades it again on the same path and returns the same
-  verdict, so reworded criteria, another threshold or another decision model cost a grading, not an agent turn.
+  verdict, so reworded criteria, another threshold or another decision model cost a grading, not an agent turn. A grading that fails comes back as a `GRADER_ERROR` verdict, as it does live, so a sweep goes on.
 
 `applies_to` names `chat-manager`, `orchestrator`, `worker`, or `coded` (an arm an eval drives itself). Grading
 observes and never changes the run: a grader that fails reports `GRADER_ERROR`. Grade evals and sampled runs, not
