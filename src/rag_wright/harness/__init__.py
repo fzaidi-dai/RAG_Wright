@@ -37,7 +37,7 @@ from rag_wright.harness.definition import (
 from rag_wright.harness.errors import ModelAttemptTooSlow, ModelTooSlow, ModelTurnTooSlow, error_middleware
 from rag_wright.harness.events import RunEvent, translate, what_was_finished
 from rag_wright.harness.faults import Fault, InjectFaults
-from rag_wright.harness.grading import GRADER_ERROR, GradeThisTier, Grading, Verdict, grading_middleware, rule_tools
+from rag_wright.harness.grading import GRADER_ERROR, GradeThisTier, Grading, Verdict, grading_middleware, regrade, rule_tools
 from rag_wright.harness.handover import aforget_held, forget_held
 from rag_wright.harness.liveness import InMemoryRuns, Live, RunRegistry, ValkeyRuns
 from rag_wright.harness.mcp import RUNNING, build_agent_mcp, build_operations_mcp, envelope
@@ -133,7 +133,7 @@ __all__ = [
     "ORCHESTRATING_PATH",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",
-    "Grading", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",
+    "Grading", "regrade", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",
     # an eval's instruments: faults on demand, and what a run will build
     "Fault", "InjectFaults", "WhatWillRun", "what_will_run", "report", "only_the_chat_manager", "stub_orchestrator",
     "STUB_ORCHESTRATOR_REPLY",

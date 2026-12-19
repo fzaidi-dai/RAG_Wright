@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-123 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+124 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -421,6 +421,10 @@ orchestrator, each worker) is recorded and graded when it finishes, and each ver
   unavailable. `graded_by` says which: `code`, `decision_model` or `llm`. `Grading(model=...)` sets the LLM grader's
   model, else your `model_id_for`. `grading_middleware`, for an eval grading its own arms, keeps the LLM grader on
   every rule.
+- **Grading again without the run.** `Grading(on_recording=...)` is handed, per graded tier, what its grade is taken
+  from, as JSON you can store: `{"tier", "label", "model", "recording", "messages"}`. `await regrade(saved,
+  rules=..., threshold=..., decision_model=...)` grades it again on the same path and returns the same
+  verdict, so reworded criteria, another threshold or another decision model cost a grading, not an agent turn.
 
 `applies_to` names `chat-manager`, `orchestrator`, `worker`, or `coded` (an arm an eval drives itself). Grading
 observes and never changes the run: a grader that fails reports `GRADER_ERROR`. Grade evals and sampled runs, not

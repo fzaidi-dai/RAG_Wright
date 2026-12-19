@@ -46,7 +46,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from langchain.agents.middleware.types import AgentMiddleware
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage, messages_from_dict, messages_to_dict
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, ValidationError
 
@@ -436,7 +436,9 @@ class GradeThisTier(AgentMiddleware):
                  #: The decision model, asked a judgement rule's yes/no before the LLM grader is (PS-79). None: the
                  #: LLM grader judges every rule, as an eval grading its arms does.
                  decider: Any = None,
-                 threshold: float = DECIDED_AT) -> None:
+                 threshold: float = DECIDED_AT,
+                 #: Handed what this tier's grade is taken from, as JSON, before grading (see `Grading`).
+                 on_recording: Any = None) -> None:
         super().__init__()
         self._tier = tier
         self._rubric = rubric_for(tier, rules)
@@ -452,6 +454,7 @@ class GradeThisTier(AgentMiddleware):
         self._rules = rules
         self._decider = decider
         self._threshold = threshold
+        self._on_recording = on_recording
         self._grader: Any = None
 
     @property
@@ -623,8 +626,20 @@ class GradeThisTier(AgentMiddleware):
                             f"inside the <verdict-{nonce}> block, and nothing else in it.")]
         raise AssertionError("unreachable")   # the loop returns or raises
 
+    def _hand_back(self, messages: list[Any]) -> None:
+        """What this grade is taken from, to the product's `on_recording`. **Observation too**: a callback that raises
+        is logged and the tier is still graded."""
+        if self._on_recording is None:
+            return
+        try:
+            self._on_recording({"tier": self._tier, "recording": self._recording,
+                                "messages": messages_to_dict(messages)})
+        except Exception:
+            logger.warning("on_recording_failed tier=%s", self._tier, exc_info=True)
+
     async def aafter_agent(self, state: Any, runtime: Any) -> None:
         """Grade this tier's run. Returns no state update, ever -- see the class."""
+        self._hand_back(state.get("messages") or [])
         try:
             async with asyncio.timeout(self._deadline):
                 self._report(await self._graded(state.get("messages") or [], _run_of(runtime)))
@@ -731,6 +746,10 @@ class Grading:
     on_evaluation: Callable[[dict[str, Any]], Any]
     model: Any = None
     threshold: float = DECIDED_AT
+    #: Handed, per graded tier and before it is graded, what its grade is taken from, as JSON a product can store:
+    #: `{"tier", "label", "model", "recording", "messages"}`. `regrade` grades it again, offline, so criteria wording,
+    #: thresholds and deciders are compared at decider prices instead of re-running agent turns (TexWright, 2026-12-19).
+    on_recording: Callable[[dict[str, Any]], Any] | None = None
 
 
 def graded(tier: Tier, label: str, definition: Any, settings: Any, grading: Grading | None, *,
@@ -754,7 +773,30 @@ def graded(tier: Tier, label: str, definition: Any, settings: Any, grading: Grad
                           on_evaluation=lambda verdict: grading.on_evaluation({**verdict, "tier": label,
                                                                                "model": ran_on}),
                           retry_on=definition.retry_on, model_id=products,
-                          rules=definition.rules, decider=Decider(), threshold=grading.threshold)]
+                          rules=definition.rules, decider=Decider(), threshold=grading.threshold,
+                          on_recording=None if grading.on_recording is None
+                          else lambda run: grading.on_recording({**run, "label": label, "model": ran_on}))]
+
+
+async def regrade(saved: dict[str, Any], *, rules: tuple[Any, ...], threshold: float = DECIDED_AT,
+                  decision_model: str | None = None, model: Any = None, settings: Any = None,
+                  model_id: str | None = None, retry_on: tuple[type[BaseException], ...] = ()) -> dict[str, Any]:
+    """Grade a run `Grading.on_recording` handed back, again, with no agent run: the same path a live tier is graded on
+    (detectors, then the decision model, then the LLM grader only if a part is unsettled), returning the same verdict.
+
+    `rules` are the ones to grade against now, so a criterion can be reworded. `decision_model` names the
+    decision-model profile, so two can be compared; None asks the default. `model`, `settings` and
+    `model_id` are the LLM grader's, as `Grading` and the definition give them live; it is asked only when the decision
+    model does not settle every rule. Each call asks afresh.
+    """
+    import uuid
+
+    from rag_wright.harness.decider import Decider
+
+    grader = GradeThisTier(saved["tier"], saved["recording"], settings, model=model, rules=rules,
+                           decider=Decider(model=decision_model), threshold=threshold, model_id=model_id, retry_on=retry_on)
+    verdict = await grader._graded(messages_from_dict(saved["messages"]), f"regrade-{uuid.uuid4().hex}")
+    return {**verdict, "tier": saved.get("label", saved["tier"]), "model": saved.get("model")}
 
 
 def grading_middleware(

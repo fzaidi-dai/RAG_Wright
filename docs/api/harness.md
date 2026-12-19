@@ -528,7 +528,7 @@ Examples: !!! example "Retry on error"
 
 ```python async def awrap_model_call(self, request, handler): for attempt in range(3): try: return await handler(request) except Exception: if attempt == 2: raise ```
 
-### `Grading(on_evaluation: 'Callable[[dict[str, Any]], Any]', model: 'Any' = None, threshold: 'float' = 0.8) -> None`
+### `Grading(on_evaluation: 'Callable[[dict[str, Any]], Any]', model: 'Any' = None, threshold: 'float' = 0.8, on_recording: 'Callable[[dict[str, Any]], Any] | None' = None) -> None`
 
 A product's request that a run be graded against its definition's rules. Opt-in, per run.
 
@@ -536,7 +536,7 @@ Passed to `build_chat_agent` (or `build_orchestrator`), it records and grades ev
 
 **Graded by the decision model first**: a rule with a detector is settled in code, and a judgement rule is asked of the decision model, one yes/no per part of its criterion (parts separated by `;`). The LLM grader judges a tier only when a part's answer is below `threshold`, or the decision model is unavailable. The verdict says which did, `graded_by`: `code`, `decision_model` or `llm`.
 
-### `GradeThisTier(tier: 'Tier', recording: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, on_evaluation: 'Any' = None, consulted: 'list[dict[str, Any]] | None' = None, deadline: 'float' = 120.0, attempt: 'float' = 25.0, retry_on: 'tuple[type[BaseException], ...]' = (), model_id: 'str | None' = None, rules: 'tuple[Any, ...]' = (), decider: 'Any' = None, threshold: 'float' = 0.8) -> 'None'`
+### `GradeThisTier(tier: 'Tier', recording: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, on_evaluation: 'Any' = None, consulted: 'list[dict[str, Any]] | None' = None, deadline: 'float' = 120.0, attempt: 'float' = 25.0, retry_on: 'tuple[type[BaseException], ...]' = (), model_id: 'str | None' = None, rules: 'tuple[Any, ...]' = (), decider: 'Any' = None, threshold: 'float' = 0.8, on_recording: 'Any' = None) -> 'None'`
 
 Grade one tier against ITS OWN rules, holding the rubric rather than storing it.
 
@@ -1183,6 +1183,12 @@ The run as a person would read it at the moment something has gone wrong: what a
 ### `describe(sink: 'dict[str, Any]') -> 'str'`
 
 A one-screen summary of what an agent was given.
+
+### `regrade(saved: 'dict[str, Any]', *, rules: 'tuple[Any, ...]', threshold: 'float' = 0.8, decision_model: 'str | None' = None, model: 'Any' = None, settings: 'Any' = None, model_id: 'str | None' = None, retry_on: 'tuple[type[BaseException], ...]' = ()) -> 'dict[str, Any]'`
+
+Grade a run `Grading.on_recording` handed back, again, with no agent run: the same path a live tier is graded on (detectors, then the decision model, then the LLM grader only if a part is unsettled), returning the same verdict.
+
+`rules` are the ones to grade against now, so a criterion can be reworded. `decision_model` names the decision-model profile, so two can be compared; None asks the default. `model`, `settings` and `model_id` are the LLM grader's, as `Grading` and the definition give them live; it is asked only when the decision model does not settle every rule. Each call asks afresh.
 
 ### `grading_middleware(tier: 'Tier', recording: 'dict[str, Any]', settings: 'Any', *, on_evaluation: 'Any' = None, consulted: 'list[dict[str, Any]] | None' = None, retry_on: 'tuple[type[BaseException], ...]' = (), model_id: 'str | None' = None, rules: 'tuple[Any, ...]' = ()) -> 'list[AgentMiddleware]'`
 

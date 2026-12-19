@@ -278,3 +278,70 @@ def test_ONE_PART_SURELY_BROKEN_BREAKS_THE_RULE_WHATEVER_THE_OTHERS(decides) -> 
     assert not criterion["passed"] and "the decline named what the records carry" in criterion["gap"]
     assert "not on tooling" not in criterion["gap"], "an unsure part is not named as broken"
     assert len(_parts(decision)) == 3
+
+
+# --- a graded run handed back and graded again offline (TexWright, 2026-12-19) ---------------------------------------
+
+
+def _saved(*rules: Rule, decision_held: Any = None) -> tuple[dict, list]:
+    saved: list = []
+    verdicts: list = []
+    _ask(_chat_only(*rules), scripted(AIMessage(content=ANSWER)),
+         Grading(on_evaluation=verdicts.append, model=_grader([]), on_recording=saved.append))
+    return saved, verdicts
+
+
+def test_A_GRADED_TIER_HANDS_BACK_ITS_RECORDING_AS_JSON(decides) -> None:
+    decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+
+    saved, _ = _saved(FROM_THE_RECORD)
+
+    (run,) = saved
+    assert run["tier"] == "chat-manager" and run["label"] == "chat-manager" and run["model"]
+    assert run["recording"]["turns"], "the recording the grader read"
+    assert any(m["data"]["content"] == ANSWER for m in run["messages"]), "the messages the grader read"
+    json.dumps(run)  # a product stores it as it is
+
+
+def test_A_SAVED_RUN_REGRADED_GIVES_THE_LIVE_VERDICT(decides) -> None:
+    import asyncio
+
+    from rag_wright.harness import regrade
+
+    decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+    saved, verdicts = _saved(FROM_THE_RECORD)
+    stored = json.loads(json.dumps(saved[0]))
+
+    again = asyncio.run(regrade(stored, rules=(FROM_THE_RECORD,)))
+
+    assert again == verdicts[0]
+
+
+def test_A_REGRADE_ASKS_THE_NEW_WORDING_WITH_NO_AGENT_RUN(decides) -> None:
+    """The point of replaying: a criterion reworded, or another threshold, is graded at decider prices."""
+    import asyncio
+
+    from rag_wright.harness import regrade
+
+    decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+    saved, _ = _saved(FROM_THE_RECORD)
+    reworded = dataclasses.replace(FROM_THE_RECORD, criterion="Each fact in the answer appears in a tool result")
+    decision = decides(lambda question: 0.02 if SENTENCE in question else 0.6)
+
+    again = asyncio.run(regrade(saved[0], rules=(reworded,), threshold=0.5))
+
+    assert _parts(decision) == [reworded.criterion]
+    assert again["graded_by"] == "decision_model" and again["result"] == "satisfied"
+
+
+def test_A_RECORDING_CALLBACK_THAT_RAISES_COSTS_THE_RUN_NOTHING(decides) -> None:
+    decides(lambda question: 0.02 if SENTENCE in question else 0.97)
+    verdicts: list = []
+
+    def broken(_run: dict) -> None:
+        raise OSError("disk full")
+
+    _ask(_chat_only(FROM_THE_RECORD), scripted(AIMessage(content=ANSWER)),
+         Grading(on_evaluation=verdicts.append, model=_grader([]), on_recording=broken))
+
+    assert [v["result"] for v in verdicts] == ["satisfied"]

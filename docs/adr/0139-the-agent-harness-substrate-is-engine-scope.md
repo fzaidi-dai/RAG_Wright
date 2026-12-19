@@ -284,3 +284,11 @@ operation in `planning` that no worker holds is refused when the agent is built,
 harness's interpreter is removed (`code_interpreter`, `bridged_tools`, `js_name`), and `orchestrator_direct` and
 `orchestrator_reachable` with it: a breaking change. A direct operation is out of reach once a message is delegated, so
 a product gives a worker any direct operation that may arrive with planning work.
+
+## Amendment (2026-12-19, PS-102)
+
+A graded tier's evidence was built and dropped inside `graded()`, so grading could only be re-tried by paying for the
+agent turn again (TexWright's request `2026-12-19-grading-cannot-be-replayed-or-asked-cheaply`). `Grading` gains
+`on_recording`, handed per graded tier, before grading, the recording and the tier's messages (`messages_to_dict`) as
+JSON; a callback that raises is logged and the tier is still graded. `regrade(saved, rules=, threshold=, decision_model=, ...)`
+grades a saved run on the same path as a live tier (`GradeThisTier._graded`) and returns the same verdict. Additive.
