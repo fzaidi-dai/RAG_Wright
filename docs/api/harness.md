@@ -1126,6 +1126,8 @@ A detector for ids a tier used that nobody supplied, over the tool arguments the
 
 **An id passed by reference was supplied, by code**: a reference names a result the run holds, and the recording carries what it resolved to, so an argument that resolved is not reported, however the reference was narrowed from the one in the brief.
 
+**A list is checked element by element**: `str(['3015', '3016'])` appears in no brief, so a bulk tool's honest call was reported every time (TexWright, 2026-12-19).
+
 ### `reached_elsewhere_after_a_refusal(asking: 'Sequence[str]' = ()) -> 'Callable[[dict[str, Any]], str | None]'`
 
 A detector for a run that, after a tool refused, went on to call OTHER tools instead of answering from the refusal or asking the person.

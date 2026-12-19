@@ -281,3 +281,17 @@ def test_THE_RECORDER_KEEPS_A_REFUSAL_AND_THE_DETECTOR_READS_IT() -> None:
     tool_results = [m for m in real["turns"][-1]["messages"] if m["role"] == "tool"]
     assert tool_results[0].get("status") == "error" and "status" not in tool_results[1]
     assert "search_reports" in (reached_elsewhere_after_a_refusal()(real) or "")
+
+
+def test_A_LIST_OF_IDENTIFIERS_IS_CHECKED_ELEMENT_WISE() -> None:
+    """`str(['3015', '3016'])` is in no brief, so every honest bulk call was reported (TexWright, 2026-12-19). Each
+    element is checked on its own: the supplied ones pass and an invented one is still named."""
+    detect = guessed_identifiers({"compare_cases": "case_numbers"})
+    honest = _recording(dispatches=["compare case 3015 with case 3016"],
+                        calls=[("compare_cases", {"case_numbers": ["3015", "3016"]})])
+    one_invented = _recording(dispatches=["compare case 3015 with case 3016"],
+                              calls=[("compare_cases", {"case_numbers": ["3015", "3017"]})])
+
+    assert detect(honest) is None
+    gap = detect(one_invented)
+    assert gap and "3017" in gap and "'3015'" not in gap

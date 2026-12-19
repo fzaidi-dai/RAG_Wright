@@ -49,3 +49,29 @@ async def test_a_refusal_on_a_real_model_is_recorded_and_read():
           f"detector: {gap}")
     assert refusals and refusals[0]["name"] == "read_case", "the refusal was not recorded as one"
     assert bool(gap) == any(name != "read_case" for name in after)
+
+
+async def test_a_bulk_call_on_a_real_model_with_supplied_ids_is_not_a_guess():
+    """`guessed_identifiers` over a list argument a real model wrote: the ids came from the question, so nothing is
+    reported (TexWright, 2026-12-19: every honest bulk call was)."""
+    from langchain.agents import create_agent
+    from langchain_core.tools import tool as make_tool
+
+    from rag_wright.harness import guessed_identifiers
+
+    @make_tool
+    def compare_cases(case_numbers: list[str]) -> str:
+        """Compare several recorded cases, given their numbers."""
+        return "both cases shrank under 3%"
+
+    recording: dict = {}
+    agent = create_agent(build_model(MODEL), tools=[compare_cases],
+                         system_prompt="You answer questions about recorded cases with your tools.",
+                         middleware=[RecordTheContext(recording, "bulk-live")])
+    await agent.ainvoke({"messages": [{"role": "user", "content": "Compare case 3015 with case 3016."}]},
+                        config={"callbacks": [GenerationRecorder(SimpleNamespace(), MODEL)]})
+
+    calls = [c for t in recording["turns"] for m in t["said"] for c in m.get("tool_calls") or []]
+    print(f"\nlive bulk run: {calls}")
+    assert any(isinstance(c["args"].get("case_numbers"), list) for c in calls), "the model made no bulk call"
+    assert guessed_identifiers({"compare_cases": "case_numbers"})(recording) is None
