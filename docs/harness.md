@@ -414,8 +414,8 @@ orchestrator, each worker) is recorded and graded when it finishes, and each ver
 - A rule with a `detect` is settled in code.
 - A judgement rule is asked of the decision model, one yes/no per `;`-separated part of its `criterion`, with each
   sentence of the answer checked in the same call so a fail names its sentence. It reads the tier's run as named
-  fields: what was asked, each tool's description, every call in order with arguments, result and failure, and the
-  answer. A rule breaks when one part is surely broken and holds only when every part surely held. Write short,
+  fields: what was asked, each tool's description, every call in order with arguments, result and failure, the
+  latest six turns cut to 500 characters each, and the answer's first 20 sentences. A rule breaks when one part is surely broken and holds only when every part surely held. Write short,
   literal parts; "rather than" and "not about" clauses are where it is least sure.
 - The LLM grader judges only when a part's answer is below `Grading(threshold=...)` (0.8) or the decision model is
   unavailable. `graded_by` says which: `code`, `decision_model` or `llm`. `Grading(model=...)` sets the LLM grader's

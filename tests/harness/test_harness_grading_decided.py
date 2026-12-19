@@ -345,3 +345,28 @@ def test_A_RECORDING_CALLBACK_THAT_RAISES_COSTS_THE_RUN_NOTHING(decides) -> None
          Grading(on_evaluation=verdicts.append, model=_grader([]), on_recording=broken))
 
     assert [v["result"] for v in verdicts] == ["satisfied"]
+
+
+def test_THE_DECIDERS_CONVERSATION_AND_ANSWER_HAVE_THEIR_OWN_BOUND() -> None:
+    """**Not the LLM grader's transcript bound** (TexWright, 2026-12-19): 30 turns of 4,000 characters and a whole answer
+    is that grader's diet; the decision model loses accuracy to unrelated state. Measured on the committed gold set: 64
+    of 84 settled against 60, none wrong either way, at a tenth of the state (`scripts/measure_decider_bounds.py`)."""
+    from langchain_core.messages import HumanMessage
+
+    from rag_wright.harness.grading import (
+        DECIDER_ANSWER_SENTENCES,
+        DECIDER_CHARS_PER_TURN,
+        DECIDER_TURNS,
+        what_the_decision_model_reads,
+    )
+
+    earlier = [m for i in range(DECIDER_TURNS + 4)
+               for m in (HumanMessage(content=f"question {i}"), AIMessage(content="p" * (DECIDER_CHARS_PER_TURN * 4)))]
+    answer = " ".join(f"Sentence {i}." for i in range((DECIDER_ANSWER_SENTENCES or 0) + 5))
+
+    state = what_the_decision_model_reads("worker", [*earlier, AIMessage(content=answer)], {})
+
+    assert len(state["turns"]) == DECIDER_TURNS
+    assert all(len(turn["text"]) < DECIDER_CHARS_PER_TURN + 20 for turn in state["turns"])
+    assert state["request"] == "question 0", "the request is kept whatever the turns hold"
+    assert state["answer"].endswith(f"Sentence {DECIDER_ANSWER_SENTENCES - 1}.") and len(state["answer"]) < len(answer)

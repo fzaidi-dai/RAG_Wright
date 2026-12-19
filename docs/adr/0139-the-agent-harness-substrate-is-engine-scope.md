@@ -292,3 +292,14 @@ agent turn again (TexWright's request `2026-12-19-grading-cannot-be-replayed-or-
 `on_recording`, handed per graded tier, before grading, the recording and the tier's messages (`messages_to_dict`) as
 JSON; a callback that raises is logged and the tier is still graded. `regrade(saved, rules=, threshold=, decision_model=, ...)`
 grades a saved run on the same path as a live tier (`GradeThisTier._graded`) and returns the same verdict. Additive.
+
+## Amendment (2026-12-19, PS-103)
+
+The decision model's grading state had shared the LLM grader's transcript bound (30 turns x 4,000 characters, the answer
+whole), against its vendor's guidance that unrelated state costs it accuracy (TexWright's request, part 2). It gets its
+own: `DECIDER_TURNS` (6) x `DECIDER_CHARS_PER_TURN` (500), and the answer's first `DECIDER_ANSWER_SENTENCES` (20). The
+trace is unchanged. Measured with `regrade` on a committed gold set (`tests/harness/data/grading_gold.json`, TexWright's
+seven judgement rules, pass and planted fail, short and with twelve unrelated earlier exchanges; 3 repeats, 168
+`jev-1.14` calls): settled 64 of 84 against 60, none wrong in either arm, mean state 1,753 characters against 18,238.
+PS-95's gold set had been lost with a scratchpad; this one is committed with its builder
+(`scripts/build_grading_gold.py`) and measurement (`scripts/measure_decider_bounds.py`).

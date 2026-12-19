@@ -205,6 +205,15 @@ TRANSCRIPT_CHARS_PER_MESSAGE = 4000
 CALLS_SHOWN = 40
 CALL_CHARS = 300
 
+#: The decision model's own bound on the conversation and the answer (PS-103), not the LLM grader's transcript bound:
+#: the decision model loses accuracy to unrelated state ("context rot", its vendor's guidance), and a judgement rule's
+#: parts read the trace and the answer. The latest turns, each cut, and the answer's first `DECIDER_ANSWER_SENTENCES`
+#: sentences, the ones its sentence questions ask about (None: the answer whole). Measured on the committed gold set
+#: (`tests/harness/data/grading_gold.json`, `scripts/measure_decider_bounds.py`).
+DECIDER_TURNS = 6
+DECIDER_CHARS_PER_TURN = 500
+DECIDER_ANSWER_SENTENCES: int | None = ANSWER_SENTENCES
+
 #: Literal closing tags inside untrusted content, escaped before interpolation so a document cannot end
 #: the transcript block early and pose as rubric.
 _A_CLOSING_TAG = re.compile(r"</(rules|transcript)", re.IGNORECASE)
@@ -277,10 +286,13 @@ def what_the_decision_model_reads(tier: str, messages: list[Any], tools: dict[st
     answer = _answer_of(messages)
     said = [m for m in messages if isinstance(m, (HumanMessage, AIMessage)) and m is not answer and _text_of(m).strip()]
     asked = next((m for m in messages if isinstance(m, HumanMessage)), None)
+    answered = "" if answer is None else _text_of(answer)
+    if DECIDER_ANSWER_SENTENCES is not None:
+        answered = " ".join(_A_SENTENCE_END.split(answered.strip())[:DECIDER_ANSWER_SENTENCES])
     state = {"graded_tier": tier, "request": "" if asked is None else _text_of(asked),
              "turns": [{"speaker": "person" if isinstance(m, HumanMessage) else "agent",
-                        "text": _cut(_text_of(m), TRANSCRIPT_CHARS_PER_MESSAGE)} for m in said[-TRANSCRIPT_MESSAGES:]],
-             "tools": tools, "trace": trace, "answer": "" if answer is None else _text_of(answer)}
+                        "text": _cut(_text_of(m), DECIDER_CHARS_PER_TURN)} for m in said[-DECIDER_TURNS:]],
+             "tools": tools, "trace": trace, "answer": answered}
     if first:
         state["calls_not_shown"] = first
     return state
