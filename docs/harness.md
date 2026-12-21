@@ -190,6 +190,11 @@ only=["<server>.<tool>"])`, and `CombinedSurface(own_surface, mcp_surface)` serv
   `AgentDefinition(views={**own, **surface.views})`.
 - **View-only tools.** A tool only a view may call (`visibility: ["app"]`) is never offered to the model.
   `call_from_view` still reaches it.
+- **Consume what you name.** Every exposed operation must be held by a worker, so take only the tools your workers
+  use: `connect(..., only=["<server>.<tool>"])`. A name no server offers is refused.
+- **Held by its exposed name.** A served tool keeps its server's bare name, which one of your own tools may share. The
+  build check counts `mill.list_mills` as held only by a worker given that tool, and refuses a worker holding two
+  tools of one name, since the model calls a tool by its bare name.
 
 Builders:
 

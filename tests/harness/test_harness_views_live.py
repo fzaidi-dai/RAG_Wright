@@ -11,7 +11,7 @@ from rag_wright.api import HtmlView, measure_usage
 from rag_wright.harness import AgentDoor, RunOutcome
 from rag_wright.models.profiles import ModelRole, model_for
 from tests.harness.fabric import _a_context, _fabric, _resources
-from tests.harness.test_harness_mcp_surface import mill  # noqa: F401 (the fixture)
+from tests.harness.test_harness_mcp_surface import mill, namesake  # noqa: F401 (the fixtures)
 
 pytestmark = pytest.mark.model
 
@@ -61,3 +61,32 @@ async def test_a_worker_uses_a_served_mcp_tool_with_the_callers_credentials_and_
     assert done.outcome == RunOutcome.COMPLETE, done.outcome
     assert views and views[0].data["output"]["for"] == "Bearer acme-mills"
     assert "12" in done.state["messages"][-1].content
+
+
+async def test_a_product_consumes_some_of_a_servers_tools_beside_its_own_namesake(namesake):  # noqa: F811 (the fixture)
+    """PS-107 live: the server also offers `list_mills`, a name the product's own tool has. Consumed with `only=`, the
+    definition passes the build check (before it, every served tool not consumed failed it, and `mill.list_mills`
+    counted as held by the product's own `list_mills`), and a real model reaches the served tool."""
+    from rag_wright.harness import CombinedSurface, McpToolSurface
+    from tests.harness.fabric import FabricToolSurface
+    from tests.harness.test_harness_mcp_surface import _mill_worker, _token
+
+    served = await McpToolSurface.connect({"mill": namesake}, headers_for=_token, only=["mill.count_rolls"])
+    fabric = _fabric()
+    definition = dataclasses.replace(
+        fabric, surface=CombinedSurface(FabricToolSurface(), served), workers=(*fabric.workers, _mill_worker(served)),
+        views=dict(served.views), model_id_for=lambda settings: MODEL)
+    door = AgentDoor(definition=definition, resources_for=lambda context: _resources(), settings=SimpleNamespace(),
+                     entry="orchestrator")
+    events: list = []
+
+    with measure_usage() as usage:
+        done = await door.ask(_a_context(), "Ask the mill how many rolls of poplin are in stock.",
+                              on_event=events.append)
+
+    tools = [event.data["tool"] for event in events if event.name == "view"]
+    answer = done.state["messages"][-1].content
+    print(f"\nlive namesake run: {usage.calls} calls, ${usage.cost_usd:.5f}, views {tools}\nanswer: {answer[:300]}")
+    assert done.outcome == RunOutcome.COMPLETE, done.outcome
+    assert "count_rolls" in tools, "the served tool was reached"
+    assert served.exposed_names == {"mill.count_rolls"} and "12" in answer

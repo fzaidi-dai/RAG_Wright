@@ -123,3 +123,81 @@ async def test_a_worker_calls_a_served_tool_and_the_client_sees_its_view(mill):
     # the view's button reaches the tool the model is never offered, with the caller's credentials
     reserved = await door.call_from_view(_a_context(), "reserve_roll", {"fabric": "poplin"})
     assert reserved["isError"] is False and "Bearer acme-mills" in reserved["content"][0]["text"]
+
+
+# --- a served tool is held by its exposed name, not by its bare one (PS-107, TexWright 2026-12-21) -------------------
+
+
+def _mill_with_a_namesake() -> FastMCP:
+    """The mill's server, also serving `list_mills`: the bare name the fabric product's own `fabric.list_mills` has."""
+    mill = _mill_server()
+
+    @mill.tool
+    def list_mills() -> list:
+        """The mills this server knows."""
+        return ["mill-b"]
+
+    return mill
+
+
+@pytest.fixture
+async def namesake():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    task = asyncio.create_task(_mill_with_a_namesake().run_http_async(show_banner=False, host="127.0.0.1", port=port,
+                                                                      log_level="warning"))
+    for _ in range(100):
+        try:
+            _reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            writer.close()
+            break
+        except OSError:
+            await asyncio.sleep(0.05)
+    yield {"transport": "streamable_http", "url": f"http://127.0.0.1:{port}/mcp"}
+    task.cancel()
+
+
+def _with_the_mill(served, *workers):
+    fabric = _fabric()
+    return dataclasses.replace(fabric, surface=CombinedSurface(FabricToolSurface(), served),
+                               workers=(*fabric.workers, *workers))
+
+
+async def test_a_served_tool_is_not_held_by_an_in_process_tool_of_the_same_name(namesake):
+    """`mill.list_mills` builds a tool named `list_mills`, which a fabric worker's own `fabric.list_mills` also is. No
+    worker holds the served one, so nothing could run it, and the build check says so."""
+    served = await McpToolSurface.connect({"mill": namesake}, headers_for=_token)
+
+    with pytest.raises(ValueError, match=r"no worker holds \['mill.list_mills'\]"):
+        refuse_unworked(_with_the_mill(served, _mill_worker(served)), _a_context())
+
+
+async def test_only_puts_some_of_a_servers_tools_on_the_surface(namesake):
+    """A product consuming two of a server's tools exposes those two, and the build check passes."""
+    served = await McpToolSurface.connect({"mill": namesake}, headers_for=_token, only=["mill.count_rolls"])
+
+    assert served.exposed_names == {"mill.count_rolls"}
+    refuse_unworked(_with_the_mill(served, _mill_worker(served)), _a_context())
+
+
+async def test_only_naming_a_tool_no_server_offers_is_refused(namesake):
+    with pytest.raises(ValueError, match="mill.count_roll"):
+        await McpToolSurface.connect({"mill": namesake}, headers_for=_token, only=["mill.count_roll"])
+
+
+async def test_a_worker_holding_two_tools_of_one_name_is_refused(namesake):
+    """The clash that matters at run time: a model calls a tool by its bare name, so one worker cannot hold two."""
+    from rag_wright.harness import WorkerReport, worker_spec
+
+    served = await McpToolSurface.connect({"mill": namesake}, headers_for=_token)
+    fabric_surface = FabricToolSurface()
+
+    def both(context, resources, ledger=None):
+        return worker_spec("both_worker", "Lists mills two ways.", "List the mills.",
+                           [*fabric_surface.build(context, resources, only=["fabric.list_mills"]),
+                            *served.build(context, resources, only=["mill.list_mills", "mill.count_rolls"])],
+                           WorkerReport, ledger=ledger)
+
+    with pytest.raises(ValueError, match=r"both_worker.*list_mills"):
+        refuse_unworked(_with_the_mill(served, both), _a_context())

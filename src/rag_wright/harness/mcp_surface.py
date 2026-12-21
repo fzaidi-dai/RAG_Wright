@@ -13,6 +13,14 @@ credentials. Reading the catalogue at `connect` is the only call made without a 
 that page, with its CSP and permissions (`surface.views`, for the tools the model may call), so `AgentDefinition(views={**own, **surface.views})` shows
 it in the product's chat as in any host. A tool only a view may call (`visibility: ["app"]`) is never offered to the
 model; `app_tools(context, resources)` gives it to `AgentDoor.call_from_view`.
+
+**A product consumes what it names.** `connect(..., only=[...])` puts only those of a server's tools on the surface, as
+`build_operations_mcp(only=...)` serves only some: every exposed operation must be held by a worker, so a server's
+other tools would otherwise fail the agent's build check (PS-107).
+
+**A served tool says which operation it is.** Its model-facing name is the server's bare one, which a product's own
+tool may share, so each built tool carries its exposed name in `metadata[EXPOSED_AS]`; the build check counts an
+operation as held by that, not by the bare name (PS-107).
 """
 
 from __future__ import annotations
@@ -20,6 +28,9 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
+
+#: The `BaseTool.metadata` key a built tool's exposed operation name is under, when it differs from the tool's own name.
+EXPOSED_AS = "rag_wright.exposed_as"
 
 
 def _permission(name: str) -> str:
@@ -62,9 +73,11 @@ class McpToolSurface:
 
     @classmethod
     async def connect(cls, servers: Mapping[str, dict[str, Any]], *, headers_for: Callable[[Any], dict | None],
-                      catalogue_headers: dict[str, str] | None = None) -> McpToolSurface:
+                      catalogue_headers: dict[str, str] | None = None, only: Any = None) -> McpToolSurface:
         """Read each server's tools and views. `servers` is `{name: connection}`, a `langchain_mcp_adapters` connection
-        (`{"transport": "streamable_http", "url": ...}`). Raises `ValueError` when two servers serve one tool name."""
+        (`{"transport": "streamable_http", "url": ...}`). `only` names the `<server>.<tool>` operations to expose (None:
+        every tool the model may call); a tool only a view may call is kept whatever it names. Raises `ValueError` when
+        two servers serve one tool name, or `only` names a tool no server offers."""
         from langchain_mcp_adapters.sessions import create_session
 
         surface = cls({name: dict(connection) for name, connection in servers.items()}, headers_for)
@@ -76,6 +89,9 @@ class McpToolSurface:
                          for uri in {((t.meta or {}).get("ui") or {}).get("resourceUri") for t in tools} if uri}
             # checked outside the session: an error raised in it reaches the caller wrapped in its task group's
             for tool in tools:
+                visible = "model" in _Served(name, tool).visibility
+                if visible and only is not None and f"{name}.{tool.name}" not in only:
+                    continue
                 if tool.name in surface._served:
                     raise ValueError(f"tool {tool.name!r} is served by both {surface._served[tool.name].server!r} "
                                      f"and {name!r}: a run calls a tool by its name alone")
@@ -84,6 +100,9 @@ class McpToolSurface:
                 # a view-only tool's own view is never shown: no run calls it, and its caller is the view itself
                 if uri and "model" in served.visibility:
                     surface.views[tool.name] = _view_of(pages[uri], served.visibility)
+        unknown = set(only or ()) - surface.exposed_names
+        if unknown:
+            raise ValueError(f"only names {sorted(unknown)}, which no server offers the model")
         return surface
 
     @property
@@ -108,9 +127,12 @@ class McpToolSurface:
         headers = self.headers_for(context)
         if headers is None:
             raise PermissionError("no credentials for this caller: its MCP tools are not built")
-        return [convert_mcp_tool_to_langchain_tool(None, s.tool, connection=_with(self.connections[s.server], headers),
-                                                   server_name=s.server)
-                for name, s in chosen]
+        tools = [convert_mcp_tool_to_langchain_tool(None, s.tool, connection=_with(self.connections[s.server], headers),
+                                                    server_name=s.server)
+                 for name, s in chosen]
+        for tool, (name, s) in zip(tools, chosen):
+            tool.metadata = {**(tool.metadata or {}), EXPOSED_AS: f"{s.server}.{name}"}
+        return tools
 
 
 def _with(connection: dict[str, Any], headers: dict[str, str] | None) -> dict[str, Any]:

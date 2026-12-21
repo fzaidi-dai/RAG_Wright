@@ -81,9 +81,30 @@ def _worker_operations(definition: Any, context: Any) -> tuple[frozenset[str], f
     # fields in the substrate, so a product whose bundle had different fields could not be derived from
     # at all. The tools built here are thrown away; nothing is ever read off this.
     resources = _NothingIsNeededHere()
-    held = {tool.name for worker in definition.workers for tool in worker(context, resources)["tools"]}
+    held: set[str] = set()
+    names: set[str] = set()
+    for worker in definition.workers:
+        spec = worker(context, resources)
+        bare = [tool.name for tool in spec["tools"]]
+        twice = sorted({name for name in bare if bare.count(name) > 1})
+        if twice:
+            # a model calls a tool by its bare name, so a worker holding two of one name cannot reach one of them
+            raise ValueError(f"worker {spec.get('name')!r} holds two tools named {twice}: a served tool keeps its "
+                             "server's name, so consume it with `McpToolSurface.connect(only=...)` or rename one")
+        held |= {_operation(tool) for tool in spec["tools"]}
+        names |= set(bare)
+    # **held by the operation a tool was built for, not by its bare name** (PS-107): a served `mill.list_mills` is a
+    # tool named `list_mills`, as a product's own `fabric.list_mills` may be
     return frozenset(name for name in definition.surface.exposed_names
-                     if definition.surface.build(context, resources, only=[name])[0].name in held), frozenset(held)
+                     if _operation(definition.surface.build(context, resources, only=[name])[0]) in held), \
+        frozenset(names)
+
+
+def _operation(tool: Any) -> str:
+    """The operation a built tool is: its exposed name when its surface recorded one, else its own name."""
+    from rag_wright.harness.mcp_surface import EXPOSED_AS
+
+    return (getattr(tool, "metadata", None) or {}).get(EXPOSED_AS) or tool.name
 
 
 def refuse_unworked(definition: Any, context: Any) -> None:
