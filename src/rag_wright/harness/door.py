@@ -72,8 +72,35 @@ def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, mod
     child = build_worker(spec, settings, model=model, model_id=None if model is not None else
                          definition.model_id_for(settings), spent=spent if spent is not None else WhatTheRunSpent(),
                          budget=definition.budget)
+    # **The report is the product's own type**, which the state schema does not name, so LangGraph's checkpointer is
+    # told of it here, whichever saver the door holds; one not told warns now and will refuse it (PS-108)
+    if checkpointer is not None and hasattr(checkpointer, "with_allowlist"):
+        report = spec["response_format"]  # the class, or a `ToolStrategy` holding it (a class's `.schema` is a method)
+        checkpointer = checkpointer.with_allowlist(_types_in(report if isinstance(report, type) else report.schema))
     return child.copy(update={"checkpointer": checkpointer, "store": store,
                               "context_schema": definition.context_schema})
+
+
+def _types_in(model: Any) -> set[tuple[str, str]]:
+    """`(module, name)` of a pydantic report type and of every pydantic type its fields hold, nested or in a list."""
+    import typing
+
+    from pydantic import BaseModel
+
+    found: set[tuple[str, str]] = set()
+
+    def visit(annotation: Any) -> None:
+        if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            key = (annotation.__module__, annotation.__name__)
+            if key not in found:
+                found.add(key)
+                for field in annotation.model_fields.values():
+                    visit(field.annotation)
+        for argument in typing.get_args(annotation):
+            visit(argument)
+
+    visit(model)
+    return found
 
 
 #: The tiers a run may open with, by the name a product's configuration uses. `worker` also takes the worker's name.
@@ -140,9 +167,12 @@ class AgentDoor:
             raise ValueError("a worker entry names its worker (worker=...), and only a worker entry does")
         if self.checkpointer is None:
             from langgraph.checkpoint.memory import InMemorySaver
+            from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
-            # One saver for the door's life: a resume must find what the paused call checkpointed.
-            self.checkpointer = InMemorySaver()
+            # One saver for the door's life: a resume must find what the paused call checkpointed. **Strict, as
+            # LangGraph says its default will be**: a type is read back only when the graph's schema or the door names
+            # it (a worker's report, PS-108), so a type nothing named fails here, not on the day the default changes.
+            self.checkpointer = InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=None))
 
     def _agent(self, context: RunScope, run_id: str, budget: Any = None) -> Any:
         """The agent for one call of `run_id`. `budget` replaces the definition's for this run (a nested agent's

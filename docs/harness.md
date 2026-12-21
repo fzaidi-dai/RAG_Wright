@@ -235,6 +235,11 @@ orchestrator), and the caller sends `answer` with the same `run_id`. A client th
 inside the same call instead, and the call returns when the run stops waiting; if it declines, the pause is returned
 (`ask_inline=False` always returns it).
 
+A worker entry (`entry="worker"`) answers with its report, so a run that ends on the report is `complete`, `blocked`
+included: the report's `status` and `need` say what it needs. The report is your own type, so the door names it to
+its checkpointer, yours or its own, which then reads it back under LangGraph's strict checkpoint mode
+(`LANGGRAPH_STRICT_MSGPACK`); the door's own in-process saver is strict already.
+
 **A long run outlasts the call, for every kind of client.** A call that waits is sent MCP progress, one note per run
 event. The tools are optional MCP tasks, so a client that speaks the tasks protocol calls `ask` as a task and the run
 goes on in the server's task worker. Any other client passes `wait: false`, gets `outcome: "running"` at once and

@@ -92,6 +92,34 @@ def test_A_WORKER_ENTRY_RUNS_ONE_NAMED_WORKER_AS_THE_WHOLE_AGENT() -> None:
     assert report is not None and report.swatches == ["poplin-a"], result.state.keys()
 
 
+def test_A_WORKER_ENTRY_THAT_REPORTED_IS_COMPLETE() -> None:
+    """PS-108 (TexWright, 2026-12-21): a worker answers with its report, not with prose, so a worker entry that called
+    its tool and reported `done` read as `PARTIAL`, the outcome reserved for a run cut off after real work."""
+    from rag_wright.harness import RunOutcome
+
+    SCRIPT[:] = [_call("match_compositions", {"requirements": "poplin"}, "w1"),
+                 _call("FabricFindings", {"status": "done", "swatches": ["poplin-a"]}, "w2")]
+    result = asyncio.run(_door("worker", worker="composition_worker").ask(_a_context(), "Which swatches are poplin?"))
+
+    assert result.outcome == RunOutcome.COMPLETE
+
+
+def test_A_WORKER_ENTRY_KEEPS_ITS_REPORT_UNDER_A_STRICT_CHECKPOINTER() -> None:
+    """PS-108: the report is a product's own type. LangGraph warns it will refuse a type its checkpointer was not told
+    of (`LANGGRAPH_STRICT_MSGPACK`); a saver that refuses now must still read the report back, product saver or not."""
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+    SCRIPT[:] = [_call("match_compositions", {"requirements": "poplin"}, "w1"),
+                 _call("FabricFindings", {"status": "done", "swatches": ["poplin-a"]}, "w2")]
+    strict = InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=None))
+    result = asyncio.run(_door("worker", worker="composition_worker", checkpointer=strict)
+                         .ask(_a_context(), "Which swatches are poplin?"))
+
+    report = result.state.get("structured_response")
+    assert type(report).__name__ == "FabricFindings" and report.swatches == ["poplin-a"], report
+
+
 def test_A_WORKER_ENTRY_NAMES_A_WORKER_THE_DEFINITION_HAS() -> None:
     with pytest.raises(ValueError, match="worker"):
         _door("worker")

@@ -495,3 +495,26 @@ async def test_AN_AGENT_CAPABILITY_SERVED_OVER_MCP_PAUSES_AND_FINISHES_ON_A_REAL
     assert card["agent"]["inputSchema"]["properties"]["request"]["type"] == "string"
     assert asked["status"] == "suspended" and waiting["status"] == "suspended", (asked, waiting)
     assert done["status"] == "done" and re.search(r"2026|SS26|spring", done["output"]["season"], re.I), done
+
+
+async def test_A_WORKER_ENTRY_THAT_REPORTS_IS_COMPLETE_AND_ITS_REPORT_READS_BACK_STRICTLY():
+    """PS-108 live: a real model drives a worker entry to its report; the run reads `complete`, and the report comes
+    back as the product's own type from a saver in LangGraph's strict checkpoint mode."""
+    from langgraph.checkpoint.memory import InMemorySaver
+    from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+    from rag_wright.harness import AgentDoor
+
+    definition = dataclasses.replace(_fabric(), model_id_for=lambda settings: MODEL)
+    strict = InMemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=None))
+    door = AgentDoor(definition=definition, resources_for=lambda context: _resources(), settings=SimpleNamespace(),
+                     entry="worker", worker="composition_worker", checkpointer=strict)
+
+    with measure_usage() as usage:
+        done = await door.ask(_a_context(), "Which mills can this account order from?")
+
+    report = done.state.get("structured_response")
+    print(f"\nworker entry live: {usage.calls} calls, ${usage.cost_usd:.5f}, {done.outcome}, "
+          f"{type(report).__name__}: {report!r:.200}")
+    assert done.outcome == RunOutcome.COMPLETE, done.outcome
+    assert type(report).__name__ == "FabricFindings" and report.status in ("done", "blocked")

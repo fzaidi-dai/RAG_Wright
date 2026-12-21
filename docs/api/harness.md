@@ -894,7 +894,7 @@ What a run's stored state says became of it.
 
 **Order matters and each branch is a measured case**, not a guess:
 
-1. An interrupt outranks everything: a run holding a question for a person has neither failed nor finished, and calling it partial would tell the user work was lost while a question is outstanding. 2. A final answer -- an AI message with content and no tool calls left to run -- is `COMPLETE`. 3. Otherwise: **tool results present means `PARTIAL`** (work finished, nothing composed it), and **no tool results means `NOTHING_CAME_BACK`**.
+1. An interrupt outranks everything: a run holding a question for a person has neither failed nor finished, and calling it partial would tell the user work was lost while a question is outstanding. 2. A final answer -- an AI message with content and no tool calls left to run -- is `COMPLETE`. So is a run whose last word is a worker's report (`AgentDoor(entry="worker")`), `blocked` included: the report is the worker's answer, its `status` and `need` say what it needs, and no interrupt waits on a person. 3. Otherwise: **tool results present means `PARTIAL`** (work finished, nothing composed it), and **no tool results means `NOTHING_CAME_BACK`**.
 
 **It reports what has finished, not whether the run is alive.** `snapshot.next` is still set after a run is cut off -- the graph would continue if resumed -- so it cannot distinguish a live run from a dead one, and nothing here pretends otherwise.
 

@@ -250,3 +250,51 @@ async def test_A_RUN_WAITING_ON_A_PERSON_IS_NEITHER_COMPLETE_NOR_PARTIAL() -> No
 
     assert found is not None
     assert found.outcome is RunOutcome.WAITING_ON_A_PERSON, f"a suspended run reads back as {found.outcome}"
+
+
+# --- a worker's report is its answer (PS-108, TexWright 2026-12-21) ---------------------------------------------------
+
+
+def _reported(status: str):
+    from langchain_core.messages import HumanMessage, ToolMessage
+    from pydantic import BaseModel
+
+    class Findings(BaseModel):
+        status: str
+
+    asked = AIMessage(content="", tool_calls=[{"name": "Findings", "args": {"status": status}, "id": "r1"}])
+    said = ToolMessage(content=f"Returning structured response: status='{status}'", name="Findings",
+                       tool_call_id="r1")
+    return Findings(status=status), [HumanMessage(content="Which mills?"), asked, said]
+
+
+def _snapshot(**values):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(values=values, interrupts=())
+
+
+@pytest.mark.parametrize("status", ["done", "blocked"])
+def test_a_run_that_ends_on_a_workers_report_is_COMPLETE(status) -> None:
+    """**Its report is a worker's answer**, `blocked` included: the run finished, and the report's `status` and `need`
+    say what it needs. It holds no interrupt, so it is not waiting on a person `resume_run` could answer."""
+    from rag_wright.harness.runs import outcome_of
+
+    report, messages = _reported(status)
+
+    assert outcome_of(_snapshot(messages=messages, structured_response=report)) is RunOutcome.COMPLETE
+
+
+def test_an_earlier_turns_report_does_not_complete_a_later_turn() -> None:
+    """`structured_response` stays in the checkpoint across turns, so a later turn cut off after real work is still
+    `PARTIAL`: a report counts only when it is the run's last word."""
+    from langchain_core.messages import HumanMessage, ToolMessage
+
+    from rag_wright.harness.runs import outcome_of
+
+    report, messages = _reported("done")
+    later = [HumanMessage(content="And in silk?"),
+             AIMessage(content="", tool_calls=[{"name": "list_mills", "args": {}, "id": "c2"}]),
+             ToolMessage(content="mill-a", name="list_mills", tool_call_id="c2")]
+
+    assert outcome_of(_snapshot(messages=[*messages, *later], structured_response=report)) is RunOutcome.PARTIAL

@@ -88,7 +88,9 @@ def outcome_of(snapshot: Any) -> RunOutcome:
 
     1. An interrupt outranks everything: a run holding a question for a person has neither failed nor
        finished, and calling it partial would tell the user work was lost while a question is outstanding.
-    2. A final answer -- an AI message with content and no tool calls left to run -- is `COMPLETE`.
+    2. A final answer -- an AI message with content and no tool calls left to run -- is `COMPLETE`. So is a run whose
+       last word is a worker's report (`AgentDoor(entry="worker")`), `blocked` included: the report is the worker's
+       answer, its `status` and `need` say what it needs, and no interrupt waits on a person.
     3. Otherwise: **tool results present means `PARTIAL`** (work finished, nothing composed it), and
        **no tool results means `NOTHING_CAME_BACK`**.
 
@@ -102,13 +104,26 @@ def outcome_of(snapshot: Any) -> RunOutcome:
 
     messages = values.get("messages") or []
     spoke = [m for m in messages if _is_an_answer(m)]
-    if spoke:
+    if spoke or _ends_on_its_report(values.get("structured_response"), messages):
         return RunOutcome.COMPLETE
     # **A `ToolMessage` is the evidence that work finished**, and it is what the three reproduced failures
     # differed on. Counted rather than inferred from timing or from the exception type -- the exception
     # type was itself wrong once (a deadline expiry and a provider timeout shared one type).
     returned = [m for m in messages if type(m).__name__ == "ToolMessage"]
     return RunOutcome.PARTIAL if returned else RunOutcome.NOTHING_CAME_BACK
+
+
+def _ends_on_its_report(report: Any, messages: list[Any]) -> bool:
+    """Whether the run's last word is its structured report: the report tool's result, or a reply with no calls left.
+
+    **The last word, not merely present**: `structured_response` stays in the checkpoint across turns, so a later turn
+    cut off after real work would otherwise read as complete on an earlier turn's report."""
+    if report is None or not messages:
+        return False
+    last = messages[-1]
+    if type(last).__name__ == "ToolMessage":
+        return getattr(last, "name", None) == type(report).__name__
+    return type(last).__name__ == "AIMessage" and not getattr(last, "tool_calls", None)
 
 
 def _is_an_answer(message: Any) -> bool:
