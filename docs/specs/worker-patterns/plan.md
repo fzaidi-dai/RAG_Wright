@@ -1,6 +1,6 @@
 # Worker patterns: plan and ledger
 
-**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done; next MR-1 of the model-routing plan, in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
+**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 of the model-routing plan; next its MR-2, in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
 
 ## Goal
 

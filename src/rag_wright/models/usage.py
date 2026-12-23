@@ -22,7 +22,7 @@ import contextvars
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
 
 
 @dataclass
@@ -39,6 +39,8 @@ class ModelUsage:
     #: resolves to a dated release, so a score that changes can be traced to the model rather than the code.
     #: A list, not a set, so the row stays JSON-serializable where it is copied out (`asdict` in metering).
     served_models: list[str] = field(default_factory=list)
+    #: The part of `input_tokens` the provider read from its cache, at a lower price. 0 also when it reports none.
+    cached_input_tokens: int = 0
 
 
 @dataclass
@@ -56,10 +58,13 @@ class UsageTotals:
     #: Seconds programs ran in a sandbox (ADR-0161): the provider bills them, so they are spend as calls are.
     sandbox_seconds: float = 0.0
     by_model: dict[str, ModelUsage] = field(default_factory=dict)
+    #: The part of `input_tokens` read from a provider's cache.
+    cached_input_tokens: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def _add(self, model: str, input_tokens: int, output_tokens: int,
-             cost: Optional[float], latency_ms: Optional[float], served_model: Optional[str] = None) -> None:
+             cost: Optional[float], latency_ms: Optional[float], served_model: Optional[str] = None,
+             cached_input_tokens: int = 0) -> None:
         with self._lock:
             per = self.by_model.get(model)
             if per is None:
@@ -71,6 +76,7 @@ class UsageTotals:
                 tgt.calls += 1
                 tgt.input_tokens += int(input_tokens or 0)
                 tgt.output_tokens += int(output_tokens or 0)
+                tgt.cached_input_tokens += int(cached_input_tokens or 0)
                 tgt.latency_ms_total += float(latency_ms or 0.0)
                 if cost is None:
                     tgt.calls_without_cost += 1
@@ -105,13 +111,22 @@ def usage_capturing() -> bool:
 
 def record_usage(model: str, *, input_tokens: int = 0, output_tokens: int = 0,
                  cost: Optional[float] = None, latency_ms: Optional[float] = None,
-                 served_model: Optional[str] = None) -> None:
+                 served_model: Optional[str] = None, cached_input_tokens: int = 0) -> None:
     """Record one model call into every active scope (a no-op when none is active, so it is safe to call on
     every model call regardless of tracing). `cost=None` means the backend surfaced no cost (counted as
     `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths;
-    `served_model` is the model the provider reports having run, when it reports one."""
+    `served_model` is the model the provider reports having run, when it reports one; `cached_input_tokens`, the part
+    of `input_tokens` it read from its cache."""
     for totals in _STACK.get():
-        totals._add(model, input_tokens, output_tokens, cost, latency_ms, served_model)
+        totals._add(model, input_tokens, output_tokens, cost, latency_ms, served_model, cached_input_tokens)
+
+
+def cached_input_tokens(usage_metadata: Any) -> int:
+    """The input tokens a provider read from its cache, off a LangChain message's `usage_metadata`; 0 when it reports
+    none. LangChain files the count under the service tier that served the call (`priority_cache_read`,
+    `flex_cache_read`), or as plain `cache_read` with no tier."""
+    details = (usage_metadata or {}).get("input_token_details") or {}
+    return sum(int(count or 0) for kind, count in details.items() if kind.endswith("cache_read"))
 
 
 def record_sandbox_seconds(seconds: float) -> None:

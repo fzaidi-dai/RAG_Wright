@@ -237,7 +237,9 @@ def generation_id_of(response: LLMResult) -> str | None:
 
 
 def token_usage_of(response: LLMResult) -> dict[str, int]:
-    """Input and output token counts, in the shape Langfuse's `usage_details` wants."""
+    """Input and output token counts, and `cached_input`, the part of the input read from a cache, when there is one."""
+    from rag_wright.api import cached_input_tokens
+
     usage = (response.llm_output or {}).get("token_usage") or {}
     prompt = usage.get("prompt_tokens") or usage.get("input_tokens") or 0
     completion = usage.get("completion_tokens") or usage.get("output_tokens") or 0
@@ -248,7 +250,9 @@ def token_usage_of(response: LLMResult) -> dict[str, int]:
                 meta = getattr(getattr(generation, "message", None), "usage_metadata", None) or {}
                 prompt = prompt or meta.get("input_tokens", 0)
                 completion = completion or meta.get("output_tokens", 0)
-    return {"input": int(prompt), "output": int(completion)}
+    cached = sum(cached_input_tokens(getattr(getattr(generation, "message", None), "usage_metadata", None))
+                 for batch in response.generations for generation in batch)
+    return {"input": int(prompt), "output": int(completion), **({"cached_input": cached} if cached else {})}
 
 
 #: What `lc_agent_name` being `None` means: the agent the caller invoked, rather than missing data.

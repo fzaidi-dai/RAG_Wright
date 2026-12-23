@@ -79,6 +79,16 @@ Token counts and call volume are real as soon as generations emit. When the prov
 not (for example a self-hosted vLLM endpoint), add a price row to the deployment's Langfuse for each model you serve
 (self-hosted Langfuse ships none for these models), using your provider's current rates.
 
+**Cached input** (tokens a provider read from its prompt cache, at a lower price) is counted where the provider reports
+it: `cached_input_tokens` on `measure_usage()`, on each `by_model` row and on a `UsageRecord`, always as part of
+`input_tokens`. In Langfuse it is `input_cached_tokens`, and `input` leaves it out, because Langfuse adds a generation's
+usage types together. If you price models in Langfuse yourself, give `input_cached_tokens` a price too.
+
+**A profile's price is for planning, not for what was spent.** `ModelProfile.price` is the maker's price, and
+`expected_cost(input_tokens, output_tokens)` is `None` for a model with no price, which means unknown and never free. The
+same model can cost many times more at another provider, so the price is a bound only on a profile whose routing sets it
+as a ceiling (`extra_body={"provider": {"max_price": ...}}` on OpenRouter), as the `mr_test-` profiles do.
+
 ---
 
 ## Coverage & caveats

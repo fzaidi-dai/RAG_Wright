@@ -338,7 +338,8 @@ def build_structured(
     # it too, but with_structured_output's extra_body should not drop it).
     structured_extra = {**(profile.structured_extra_body or {}), **_provider_pin()}
     if structured_extra:
-        kwargs["extra_body"] = structured_extra
+        # it REPLACES the base client's, so the profile's own routing (a price ceiling) goes with it
+        kwargs["extra_body"] = {**(profile.extra_body or {}), **structured_extra}
     # ONE retry layer for structured calls (engine issue 0003 / ADR-0056): disable the SDK's own retry loop
     # (max_retries=0) and use a tighter per-request timeout, so `_with_bounded_retry` is the sole, bounded layer
     # (worst case = timeout x attempts, not multiplied by the SDK budget).
@@ -365,14 +366,15 @@ def build_structured(
     def _finish(result: Any, latency_ms: float, gen: Any) -> Any:
         raw = result.get("raw") if isinstance(result, dict) else None
         inp, out, cost = _usage_from_raw(raw)
+        cached = usage_acct.cached_input_tokens(getattr(raw, "usage_metadata", None))
         # issue 0042: record into any active usage scope (no-op if none) -- always, regardless of tracing.
         usage_acct.record_usage(model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms,
-                                served_model=_served_model(raw))
+                                served_model=_served_model(raw), cached_input_tokens=cached)
         if gen is not None:  # ISSUE-0025 / 0048: end the generation opened before the call (real span duration)
             parsed = result.get("parsed") if isinstance(result, dict) else None
             gid = _provider_gen_id(raw)  # 0048: OpenRouter generation id for queue-vs-gen attribution
             tracing.finish_generation(
-                gen, output=parsed, usage=({"input": inp, "output": out} if (inp or out) else None),
+                gen, output=parsed, usage=(_traced_usage(inp, out, cached) if (inp or out) else None),
                 cost=cost, latency_ms=latency_ms,
                 metadata=({"openrouter_generation_id": gid} if gid else None))
         # hand the caller back the exact shape it asked for (we forced include_raw internally)
@@ -443,6 +445,11 @@ def _usage_from_raw(raw: Any) -> tuple[int, int, Any]:
     um = getattr(raw, "usage_metadata", None) or {}
     token_usage = (getattr(raw, "response_metadata", {}) or {}).get("token_usage") or {}
     return int(um.get("input_tokens", 0) or 0), int(um.get("output_tokens", 0) or 0), token_usage.get("cost")
+
+
+def _traced_usage(inp: int, out: int, cached: int) -> dict[str, int]:
+    """A call's tokens as `tracing.finish_generation` takes them: `cached_input` only when some of the input was."""
+    return {"input": inp, "output": out, **({"cached_input": cached} if cached else {})}
 
 
 def _served_model(raw: Any) -> Optional[str]:
@@ -590,15 +597,16 @@ async def astream_text(model_id: str, prompt: Any, *, temperature: float = 0.0,
     result = await _bounded_deadline(_consume, model_id, label)
     latency_ms = (_time.monotonic() - t0) * 1000.0
     inp, out = int(usage.get("input_tokens", 0) or 0), int(usage.get("output_tokens", 0) or 0)
+    cached = usage_acct.cached_input_tokens(usage)
     # cost is the provider's ACTUAL total (pass-through, like the litellm path); None if the backend/model did not
     # surface it (e.g. vLLM), so it counts as calls_without_cost / Langfuse prices from its table. getattr-guarded
     # so a substituted client (tests / a non-cost-capturing class) degrades to no cost rather than raising.
     cost = getattr(client, "_cost_holder", {}).get("cost")
     # issue 0042: record into any active usage scope (no-op if none), regardless of tracing.
     usage_acct.record_usage(model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms,
-                            served_model=served[0] if served else None)
+                            served_model=served[0] if served else None, cached_input_tokens=cached)
     if gen is not None:  # 0048: end the generation opened above -> real span duration + time-to-first-token
-        u = {"input": inp, "output": out} if usage else None
+        u = _traced_usage(inp, out, cached) if usage else None
         tracing.finish_generation(gen, output=result, usage=u, cost=cost, latency_ms=latency_ms,
                                   completion_start_time=(ttft[0] if ttft else None),
                                   metadata=({"openrouter_generation_id": gid[0]} if gid else None))
@@ -677,13 +685,14 @@ class _AgentCallMeter(BaseCallbackHandler):
         latency_ms = (time.monotonic() - t0) * 1000.0
         inp, out, cost = _call_usage(response)
         message = getattr(response.generations[0][0], "message", None) if response.generations else None
+        cached = usage_acct.cached_input_tokens(getattr(message, "usage_metadata", None))
         served = self._served.pop(run_id, None) or (response.llm_output or {}).get("model_name") \
             or _served_model(message)
         usage_acct.record_usage(self.model_id, input_tokens=inp, output_tokens=out, cost=cost, latency_ms=latency_ms,
-                                served_model=served)
+                                served_model=served, cached_input_tokens=cached)
         if gen is not None:
             tracing.finish_generation(gen, output=_agent_output(response),
-                                      usage={"input": inp, "output": out}, cost=cost, latency_ms=latency_ms)
+                                      usage=_traced_usage(inp, out, cached), cost=cost, latency_ms=latency_ms)
 
     def on_llm_error(self, error: BaseException, *, run_id: Any, **kwargs: Any) -> None:
         from rag_wright.models import tracing

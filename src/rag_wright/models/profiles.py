@@ -28,6 +28,24 @@ from pydantic import BaseModel, ConfigDict, Field
 StructuredMethod = Literal["function_calling", "json_mode", "json_schema"]
 
 
+class ModelPrice(BaseModel):
+    """What a model is expected to cost, in US dollars per million tokens: the price its maker charges.
+
+    For planning, never for what was spent: a call's real cost is the one its provider reports (`cost_usd`). One model
+    can be sold at very different prices (DeepSeek V4.1 Flash: $0.01 to $0.90 for input over some 60 providers on
+    2026-12-24), so this bounds a call only where the profile's routing carries it as a ceiling (OpenRouter's
+    `provider.max_price`)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    input: float
+    output: float
+    #: Input read from the provider's cache; `None` = no discount known, counted at the full price.
+    cached_input: Optional[float] = None
+    #: The day it was read, as an ISO date: prices change.
+    as_of: str
+
+
 class ModelProfile(BaseModel):
     """How a given model id must be driven for a forced structured-output call."""
 
@@ -83,6 +101,19 @@ class ModelProfile(BaseModel):
     # PS-21: the most requests the model's server batches at once (a deployed server's `max_num_seqs`, ADR-0110);
     # None = unknown (a provider-served model). Ingestion warns when its own fan-out can exceed it.
     max_concurrency: Optional[int] = None
+    # MR-1: what choosing between models needs to know. None = unknown, which is never read as free or unlimited.
+    price: Optional[ModelPrice] = None
+    context_tokens: Optional[int] = None  # the longest prompt and answer together
+    input_kinds: Optional[frozenset[str]] = None  # of "text", "image", "audio", "video", "file"
+
+    def expected_cost(self, input_tokens: int, output_tokens: int, *, cached_input_tokens: int = 0) -> Optional[float]:
+        """What a call of this size is expected to cost in US dollars, or `None` when the price is unknown.
+        `cached_input_tokens` are part of `input_tokens`."""
+        if self.price is None:
+            return None
+        cached = self.price.input if self.price.cached_input is None else self.price.cached_input
+        return ((input_tokens - cached_input_tokens) * self.price.input + cached_input_tokens * cached
+                + output_tokens * self.price.output) / 1_000_000
 
 
 class ModelRole(str, Enum):
@@ -190,6 +221,42 @@ PROFILES: dict[str, ModelProfile] = {
         agent_extra_body={"reasoning": {"enabled": True}},  # PS-36: an agent turn reasons about its tool call
         forced_tool_choice=True,
         code_modes=frozenset({"react", "ptc", "codeact", "rlm"}),
+    ),
+    # MR-1: the models model routing is built and measured on, under names of their own so that no profile in use
+    # changes with it. Selectable, never a default. Each is routed with its maker's price as a ceiling, so `price`
+    # bounds what a call costs; `deepseek-flash` takes the fastest provider instead ($0.70 for input was paid on
+    # 2026-12-24), and the ceiling makes the same model about 8 times cheaper and 2.6 times slower (12 calls each).
+    # Forced tool choice: DeepSeek's is `deepseek-flash`'s measurement, the same release; the other two called a forced
+    # tool 3 of 3 times on 2026-12-24, reasoning on, when the message asked for another.
+    "mr_test-deepseek-flash": ModelProfile(
+        model_id="mr_test-deepseek-flash", backend="openrouter", served_model_id="deepseek/deepseek-v4.1-flash-1214",
+        extra_body={"provider": {"sort": "throughput", "max_price": {"prompt": 0.15, "completion": 0.60}}},
+        text_extra_body={"reasoning": {"enabled": False}},
+        agent_extra_body={"reasoning": {"enabled": True}},
+        forced_tool_choice=True,
+        code_modes=frozenset({"react", "ptc", "codeact", "rlm"}),
+        price=ModelPrice(input=0.15, output=0.60, cached_input=0.003, as_of="2026-12-24"),
+        context_tokens=1_048_576, input_kinds=frozenset({"text", "image"}),
+    ),
+    "mr_test-qwen4-35b": ModelProfile(
+        model_id="mr_test-qwen4-35b", backend="openrouter", served_model_id="qwen/qwen4-35b-a3b",
+        extra_body={"provider": {"max_price": {"prompt": 0.06, "completion": 0.36}}},
+        structured_extra_body={"reasoning": {"enabled": True}}, structured_max_tokens=_THINKING_CAP,
+        text_extra_body={"reasoning": {"enabled": False}},
+        agent_extra_body={"reasoning": {"enabled": True}},
+        forced_tool_choice=True,
+        price=ModelPrice(input=0.06, output=0.36, cached_input=0.003, as_of="2026-12-24"),
+        context_tokens=1_000_000, input_kinds=frozenset({"text", "image", "video"}),
+    ),
+    "mr_test-gemini-4-neon": ModelProfile(
+        model_id="mr_test-gemini-4-neon", backend="openrouter", served_model_id="google/gemini-4-neon",
+        extra_body={"provider": {"max_price": {"prompt": 3.0, "completion": 15.0}}},
+        structured_extra_body={"reasoning": {"enabled": True}}, structured_max_tokens=_THINKING_CAP,
+        text_extra_body={"reasoning": {"effort": "low"}},  # it answers 400 when reasoning is turned off
+        agent_extra_body={"reasoning": {"enabled": True}},
+        forced_tool_choice=True,
+        price=ModelPrice(input=3.0, output=15.0, cached_input=0.15, as_of="2026-12-24"),
+        context_tokens=1_048_576, input_kinds=frozenset({"text", "image", "audio", "video", "file"}),
     ),
     # Gemma 4 26b-a4b takes the forced tool call cleanly (default function_calling, no extra_body);
     # 0 structured-output errors across the 20-clause bench (ADR-0023).

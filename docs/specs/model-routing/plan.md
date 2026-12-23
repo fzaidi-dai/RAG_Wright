@@ -1,6 +1,6 @@
 # Model routing: plan and ledger
 
-**Status:** proposed 2026-12-23, awaiting approval. Evidence and sources: [research.md](research.md).
+**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24) and MR-2 (in progress) were approved on their own. Evidence and sources: [research.md](research.md).
 
 **Built on worker patterns** ([plan](../worker-patterns/plan.md), 2026-12-23): a routed worker is an ordinary worker with a
 route and a cascade. That plan builds how attempts are arranged. This one supplies the policy behind the choice, the
@@ -35,10 +35,17 @@ OpenRouter list prices on 2026-12-23, dollars per million tokens:
 | `qwen/qwen4-35b-a3b` | 0.02 | not listed | 0.15 | cheap; needs a profile |
 | `google/gemini-4-neon` | 3.00 | 0.15 | 15.00 | frontier; needs a profile |
 
+**Corrected 2026-12-24 (MR-1): the table shows each model's cheapest provider, which is not what we pay.** DeepSeek V4.1
+Flash is sold at $0.01 to $0.90 for input by about 60 providers, and `deepseek-flash` takes the fastest: one call paid
+$0.70. Routing is therefore built and measured on profiles of its own, so that none in use changes with it, each with its
+maker's price as a ceiling (input / cached / output): `mr_test-deepseek-flash` 0.15 / 0.003 / 0.60, `mr_test-qwen4-35b`
+0.06 / 0.003 / 0.36, `mr_test-gemini-4-neon` 3.00 / 0.15 / 15.00. The ceiling makes DeepSeek about 8 times cheaper and 2.6
+times slower. What products should use is decided once routing is measured.
+
 Two consequences:
 
 - **A failed cheap attempt costs little; moving up with the whole history does not.** In Relay-Router's runs the cheap model cost 5% to 12% of the frontier model per task, extra steps included. Handing Gemini a 50,000-token history costs about $0.15 before it does anything, so it gets a short brief instead.
-- **The two cheap models cost almost the same.** Choosing between them is about which is better at a kind of task, so it is settled by measurement as a fixed preference. The router decides only whether the frontier model is needed.
+- **The two cheap models are close in cost** (at the makers' prices Qwen4 is about half of DeepSeek). Choosing between them is about which is better at a kind of task, so it is settled by measurement as a fixed preference. The router decides only whether the frontier model is needed.
 
 ## How a task is routed
 

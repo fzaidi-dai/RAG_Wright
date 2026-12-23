@@ -65,6 +65,8 @@ class UsageRecord:
     calls_without_cost: int
     sandbox_seconds: float
     by_model: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: The part of `input_tokens` read from a provider's cache.
+    cached_input_tokens: int = 0
 
     def as_meta(self) -> dict[str, Any]:
         """The record as JSON-ready data."""
@@ -154,7 +156,8 @@ async def metered(sink: UsageSink | None, *, scope: Any, caller: str | None, cap
             run_id=meter.run_id, nested=nested, outcome=outcome, wall_ms=(time.monotonic() - began) * 1000.0,
             model_calls=spent.calls, input_tokens=spent.input_tokens, output_tokens=spent.output_tokens,
             cost_usd=spent.cost_usd, calls_without_cost=spent.calls_without_cost,
-            sandbox_seconds=spent.sandbox_seconds, by_model={name: asdict(per) for name, per in spent.by_model.items()})
+            sandbox_seconds=spent.sandbox_seconds, by_model={name: asdict(per) for name, per in spent.by_model.items()},
+            cached_input_tokens=spent.cached_input_tokens)
         if charging:
             charged = paywall.charge(pricing, record, starts=starts, ok=outcome == "ok")
             try:

@@ -91,7 +91,9 @@ def finish_generation(gen: Any, *, output: Any = None, usage: Optional[dict[str,
                       metadata: Optional[dict[str, Any]] = None) -> None:
     """Attach a completed call's results to a generation opened by `start_generation` and END it (end_time =
     now), so the observation's duration is the true latency. No-op when `gen` is None (tracing off). `output`
-    captured only at `verbose`; `usage` = {"input": n, "output": n}; `cost` is the provider's ACTUAL total USD
+    captured only at `verbose`; `usage` = {"input": n, "output": n} and, when some of the input was read from a cache,
+    `"cached_input"`: Langfuse adds a generation's usage types together, so it is sent as `input_cached_tokens` and
+    left out of `input` there; `cost` is the provider's ACTUAL total USD
     (OpenRouter pass-through, not an engine price table) -> `cost_details` (None when the backend omits it, e.g.
     self-hosted vLLM, so Langfuse prices from its own table). `completion_start_time` (time to first token) lets
     Langfuse split queue+prefill from decode -- the attribution engine issue 0048 asked for. `latency_ms` is
@@ -101,6 +103,9 @@ def finish_generation(gen: Any, *, output: Any = None, usage: Optional[dict[str,
     verbose = trace_level() == "verbose"
     late = {"latency_ms": latency_ms, **(metadata or {})}
     late = {k: v for k, v in late.items() if v is not None}
+    if usage and usage.get("cached_input"):
+        cached = usage["cached_input"]
+        usage = {"input": usage["input"] - cached, "input_cached_tokens": cached, "output": usage["output"]}
     try:
         gen.update(output=output if verbose else None, usage_details=usage or None,
                    cost_details=({"total": cost} if cost is not None else None),

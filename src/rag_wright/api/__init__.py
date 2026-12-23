@@ -94,8 +94,9 @@ from rag_wright.api.metering import (USAGE_META, UsageRecord, UsageSink, caller_
                                      payment_required, reserve, with_usage)
 from rag_wright.api.views import HtmlView, PrefabView, ViewCSP, add_views
 from rag_wright.api.purchases import Purchase, PurchaseError, StripePurchases, stripe_webhook
-from rag_wright.api.usage import ModelUsage, UsageTotals, measure_usage, record_sandbox_seconds, record_usage
-from rag_wright.models.profiles import (DecisionModelProfile, ModelProfile, ModelRole, profile_for,
+from rag_wright.api.usage import (ModelUsage, UsageTotals, cached_input_tokens, measure_usage, record_sandbox_seconds,
+                                  record_usage)
+from rag_wright.models.profiles import (DecisionModelProfile, ModelPrice, ModelProfile, ModelRole, profile_for,
                                       register_decision_profile, register_model_profile)
 from rag_wright.api.workspace import (
     WorkspaceHandle,
@@ -127,7 +128,7 @@ __all__ = [
     "ModelServerSpec", "ModelServer", "adeploy_model_server", "amodel_server", "await_model_server", "stop_model_server",
     "ModelServerNotDeployed", "ModelServerStatus", "amodel_server_status", "astop_model_server",
     "publish", "publish_all",  # PS-38 (G14): write registered capabilities' ARD manifests to a registry root
-    "DecisionModelProfile", "register_decision_profile", "ModelProfile", "register_model_profile",  # PS-38 (G12)
+    "DecisionModelProfile", "register_decision_profile", "ModelProfile", "ModelPrice", "register_model_profile",  # PS-38 (G12)
     "profile_for",  # HD-9: what a model is measured to honour, read by the harness
     "agent_chat_model",  # PS-36: an agent's chat model from a profile, metered and traced
     # ADR-0161: named sandbox profiles where code runs on a model's behalf, over a provider
@@ -141,7 +142,7 @@ __all__ = [
     "find_blank_pages_with_text", "BlankPageText",  # PS-47: cached parses holding text a VLM invented for a blank page
     "agenerate_answer", "ajudge_spans", "EvidenceItem", "GeneratedAnswer", "AnswerKind",
     "RelevanceVerdict", "Relevance", "Condition",
-    "measure_usage", "record_usage", "record_sandbox_seconds",
+    "measure_usage", "record_usage", "record_sandbox_seconds", "cached_input_tokens",
     "CreditLedger", "Paywall", "PaymentRequired", "payment_required", "credits_of", "reserve", "InMemoryLedger", "SqliteLedger", "InsufficientCredits", "Balance", "Entry", "check_ledger", "StripePurchases", "stripe_webhook", "Purchase", "PurchaseError", "UsageRecord", "UsageSink", "USAGE_META", "metered",
     "collected", "meter_calls", "with_usage",
     # MA-1 (ADR-0164): views on served MCP tools (MCP Apps)

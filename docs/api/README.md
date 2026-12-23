@@ -54,9 +54,19 @@ How to reach a typed-DECISION model (TypeSafe Jev, or an on-prem Laya decisions 
 
 Keyed by model id so swapping `jev-1.13` -> `jev-latest`, or Jev -> an on-prem Laya decisions endpoint, is a config change, not a code edit (the Laya fallback, ADR-0119). The capability (`capabilities/jev_decision.py`) reads this; the model id is never hardcoded in capability/node code (the model-neutrality rule).
 
-### `ModelProfile(*, model_id: str, structured_method: Literal['function_calling', 'json_mode', 'json_schema'] = 'function_calling', client_side_structured: bool = False, structured_extra_body: Optional[dict[str, Any]] = None, text_extra_body: Optional[dict[str, Any]] = None, agent_extra_body: Optional[dict[str, Any]] = None, forced_tool_choice: bool = False, code_modes: frozenset[str] = frozenset({'react'}), structured_max_tokens: Optional[int] = None, extra_body: Optional[dict[str, Any]] = None, backend: Optional[Literal['openrouter', 'vllm', 'ollama']] = None, served_model_id: Optional[str] = None, base_url: Optional[str] = None, base_url_env: Optional[str] = None, api_key_env: Optional[str] = None, max_concurrency: Optional[int] = None) -> None`
+### `ModelProfile(*, model_id: str, structured_method: Literal['function_calling', 'json_mode', 'json_schema'] = 'function_calling', client_side_structured: bool = False, structured_extra_body: Optional[dict[str, Any]] = None, text_extra_body: Optional[dict[str, Any]] = None, agent_extra_body: Optional[dict[str, Any]] = None, forced_tool_choice: bool = False, code_modes: frozenset[str] = frozenset({'react'}), structured_max_tokens: Optional[int] = None, extra_body: Optional[dict[str, Any]] = None, backend: Optional[Literal['openrouter', 'vllm', 'ollama']] = None, served_model_id: Optional[str] = None, base_url: Optional[str] = None, base_url_env: Optional[str] = None, api_key_env: Optional[str] = None, max_concurrency: Optional[int] = None, price: Optional[rag_wright.models.profiles.ModelPrice] = None, context_tokens: Optional[int] = None, input_kinds: Optional[frozenset[str]] = None) -> None`
 
 How a given model id must be driven for a forced structured-output call.
+
+#### `ModelProfile.expected_cost(self, input_tokens: 'int', output_tokens: 'int', *, cached_input_tokens: 'int' = 0) -> 'Optional[float]'`
+
+What a call of this size is expected to cost in US dollars, or `None` when the price is unknown. `cached_input_tokens` are part of `input_tokens`.
+
+### `ModelPrice(*, input: float, output: float, cached_input: Optional[float] = None, as_of: str) -> None`
+
+What a model is expected to cost, in US dollars per million tokens: the price its maker charges.
+
+For planning, never for what was spent: a call's real cost is the one its provider reports (`cost_usd`). One model can be sold at very different prices (DeepSeek V4.1 Flash: $0.01 to $0.90 for input over some 60 providers on 2026-12-24), so this bounds a call only where the profile's routing carries it as a ceiling (OpenRouter's `provider.max_price`).
 
 ### `SandboxProfile(name: 'str', provider: 'str' = 'modal', dockerfile: 'str | None' = None, python_packages: 'tuple[str, ...]' = (), cpu: 'float' = 1.0, memory_mb: 'int' = 1024, gpu: 'str | None' = None, network: "Literal['blocked'] | tuple[str, ...]" = 'blocked', timeout_s: 'int' = 600, idle_timeout_s: 'int' = 120, program_timeout_s: 'int' = 120, keep_across_pause: 'bool' = False, outputs: 'HostCopy | BucketMount | None' = None) -> None`
 
@@ -286,7 +296,7 @@ Purchase(account: 'str', credits: 'int', session_id: 'str', balance: 'Balance')
 
 A paid session the product's settings cannot turn into credits: no account, or a Price without `credits`.
 
-### `UsageRecord(call_id: 'str', at: 'datetime', scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None', nested: 'bool', outcome: 'str', wall_ms: 'float', model_calls: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', calls_without_cost: 'int', sandbox_seconds: 'float', by_model: 'dict[str, dict[str, Any]]' = <factory>) -> None`
+### `UsageRecord(call_id: 'str', at: 'datetime', scope: 'tuple[str, ...]', caller: 'str | None', capability: 'str', run_id: 'str | None', nested: 'bool', outcome: 'str', wall_ms: 'float', model_calls: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', calls_without_cost: 'int', sandbox_seconds: 'float', by_model: 'dict[str, dict[str, Any]]' = <factory>, cached_input_tokens: 'int' = 0) -> None`
 
 What one call, or one segment of an agent run, spent.
 
@@ -306,11 +316,11 @@ A tool's output rendered with Prefab: `render(output)` returns a Prefab componen
 
 The origins a view may reach; with none, the host blocks every network connection (the spec's default).
 
-### `UsageTotals(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, sandbox_seconds: 'float' = 0.0, by_model: 'dict[str, ModelUsage]' = <factory>, _lock: 'threading.Lock' = <factory>) -> None`
+### `UsageTotals(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, sandbox_seconds: 'float' = 0.0, by_model: 'dict[str, ModelUsage]' = <factory>, cached_input_tokens: 'int' = 0, _lock: 'threading.Lock' = <factory>) -> None`
 
 The usage accumulated within one `measure_usage()` block: top-level totals (calls, tokens, `cost_usd` for the calls whose cost is known, `calls_without_cost`, latency) + a per-model breakdown in `by_model`. Decision-model (Jev) calls and vision-OCR pages are counted too (OCR pages as calls without a cost).
 
-### `ModelUsage(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, served_models: 'list[str]' = <factory>) -> None`
+### `ModelUsage(calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, latency_ms_total: 'float' = 0.0, served_models: 'list[str]' = <factory>, cached_input_tokens: 'int' = 0) -> None`
 
 Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
@@ -864,13 +874,17 @@ Judge whether each span addresses `condition`, concurrently, one verdict per spa
 
 Accumulate the model usage of every engine call made inside the block; read the returned `UsageTotals` after it. Nesting is additive, so a task-level scope totals everything while an inner per-call scope attributes its slice. Capturing is opt-in: with no active scope, the engine records usage nowhere (zero overhead).
 
-### `record_usage(model: 'str', *, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost: 'Optional[float]' = None, latency_ms: 'Optional[float]' = None, served_model: 'Optional[str]' = None) -> 'None'`
+### `record_usage(model: 'str', *, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost: 'Optional[float]' = None, latency_ms: 'Optional[float]' = None, served_model: 'Optional[str]' = None, cached_input_tokens: 'int' = 0) -> 'None'`
 
-Record one model call into every active scope (a no-op when none is active, so it is safe to call on every model call regardless of tracing). `cost=None` means the backend surfaced no cost (counted as `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths; `served_model` is the model the provider reports having run, when it reports one.
+Record one model call into every active scope (a no-op when none is active, so it is safe to call on every model call regardless of tracing). `cost=None` means the backend surfaced no cost (counted as `calls_without_cost`, never as $0). `model` is the engine model-id string, keyed consistently across paths; `served_model` is the model the provider reports having run, when it reports one; `cached_input_tokens`, the part of `input_tokens` it read from its cache.
 
 ### `record_sandbox_seconds(seconds: 'float') -> 'None'`
 
 Record seconds a program ran in a sandbox into every active scope (a no-op when none is active).
+
+### `cached_input_tokens(usage_metadata: 'Any') -> 'int'`
+
+The input tokens a provider read from its cache, off a LangChain message's `usage_metadata`; 0 when it reports none. LangChain files the count under the service tier that served the call (`priority_cache_read`, `flex_cache_read`), or as plain `cache_read` with no tier.
 
 ### `payment_required(refused: 'PaymentRequired') -> 'Any'`
 
@@ -948,7 +962,7 @@ Open a Langfuse generation AT THE CALL START and return the observation (or None
 
 ### `finish_generation(gen: 'Any', *, output: 'Any' = None, usage: 'Optional[dict[str, int]]' = None, cost: 'Optional[float]' = None, latency_ms: 'Optional[float]' = None, completion_start_time: 'Any' = None, metadata: 'Optional[dict[str, Any]]' = None) -> 'None'`
 
-Attach a completed call's results to a generation opened by `start_generation` and END it (end_time = now), so the observation's duration is the true latency. No-op when `gen` is None (tracing off). `output` captured only at `verbose`; `usage` = {"input": n, "output": n}; `cost` is the provider's ACTUAL total USD (OpenRouter pass-through, not an engine price table) -> `cost_details` (None when the backend omits it, e.g. self-hosted vLLM, so Langfuse prices from its own table). `completion_start_time` (time to first token) lets Langfuse split queue+prefill from decode -- the attribution engine issue 0048 asked for. `latency_ms` is also kept in metadata (redundant with the now-correct span duration, but exact).
+Attach a completed call's results to a generation opened by `start_generation` and END it (end_time = now), so the observation's duration is the true latency. No-op when `gen` is None (tracing off). `output` captured only at `verbose`; `usage` = {"input": n, "output": n} and, when some of the input was read from a cache, `"cached_input"`: Langfuse adds a generation's usage types together, so it is sent as `input_cached_tokens` and left out of `input` there; `cost` is the provider's ACTUAL total USD (OpenRouter pass-through, not an engine price table) -> `cost_details` (None when the backend omits it, e.g. self-hosted vLLM, so Langfuse prices from its own table). `completion_start_time` (time to first token) lets Langfuse split queue+prefill from decode -- the attribution engine issue 0048 asked for. `latency_ms` is also kept in metadata (redundant with the now-correct span duration, but exact).
 
 ### `flush_tracing() -> 'None'`
 
