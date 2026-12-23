@@ -1,6 +1,6 @@
 # Model routing: plan and ledger
 
-**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24) and MR-2 (in progress) were approved on their own. Evidence and sources: [research.md](research.md).
+**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24) and MR-2 (done 2026-12-24) were approved on their own. Evidence and sources: [research.md](research.md).
 
 **Built on worker patterns** ([plan](../worker-patterns/plan.md), 2026-12-23): a routed worker is an ordinary worker with a
 route and a cascade. That plan builds how attempts are arranged. This one supplies the policy behind the choice, the
@@ -61,7 +61,7 @@ When unsure, take the cheaper row.
 
 **While it runs,** move up on evidence of failure: a stall, repeated tool errors, a report of being blocked, or the step budget running out. After a few steps the decision model is also asked once whether the run is on track. A product that can check its own answers may add that check here.
 
-**Moving up** happens at most once per task and uses a brief, not the history: the task, what was established with its sources, what failed, and any files already changed. It costs less and leaves the mistakes behind.
+**Moving up** happens at most once per task and uses a brief, not the history: the task, why the attempt was not accepted, its report, and its tool calls with what they returned, up to a size limit. The limit is the reason: a short history was cheaper in MR-2 ([handover.md](handover.md)), but a long one is paid for again on every call.
 
 **The caps apply throughout.** If the frontier model's cap is reached, the run refuses, or returns the cheap result marked as not meeting the bar where the product allows that.
 

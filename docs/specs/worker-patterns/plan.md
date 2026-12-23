@@ -1,6 +1,6 @@
 # Worker patterns: plan and ledger
 
-**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 of the model-routing plan; next its MR-2, in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
+**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan; WP-4 in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
 
 ## Goal
 
@@ -58,7 +58,8 @@ prompt and tools. All members of one pattern return the same report type.
   based on past results and budgets.
 - **Cascade.** After the first attempt, `accept` looks at the report. By default a report is accepted when its status is
   `done` and no limit or stall stopped it. A product can add its own check. If rejected, the next member gets a brief
-  written by code: the task, the first report, and why it was rejected. One move at most.
+  written by code: the task, the first report, why it was rejected, and the attempt's tool calls with what they returned,
+  up to a size limit (MR-2: without the results the next member reads everything again). One move at most.
 - **A blocked report moves up before it asks a person.** A cheap model can be wrongly blocked: DeepSeek Flash was, in 2 of
   3 runs of one of our tests (PS-99). If the stronger member is blocked too, its question goes to the person. When the
   answer comes back, the pattern starts at the member that asked, not at the beginning.
