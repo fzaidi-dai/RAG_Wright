@@ -179,23 +179,17 @@ Run the same gold tasks on each candidate, several times, and store quality by k
 | ParetoBandit (2604.00136) | 1,824 prompts from nine sets, including MMLU, GSM8K, HellaSwag, MBPP, TruthfulQA; LLM-judged | No |
 | Autobench | Long open-ended questions, scored by a ten-model jury | No |
 
-### Proposed gold tasks
+### Gold tasks
 
-Our own tasks decide; public ones check that the result is not peculiar to one product.
-
-- **Ours, 98 questions:** TexWright's behaviour set (53) and multi-step set (21, of which 9 held out), and the engine's plate inspection desk (24, public data). All are agent runs with known answers. TexWright's sets stay in its repo, and sending its data to a provider it does not already use needs approval first.
-- **Public, a small sample:** BFCL for tool calling, mtRAG for cited answers over documents, SpreadsheetBench 2 for long multi-step work, LiveCodeBench for code. Licences and set-up are not checked yet.
-- **Gap:** neither group tests a model as a judge against a rubric. That needs a small set of our own.
-- **Precision:** around 100 tasks gives roughly 8 points either way on a pass rate near 80%. It can show a large difference between models, not a 2-point one.
-
-The harness decision sets in `tests/harness/gold/` (140 items) test the deciders, not the workers, so they do not belong in this comparison.
+Chosen 2026-12-23: samples of BFCL, mtRAG, Terminal-Bench and SpreadsheetBench, because a gain on public tasks is stronger evidence than one on our own. TexWright's 74 agent questions follow later and may go to any provider. Samples, grading and models are in [plan.md](plan.md). None of the four tests a model as a judge against a rubric, so that kind of task stays unmeasured for now.
 
 ## Decisions
 
 1. **Route per task, not before every call.** Agreed 2026-12-23. Budget and capability checks still run before every call.
 2. **Refuse by default when no model qualifies within budget.** Agreed 2026-12-23. Degrading is a product's choice.
 3. **Caps cover both the deployment and each tenant.** Agreed 2026-12-23.
-4. **Profiles and gold tasks for the step 2 measurement.** Open; proposal above.
+4. **Profiles and gold tasks.** Agreed 2026-12-23: DeepSeek V4.1 Flash, Qwen4 35B and Gemini 4 Neon, on the four public benchmarks.
+5. **Follow Relay-Router's approach with our own implementation.** Agreed 2026-12-23.
 
 ## Sources and how far to trust them
 
