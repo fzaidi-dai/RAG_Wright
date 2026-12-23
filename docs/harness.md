@@ -565,7 +565,7 @@ the model was not offered, the same call with the same result twice running, a r
 call written as text, and a call whose arguments did not parse. Such a call is dropped and never runs; the reply is
 asked for once more, told that everything that came back stands, and a second ends the tier as a budget stop does. A
 chat-manager that ends on any stop reads back through `outcome_of` as `PARTIAL` or `NOTHING_CAME_BACK`, never
-`COMPLETE`.
+`COMPLETE`. A tier stopped by its per-invocation cap ends the same way, at whichever tier the run opens.
 
 **One worker's own caps** are `worker_spec(..., model_calls=, tool_calls=)`, for a worker that needs fewer calls than
 the harness's caps allow.

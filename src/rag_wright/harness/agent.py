@@ -194,7 +194,7 @@ def build_chat_agent(
             # Outer of the run record, so a repeat is recognised by the values a tool receives (PS-96).
             *by_reference(definition, answers=True),
             *remembering(definition, calls, "chat-manager"), ConfirmTheView(), *error_middleware(retry_on=definition.retry_on,
-                             message_for=definition.message_for),
+                             message_for=definition.message_for, top=True),
             # Outer of the router, so a turn it settles without a model call is still recorded.
             *graded("chat-manager", "chat-manager", definition, settings, grading),
             # A run's first message goes down as the person said it, routed or not (ADR-0160).

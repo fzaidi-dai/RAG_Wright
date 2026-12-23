@@ -40,7 +40,7 @@ from rag_wright.harness.withhold import offered_names
 #: The signpost a re-asked tier is shown.
 STALLED = "reply_did_nothing"
 
-#: The key a tier's stop carries in `additional_kwargs` (this guard's, or the run budget's), so a run that ended on
+#: The key a tier's stop carries in `additional_kwargs` (this guard's, the run budget's, or a cap's), so a run that ended on
 #: one does not read back as answered.
 STOPPED = "rag_wright_stopped"
 
@@ -95,7 +95,8 @@ class NoStalledReplies(AgentMiddleware):
         """The re-asked reply, or the tier's last word when it did nothing again."""
         if stall is None:
             return response
-        return AIMessage(content=stalled_stop(request, stall.stopped, latest=self._top),
+        stop = stopped_with(stall.stopped, request.messages or [], getattr(request, "state", None), latest=self._top)
+        return AIMessage(content=stop,
                          additional_kwargs={STOPPED: STALLED})
 
 
@@ -178,12 +179,12 @@ def _told(request: Any, stall: _Stall) -> Any:
     return request.override(messages=[*(request.messages or []), told])
 
 
-def stalled_stop(request: Any, why: str, *, latest: bool) -> str:
-    """What a tier ends with when its reply did nothing twice: why, and what came back before."""
+def stopped_with(why: str, messages: list, state: Any, *, latest: bool) -> str:
+    """What a tier ends with when it is stopped (its reply did nothing twice, or its cap): why, and what came back."""
     from rag_wright.harness.budget import _what_came_back
 
-    answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
-    came_back = _what_came_back(request.messages or [], latest=latest, answered=answered)
+    answered = frozenset((state or {}).get("answered_needs") or ())
+    came_back = _what_came_back(messages, latest=latest, answered=answered)
     stopped = f"This tier stops here: {why}"
     if not came_back:
         return f"{stopped}, and nothing came back before it did."

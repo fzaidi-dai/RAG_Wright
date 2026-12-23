@@ -116,3 +116,22 @@ def swatch_finder(resources: Any) -> Any:
                                      budget=RunBudget(model_calls=20, reserve=1))
     return AgentCapability(AgentDoor(definition=definition, settings=_settings(), entry="worker", worker="worker_1",
                                      resources_for=lambda _context: _resources()), _a_context(), output=Found)
+
+
+def test_A_REAL_WORKER_CUT_OFF_BY_ITS_CAP_READS_BACK_AS_PARTIAL() -> None:
+    """WP-1c: capped at one model call, the worker has its tool's result and no call left to report it with."""
+    from rag_wright.harness import AgentDoor, RunOutcome
+
+    def capped(context: Any, resources: Any, ledger: Any = None) -> dict:
+        return worker_spec("capped", "Finds fabric compositions matching a requirement set.",
+                           "Call match_compositions once with the requirement, then report the matching ids.",
+                           FabricToolSurface().build(context, resources), FabricFindings, ledger=ledger,
+                           definition=_fabric(), model_id=model_for(ModelRole.GENERAL), model_calls=1)
+
+    door = AgentDoor(definition=dataclasses.replace(_fabric(), workers=(capped,), routing=None), settings=_settings(),
+                     resources_for=lambda _context: _resources(), entry="worker", worker="capped")
+
+    run = asyncio.run(door.ask(_a_context(), "Match: cotton poplin, 120 gsm."))
+
+    print(json.dumps({"outcome": str(run.outcome), "last": run.state["messages"][-1].content}))
+    assert run.outcome is RunOutcome.PARTIAL and "cotton-poplin" in run.state["messages"][-1].content

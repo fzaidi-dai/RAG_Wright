@@ -1096,9 +1096,9 @@ What to tell the client about a run that did not finish.
 
 **No tenancy, ever** -- the module's rule, and an SSE frame is more exposed than a prompt. Only tool names and the results they returned.
 
-### `error_middleware(*, retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_calls: 'int' = 25, tool_calls: 'int' = 40) -> 'list[Any]'`
+### `error_middleware(*, retry_on: 'tuple[type[BaseException], ...]', message_for: 'Any', model_calls: 'int' = 25, tool_calls: 'int' = 40, top: 'bool' = False) -> 'list[Any]'`
 
-The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own).
+The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own); `top` is the chat-manager, whose cap hands on what came back for this question only.
 
 `ToolRetryMiddleware` carries `on_failure="error"` so a failure that exhausts its retries becomes an exception the error middleware can see — rather than a message the model receives without anybody having retried.
 

@@ -22,8 +22,8 @@ from typing import Any
 from langchain.agents.middleware.types import AgentMiddleware
 
 #: **Caps, not guesses at good behaviour.** A tier that has made this many model calls in one invocation is looping,
-#: and the cost of letting it continue is paid by the customer. `exit_behavior="end"` stops it with what it has rather
-#: than raising, so a partial answer still reaches the user.
+#: and the cost of letting it continue is paid by the customer. `caps` stops it with what came back rather than
+#: raising, so a partial answer still reaches the user, and the run reads back as cut off.
 #:
 #: **Per INVOCATION of one tier, not per run** (PS-80): LangChain's `run_limit` counts within one call of one agent, so
 #: the chat-manager's start and its resume, and each dispatch of the orchestrator or a worker, each get these afresh.
@@ -153,8 +153,9 @@ class ADeadlineForOneModelTurn(AgentMiddleware):
 
 def error_middleware(*, retry_on: tuple[type[BaseException], ...], message_for: Any,
                      model_calls: int = MODEL_CALLS_PER_INVOCATION,
-                     tool_calls: int = TOOL_CALLS_PER_INVOCATION) -> list[Any]:
-    """The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own).
+                     tool_calls: int = TOOL_CALLS_PER_INVOCATION, top: bool = False) -> list[Any]:
+    """The stack, inner-first. `model_calls` and `tool_calls` cap one invocation of the tier (a worker's own); `top` is
+    the chat-manager, whose cap hands on what came back for this question only.
 
     `ToolRetryMiddleware` carries `on_failure="error"` so a failure that exhausts its retries becomes an
     exception the error middleware can see — rather than a message the model receives without anybody
@@ -172,13 +173,12 @@ def error_middleware(*, retry_on: tuple[type[BaseException], ...], message_for: 
     `ModelAttemptTooSlow`; ours does, and deliberately omits `ModelTurnTooSlow`.
     """
     from langchain.agents.middleware import (
-        ModelCallLimitMiddleware,
         ModelRetryMiddleware,
-        ToolCallLimitMiddleware,
         ToolErrorMiddleware,
         ToolRetryMiddleware,
     )
 
+    from rag_wright.harness.caps import ModelCallCap, ToolCallCap
     from rag_wright.harness.models import MODEL_ATTEMPT_DEADLINE_S, MODEL_TURN_DEADLINE_S
 
     return [
@@ -206,8 +206,8 @@ def error_middleware(*, retry_on: tuple[type[BaseException], ...], message_for: 
         # returns None from `message_for` and propagates, which is the "bubbles to a developer" level.
         ToolErrorMiddleware(on_error=_what_the_model_is_told(message_for or _tell_nothing, retry_on)),
         # Runaway loops. A cap is not a judgement about the work, it is a bound on the bill.
-        ModelCallLimitMiddleware(run_limit=model_calls, exit_behavior="end"),
-        ToolCallLimitMiddleware(run_limit=tool_calls, exit_behavior="end"),
+        ModelCallCap(model_calls, top=top),
+        ToolCallCap(tool_calls, top=top),
     ]
 
 

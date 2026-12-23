@@ -128,7 +128,7 @@ def _ends_on_its_report(report: Any, messages: list[Any]) -> bool:
 
 def _is_an_answer(message: Any) -> bool:
     """An AI message carrying content and no outstanding tool calls, and not a tier's stop, on a reply that did
-    nothing or on the run's budget (PS-94): a stop hands on what came back, so the run was cut off after real work."""
+    nothing, on the run's budget or on its cap (PS-94, WP-1c): a stop hands on what came back, so the run was cut off after real work."""
     from rag_wright.harness.stalled import STOPPED
 
     if type(message).__name__ != "AIMessage" or STOPPED in (getattr(message, "additional_kwargs", None) or {}):
