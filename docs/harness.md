@@ -546,7 +546,8 @@ message and the brief are sent to the decision model's provider.
 **Two bounds.** The per-invocation caps (25 model calls, 40 tool calls) bound one invocation of one tier: the
 chat-manager's start or resume, and each dispatch of the orchestrator or a worker. `AgentDefinition.budget`, a
 `RunBudget`, bounds each question across every tier (60 model calls and 100 tool calls by default), counted from the
-person's latest message; an answer to a clarification continues the question it answers.
+person's latest message; an answer to a clarification continues the question it answers. A model call is counted when it
+starts and given back if it fails, so workers running together cannot pass the bound together.
 
 **Each tier keeps a reserve for the tiers above it**, so a cost control never becomes a failure: a worker stops at the
 budget less two reserves, the orchestrator less one, the chat-manager at the whole budget. A tier past its share of

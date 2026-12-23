@@ -15,6 +15,9 @@ run-wide budget was then the conversation's: once the first questions spent it, 
 with the budget message. So each tier's share counts from the person's latest message; an answer to a clarification
 continues the question it answers. The tally keeps every call of the run, for the bill.
 
+**A model call is counted when it starts, and given back if it fails.** Counted at its reply, calls made together (two
+workers dispatched in one turn, a program's batch) each found the last one free and all took it.
+
 **Innermost on every tier**, so it counts the calls that reached the model and the tools that ran: a turn the router
 settled without a model call, or a repeat served from the record, costs nothing and is not counted.
 """
@@ -141,7 +144,11 @@ class SpendTheRunBudget(AgentMiddleware):
         if stop is not None:
             return stop
         narrowed = self._within_tools(request, run)
-        response = handler(narrowed)
+        try:
+            response = handler(narrowed)
+        except BaseException:
+            self._give_back(run)
+            raise
         self._count(run, response)
         return self._refused(narrowed, request, response)
 
@@ -150,7 +157,11 @@ class SpendTheRunBudget(AgentMiddleware):
         if stop is not None:
             return stop
         narrowed = self._within_tools(request, run)
-        response = await handler(narrowed)
+        try:
+            response = await handler(narrowed)
+        except BaseException:
+            self._give_back(run)
+            raise
         self._count(run, response)
         return self._refused(narrowed, request, response)
 
@@ -168,14 +179,12 @@ class SpendTheRunBudget(AgentMiddleware):
         return SubCallMeter(self, run)
 
     def _held(self, request: Any) -> tuple[RunSpend, AIMessage | None]:
-        """This run's tally, and the message the tier ends with when its share of model calls is spent."""
+        """This run's tally, its next model call claimed; or the message the tier ends with when its share is spent."""
         run = self._spent.of(run_key(request))
-        model_calls, _ = run.this_question()
-        if model_calls < self._model_calls:
+        ran_out = self._claim(run)
+        if ran_out is None:
             return run, None
-        run.of(self._tier).stopped_by_budget = True
         answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
-        ran_out = f"This question's budget ran out ({model_calls} model calls for this tier)"
         return run, AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
                                                                             answered=answered)),
                               additional_kwargs={STOPPED: "budget"})
@@ -206,9 +215,24 @@ class SpendTheRunBudget(AgentMiddleware):
                                                                    answered=answered)),
                          additional_kwargs={STOPPED: "budget"})
 
-    def _count(self, run: RunSpend, response: Any) -> None:
+    def _claim(self, run: RunSpend) -> str | None:
+        """Count this tier's next model call before it is made, or say why it may not be. Nothing awaits between the
+        check and the count, so calls made together cannot take the same one."""
+        model_calls, _ = run.this_question()
         here = run.of(self._tier)
+        if model_calls >= self._model_calls:
+            here.stopped_by_budget = True
+            return f"This question's budget ran out ({model_calls} model calls for this tier)"
         here.model_calls += 1
+        return None
+
+    def _give_back(self, run: RunSpend) -> None:
+        """A claimed call that failed: it costs the tier nothing, so its retry may be made."""
+        run.of(self._tier).model_calls -= 1
+
+    def _count(self, run: RunSpend, response: Any) -> None:
+        """The tokens of a claimed call that was answered."""
+        here = run.of(self._tier)
         for message in getattr(response, "result", None) or [response]:
             usage = getattr(message, "usage_metadata", None) or {}
             here.input_tokens += usage.get("input_tokens", 0)
@@ -222,12 +246,10 @@ class SubCallMeter:
         self._budget, self._run = budget, run
 
     def allow(self) -> str | None:
-        run = self._budget._spent.of(self._run)
-        model_calls, _ = run.this_question()
-        if model_calls < self._budget._model_calls:
-            return None
-        run.of(self._budget._tier).stopped_by_budget = True
-        return f"this question's budget ran out ({model_calls} model calls for this tier)"
+        return self._budget._claim(self._budget._spent.of(self._run))
+
+    def give_back(self) -> None:
+        self._budget._give_back(self._budget._spent.of(self._run))
 
     def count(self, reply: Any) -> None:
         self._budget._count(self._budget._spent.of(self._run), reply)

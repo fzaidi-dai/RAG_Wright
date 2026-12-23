@@ -322,3 +322,83 @@ def test_A_STOPPED_ORCHESTRATOR_RESUMED_AFTER_A_NEED_HANDS_UP_THE_ANSWERED_STEP_
     (handed,) = [str(m.content) for m in run.state["messages"] if isinstance(m, ToolMessage) and m.name == "task"]
     assert "budget" in handed and '"b-1"' in handed and "They answered: SS26" in handed, handed
     assert '"blocked"' not in handed, handed
+
+
+# --- calls in flight are counted (WP-1) -----------------------------------------------------------------------------
+
+
+def _one_left() -> tuple[Any, Any, Any]:
+    """A worker tier with one model call left of its share, a request of that run, and the run's tally."""
+    from types import SimpleNamespace
+
+    from rag_wright.harness.budget import SpendTheRunBudget
+
+    spent = WhatTheRunSpent()
+    spent.of("run-1").of("other").model_calls = 2
+    request = SimpleNamespace(messages=[], state={}, tools=[],
+                              runtime=SimpleNamespace(config={"configurable": {"thread_id": "run-1"}}))
+    return SpendTheRunBudget(spent, RunBudget(model_calls=7, reserve=2), tier="w", depth=2), request, spent.of("run-1")
+
+
+def test_CALLS_MADE_TOGETHER_CANNOT_ALL_TAKE_THE_LAST_ONE() -> None:
+    """**Measured in the worker-patterns research**: with one call left, three parallel members each made one, since a
+    call was counted only when its reply came back."""
+    budget, request, run = _one_left()
+    made: list = []
+
+    async def model(_request: Any) -> AIMessage:
+        made.append(1)
+        await asyncio.sleep(0.01)
+        return AIMessage(content="done")
+
+    async def together() -> list:
+        return await asyncio.gather(*(budget.awrap_model_call(request, model) for _ in range(3)))
+
+    replies = asyncio.run(together())
+
+    assert len(made) == 1 and run.of("w").model_calls == 1, (made, run)
+    assert sum("budget" in reply.content for reply in replies) == 2
+
+
+def test_A_CALL_THAT_FAILED_IS_GIVEN_BACK() -> None:
+    """As before: a failed call costs the tier nothing, so its retry may be made."""
+    budget, request, run = _one_left()
+
+    async def fails(_request: Any) -> AIMessage:
+        raise TimeoutError("the provider went quiet")
+
+    with pytest.raises(TimeoutError):
+        asyncio.run(budget.awrap_model_call(request, fails))
+    assert run.of("w").model_calls == 0
+
+    with pytest.raises(TimeoutError):
+        budget.wrap_model_call(request, lambda _request: (_ for _ in ()).throw(TimeoutError()))
+    assert run.of("w").model_calls == 0
+
+
+def test_TWO_WORKERS_DISPATCHED_TOGETHER_STAY_WITHIN_THE_SHARE() -> None:
+    from tests.harness.fabric import slow_from
+
+    def named(name: str) -> Any:
+        return lambda context, resources, ledger=None: worker_spec(
+            name, "Finds fabric compositions.", "You match requirement sets.",
+            PrecedentSurface().build(context, resources), FabricFindings, ledger=ledger, definition=_fabric())
+
+    both = AIMessage(content="", tool_calls=[
+        {"name": "task", "id": f"t{n}", "type": "tool_call",
+         "args": {"description": f"Match requirement {n}.", "subagent_type": f"worker_{n}"}} for n in (1, 2)])
+    report = _call("FabricFindings", {"status": "done", "swatches": ["poplin"]}, "r1")
+    definition = dataclasses.replace(
+        _fabric(), surface=PrecedentSurface(), workers=(named("worker_1"), named("worker_2")), routing=None,
+        repeatable=frozenset(), question_argument={}, budget=RunBudget(model_calls=7, tool_calls=100, reserve=2))
+    spent = WhatTheRunSpent()
+    model = slow_from(None, 0.02, _delegate(), both, report, AIMessage(content="One matched."),
+                      AIMessage(content="Poplin."))
+    agent = build_chat_agent(_a_context(), _resources(), _settings(), definition=definition, model=model, spent=spent)
+
+    run = asyncio.run(start_run(agent, _a_context(), message=QUESTION))
+
+    workers = [_spend(spent, run).of(name) for name in ("worker_1", "worker_2")]
+    assert sum(w.model_calls for w in workers) == 1, workers
+    assert sum(w.stopped_by_budget for w in workers) == 1, workers
+    assert run.state["messages"][-1].content == "Poplin."

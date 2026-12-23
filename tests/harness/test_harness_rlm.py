@@ -114,6 +114,35 @@ def test_A_SUB_CALL_PAST_THE_TIERS_SHARE_IS_REFUSED_NOT_MADE(sub: Upper) -> None
     assert len(sub.asked) == 5 and spent.of("run-1").of("composition_worker").stopped_by_budget, sub.asked
 
 
+def test_A_BATCHS_SUB_CALLS_IN_FLIGHT_COUNT_TOWARDS_THE_SHARE() -> None:
+    """Sub-calls made together are held to the share as calls made in turn are, and a failed one is given back (WP-1)."""
+    from rag_wright.api import SubQueries, SubQueryRefused
+
+    spent = WhatTheRunSpent()
+    meter = SpendTheRunBudget(spent, RunBudget(model_calls=7, reserve=1), tier="w", depth=2).meter("run-1")
+    asked: list[str] = []
+
+    class Slow:
+        async def ainvoke(self, prompt: str) -> AIMessage:
+            asked.append(prompt)
+            await asyncio.sleep(0.01)
+            if prompt == "fails":
+                raise TimeoutError("the provider went quiet")
+            return AIMessage(content=prompt.upper())
+
+    queries = SubQueries(Slow())
+    with pytest.raises(TimeoutError):
+        asyncio.run(queries.query("fails", meter=meter))
+    assert spent.of("run-1").of("w").model_calls == 0
+
+    async def together() -> list:
+        return await asyncio.gather(*(queries.query(f"p{i}", meter=meter) for i in range(8)), return_exceptions=True)
+
+    answers = asyncio.run(together())
+    assert len(asked) == 1 + 5 and spent.of("run-1").of("w").model_calls == 5, asked
+    assert sum(isinstance(answer, SubQueryRefused) for answer in answers) == 3
+
+
 def test_A_BATCHS_PROGRESS_IS_A_RUN_EVENT() -> None:
     (event,) = translate((), "custom", {"progress": {"of": "llm_query_batch", "done": 2, "total": 3}})
     assert event.name == "progress" and event.data["done"] == 2 and event.data["total"] == 3

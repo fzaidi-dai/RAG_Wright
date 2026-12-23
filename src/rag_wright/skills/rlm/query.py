@@ -6,8 +6,8 @@ ask, and the one implementation of it: the engine's RLM capabilities and the age
 - **Depth 1.** A sub-call is a plain model call, with no tools and no interpreter of its own, so a program's
   recursion is the program's own loop, never a model calling models (the RLM paper's measured setting).
 - **Concurrent, bounded.** `batch` runs its prompts under a semaphore and keeps their order.
-- **Metered by whoever holds it.** A `meter` may refuse a call before it is made (a run's budget) and counts each reply
-  after; a `progress` callback hears `(done, total)` as a batch's calls finish.
+- **Metered by whoever holds it.** A `meter` may refuse a call before it is made (a run's budget), counts each reply
+  after, and may be told of a call that failed; a `progress` callback hears `(done, total)` as a batch's calls finish.
 - **The model comes through the model-profile seam**, built when first asked for, so nothing here names a provider.
 """
 
@@ -28,6 +28,8 @@ class SubQueryRefused(RuntimeError):
 
 
 class Meter(Protocol):
+    """A meter that claims a call in `allow` may also have `give_back()`, called when that call fails."""
+
     def allow(self) -> str | None:
         """`None` to let the next call be made, or why it may not be."""
 
@@ -55,7 +57,12 @@ class SubQueries:
         """The model's answer to `prompt`, as text."""
         if meter is not None and (refused := meter.allow()) is not None:
             raise SubQueryRefused(refused)
-        reply = await self._chat().ainvoke(prompt)
+        try:
+            reply = await self._chat().ainvoke(prompt)
+        except BaseException:
+            if (give_back := getattr(meter, "give_back", None)) is not None:
+                give_back()
+            raise
         if meter is not None:
             meter.count(reply)
         return _text(reply)
