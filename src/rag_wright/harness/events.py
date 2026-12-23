@@ -16,6 +16,9 @@ be written against, with the namespace carried so a client's per-subagent cards 
 reach, and an SSE frame is more exposed than a prompt. No raw tool arguments either, for now — a tool call
 naming a document handle is fine, but arguments are model-authored text and the surface has no need to
 render them until per-subagent cards exist.
+
+**`member` and `dispatch` name models, and `dispatch` carries cost** (WP-3). They are for the product's backend, which
+decides what of them its users see before it forwards events to a browser.
 """
 
 from __future__ import annotations
@@ -66,6 +69,12 @@ def translate(namespace: Any, mode: str, chunk: Any) -> list[RunEvent]:
     if mode == "custom" and isinstance(chunk, dict) and isinstance(chunk.get("view"), dict):
         # a viewed tool's result, for the client to show (ADR-0166); never passed through the model
         return [RunEvent("view", dict(chunk["view"]), where)]
+    if mode == "custom" and isinstance(chunk, dict) and isinstance(chunk.get("member"), dict):
+        # who is working for a worker with a pattern (WP-3), under the namespace that member's own events carry
+        return [RunEvent("member", dict(chunk["member"]), str(chunk.get("namespace") or where))]
+    if mode == "custom" and isinstance(chunk, dict) and isinstance(chunk.get("dispatch"), dict):
+        # what a dispatch of it did, told each time an attempt ends or pauses: the last one of a namespace stands
+        return [RunEvent("dispatch", dict(chunk["dispatch"]), where)]
     return []
 
 

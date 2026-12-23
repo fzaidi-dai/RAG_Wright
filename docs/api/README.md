@@ -920,13 +920,19 @@ Raises `ImportError` naming `rag-wright[apps]` when a Prefab view is asked for w
 
 Who an access token belongs to: its subject, else its client id; `None` for no token.
 
-### `traced_run(*, document_id: 'Optional[str]' = None, job_id: 'Optional[str]' = None, name: 'Optional[str]' = None, metadata: 'Optional[dict[str, Any]]' = None) -> 'Iterator[None]'`
+### `traced_run(*, document_id: 'Optional[str]' = None, job_id: 'Optional[str]' = None, name: 'Optional[str]' = None, metadata: 'Optional[dict[str, Any]]' = None, one_trace: 'bool' = False) -> 'Iterator[None]'`
 
-Group every generation emitted inside the block under one trace/session -- the caller's correlation id (job/document). A no-op unless tracing is on. Flushes on exit so a short-lived run's spans are sent.
+Group every generation emitted inside the block under one session -- the caller's correlation id (job/document). A no-op unless tracing is on. Flushes on exit so a short-lived run's spans are sent.
+
+`one_trace` also puts a span over the block, so its generations are one trace, in order and nested, rather than a trace each (an agent run). Inside another such run it starts a trace apart, keeping a session of its own.
 
 ### `traced_step(name: 'str', *, metadata: 'Optional[dict[str, Any]]' = None) -> 'Iterator[None]'`
 
 Time a NON-generation sub-step (e.g. retrieval: ArcadeDB + embedding + rerank) as its OWN Langfuse span, so its duration is separable from the generation in the same trace -- the retrieval/generation split engine issue 0048 asked for. No-op unless tracing is on. (Distinct from `subgraphs.observability.business_span`, which is an OTel-ambient span that no-ops under a Langfuse-only setup -- this one emits to Langfuse.)
+
+### `traced_item(name: 'str', *, metadata: 'Optional[dict[str, Any]]' = None) -> 'Iterator[Any]'`
+
+A span that is the CURRENT context, so every generation emitted inside it (any client, any coroutine of this task) nests under it -- one eval item's model calls under that item. Yields the span, to add what is learned while it is open (`None` when tracing is off). Unlike `traced_step`, whose span is not current and so groups nothing.
 
 ### `tracing_on() -> 'bool'`
 

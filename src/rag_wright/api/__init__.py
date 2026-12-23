@@ -86,8 +86,8 @@ from rag_wright.api.invoke import (MAX_AGENT_DEPTH, AgentLimits, AgentResult, Ag
 from rag_wright.api.kg import (aspan_search, entities_by_name, kg_count, kg_delete, kg_edges, kg_read, kg_update,
                                kg_write, span_positions, span_search)
 from rag_wright.capabilities.span_search import SpanHit
-from rag_wright.api.tracing import (finish_generation, flush_tracing, start_generation, trace_level, traced_run,
-                                    traced_step, tracing_on)
+from rag_wright.api.tracing import (finish_generation, flush_tracing, start_generation, trace_level, traced_item,
+                                    traced_run, traced_step, tracing_on)
 from rag_wright.api.credits import (Balance, CreditLedger, Entry, InMemoryLedger, InsufficientCredits, PaymentRequired,
                                     Paywall, SqliteLedger, check_ledger)
 from rag_wright.api.metering import (USAGE_META, UsageRecord, UsageSink, caller_of, collected, credits_of, meter_calls, metered,
@@ -146,6 +146,7 @@ __all__ = [
     "collected", "meter_calls", "with_usage",
     # MA-1 (ADR-0164): views on served MCP tools (MCP Apps)
     "HtmlView", "PrefabView", "ViewCSP", "add_views", "caller_of", "UsageTotals", "ModelUsage", "traced_run", "traced_step",
+    "traced_item",
     "tracing_on", "trace_level", "start_generation", "finish_generation", "flush_tracing",  # PS-32: own-generation emitters
     "register_capability",
     # G5: a product authors + loads its own pack through the API (no engine internals)

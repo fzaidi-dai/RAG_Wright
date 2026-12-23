@@ -18,7 +18,8 @@ Tracing must NEVER break a model call: every langfuse touch is wrapped and degra
 from __future__ import annotations
 
 import os
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from typing import Any, Iterator, Optional
 
 _LEVELS = ("off", "generations", "verbose")
@@ -159,10 +160,11 @@ def traced_step(name: str, *, metadata: Optional[dict[str, Any]] = None) -> Iter
 
 
 @contextmanager
-def traced_item(name: str, *, metadata: Optional[dict[str, Any]] = None) -> Iterator[None]:
+def traced_item(name: str, *, metadata: Optional[dict[str, Any]] = None) -> Iterator[Any]:
     """A span that is the CURRENT context, so every generation emitted inside it (any client, any coroutine of this
-    task) nests under it -- one eval item's model calls under that item (EV-5). No-op unless tracing is on.
-    Unlike `traced_step`, whose span is not current and so groups nothing."""
+    task) nests under it -- one eval item's model calls under that item. Yields the span, to add what is learned
+    while it is open (`None` when tracing is off). Unlike `traced_step`, whose span is not current and so groups
+    nothing."""
     lf = _get_client()
     cm = None
     if lf is not None:
@@ -171,26 +173,66 @@ def traced_item(name: str, *, metadata: Optional[dict[str, Any]] = None) -> Iter
         except Exception:  # noqa: BLE001 - never let tracing break the item
             cm = None
     if cm is None:
-        yield
+        yield None
         return
-    with cm:
-        yield
+    with cm as span:
+        yield span
+
+
+#: Whether an agent run is being traced here: one started inside it is an agent used as a tool.
+_IN_A_RUN: ContextVar[bool] = ContextVar("in_a_traced_agent_run", default=False)
+
+
+@contextmanager
+def _one_trace(name: Optional[str]) -> Iterator[None]:
+    """One span over the block, so its generations are one trace rather than one each."""
+    token = _IN_A_RUN.set(True)
+    try:
+        with traced_item(name or "run"):
+            yield
+    finally:
+        try:
+            _IN_A_RUN.reset(token)
+        except ValueError:  # a stream closed from another task: that task's context never had the mark
+            pass
+
+
+def _apart_from_the_callers() -> Any:
+    """No current span inside, so a run begun here starts a trace of its own. Measured on Langfuse (WP-3): a trace has
+    one session, so a nested run sharing its caller's loses its own, and its spend is read as the caller's."""
+    from opentelemetry import trace
+
+    return trace.use_span(trace.INVALID_SPAN)
 
 
 @contextmanager
 def traced_run(*, document_id: Optional[str] = None, job_id: Optional[str] = None,
-               name: Optional[str] = None, metadata: Optional[dict[str, Any]] = None) -> Iterator[None]:
-    """Group every generation emitted inside the block under one trace/session -- the caller's correlation id
-    (job/document). A no-op unless tracing is on. Flushes on exit so a short-lived run's spans are sent."""
+               name: Optional[str] = None, metadata: Optional[dict[str, Any]] = None,
+               one_trace: bool = False) -> Iterator[None]:
+    """Group every generation emitted inside the block under one session -- the caller's correlation id
+    (job/document). A no-op unless tracing is on. Flushes on exit so a short-lived run's spans are sent.
+
+    `one_trace` also puts a span over the block, so its generations are one trace, in order and nested, rather than a
+    trace each (an agent run). Inside another such run it starts a trace apart, keeping a session of its own."""
     if not tracing_on():
         yield
         return
+    try:
+        with (_apart_from_the_callers() if one_trace and _IN_A_RUN.get() else nullcontext(),
+              _in_session(job_id or document_id, name, {"document_id": document_id, **(metadata or {})}),
+              _one_trace(name) if one_trace else nullcontext()):
+            yield
+    finally:
+        flush_tracing()  # after the run's own span has ended, or it would be left out
+
+
+@contextmanager
+def _in_session(session_id: Optional[str], name: Optional[str], metadata: dict[str, Any]) -> Iterator[None]:
     cm = None
     try:
         from langfuse import propagate_attributes
-        md = {"document_id": document_id, **(metadata or {})}
-        md = {k: v for k, v in md.items() if v is not None}
-        cm = propagate_attributes(session_id=job_id or document_id, metadata=md or None, trace_name=name)
+        md = {k: v for k, v in metadata.items() if v is not None}
+        cm = propagate_attributes(session_id=session_id, metadata=md or None, trace_name=name)
         cm.__enter__()
     except Exception:  # noqa: BLE001
         cm = None
@@ -200,11 +242,5 @@ def traced_run(*, document_id: Optional[str] = None, job_id: Optional[str] = Non
         if cm is not None:
             try:
                 cm.__exit__(None, None, None)
-            except Exception:  # noqa: BLE001
-                pass
-        lf = _get_client()
-        if lf is not None:
-            try:
-                lf.flush()
             except Exception:  # noqa: BLE001
                 pass

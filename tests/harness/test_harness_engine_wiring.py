@@ -64,7 +64,7 @@ def test_a_run_is_grouped_under_its_run_id(monkeypatch):
     monkeypatch.setattr(api, "traced_run", fake_traced_run)
     with tracing.traced_agent_run(None, session_id="run-1", name="agent-run", metadata={"k": "v"}):
         pass
-    assert seen_kw == {"job_id": "run-1", "name": "agent-run", "metadata": {"k": "v"}}
+    assert seen_kw == {"job_id": "run-1", "name": "agent-run", "metadata": {"k": "v"}, "one_trace": True}
 
 
 def test_the_question_encoder_is_the_engines_built_once(monkeypatch):

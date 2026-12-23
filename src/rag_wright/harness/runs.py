@@ -494,7 +494,21 @@ def _config(settings: Any, run_id: str, context: RunScope) -> dict[str, Any]:
     # every token in `usage_since`, so this is the only emitter.
     # **Always attached** (PS-99): it was attached only when the caller passed `settings`, so a run started without
     # them went untraced. Whether to trace is the engine's switch (`tracing_on`); off, the recorder emits nothing.
-    return {"configurable": {"thread_id": thread_for(context, run_id)}, "callbacks": [GenerationRecorder(settings)]}
+    config: dict[str, Any] = {"configurable": {"thread_id": thread_for(context, run_id)}}
+    # **One recorder, also for a run inside a run** (WP-3): an agent used as a tool inherits its caller's callbacks, so
+    # with one of its own each of its calls was recorded twice, and its spend read as double.
+    if not _already_recorded(GenerationRecorder):
+        config["callbacks"] = [GenerationRecorder(settings)]
+    return config
+
+
+def _already_recorded(recorder: type) -> bool:
+    """Whether the run this one is started inside, if any, passes down a recorder."""
+    from langchain_core.runnables.config import var_child_runnable_config
+
+    inherited = (var_child_runnable_config.get() or {}).get("callbacks") or []
+    handlers = inherited if isinstance(inherited, list) else inherited.inheritable_handlers
+    return any(isinstance(handler, recorder) for handler in handlers)
 
 
 def _close_abandoned_attempts(config: dict[str, Any]) -> None:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, LLMResult
 
@@ -257,3 +258,40 @@ def test_A_CALL_CAN_BE_TRACED_BACK_TO_ITS_ENDPOINT() -> None:
     assert generation_id_of(silent) is None, (
         "an absent id must read as unknown, never as a default -- a failure that renders as a plausible value"
     )
+
+
+def test_A_STREAMED_CALL_IS_RECORDED_AS_THE_MODEL_THAT_SERVED_IT(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A streamed response has no `llm_output`, and OpenRouter's two closing chunks each name the model, which the
+    finished message joins into one name twice as long. Every streamed run's calls were recorded as "agent"."""
+    import asyncio
+    from collections.abc import AsyncIterator
+
+    from langchain_core.language_models import BaseChatModel
+    from langchain_core.messages import AIMessageChunk
+    from langchain_core.outputs import ChatGenerationChunk, ChatResult
+
+    from rag_wright.harness import models
+
+    class Streams(BaseChatModel):
+        @property
+        def _llm_type(self) -> str:
+            return "streams"
+
+        def _generate(self, *args: object, **kwargs: object) -> ChatResult:
+            raise AssertionError("streamed")
+
+        async def _astream(self, messages: object, stop: object = None, run_manager: object = None,
+                           **kwargs: object) -> AsyncIterator[ChatGenerationChunk]:
+            for text, about in (("hi", {}), ("", {"model_name": "flash-1214"}), ("", {"model_name": "flash-1214"})):
+                yield ChatGenerationChunk(message=AIMessageChunk(content=text, response_metadata=about))
+
+    recorded: list = []
+    monkeypatch.setattr(models, "record_generation", lambda *args, **told: recorded.append(told["model"]))
+    recorder = models.GenerationRecorder(None)
+
+    async def stream() -> None:
+        async for _ in Streams().astream("Say hi.", config={"callbacks": [recorder]}):
+            pass
+
+    asyncio.run(stream())
+    assert recorded == ["flash-1214"] and not recorder._served

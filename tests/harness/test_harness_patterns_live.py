@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import uuid
 from typing import Any
 
 import pytest
@@ -35,11 +36,16 @@ def _door(route: Route, entry: str) -> AgentDoor:
 
 
 def _ask(door: AgentDoor, message: str) -> tuple[Any, Any]:
-    door._agent(_a_context(), "live")  # opens the run's tally, held here: a finished run's is dropped
-    thread = thread_for(_a_context(), "live")
+    run_id, events = f"live-{uuid.uuid4().hex[:8]}", []
+    door._agent(_a_context(), run_id)  # opens the run's tally, held here: a finished run's is dropped
+    thread = thread_for(_a_context(), run_id)
     spent = door._carried[thread]["spent"].of(thread)
-    run = asyncio.run(door.ask(_a_context(), message, run_id="live"))
-    print(json.dumps({"outcome": str(run.outcome), "tiers": {name: t.model_calls for name, t in spent.tiers.items()},
+    run = asyncio.run(door.ask(_a_context(), message, run_id=run_id, on_event=events.append))
+    # WP-3: the client is told who works, and gets the record the door drops
+    (member,), (dispatch,) = ([e for e in events if e.name == name] for name in ("member", "dispatch"))
+    assert dispatch.data == dataclasses.asdict(spent.patterns[0])
+    assert any(e.name == "tool" and e.namespace == member.namespace for e in events), events
+    print(json.dumps({"session": run_id, "member": member.data, "namespace": member.namespace, "outcome": str(run.outcome), "tiers": {name: t.model_calls for name, t in spent.tiers.items()},
                       "patterns": [dataclasses.asdict(p) for p in spent.patterns],
                       "last": str(run.state["messages"][-1].content)[:200]}))
     return run, spent

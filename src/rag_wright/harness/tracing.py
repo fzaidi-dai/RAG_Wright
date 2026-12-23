@@ -102,6 +102,16 @@ def record_generation(
         logger.warning("harness_generation_emit_failed", exc_info=True)
 
 
+def add_to_span(span: Any, **metadata: Any) -> None:
+    """Put what was learned while `span` was open on it (`None` when tracing is off). Never breaks the run."""
+    if span is None:
+        return
+    try:
+        span.update(metadata=metadata)
+    except Exception:
+        logger.warning("harness_span_update_failed", exc_info=True)
+
+
 @contextmanager
 def traced_agent_run(
     settings: Any,
@@ -110,10 +120,12 @@ def traced_agent_run(
     name: str = "agent-run",
     metadata: dict[str, Any] | None = None,
 ) -> Iterator[None]:
-    """Group every generation emitted inside the block under one trace and session, the RUN id, and flush on exit.
+    """Make the block one trace, every generation emitted inside it nested there in order, in a session that is the RUN
+    id, and flush on exit. A further segment (a resume, a later turn) is another trace of the session; an agent used as
+    a tool has a trace and a session of its own.
 
     The engine's `traced_run`, keyed by the run id, which is what makes an agent run measurable: a reader handed
     that id gets this run's spend rather than a window's. A no-op unless tracing is on; never breaks the run.
     """
-    with api.traced_run(job_id=session_id, name=name, metadata=metadata):
+    with api.traced_run(job_id=session_id, name=name, metadata=metadata, one_trace=True):
         yield

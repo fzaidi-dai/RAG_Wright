@@ -11,7 +11,10 @@ this file lists where the work is now and what is still open. The full task hist
 - **Active workstream:** worker patterns, `docs/specs/worker-patterns/plan.md`, approved 2026-12-23: a worker declares how
   its attempts are arranged (route, cheap-first, later votes). Model routing builds on it. WP-1 (budget calls counted when they start) WP-1b (the same for an agent used
   as a tool) and WP-1c (a run stopped by a per-invocation cap is `partial`, not `complete`: for the next release's
-  migration notes) done 2026-12-23; WP-2 (the `pattern` setting, with Route) done 2026-12-24; WP-3 (members in Langfuse and in the run events, with each dispatch's record) is in progress.
+  migration notes) done 2026-12-23; WP-2 (the `pattern` setting, with Route) done 2026-12-24; WP-3 (members in Langfuse and in the run events, with each dispatch's record) done 2026-12-24; for the migration
+  notes: an agent run is now one Langfuse trace, not one per model call, and a nested agent's calls are no longer
+  recorded twice. MR-1 (model profiles with prices, context and input kinds; cached tokens) is in progress: approved on its own,
+  the rest of `docs/specs/model-routing/plan.md` is still proposed.
 - **Last workstream:** chat views, `docs/specs/chat-views/plan.md` (ADR-0166), CV-1 to CV-7 COMPLETE 2026-12-18:
   MCP App views in a product's own chat, MCP servers as worker tools, every capability kind served over MCP. Live on
   deepseek-flash and in Chrome. TexWright's note: `docs/specs/public-surface/texwright-chat-views.md`.

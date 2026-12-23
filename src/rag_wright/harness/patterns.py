@@ -18,6 +18,9 @@ that holds it.
 
 **Every dispatch leaves a record** on the run's tally (`RunSpend.patterns`): who was considered, who ran and why, how it
 ended and what it cost.
+
+**It is seen while it runs** (WP-3): a `member` run event says who is working, a `dispatch` event carries the record when
+its attempt ends or pauses, and in Langfuse each attempt is a span, `worker/member`, over the member's calls.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ from __future__ import annotations
 import inspect
 import logging
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any, NotRequired, TypedDict
 
 from deepagents.middleware.filesystem import FilesystemState
@@ -35,6 +38,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from rag_wright.harness.stalled import STOPPED
+from rag_wright.harness.tracing import add_to_span
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +201,13 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
             records.append(record := PatternRun(worker, "route", tuple(specs)))
         if not record.attempts:
             record.attempts.append(Attempt(name, specs[name].get("model_id") or model_id, state["why"]))
-        return await _run(agents[name], state, record.attempts[-1])
+        tried = record.attempts[-1]
+        about = {"worker": worker, "member": name, "model_id": tried.model_id, "why": tried.why}
+        runtime.stream_writer({"member": about, "namespace": runtime.execution_info.checkpoint_ns})
+        try:
+            return await _run(agents[name], state, tried, about)
+        finally:
+            runtime.stream_writer({"dispatch": asdict(record)})
 
     graph = StateGraph(_State, context_schema=context_schema, input_schema=_Asked, output_schema=_Answered)
     graph.add_node("choose", choose)
@@ -234,18 +244,18 @@ async def _choose(route: Route, task: RouteTask, decider: Any) -> Chosen:
     return chosen
 
 
-async def _run(agent: Any, state: _State, attempt: Attempt) -> dict[str, Any]:
+async def _run(agent: Any, state: _State, attempt: Attempt, about: dict[str, Any]) -> dict[str, Any]:
     """The member run on the task, its outcome and what it spent added to `attempt` (a resume adds to the same one)."""
-    from rag_wright.api import measure_usage
+    from rag_wright.api import measure_usage, traced_item
 
     given = {key: state[key] for key in ("messages", "files") if key in state}
-    with measure_usage() as usage:
+    paused: GraphBubbleUp | None = None
+    with traced_item(f"{about['worker']}/{attempt.member}", metadata=about) as span, measure_usage() as usage:
         try:
             result = await agent.ainvoke(given)
             attempt.outcome = _outcome(result)
-        except GraphBubbleUp:
-            attempt.outcome = "waiting"
-            raise
+        except GraphBubbleUp as pause:
+            attempt.outcome, paused = "waiting", pause
         except BaseException:
             attempt.outcome = "failed"
             raise
@@ -255,6 +265,11 @@ async def _run(agent: Any, state: _State, attempt: Attempt) -> dict[str, Any]:
             attempt.output_tokens += usage.output_tokens
             attempt.cost_usd += usage.cost_usd
             attempt.calls_without_cost += usage.calls_without_cost
+            # this segment's own spend, not the attempt's: a resume is another trace, with a span of its own
+            add_to_span(span, outcome=attempt.outcome, model_calls=usage.calls, cost_usd=usage.cost_usd,
+                        calls_without_cost=usage.calls_without_cost)
+    if paused is not None:
+        raise paused  # outside the span, which would record a question for a person as an error
     return result
 
 

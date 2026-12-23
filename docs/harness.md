@@ -161,6 +161,14 @@ shows the question). `kind` is `ask_the_user` (the chat-manager asked), `confirm
 questions behind it, for a form. Two questions pending at once are one `batched_needs`, and the one answer goes to
 each. On the stream, `translate` emits one `waiting` event with the same fields.
 
+**A worker with a `pattern` tells the client which member is working** (WP-3). A `member` event comes before each attempt:
+`worker`, `member`, `model_id` and `why` it was chosen. Its namespace is the one that member's own `tool`, `token` and
+`view` events carry, so a client files them under it. A `dispatch` event carries the dispatch's record (`PatternRun` as
+plain data: the members, and each attempt's outcome, calls, tokens and cost) each time an attempt ends, fails or pauses,
+in the namespace of the worker; the last one told there stands. **Keep that one if you want the record**: the door drops a
+finished run's tally, and a run started without `on_event` tells nobody. Both name models and `dispatch` carries cost,
+so choose what of them your users see before you forward events to a browser.
+
 **A viewed tool's result is sent to the client as a view** (ADR-0166). For each tool named in
 `AgentDefinition.views` (`{tool name: HtmlView | PrefabView}`, the registry `build_operations_mcp(views=)` takes
 too), a successful call emits a `view` event in the namespace of the worker that called it. It carries `tool`,

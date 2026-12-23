@@ -331,6 +331,8 @@ class GenerationRecorder(BaseCallbackHandler):
         #: The model turn each open call belongs to (its parent run). Retries of one turn share it; a concurrent
         #: worker's call does not (PS-32: measured on a retried turn beside a parallel agent).
         self._turn: dict[Any, Any] = {}
+        #: The model that served each open streamed call, from the first chunk naming it.
+        self._served: dict[Any, str] = {}
         #: Kept for tests and for a caller wanting the figure without reading Langfuse back.
         self.costs: list[float] = []
 
@@ -378,6 +380,15 @@ class GenerationRecorder(BaseCallbackHandler):
         self._spans[run_id] = open_generation(self._settings, model=self._model_id,
                                               input=self._asked[run_id])
 
+    def on_llm_new_token(self, token: str, *, chunk: Any = None, run_id: Any = None, **kwargs: Any) -> None:
+        """**Which model served a streamed call** (WP-3), which only its chunks say: a streamed response has no
+        `llm_output`, so every one was recorded as "agent". From the first chunk naming it, as the engine's meter does:
+        the finished message joins the name of each closing chunk, so it reads twice over (measured on OpenRouter)."""
+        if run_id not in self._served:
+            named = (getattr(getattr(chunk, "message", None), "response_metadata", None) or {}).get("model_name")
+            if named:
+                self._served[run_id] = named
+
     def _close_replaced_attempts(self, turn: Any) -> None:
         """Close the open spans of earlier attempts at the same model turn: a new attempt means they were cancelled.
         A call with no parent run is not a retry of anything, so it closes nothing (the end-of-run sweep does)."""
@@ -408,6 +419,7 @@ class GenerationRecorder(BaseCallbackHandler):
 
     def _close_one(self, run_id: Any) -> None:
         self._turn.pop(run_id, None)
+        self._served.pop(run_id, None)
         span = self._spans.pop(run_id, None)
         started = self._started.pop(run_id, None)
         by = self._by.pop(run_id, None)
@@ -443,6 +455,7 @@ class GenerationRecorder(BaseCallbackHandler):
         asked = self._asked.pop(run_id, None)
         by = self._by.pop(run_id, None)
         span = self._spans.pop(run_id, None)
+        served = self._served.pop(run_id, None)
         latency_ms = (time.monotonic() - started) * 1000.0 if started is not None else None
 
         cost = real_cost_of(response)
@@ -452,7 +465,7 @@ class GenerationRecorder(BaseCallbackHandler):
         try:
             record_generation(
                 self._settings,
-                model=(response.llm_output or {}).get("model_name") or self._model_id,
+                model=(response.llm_output or {}).get("model_name") or served or self._model_id,
                 # **Gated on `verbose` inside `record_generation`, and it stays that way.** Prompts are a
                 # customer's content; supplying one here does not widen where it is sent.
                 input=asked,
@@ -495,6 +508,7 @@ class GenerationRecorder(BaseCallbackHandler):
             self._close_one(run_id)
             return
         self._turn.pop(run_id, None)
+        self._served.pop(run_id, None)
         span = self._spans.pop(run_id, None)
         started = self._started.pop(run_id, None)
         by = self._by.pop(run_id, None)

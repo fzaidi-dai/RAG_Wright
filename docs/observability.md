@@ -56,6 +56,13 @@ which stamps every generation emitted inside the block; `traced_step(name)` time
 - **`session_id`** = `job_id` if given, else `document_id`.
 - **`metadata.document_id`** = the `document_id` given to `traced_run`.
 
+**An agent run is one trace.** `AgentDoor`, `start_run` and the other doors open one `agent-run` span in a session that is
+the run id, with every model call nested under it in order. A worker with a `pattern` adds a span for each attempt,
+`worker/member`, over that member's calls, with why it was chosen, how it ended and what it cost. A resume, or a later
+turn, is another trace of the same session. An agent used as a tool keeps a trace and a session of its own: Langfuse
+gives a trace one session, so sharing its caller's would count its spend as the caller's. `traced_run(one_trace=True)`
+and `traced_item(name)` do the same for work of your own.
+
 So the queries the product runs:
 - **Cost per document** (no job id): group generations by `session_id` (= document_id).
 - **Cost per document** (with job id): filter generations by `metadata.document_id`.
@@ -79,11 +86,11 @@ not (for example a self-hosted vLLM endpoint), add a price row to the deployment
 - Covered: `astream_text` (the dominant path) and `build_structured`. Any remaining direct
   `build_model(...).invoke` caller is not yet instrumented (add the same `record_generation` pattern if one is
   found).
-- **Not emitted to Langfuse:** decision-model (Jev) calls (`jev_decision`) and VLM OCR pages (docling makes those requests itself). Both
-  are metered in-band by `measure_usage()`: Jev calls with the tokens and cost the endpoint reports, OCR as one
+- Decision-model (Jev) calls are traced as `decision` generations (PS-99), and a VLM OCR conversion as one generation,
+  since docling makes the page requests itself. Both are metered in-band by `measure_usage()`: Jev calls with the tokens and cost the endpoint reports, OCR as one
   uncosted call per page (`calls_without_cost`). Use `measure_usage()` for the full call count of an ingest.
 - Token classes to expect: **per-document / per-chunk** calls (an over-cap section's chunk refinement; these scale
   with text size) and **per-unit** calls from your pack's extractor (small, times the number of units). Where the
-  extractor asks the decision model instead, those calls appear only in `measure_usage()`.
+  extractor asks the decision model instead, those are `decision` generations.
 - Reference: `models/tracing.py` (emitter, `traced_run`), `models/seam.py::astream_text`, `api/invoke.py` (the
   `invoke:<name>` spans).

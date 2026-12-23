@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 from typing import Any
 
 import pytest
@@ -240,15 +241,76 @@ def test_A_TOOLS_QUESTION_PAUSES_AND_RESUMES_INSIDE_THE_MEMBER(entry: str) -> No
     assert spent.tiers["matcher/large"].model_calls == 2
 
 
-def test_A_CLIENT_SEES_THE_SAME_EVENTS_AS_FROM_A_PLAIN_WORKER() -> None:
+def _told(door: AgentDoor, message: str = "Match.", run_id: str = "r") -> list:
+    seen: list = []
+    asyncio.run(door.ask(_a_context(), message, run_id=run_id, on_event=seen.append))
+    return seen
+
+
+ABOUT_MEMBERS = {"member", "dispatch"}
+
+
+def test_A_CLIENT_SEES_THE_SAME_EVENTS_AS_FROM_A_PLAIN_WORKER_BESIDES_THOSE_ABOUT_ITS_MEMBERS() -> None:
     def events(pattern: Any) -> list:
-        seen: list = []
         door = _door(pattern, _call("case_dossier", {"case": "1"}, "c1"), _reports("poplin"))
-        asyncio.run(door.ask(_a_context(), "Match.", on_event=lambda event: seen.append((event.name, event.data))))
-        return seen
+        return [(e.name, e.data) for e in _told(door) if e.name not in ABOUT_MEMBERS]
 
     plain = events(None)
     assert plain and events(Route(MODELS, default="small", choose=_always("large"))) == plain
+
+
+@pytest.mark.parametrize("entry", ["worker", "orchestrator"])
+def test_A_CLIENT_IS_TOLD_WHICH_MEMBER_IS_WORKING_AND_CAN_PLACE_ITS_EVENTS(entry: str) -> None:
+    """WP-3. The `member` event carries the namespace the member's own events come under."""
+    around = ([DISPATCH], [AIMessage(content="Matched.")]) if entry == "orchestrator" else ([], [])
+    events = _told(_door(Route(MODELS, default="small", choose=_always("large")), *around[0],
+                         _call("case_dossier", {"case": "1"}, "c1"), _reports("poplin"), *around[1], entry=entry))
+
+    (member,) = [e for e in events if e.name == "member"]
+    assert member.data == {"worker": "matcher", "member": "large", "model_id": MODELS["large"],
+                           "why": "the test's choice"}
+    (dossier,) = [e for e in events if e.name == "tool" and e.data["tool"] == "case_dossier"]
+    assert member.namespace and dossier.namespace == member.namespace
+    assert events.index(member) < events.index(dossier)
+
+
+def test_A_DISPATCHS_RECORD_IS_TOLD_WHEN_ITS_ATTEMPT_ENDS() -> None:
+    """WP-3. The door drops a finished run's tally, so the record leaves as an event: plain data, nothing of the scope."""
+    events = _told(_door(Route(MODELS, default="small", choose=_always("large")), _reports("poplin")))
+
+    (told,) = [json.loads(json.dumps(e.data)) for e in events if e.name == "dispatch"]
+    (attempt,) = told.pop("attempts")
+    assert told == {"worker": "matcher", "pattern": "route", "members": ["small", "large"]}
+    assert (attempt["member"], attempt["outcome"], attempt["model_calls"], attempt["cost_usd"]) == ("large", "done", 1, 0.001)
+
+
+@pytest.mark.parametrize("entry", ["worker", "orchestrator"])
+def test_A_PAUSED_DISPATCH_IS_TOLD_AS_WAITING_AND_AGAIN_WHEN_IT_IS_DONE(entry: str) -> None:
+    around = ([DISPATCH], [AIMessage(content="Asked.")]) if entry == "orchestrator" else ([], [])
+    door = _door(Route(MODELS, default="small", choose=_always("large")), *around[0],
+                 _call("ask_the_mill", {"mill": "Brightloom"}, "a1"), _reports("poplin"), *around[1], entry=entry,
+                 tools=[ask_the_mill], surface=NoOperations())
+    before = _told(door)
+    after: list = []
+    asyncio.run(door.answer(_a_context(), "r", "yes", on_event=after.append))
+
+    def ended(events: list) -> list:
+        return [(e.namespace, e.data["attempts"][0]["outcome"], e.data["attempts"][0]["model_calls"])
+                for e in events if e.name == "dispatch"]
+
+    assert [e.name for e in before if e.name == "waiting"] == ["waiting"]
+    ((where, *paused),), ((there, *done),) = ended(before), ended(after)
+    assert (paused, done) == (["waiting", 1], ["done", 2]) and where == there, "one dispatch, told twice"
+    assert [e.namespace for e in before if e.name == "member"] == [e.namespace for e in after if e.name == "member"]
+
+
+def test_A_DISPATCH_THAT_FAILS_IS_TOLD_TOO(monkeypatch: pytest.MonkeyPatch) -> None:
+    door = _door(Route(MODELS, default="small", choose=_always("large")), surface=NoOperations(), tools=[])
+    seen: list = []
+    with pytest.raises(Exception):  # noqa: B017 - the script is empty: the member's first model call fails
+        asyncio.run(door.ask(_a_context(), "Match.", run_id="r", on_event=seen.append))
+
+    assert [e.data["attempts"][0]["outcome"] for e in seen if e.name == "dispatch"] == ["failed"]
 
 
 # --- what is refused ------------------------------------------------------------------------------------------------
