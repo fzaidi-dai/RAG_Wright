@@ -161,7 +161,7 @@ shows the question). `kind` is `ask_the_user` (the chat-manager asked), `confirm
 questions behind it, for a form. Two questions pending at once are one `batched_needs`, and the one answer goes to
 each. On the stream, `translate` emits one `waiting` event with the same fields.
 
-**A worker with a `pattern` tells the client which member is working** (WP-3). A `member` event comes before each attempt:
+**A worker with a `pattern` (section 15) tells the client which member is working** (WP-3). A `member` event comes before each attempt:
 `worker`, `member`, `model_id` and `why` it was chosen. Its namespace is the one that member's own `tool`, `token` and
 `view` events carry, so a client files them under it. A `dispatch` event carries the dispatch's record (`PatternRun` as
 plain data: the members, and each attempt's outcome, calls, tokens and cost) each time an attempt ends, fails or pauses,
@@ -930,3 +930,70 @@ worker_spec("season_planner", "Plans a season's fabrics.", prompt,
   model calls ($0.015 to $0.094). The spread is the inner orchestrator's (6 to 25 calls a run on the same brief) and,
   before the fix, an inner question the worker was not told about: it reworded its brief blind and called again. A
   degraded pause now carries the question back (`needed`).
+
+## 15. How a worker's attempts are arranged: `Route` and `Cascade`
+
+Give a worker `pattern=` in `worker_spec` (ADR-0167) to run it on more than one model:
+
+| pattern | what it does | use it when |
+|---|---|---|
+| none (the default) | the worker runs once, on its own model | one model does the job at a cost you accept |
+| `Route` | chooses one member for each task; only it runs | you can tell from the task which model it needs |
+| `Cascade` | the first member tries; the second gets the task if that attempt is not accepted | a cheap model usually succeeds, and code can often tell when it did not |
+
+```python
+from rag_wright.harness import Cascade, Checked, worker_spec
+
+def cites_its_reports(answer: Checked) -> str | None:
+    """Why this report is not good enough, or None."""
+    return None if answer.report.sources else "it cites no report"
+
+worker_spec("lab_report_reader", "Reads lab reports.", prompt, tools, Findings, ledger=ledger, definition=DEFINITION,
+            pattern=Cascade({"small": "deepseek-flash", "strong": "qwen3.8-27b-or"}, check=cites_its_reports,
+                            repeat_safe=True))
+```
+
+A runnable product with one worker of each kind, run by the engine's tests, is `examples/worker_patterns.py`.
+
+**A member** is a model id, meaning this worker on that model, or another `worker_spec`, a specialist with its own prompt
+and tools that returns the same report. Each is a full worker, with its own caps, grading and code mode. The orchestrator
+still sees one worker. The tally names each member (`lab_report_reader/small`), and all of them draw on the run's budget.
+
+**`Route(members, default=, choose=, when=, threshold=)`.** `choose` is your function: it gets a `RouteTask` and returns a
+member's name, or `Chosen(member, why)`. Without one, the decision model picks from `when`, one sentence per member saying
+what it is for. The default runs when the decision model is unavailable or less sure than `threshold`, and when your
+function fails, declines or names no member.
+
+**`Cascade(members, check=, blocked_moves_up=, repeat_safe=)`.** Two members, in the order they try. What moves a task up:
+
+| the first attempt | what happens |
+|---|---|
+| reports `done`, and `check` returns `None` (or there is no check) | accepted; the second member never runs |
+| reports `done`, and `check` returns a reason | moves up |
+| failed, reached its cap, or ended without a report | moves up |
+| reports `blocked` | moves up; `blocked_moves_up=False` hands its question up instead |
+| any of these, with fewer than three model calls left in the run's budget | stays, and the record says why |
+
+- **The second member starts from a brief, not the history.** Code writes it: the task, why the attempt was not accepted,
+  its report, and its tool calls with what they returned (up to 24,000 characters of results; past that a call is listed
+  without its result). The first attempt's files are passed on.
+- **A report the second member's check rejects is not handed up as good.** The run reads `partial`, with the reason and
+  the report in its last message, and `structured_response` is `None`. A check that raises accepts nothing, so a broken
+  check shows as `partial` runs.
+- **Both blocked asks the person once**, with the second member's question, and the next dispatch of that worker in the run
+  starts at the second member. After a restart it starts at the first again.
+- **Write a check for what code can be sure of**: an id that exists, a total that adds up, a citation that is present. It
+  runs on every `done` report. Read `resources` inside the check, as a tool does: the engine also builds each worker with
+  none, to see which tools it holds. A wrong answer that looks right still passes; no pattern removes that risk.
+- **A cascade can do a task twice.** Changes the first attempt made stand when the second begins, and two models may write
+  different values. Say `repeat_safe=True` when that is acceptable; a worker with tools that does not is warned of once.
+  A worker that must write once should report, and leave the write to a later step.
+- **It saves money only if the first member usually succeeds**: every task that moves up pays for both. Read the records
+  before you keep it.
+
+**The record.** Each dispatch leaves a `PatternRun`: the members, and an `Attempt` for each try, with its `outcome`, `why` it
+ran, `not_accepted`, calls, tokens and cost. It is told as `dispatch` run events (section 5), and in Langfuse each attempt is
+a span. `not_accepted` can quote the report, so treat the record as the tenant's data; the span carries only `why`.
+
+**Not supported:** a pattern inside a pattern, so a cascade cannot first choose among several cheap models; more than one
+move up; and several members answering at once.

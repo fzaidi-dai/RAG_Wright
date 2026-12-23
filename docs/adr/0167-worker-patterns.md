@@ -1,0 +1,51 @@
+# ADR-0167: A worker declares how its attempts are arranged
+
+**Status:** accepted (built task by task, `docs/specs/worker-patterns/plan.md`) · **Date:** 2026-12-24 · **Builds on:**
+ADR-0146, ADR-0160, ADR-0161, ADR-0165
+
+## Context
+
+Cheap models finish most worker tasks, at a small part of what a frontier model costs, and sometimes fail. A product
+could give a worker one model, and nothing else: it could not choose per task, or try a cheap model and fall back.
+DeepAgents has no such arrangement, and routing between models inside one conversation makes the new model read the
+whole history again at full price.
+
+## Decision
+
+1. **`worker_spec(pattern=...)` arranges a worker's attempts**, and the engine builds the graph. A worker without a
+   pattern compiles as before. The tier above sees one worker, with one name and one report.
+2. **A member is a whole engine worker**: this worker on another model, or a specialist returning the same report. It
+   has its own middleware, caps, grading and code mode, and is tallied as `worker/member`.
+3. **`Route` runs one member per task.** The product's function chooses, or the decision model does. Whenever there is
+   no usable choice, the default runs.
+4. **`Cascade` tries the first of two members and moves up at most once**, when the attempt failed, was stopped, is
+   blocked, or its report does not pass the product's `check`.
+5. **The second member gets a brief written by code, not the history**: the task, why the attempt was not accepted, its
+   report, and its tool calls with their results up to a size limit. Measured (MR-2): without the results, the second
+   member reads everything again and costs more than starting afresh. A short history was cheaper still, but it has no
+   bound.
+6. **A rejected answer is never handed up as good.** When the last member's report fails the check, or the check itself
+   fails, the run reads `partial`, with the reason and the report.
+7. **A blocked first attempt moves up before a person is asked**, because cheap models are sometimes wrongly blocked.
+   If both are, the person is asked once and the answer goes to the second member.
+8. **Whether a task may be done twice is the product's to say** (`repeat_safe`). Undeclared is one warning and never a
+   refusal: only the product knows whether its writes tolerate it.
+9. **Every dispatch leaves a record** (`PatternRun`), told as a run event and seen as spans in Langfuse. Learned
+   routing will be built from these.
+
+## Consequences
+
+- A product cuts cost with one argument, and its orchestrator, budgets, questions and resumes work as before.
+- Budget calls had to be counted when they start, not when they finish, or members could pass a limit together (WP-1).
+- A cascade is only as good as what tells it an attempt failed. A wrong answer that looks right passes a check that
+  does not look for it; learning from later verdicts is the model-routing plan's.
+- **A cascade's members are two fixed workers.** Choosing among several cheap models before moving up needs a `Route`
+  as the first member, which is refused today.
+- The answer to a person's question is matched to the member that asked by count, in this process. After a restart the
+  next attempt starts at the first member, which costs one cheap attempt.
+
+## Alternatives not taken
+
+- **Subagents the model arranges itself:** a tool's question to a person is lost there, and starts bypass the bounds.
+- **A graph language for products:** named patterns cover the need, and each can be tested once in the engine.
+- **Passing the whole history on:** see decision 5.

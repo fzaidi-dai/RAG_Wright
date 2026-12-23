@@ -1,6 +1,6 @@
 # Model routing: plan and ledger
 
-**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24) and MR-2 (done 2026-12-24) were approved on their own. Evidence and sources: [research.md](research.md).
+**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24) MR-2 (done 2026-12-24) and MR-3 (in progress, with Harbor in an environment of its own, for evaluation only) were approved on their own. Evidence and sources: [research.md](research.md).
 
 **Built on worker patterns** ([plan](../worker-patterns/plan.md), 2026-12-23): a routed worker is an ordinary worker with a
 route and a cascade. That plan builds how attempts are arranged. This one supplies the policy behind the choice, the

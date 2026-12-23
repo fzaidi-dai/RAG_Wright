@@ -109,5 +109,6 @@ print(usage.calls, usage.cost_usd)
 ## Next
 
 [Concepts](concepts.md), [Configuration](configuration.md), the [domain-adaptation guide](domain-adaptation/), and
-[the agent harness](harness.md) with [`examples/harness_quickstart.py`](../examples/harness_quickstart.py), and a
+[the agent harness](harness.md) with [`examples/harness_quickstart.py`](../examples/harness_quickstart.py), workers that
+move up to a stronger model with [`examples/worker_patterns.py`](../examples/worker_patterns.py), and a
 product's agent as a capability with [`examples/agent_quickstart.py`](../examples/agent_quickstart.py).

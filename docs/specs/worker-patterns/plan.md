@@ -1,6 +1,6 @@
 # Worker patterns: plan and ledger
 
-**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, and WP-4; WP-5 in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
+**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4 and WP-5; WP-4b before MR-6. Evidence: [research.md](research.md). Decision: ADR-0167.
 
 ## Goal
 
@@ -13,7 +13,8 @@ today; and budgets, records, questions to a person, and resume all work the same
 
 ## What a product writes
 
-Illustration; WP-2 and WP-4 settle the final names.
+Illustration from before the build. As built: `Cascade({name: member, name: member}, check=, repeat_safe=)`, two fixed
+members, so the `first=Route(...)` below is **not** supported (ADR-0167).
 
 ```python
 # One worker, on one of several models
@@ -85,7 +86,8 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | WP-2 (done 2026-12-24) | **Pattern support, with Route.** The `pattern` setting, the shared builder, members, tallies, the dispatch record | A routed worker works under the orchestrator and as the whole agent; only the chosen member runs; a tool's question pauses and resumes inside it; a worker with no pattern builds the same graph as before; live on two models |
 | WP-3 (done 2026-12-24) | **See it.** Members nested correctly in Langfuse, and named in the run events a product receives; each dispatch's record told as an event, because the door drops a finished run's tally | A live trace shows worker, member and calls in order, with each member's cost; a client can tell which member is working |
 | WP-4 (done 2026-12-24) | **Cascade.** The check, the brief, one move up, `repeat_safe` | An accepted first attempt never calls the second; a rejection, a failure and a blocked report each move up once; both blocked asks the person once and resumes at the right member; live, a rejected answer is redone |
-| WP-5 | **Documents.** ADR-0167, `docs/harness.md`, the harness skill, a runnable example | The documentation checks pass; the example runs live |
+| WP-5 (done 2026-12-24) | **Documents.** ADR-0167, `docs/harness.md`, the harness skill, a runnable example | The documentation checks pass; the example runs live |
+| WP-4b | **A cascade that first chooses.** Its first member may be a `Route`, so one of several cheap models tries before the move up. In the plan's sketch and left out of WP-4; approved 2026-12-24, before MR-6 | The route's choice and both attempts are in one record; the stronger member still runs at most once; a person's answer returns to the member that asked |
 
 ### Part 2: several answers (after model routing's solo runs, MR-5)
 
@@ -107,8 +109,8 @@ answers is worth its cost.
 
 ## Order with model routing
 
-WP-1 → WP-1b → WP-1c → WP-2 → WP-3 → MR-1 (profiles for the two new models) → MR-2 (can Gemini work from a brief) → WP-4 → WP-5 → MR-3
-onward.
+WP-1 → WP-1b → WP-1c → WP-2 → WP-3 → MR-1 (profiles for the two new models) → MR-2 (can Gemini work from a brief) → WP-4 → WP-5 → MR-3 to
+MR-5 → WP-4b → MR-6 onward.
 
 MR-1 and MR-2 come before the cascade because its brief depends on what MR-2 finds. WP-2 can be tested live on models
 that are already registered.

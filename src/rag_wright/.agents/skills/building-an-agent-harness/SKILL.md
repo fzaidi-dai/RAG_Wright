@@ -98,6 +98,7 @@ and to verify it, not to build it again; a product that cards them as its own wo
 | what one question may spend | **yours**: `AgentDefinition.budget` (`RunBudget`, per question, counted from the person's latest message: model calls, tool calls, a reserve each tier keeps for the tiers above it, and `dispatches`, the workers the orchestrator may dispatch per thing asked), and `worker_spec(..., model_calls=, tool_calls=)` for one worker's cap per dispatch; what each tier spent, and what it dispatched or had refused, is `WhatTheRunSpent`, passed as `build_chat_agent(spent=)` |
 | what a worker hands back | **yours**: its report, a `WorkerReport` subclass, is the whole of what the orchestrator reads of it (DeepAgents returns the structured report as the `task` reply, not the worker's messages or tool results); key it the way the plan asks, or the orchestrator re-dispatches to recover what the report dropped |
 | which model each worker reasons with | **yours**: `definition.model_id_for` for every tier, or `worker_spec(..., model_id=)` for one worker; the tier builds it through the profile seam, meters it under its own id and names it on that worker's verdicts |
+| a worker on more than one model | **yours to declare**: `worker_spec(..., pattern=)` (ADR-0167), a `Route` (one model per task) or a `Cascade` (a cheap model first, one move up); **the tier's** to run, count and record. See "A cheap model first" below, and `examples/worker_patterns.py` |
 | the agent's skills | **yours**: `AgentPrompts.skills` is `{path: text}`, so keep the files anywhere version-controlled and load them |
 | your rules, decision points, gold sets, the replay test against YOUR asking tools | **yours**; the grading, the ledger and the instruments are the tier's: declare `rules` and pass `grading=Grading(on_evaluation)` to `build_chat_agent`, and every tier with a rule (the chat-manager included) is recorded and graded |
 
@@ -516,6 +517,25 @@ Nothing fails. The variance simply comes back wearing the pin's name.
 *that* tier. The planning tier's job is decomposition and its decisions are the hardest; leave it thinking
 until you have measured it.
 
+## A cheap model first, and a stronger one when it fails
+
+The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 15). What it cannot decide for you:
+
+- **Start with one model.** Add a pattern when your records show what a task costs and how often the cheap model fails.
+  Every task that moves up pays for both attempts.
+- **`Route` or `Cascade`?** Route when the task itself tells you which model it needs. Cascade when only the attempt does.
+- **The check is the part that matters.** Without one, a cascade notices only an attempt that failed, stopped or said it
+  was blocked, never a confident wrong answer. Check in code what code can be sure of: ids that exist, totals that add up,
+  citations that are present. Asking a model whether the answer looks right is a second opinion, not a check.
+- **Return the reason, in words the next model can use.** It goes into the brief: "the desk has no record of P-9" tells it
+  what to redo, and "invalid" does not.
+- **A failing check is visible.** Rejected twice, the run reads `partial`. Many of those mean the check is wrong, or the
+  task is failing for a reason no model fixes: missing data, a broken tool or a bad prompt.
+- **Decide `repeat_safe` by reading the worker's tools.** Being able to repeat a write is not enough: the second model may
+  write a different value, and the first one's stays. Let such a worker report, and write in a later step.
+- **Hand over what was found, not only what failed.** Measured (25 of 25 handovers finished correctly): given a brief with
+  no tool results, the stronger model read every document again and cost more than starting afresh; with them it did not.
+
 ## Durability and metering
 
 **Checkpoint into the database you already run, in its own schema.** A suspended run must outlive the
@@ -727,6 +747,7 @@ as does the last line.
 - [ ] Every tool that interrupts does nothing before its question
 - [ ] A bound exists for model calls, tool calls and re-dispatch, and each is a count rather than a request
 - [ ] Retry middleware is INNER of the error middleware, and failures raise rather than returning as content
+- [ ] A worker with a `Cascade` has a check that code can be sure of, returning a reason, and a decided `repeat_safe`
 - [ ] A measured zero is recorded; an unmeasured run is not recorded as zero
 - [ ] Each decision point is in exactly one of the four states, and a test asserts the partition
 - [ ] Each graded rule carries both its instruction and its criterion on one object
