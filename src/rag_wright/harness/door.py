@@ -60,6 +60,8 @@ def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, mod
     and budget -- and compiled standalone, then given the door's checkpointer and store and the definition's context
     schema, so it is read back and resumed like any tier and carries the run's scope."""
     from rag_wright.harness.budget import WhatTheRunSpent
+    from rag_wright.harness.decider import Decider
+    from rag_wright.harness.patterns import build_pattern
     from rag_wright.harness.seen import WhatTheRunCalled
     from rag_wright.harness.shown import shows_its_views
     from rag_wright.harness.workers import build_worker
@@ -67,11 +69,18 @@ def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, mod
     specs = {spec["name"]: spec for spec in (factory(context, resources, ledger) for factory in definition.workers)}
     if worker not in specs:
         raise ValueError(f"no worker {worker!r} in this definition; its workers are {sorted(specs)}")
-    spec = shows_its_views((seen if seen is not None else WhatTheRunCalled()).keep_the_workers(specs[worker]),
-                           definition)
-    child = build_worker(spec, settings, model=model, model_id=None if model is not None else
-                         definition.model_id_for(settings), spent=spent if spent is not None else WhatTheRunSpent(),
-                         budget=definition.budget)
+    spec = specs[worker]
+    calls = seen if seen is not None else WhatTheRunCalled()
+    tally = spent if spent is not None else WhatTheRunSpent()
+    products = None if model is not None else definition.model_id_for(settings)
+
+    def build(one: dict[str, Any], tier: str) -> Any:
+        return build_worker(shows_its_views(calls.keep_the_workers(one), definition), settings, model=model,
+                            model_id=products, spent=tally, budget=definition.budget, tier=tier)
+
+    child = (build_pattern(spec, build=build, spent=tally, decider=Decider(ledger=ledger), model_id=products,
+                           context_schema=definition.context_schema)
+             if "pattern" in spec else build(spec, worker))
     # **The report is the product's own type**, which the state schema does not name, so LangGraph's checkpointer is
     # told of it here, whichever saver the door holds; one not told warns now and will refuse it (PS-108)
     if checkpointer is not None and hasattr(checkpointer, "with_allowlist"):

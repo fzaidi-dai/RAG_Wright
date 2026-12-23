@@ -323,3 +323,24 @@ def test_A_CALL_THREE_LEVELS_DOWN_IS_EVERY_CALLERS_AND_A_FAILED_ONE_NOBODYS() ->
         pass
     # each share is 10, and the top's keeps two for the tiers above in the middle run and two in the inner one
     assert calls() == [6, 6, 6]
+
+
+def test_AN_AGENT_TWO_MEMBERS_SHARE_IS_CHARGED_TO_THE_ONE_THAT_USED_IT() -> None:
+    """The members of a pattern share the worker's tools. Bound to a share in place, the last member built had it."""
+    from rag_wright.harness import Route
+
+    def planner(context: Any, resources: Any, ledger: Any = None) -> dict:
+        return worker_spec("season_planner", "Plans a season's swatches.", "You plan.",
+                           [agent_tool("swatch_finder", resources)], FabricFindings, ledger=ledger,
+                           definition=_fabric(), pattern=Route({"first": "deepseek-flash", "last": "deepseek-flash"},
+                                                               default="first", choose=lambda task: "first"))
+
+    door, _ = _outer(*_asks_the_child_then_reports())
+    door.definition = dataclasses.replace(door.definition, workers=(planner,))
+    door._agent(_a_context(), "outer-7")
+    thread = thread_for(_a_context(), "outer-7")
+    spent = door._carried[thread]["spent"].of(thread)
+
+    asyncio.run(door.ask(_a_context(), "Plan it.", run_id="outer-7"))
+
+    assert {name: tier.model_calls for name, tier in spent.tiers.items()} == {"season_planner/first": 2 + 3}

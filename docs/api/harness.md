@@ -210,6 +210,28 @@ A memory operation reached the store with no run context.
 
 How a worker may act by writing code. The default is no code at all.
 
+### `Route(members: 'Mapping[str, str | dict[str, Any]]', default: 'str', choose: 'Choose | None' = None, when: 'Mapping[str, str]' = <factory>, threshold: 'float' = 0.5) -> None`
+
+Choose one member for each task; only it runs.
+
+`choose` is the product's or the engine's function. Without one, the decision model chooses from `when`, what each member is for. The `default` runs whenever there is no usable choice: the decision model is unavailable or less sure than `threshold`, or the function declined, failed, or named no member.
+
+### `RouteTask(worker: 'str', brief: 'str', members: 'tuple[str, ...]', context: 'Any', run: 'str') -> None`
+
+What a route's function is given: the task to choose a member for.
+
+### `Chosen(member: 'str', why: 'str' = '') -> None`
+
+A member, and why it was chosen, in words for the record.
+
+### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>) -> None`
+
+What one dispatch of a worker with a pattern did.
+
+### `Attempt(member: 'str', model_id: 'str | None', why: 'str', outcome: 'str' = 'running', model_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0) -> None`
+
+One member's try at a task.
+
 ### `SandboxProfile(name: 'str', provider: 'str' = 'modal', dockerfile: 'str | None' = None, python_packages: 'tuple[str, ...]' = (), cpu: 'float' = 1.0, memory_mb: 'int' = 1024, gpu: 'str | None' = None, network: "Literal['blocked'] | tuple[str, ...]" = 'blocked', timeout_s: 'int' = 600, idle_timeout_s: 'int' = 120, program_timeout_s: 'int' = 120, keep_across_pause: 'bool' = False, outputs: 'HostCopy | BucketMount | None' = None) -> None`
 
 Everything about where code runs. Registered by name; a worker names only the profile.
@@ -303,6 +325,10 @@ _(no docstring)_
 Write this tier's decisions into the run's ledger, changing nothing else.
 
 Attached per tier, because attribution is the point: *"an alarm that cannot name its cause is one we will learn to ignore"*.
+
+#### `RecordTheDecisions.under(self, tier: 'str') -> "'RecordTheDecisions'"`
+
+This recorder for the worker `tier`: a pattern's member is dispatched, and reports, as its worker.
 
 #### `RecordTheDecisions.wrap_tool_call(self, request, handler)`
 
@@ -432,9 +458,9 @@ One tally per run, and one object that holds them all: passed to `build_chat_age
 
 _(no docstring)_
 
-### `RunSpend(tiers: 'dict[str, TierSpend]' = <factory>, asked: 'int' = 0, question_began: 'tuple[int, int]' = (0, 0)) -> None`
+### `RunSpend(tiers: 'dict[str, TierSpend]' = <factory>, asked: 'int' = 0, question_began: 'tuple[int, int]' = (0, 0), patterns: 'list[Any]' = <factory>) -> None`
 
-One run's spend, by tier name: `chat-manager`, `orchestrator`, or a worker's own name.
+One run's spend, by tier name: `chat-manager`, `orchestrator`, or a worker's own name (`worker/member` for each member of a worker with a pattern).
 
 #### `RunSpend.of(self, tier: 'str') -> 'TierSpend'`
 
@@ -1028,7 +1054,7 @@ The operations some worker holds, derived from the workers themselves.
 
 A middleware that keeps `names` off the tier it is attached to.
 
-### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None, same_question: 'dict[str, Any] | None' = None, code: 'Any' = None) -> 'dict[str, Any]'`
+### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None, same_question: 'dict[str, Any] | None' = None, code: 'Any' = None, pattern: 'Any' = None) -> 'dict[str, Any]'`
 
 A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 
@@ -1041,6 +1067,8 @@ A worker has no middleware and no subagents of its own, so letting the parent bu
 **`model_calls` and `tool_calls` cap one dispatch of this worker alone**: without them it has the harness's (`errors.MODEL_CALLS_PER_INVOCATION`, `TOOL_CALLS_PER_INVOCATION`). The run's own bound is `AgentDefinition.budget`.
 
 **`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is built, after every other middleware, and only on a model whose profile allows the mode.
+
+**`pattern`, a `Route`, arranges the worker's attempts**: a member is chosen for each task, this worker on another model or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
 
 ### `register_sandbox_profile(profile: 'SandboxProfile') -> 'None'`
 
@@ -1058,7 +1086,7 @@ Register the product's `OutputStore` under the name `HostCopy(store=...)` gives.
 
 _(no docstring)_
 
-### `build_worker(spec: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, model_id: 'str | None' = None, spent: 'WhatTheRunSpent | None' = None, budget: 'RunBudget | None' = None) -> 'Any'`
+### `build_worker(spec: 'dict[str, Any]', settings: 'Any', *, model: 'Any' = None, model_id: 'str | None' = None, spent: 'WhatTheRunSpent | None' = None, budget: 'RunBudget | None' = None, tier: 'str | None' = None) -> 'Any'`
 
 Compile ONE worker as a standalone agent, with no parent above it.
 
@@ -1071,6 +1099,8 @@ Compile ONE worker as a standalone agent, with no parent above it.
 **So the spec is handed to `create_deep_agent` as a SUBAGENT and the compiled child is taken back out.** There is no third way that does not amount to re-implementing the library's augmentation here, and a second implementation of it is exactly what went stale twice (one implementation and two callers). `test_harness_workers.py` compares the result against a REAL orchestrator's compiled subagents -- tools, graph and system prompt -- so a throwaway parent that diverged from the real one would fail rather than mislead.
 
 **Found by the isolated-versus-orchestrated context diff**, which is the only thing that could have seen either: both agents answer, both look healthy, and the difference shows up only as a token ratio that is slightly wrong in the wrong direction.
+
+`tier` is the name the run's tally counts it under: the worker's own, unless it is a pattern's member.
 
 ### `clarification_tool() -> 'BaseTool'`
 

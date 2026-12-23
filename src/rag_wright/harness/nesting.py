@@ -56,8 +56,12 @@ def agent_tool(slug: str, resources: Any, *, name: str | None = None, descriptio
     out. `resources` is what its factory is given, as `ainvoke_agent(resources=)`."""
     from rag_wright.api import agent_contracts, capability_index
 
-    given, _returned = agent_contracts(slug)
-    bound: dict[str, Any] = {}  # `share`: the calling worker's `SpendTheRunBudget`, once it is budgeted
+    return _agent_tool(slug, resources, agent_contracts(slug)[0], name or slug,
+                       description or capability_index()[slug]["description"], share=None)
+
+
+def _agent_tool(slug: str, resources: Any, given: Any, name: str, description: str, *, share: Any) -> StructuredTool:
+    """The tool, its agent held to `share`: the calling worker's `SpendTheRunBudget`, or `None` until it is budgeted."""
 
     async def invoke(runtime: ToolRuntime, **inputs: Any) -> dict:
         from rag_wright.api import AgentLimits, ainvoke_agent
@@ -65,7 +69,7 @@ def agent_tool(slug: str, resources: Any, *, name: str | None = None, descriptio
 
         caller = _WITHIN.get()
         thread = str(((runtime.config or {}).get("configurable") or {}).get("thread_id", ""))
-        meter = bound["share"].meter(thread) if bound else None
+        meter = share.meter(thread) if share is not None else None
         limits = AgentLimits(depth=(caller.depth if caller is not None else 0) + 1,
                              deadline=caller.deadline if caller is not None else None,
                              model_calls=meter.left() if meter is not None else None, scope=runtime.context,
@@ -99,16 +103,15 @@ def agent_tool(slug: str, resources: Any, *, name: str | None = None, descriptio
         return degraded
 
     invoke.__annotations__["runtime"] = ToolRuntime
-    tool = StructuredTool.from_function(coroutine=invoke, name=name or slug, args_schema=given,
-                                        description=description or capability_index()[slug]["description"])
-    tool.metadata = {**(tool.metadata or {}), "bind_budget": lambda share: bound.update(share=share)}
+    tool = StructuredTool.from_function(coroutine=invoke, name=name, args_schema=given, description=description)
+    tool.metadata = {**(tool.metadata or {}),
+                     "bind_budget": lambda share: _agent_tool(slug, resources, given, name, description, share=share)}
     return tool
 
 
-def bind_budget(spec: dict[str, Any], share: Any) -> None:
-    """Give a worker's agent tools its share of the run's budget (its `SpendTheRunBudget`), so what a nested agent may
-    spend is what the worker has left, and what it spends is the worker's (called where the worker is budgeted)."""
-    for tool in spec.get("tools", []):
-        bind = (getattr(tool, "metadata", None) or {}).get("bind_budget")
-        if bind is not None:
-            bind(share)
+def bind_budget(tools: list[Any], share: Any) -> list[Any]:
+    """A worker's tools, each agent tool made again on the worker's share of the run's budget (its
+    `SpendTheRunBudget`): what a nested agent may spend is what the worker has left, and its spend is the worker's.
+    Made again, not changed in place: the members of a pattern share the worker's tools, each with a tally of its own."""
+    binds = [(getattr(tool, "metadata", None) or {}).get("bind_budget") for tool in tools]
+    return [tool if bind is None else bind(share) for tool, bind in zip(tools, binds, strict=True)]

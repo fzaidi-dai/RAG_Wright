@@ -49,6 +49,7 @@ from rag_wright.harness.budget import WhatTheRunSpent, budgeted
 from rag_wright.harness.code import code_profile, sub_model_for, with_its_code
 from rag_wright.harness.definition import RunBudget
 from rag_wright.harness.models import agent_chat_model
+from rag_wright.harness.patterns import check_members, members_of
 
 
 class WorkerReport(BaseModel):
@@ -281,7 +282,8 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
             model_calls: int | None = None,
             tool_calls: int | None = None,
             same_question: dict[str, Any] | None = None,
-            code: Any = None) -> dict[str, Any]:
+            code: Any = None,
+            pattern: Any = None) -> dict[str, Any]:
     """A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 
     A worker has no middleware and no subagents of its own, so letting the parent build it keeps one model
@@ -303,6 +305,9 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
     **`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may
     call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is
     built, after every other middleware, and only on a model whose profile allows the mode.
+
+    **`pattern`, a `Route`, arranges the worker's attempts**: a member is chosen for each task, this worker on another
+    model or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
     """
     if definition is not None:
         retry_on = retry_on or definition.retry_on
@@ -330,7 +335,14 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
                  carry_forward=carry_forward, read_framing=read_framing,
                  model_calls=model_calls, tool_calls=tool_calls, holding=holding, same_question=same_question)
     spec = {**spec, "code_acting": code} if code is not None else spec
-    return {**spec, "model_id": model_id} if model_id else spec
+    spec = {**spec, "model_id": model_id} if model_id else spec
+    if pattern is None:
+        return spec
+    spec = {**spec, "pattern": pattern}
+    check_members(spec)
+    # the tier above plans from what the worker can call, whichever member is chosen
+    held = {t.name: t for member in members_of(spec).values() for t in member["tools"]}
+    return {**spec, "description": with_what_it_can_call(description, list(held.values()))}
 
 
 def _spec(name: str, description: str, prompt: str, tools: list, report: type, ledger: Any, *,
@@ -391,7 +403,7 @@ def with_its_model(spec: dict[str, Any], settings: Any) -> dict[str, Any]:
 
 def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
                  model_id: str | None = None, spent: WhatTheRunSpent | None = None,
-                 budget: RunBudget | None = None) -> Any:
+                 budget: RunBudget | None = None, tier: str | None = None) -> Any:
     """Compile ONE worker as a standalone agent, with no parent above it.
 
     **So a worker can be tested for what it is, not for what an orchestrator makes of it.** Until this
@@ -424,17 +436,23 @@ def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
     **Found by the isolated-versus-orchestrated context diff**, which is the only thing that
     could have seen either: both agents answer, both look healthy, and the difference shows up only as a
     token ratio that is slightly wrong in the wrong direction.
+
+    `tier` is the name the run's tally counts it under: the worker's own, unless it is a pattern's member.
     """
     from deepagents import create_deep_agent
+
+    if "pattern" in spec:
+        raise ValueError(f"worker {spec['name']!r} has a pattern, so it is several agents: run it through "
+                         "`AgentDoor(entry=\"worker\")` or an orchestrator, or build one of its members")
 
     # **A model passed in is the worker's**, for a scripted test, so it wins over the worker's own `model_id`.
     if model is not None:
         spec = {key: value for key, value in spec.items() if key != "model_id"}
     # **Held to a run's budget as a worker under an orchestrator is** (PS-80), so it compiles to the same graph: the
     # run's own tally and budget when it is the whole agent (`AgentDoor(entry="worker")`), fresh ones otherwise.
-    spec = budgeted(spec, spent if spent is not None else WhatTheRunSpent(), budget or RunBudget())
+    spec = budgeted(spec, spent if spent is not None else WhatTheRunSpent(), budget or RunBudget(), tier=tier)
     # **Its code made into an interpreter last**, as `build_orchestrator` does, so a program's calls pass every middleware.
-    spec = with_its_code(spec, profile=code_profile(model, model_id or spec.get("model_id")),
+    spec = with_its_code(spec, profile=code_profile(model, spec.get("model_id") or model_id),
                          sub_model=sub_model_for(spec, model=model, model_id=model_id, settings=settings))
 
     # **The model SPEC, exactly as `build_orchestrator` passes it**, and the profile registered first.

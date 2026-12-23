@@ -252,6 +252,9 @@ NOT_MIDDLEWARE = {
     # adds `ShowTheViews` to a worker whose tools have views (ADR-0166): a worker's own, never a tier's (no tier
     # holds a product tool), so there is nothing on a tier for workers to carry
     "shows_its_views",
+    # how each worker is made (WP-2): `dressed` and `compiled` are the builder's own steps over the calls above; a
+    # worker with a pattern is its members, each compiled by `build_worker`, in the graph `build_pattern` makes
+    "dressed", "compiled", "build_worker", "build_pattern",
 }
 
 

@@ -70,12 +70,15 @@ class TierSpend:
 
 @dataclass
 class RunSpend:
-    """One run's spend, by tier name: `chat-manager`, `orchestrator`, or a worker's own name."""
+    """One run's spend, by tier name: `chat-manager`, `orchestrator`, or a worker's own name (`worker/member` for
+    each member of a worker with a pattern)."""
 
     tiers: dict[str, TierSpend] = field(default_factory=dict)
     #: The person's messages so far, and the run's model and tool calls when the latest arrived (PS-88).
     asked: int = 0
     question_began: tuple[int, int] = (0, 0)
+    #: What each dispatch of a worker with a pattern did (`patterns.PatternRun`), in the order they began (WP-2).
+    patterns: list[Any] = field(default_factory=list)
 
     def of(self, tier: str) -> TierSpend:
         return self.tiers.setdefault(tier, TierSpend())
@@ -343,10 +346,12 @@ def run_budget(spent: WhatTheRunSpent, definition: Any, *, tier: str, depth: int
     return SpendTheRunBudget(spent, definition.budget, tier=tier, depth=depth)
 
 
-def budgeted(spec: dict[str, Any], spent: WhatTheRunSpent, budget: RunBudget) -> dict[str, Any]:
-    """A worker's spec with the run's budget innermost, under the worker's own name, and just outside it the guard
-    against a reply that does nothing (PS-93)."""
-    share = SpendTheRunBudget(spent, budget, tier=spec["name"], depth=WORKER)
+def budgeted(spec: dict[str, Any], spent: WhatTheRunSpent, budget: RunBudget, *,
+             tier: str | None = None) -> dict[str, Any]:
+    """A worker's spec with the run's budget innermost, counted under `tier` (the worker's own name), and just outside
+    it the guard against a reply that does nothing (PS-93)."""
+    tier = tier or spec["name"]
+    share = SpendTheRunBudget(spent, budget, tier=tier, depth=WORKER)
     # a nested agent the worker invokes may spend what the worker has left, and its spend is the worker's (ADR-0161)
-    bind_budget(spec, share)
-    return {**spec, "middleware": [*spec.get("middleware", []), stall_guard(spec["name"]), share]}
+    return {**spec, "tools": bind_budget(spec.get("tools", []), share),
+            "middleware": [*spec.get("middleware", []), stall_guard(tier), share]}

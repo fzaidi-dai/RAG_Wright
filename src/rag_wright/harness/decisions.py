@@ -300,6 +300,14 @@ class RecordTheDecisions(AgentMiddleware):
         #: silence is now countable.
         self.skipped: list[str] = []
 
+    def under(self, tier: str) -> "RecordTheDecisions":
+        """This recorder for the worker `tier`: a pattern's member is dispatched, and reports, as its worker."""
+        import copy
+
+        renamed = copy.copy(self)
+        renamed._tier, renamed.skipped = tier, []
+        return renamed
+
     @property
     def name(self) -> str:
         """Distinct per tier: `create_agent` refuses two middlewares sharing a name, which is what broke a

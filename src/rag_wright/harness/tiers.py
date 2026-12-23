@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any
 
 from rag_wright.harness.clarify import clarification_tool
+from rag_wright.harness.patterns import build_pattern, members_of
 from rag_wright.harness.shown import shows_its_views
 
 
@@ -84,15 +85,15 @@ def _worker_operations(definition: Any, context: Any) -> tuple[frozenset[str], f
     held: set[str] = set()
     names: set[str] = set()
     for worker in definition.workers:
-        spec = worker(context, resources)
-        bare = [tool.name for tool in spec["tools"]]
-        twice = sorted({name for name in bare if bare.count(name) > 1})
-        if twice:
-            # a model calls a tool by its bare name, so a worker holding two of one name cannot reach one of them
-            raise ValueError(f"worker {spec.get('name')!r} holds two tools named {twice}: a served tool keeps its "
-                             "server's name, so consume it with `McpToolSurface.connect(only=...)` or rename one")
-        held |= {_operation(tool) for tool in spec["tools"]}
-        names |= set(bare)
+        for spec in members_of(worker(context, resources)).values():
+            bare = [tool.name for tool in spec["tools"]]
+            twice = sorted({name for name in bare if bare.count(name) > 1})
+            if twice:
+                # a model calls a tool by its bare name, so a worker holding two of one name cannot reach one of them
+                raise ValueError(f"worker {spec.get('name')!r} holds two tools named {twice}: a served tool keeps its "
+                                 "server's name, so consume it with `McpToolSurface.connect(only=...)` or rename one")
+            held |= {_operation(tool) for tool in spec["tools"]}
+            names |= set(bare)
     # **held by the operation a tool was built for, not by its bare name** (PS-107): a served `mill.list_mills` is a
     # tool named `list_mills`, as a product's own `fabric.list_mills` may be
     return frozenset(name for name in definition.surface.exposed_names
@@ -196,8 +197,7 @@ def build_orchestrator(
     from rag_wright.harness.skills import orchestrator_skill
     from rag_wright.harness.stalled import stall_guard
     from rag_wright.harness.withhold import WITHHELD_FROM_ORCHESTRATOR, withhold
-    from rag_wright.harness.workers import with_its_model
-
+    from rag_wright.harness.workers import build_worker, with_its_model
 
     refuse_unworked(definition, context)
     # **One ledger, and one is MADE when the caller supplies none.** `build_chat_agent` passes
@@ -209,12 +209,25 @@ def build_orchestrator(
     tally = spent if spent is not None else WhatTheRunSpent()
     # **One holder of the run's call records**, and each worker's taken into it under its name (PS-91).
     calls = seen if seen is not None else WhatTheRunCalled()
-    workers = [with_its_model(_with_code(budgeted(_graded_worker(shows_its_views(calls.keep_the_workers(
-                   worker(context, resources, decisions)), definition), definition, settings, grading), tally,
-                   definition.budget),
-                   model=model, model_id=definition.model_id_for(settings) if model is None else None,
-                   settings=settings), settings)
-               for worker in definition.workers]
+    products = definition.model_id_for(settings) if model is None else None
+
+    def dressed(spec: dict[str, Any]) -> dict[str, Any]:
+        """A worker's spec, or a pattern's member's, with what this run adds to it."""
+        return _graded_worker(shows_its_views(calls.keep_the_workers(spec), definition), definition, settings, grading)
+
+    def compiled(spec: dict[str, Any]) -> dict[str, Any]:
+        """The spec as the library takes it: its own, or the pattern's graph."""
+        if "pattern" not in spec:
+            return with_its_model(_with_code(budgeted(dressed(spec), tally, definition.budget), model=model,
+                                             model_id=products, settings=settings), settings)
+        graph = build_pattern(spec, spent=tally, decider=Decider(ledger=decisions), model_id=products,
+                              context_schema=definition.context_schema,
+                              build=lambda member, tier: build_worker(dressed(member), settings, model=model,
+                                                                      model_id=products, spent=tally,
+                                                                      budget=definition.budget, tier=tier))
+        return {"name": spec["name"], "description": spec["description"], "runnable": graph}
+
+    workers = [compiled(worker(context, resources, decisions)) for worker in definition.workers]
 
     return create_deep_agent(
         # **A passed model is given the same roster as a built one** (PS-48g): without this the catch-all
