@@ -38,9 +38,9 @@ def _matcher(pattern: Any, tools: list | None = None, **policy: Any) -> Any:
 
 
 def _door(pattern: Any, *script: AIMessage, entry: str = "worker", tools: list | None = None, surface: Any = None,
-          budget: RunBudget = RunBudget()) -> AgentDoor:
+          budget: RunBudget = RunBudget(), policy: dict | None = None) -> AgentDoor:
     definition = dataclasses.replace(_fabric(), surface=surface or PrecedentSurface(),
-                                     workers=(_matcher(pattern, tools),), routing=None, repeatable=frozenset(),
+                                     workers=(_matcher(pattern, tools, **(policy or {})),), routing=None, repeatable=frozenset(),
                                      question_argument={}, budget=budget)
     return AgentDoor(definition=definition, settings=_settings(), resources_for=lambda _context: _resources(),
                      entry=entry, model=_metered(script), **({"worker": "matcher"} if entry == "worker" else {}))

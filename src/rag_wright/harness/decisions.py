@@ -38,6 +38,7 @@ from typing import Any
 from langchain.agents.middleware.types import AgentMiddleware
 
 from rag_wright.harness.decider import ROUTED
+from rag_wright.harness.patterns import MOVED_UP
 from rag_wright.harness.seen import run_key
 
 #: **An option meaning "some worker", for a decision point a product declares.** A decision's options come from
@@ -355,6 +356,8 @@ class RecordTheDecisions(AgentMiddleware):
             return
         messages = getattr(request, "messages", None) or []
         if len(messages) != 1 or getattr(messages[0], "type", "") != "human":
+            return
+        if MOVED_UP in messages[0].additional_kwargs:  # the same dispatch, on a cascade's second member
             return
 
         here = self._ledger.of(run_key(request))

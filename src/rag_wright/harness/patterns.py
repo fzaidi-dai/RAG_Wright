@@ -1,7 +1,8 @@
 """How a worker's attempts are arranged: a worker declares a pattern, and the engine builds the graph for it (WP-2).
 
-`CodeActing` says how one agent acts; a pattern says which agents attempt the task, and in what order. `Route` is the
-first: one member is chosen for each task, and it alone runs.
+`CodeActing` says how one agent acts; a pattern says which agents attempt the task, and in what order. With `Route` one
+member is chosen for each task, and it alone runs. With `Cascade` (WP-4) the first member, the cheap one, tries, and the
+second gets the task when that attempt is not accepted.
 
 **One worker to everything above it.** The orchestrator, its routing, the decisions a run records and the call record
 all know the worker by its one name; it returns one report. A **member** is that same worker on another model, or a
@@ -25,22 +26,36 @@ its attempt ends or pauses, and in Langfuse each attempt is a span, `worker/memb
 
 from __future__ import annotations
 
+import functools
 import inspect
+import json
 import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any, NotRequired, TypedDict
 
 from deepagents.middleware.filesystem import FilesystemState
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
+from langgraph.types import Command
 
 from rag_wright.harness.stalled import STOPPED
 from rag_wright.harness.tracing import add_to_span
 
 logger = logging.getLogger(__name__)
+
+#: Marks the brief a second member is given: its first turn is not the tier above dispatching the worker again.
+MOVED_UP = "rag_wright_moved_up"
+#: What `STOPPED` says of a report the last member's check rejected.
+NOT_ACCEPTED = "not_accepted"
+#: Characters of tool results a brief repeats: enough to spare most re-reading (MR-2), and a bound on what it costs.
+BRIEF_RESULTS = 24_000
+#: Characters of one call's arguments a brief shows.
+BRIEF_ARGS = 500
+#: The model calls a move up needs left in the run's budget: to read, to act and to report.
+ENOUGH_CALLS = 3
 
 #: What the decision model is asked when a route has no function of its own.
 WHICH_MEMBER = "Which one of these should do this task?"
@@ -92,12 +107,62 @@ class Route:
             raise ValueError("a route needs at least two members to choose between")
         if self.default not in self.members:
             raise ValueError(f"the default {self.default!r} is not one of the members {sorted(self.members)}")
-        if any(isinstance(member, dict) and "pattern" in member for member in self.members.values()):
-            raise ValueError("a member is one worker: it cannot have a pattern of its own")
+        _refuse_nested(self.members)
         if self.choose is None and set(self.when) != set(self.members):
             raise ValueError("with no `choose`, `when` says what each member is for: name every member in it")
         if not 0.0 <= self.threshold <= 1.0:
             raise ValueError(f"threshold={self.threshold!r} is not a probability")
+
+
+@dataclass(frozen=True, slots=True)
+class Checked:
+    """What a cascade's check is given: a finished report, and the task it answers."""
+
+    worker: str
+    member: str
+    brief: str
+    #: The worker's own report type.
+    report: Any
+    context: Any
+    run: str
+
+
+#: A cascade's check: why a report is not accepted, or `None` when it is.
+Check = Callable[[Checked], "str | None | Awaitable[str | None]"]
+
+
+@dataclass(frozen=True, slots=True)
+class Cascade:
+    """Try the first member; give the task to the second when that attempt is not accepted. One move at most.
+
+    An attempt is accepted when it reports, its `status` is `done`, and `check`, if there is one, finds nothing wrong.
+    One that failed, was stopped, or is blocked moves up. The second member gets a brief written by code (the task, why
+    the attempt was not accepted, its report, and its tool calls with what they returned), not its messages. When the
+    second is blocked too, its question goes to the person, and the answer to the second member.
+
+    **A report the second member's check rejects is not handed up as good**: the worker ends as one that was stopped,
+    saying why and what was reported.
+    """
+
+    #: Two of them, in the order they try. `{name: model id, or a worker_spec}`, as a `Route`'s.
+    members: Mapping[str, str | dict[str, Any]]
+    #: Why a `done` report is not good enough, or `None`. One that raises accepts nothing.
+    check: Check | None = None
+    #: `False` sends a blocked first attempt's question straight to the person.
+    blocked_moves_up: bool = True
+    #: Whether the task may be done twice: a first attempt's changes stand when the second begins. Only the product
+    #: knows; undeclared, a worker with tools is warned of once.
+    repeat_safe: bool = False
+
+    def __post_init__(self) -> None:
+        if len(self.members) != 2:
+            raise ValueError("a cascade has two members, the one that tries first and the one it moves up to")
+        _refuse_nested(self.members)
+
+
+def _refuse_nested(members: Mapping[str, Any]) -> None:
+    if any(isinstance(member, dict) and "pattern" in member for member in members.values()):
+        raise ValueError("a member is one worker: it cannot have a pattern of its own")
 
 
 @dataclass(slots=True)
@@ -117,6 +182,8 @@ class Attempt:
     #: The cost of the calls whose cost is known; `calls_without_cost` counts the others.
     cost_usd: float = 0.0
     calls_without_cost: int = 0
+    #: Why a cascade did not accept it; empty when it was accepted, or has not ended.
+    not_accepted: str = ""
 
 
 @dataclass(slots=True)
@@ -165,57 +232,213 @@ class _State(FilesystemState):
     member: NotRequired[str]
     why: NotRequired[str]
     record: NotRequired[int]
+    #: What a cascade's second member is given in place of the task; empty for the first.
+    handed: NotRequired[str]
 
 
 class _Answered(FilesystemState):
     """What the worker hands back, as an ordinary worker's graph does."""
 
 
-def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str], Any], spent: Any, decider: Any,
-                  model_id: str | None, context_schema: Any) -> Any:
+def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str], Any], spent: Any, budget: Any,
+                  decider: Any, model_id: str | None, context_schema: Any) -> Any:
     """The graph of a worker with a pattern.
 
     `build(member_spec, tally_name)` compiles one member as the tier above compiles a plain worker. `model_id` is the
-    product's, for a member with none of its own; `spent`, the run's tally.
+    product's, for a member with none of its own; `spent`, the run's tally, and `budget`, what the run is held to.
     """
-    worker, route = spec["name"], spec["pattern"]
+    worker, pattern = spec["name"], spec["pattern"]
+    kind = type(pattern).__name__.lower()
     specs = members_of(spec)
+    names = tuple(specs)
     agents = {name: build(member, f"{worker}/{name}") for name, member in specs.items()}
+    if isinstance(pattern, Cascade) and not pattern.repeat_safe and any(member["tools"] for member in specs.values()):
+        _warn_it_may_repeat(worker)
 
     async def choose(state: _State, runtime: Runtime) -> dict[str, Any]:
         run = _run_of(runtime)
+        records = spent.of(run).patterns
         if "member" in state:
             chosen = Chosen(state["member"], "it holds this conversation")
+        elif isinstance(pattern, Cascade):
+            chosen = _first(records, worker, names)
         else:
-            chosen = await _choose(route, RouteTask(worker, _brief(state), tuple(specs), runtime.context, run), decider)
-        records = spent.of(run).patterns
-        records.append(PatternRun(worker, "route", tuple(specs)))
-        return {"member": chosen.member, "why": chosen.why, "record": len(records) - 1}
+            chosen = await _choose(pattern, RouteTask(worker, _brief(state), names, runtime.context, run), decider)
+        records.append(PatternRun(worker, kind, names))
+        return {"member": chosen.member, "why": chosen.why, "record": len(records) - 1, "handed": ""}
 
-    async def attempt(state: _State, runtime: Runtime) -> dict[str, Any]:
-        name = state["member"]
-        records = spent.of(_run_of(runtime)).patterns
+    async def attempt(state: _State, runtime: Runtime) -> dict[str, Any] | Command:
+        name, run = state["member"], _run_of(runtime)
+        records = spent.of(run).patterns
         # a resume in another process starts with a fresh tally, which does not have the dispatch's record
         record = records[state["record"]] if state["record"] < len(records) else None
         if record is None:
-            records.append(record := PatternRun(worker, "route", tuple(specs)))
-        if not record.attempts:
+            records.append(record := PatternRun(worker, kind, names))
+        if not record.attempts or record.attempts[-1].member != name:  # else a resume of the same attempt
             record.attempts.append(Attempt(name, specs[name].get("model_id") or model_id, state["why"]))
         tried = record.attempts[-1]
         about = {"worker": worker, "member": name, "model_id": tried.model_id, "why": tried.why}
         runtime.stream_writer({"member": about, "namespace": runtime.execution_info.checkpoint_ns})
+        given = _given(state)
+        #: The attempt's state as last seen, which a failure leaves nothing else of.
+        reached: dict[str, Any] = {}
+        failed: Exception | None = None
         try:
-            return await _run(agents[name], state, tried, about)
+            try:
+                await _run(agents[name], given, tried, about, reached)
+            except GraphBubbleUp:
+                raise
+            except Exception as error:
+                if not isinstance(pattern, Cascade):
+                    raise
+                failed = error
+            if isinstance(pattern, Cascade):
+                tried.not_accepted = await _why_not(pattern, tried, failed, reached, Checked(
+                    worker, name, _brief(state), reached.get("structured_response"), runtime.context, run))
+                if tried.not_accepted and name == names[0]:
+                    if _calls_left(spent, budget, f"{worker}/{names[1]}", run) >= ENOUGH_CALLS:
+                        return Command(goto="attempt", update=_moving_up(state, name, names[1], tried, given, reached))
+                    tried.not_accepted += "; the run's budget has too little left to move up"
         finally:
             runtime.stream_writer({"dispatch": asdict(record)})
+        if failed is not None:
+            raise failed
+        if tried.not_accepted and tried.outcome == "done":
+            return _withheld(reached, tried.not_accepted, state)
+        return _handed_up(reached, state)
 
     graph = StateGraph(_State, context_schema=context_schema, input_schema=_Asked, output_schema=_Answered)
     graph.add_node("choose", choose)
-    graph.add_node("attempt", attempt)
+    graph.add_node("attempt", attempt, destinations=("attempt", END))
     graph.add_edge(START, "choose")
     graph.add_edge("choose", "attempt")
-    graph.add_edge("attempt", END)
     return graph.compile(name=worker)
+
+
+# --- the cascade ----------------------------------------------------------------------------------------------------
+
+
+@functools.cache
+def _warn_it_may_repeat(worker: str) -> None:
+    """Said once a process, however many runs build the worker."""
+    logger.warning(
+        "worker %s has a Cascade and tools, and does not say `repeat_safe=True`: its task may be done twice. Changes "
+        "that can be repeated are not enough: two models may write different values, and a first attempt's change "
+        "stands after it is rejected. Declare `repeat_safe=True` if that is safe, or let the worker report and a later "
+        "step write.", worker)
+
+
+def _first(records: list[PatternRun], worker: str, names: tuple[str, ...]) -> Chosen:
+    """The first member, or the second when a person was asked its question and this dispatch brings the answer.
+
+    Nothing ties a new dispatch to the question, so each question is owed one dispatch that starts at the second
+    member. In another process the tally is fresh, and the dispatch starts cheap."""
+    small, large = names
+    mine = [record.attempts for record in records if record.worker == worker and record.attempts]
+    asked = sum(attempts[-1].member == large and attempts[-1].outcome == "blocked" for attempts in mine)
+    answered = sum(attempts[0].member == large for attempts in mine)
+    return Chosen(large, "it asked the person") if asked > answered else Chosen(small, "it tries first")
+
+
+async def _why_not(cascade: Cascade, tried: Attempt, failed: Exception | None, reached: dict[str, Any],
+                   answer: Checked) -> str:
+    """Why this attempt is not accepted, or an empty string."""
+    if failed is not None:
+        return f"it failed ({type(failed).__name__})"
+    if answer.report is None:
+        return {"budget": "it was stopped: the run's budget ran out", "cap": "it was stopped: it used all its calls",
+                }.get(tried.outcome, "it ended without a report")
+    if tried.outcome != "done":
+        # the last member's goes to the tier above as it is, and a blocked one's question to the person
+        last = answer.member != next(iter(cascade.members))
+        if last or (tried.outcome == "blocked" and not cascade.blocked_moves_up):
+            return ""
+        return f"it was {tried.outcome}: {getattr(answer.report, 'need', '') or 'it did not say why'}"
+    if cascade.check is None:
+        return ""
+    try:
+        why = cascade.check(answer)
+        if inspect.isawaitable(why):
+            why = await why
+    except Exception as error:  # noqa: BLE001 - an answer nobody could check is not known to be good
+        logger.warning("cascade_check_failed worker=%s", answer.worker, exc_info=True)
+        why = f"the check itself failed ({type(error).__name__})"
+    return f"its report did not pass the check: {why}" if why else ""
+
+
+def _calls_left(spent: Any, budget: Any, tier: str, run: str) -> int:
+    """The model calls a worker may still make in this run, and, in a nested agent, out of its caller's share."""
+    from rag_wright.harness.budget import WORKER, SpendTheRunBudget
+    from rag_wright.harness.nesting import callers_meter
+
+    own = SpendTheRunBudget(spent, budget, tier=tier, depth=WORKER).meter(run).left()
+    caller = callers_meter()
+    return own if caller is None else min(own, caller.left() - WORKER * budget.reserve)
+
+
+def _moving_up(state: _State, small: str, large: str, tried: Attempt, given: dict[str, Any],
+               reached: dict[str, Any]) -> dict[str, Any]:
+    """The state the second member starts from: a brief, and the first's files, where its large results are kept."""
+    own = reached.get("messages", [])[len(given["messages"]):]
+    brief = brief_after(_brief(state), tried.not_accepted, reached.get("structured_response"), own)
+    files = {"files": reached["files"]} if reached.get("files") else {}
+    # in words of the engine's own: `why` is told to Langfuse, whatever is captured there, and a report is content
+    ended = "its report was rejected" if tried.outcome == "done" else tried.outcome
+    return {"member": large, "why": f"moved up from {small}: {ended}", "handed": brief, **files}
+
+
+def brief_after(task: str, why: str, report: Any, messages: list) -> str:
+    """What the second member is told of a first attempt, from its record alone: no model writes it.
+
+    Its tool calls are all listed, with what they returned while that fits: without the results the second reads
+    everything again and costs more than starting afresh (MR-2), and a call may have changed something."""
+    from rag_wright.harness.budget import OWN_TOOLS
+
+    returned = {m.tool_call_id: str(m.content) for m in messages if isinstance(m, ToolMessage)}
+    own = OWN_TOOLS | {type(report).__name__}
+    lines, room = [], BRIEF_RESULTS
+    for call in (call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls if call["name"] not in own):
+        result = returned.get(call["id"], "it did not return")
+        if len(result) > room:
+            result = "(too long to repeat here: call it again if you need it)"
+        else:
+            room -= len(result)
+        lines.append(f"- {call['name']}({json.dumps(call['args'], default=str)[:BRIEF_ARGS]}) -> {result}")
+    return "\n\n".join(filter(None, [
+        task,
+        f"<earlier_attempt>\nAnother agent tried this task and its attempt was not accepted: {why}.",
+        report is not None and f"Its report, which may be wrong: {_as_json(report)}",
+        "What it called, and what came back. Anything these calls changed is still changed.\n" + "\n".join(lines)
+        if lines else "It called no tool.",
+        "Do the task yourself. Use what these results show without asking for them again, correct what the attempt got "
+        "wrong, and do not repeat a change that is right as it stands.\n</earlier_attempt>"]))
+
+
+def _as_json(report: Any) -> str:
+    return report.model_dump_json() if hasattr(report, "model_dump_json") else json.dumps(report, default=str)
+
+
+def _withheld(reached: dict[str, Any], why: str, state: _State) -> dict[str, Any]:
+    """The last member's rejected report, told as a stop and never as an answer."""
+    said = AIMessage(content=f"This task was not completed: {why}. What was reported, not to be relied on: "
+                             f"{_as_json(reached['structured_response'])}", additional_kwargs={STOPPED: NOT_ACCEPTED})
+    result = _handed_up(reached, state)
+    return {**result, "messages": [*result["messages"], said], "structured_response": None}
+
+
+def _given(state: _State) -> dict[str, Any]:
+    """What the member is given: the conversation, its latest message replaced by the brief on a move up."""
+    given = {key: state[key] for key in ("messages", "files") if key in state}
+    if state.get("handed"):
+        latest = max(i for i, m in enumerate(given["messages"]) if isinstance(m, HumanMessage))
+        given["messages"] = [*given["messages"][:latest],
+                             HumanMessage(state["handed"], id=MOVED_UP, additional_kwargs={MOVED_UP: True})]
+    return given
+
+
+def _handed_up(reached: dict[str, Any], state: _State) -> dict[str, Any]:
+    """The member's result as the worker's: without the brief, which is not the person's message."""
+    return {**reached, "messages": [m for m in reached["messages"] if m.id != MOVED_UP]} if state.get("handed") else reached
 
 
 async def _choose(route: Route, task: RouteTask, decider: Any) -> Chosen:
@@ -244,16 +467,18 @@ async def _choose(route: Route, task: RouteTask, decider: Any) -> Chosen:
     return chosen
 
 
-async def _run(agent: Any, state: _State, attempt: Attempt, about: dict[str, Any]) -> dict[str, Any]:
-    """The member run on the task, its outcome and what it spent added to `attempt` (a resume adds to the same one)."""
+async def _run(agent: Any, given: dict[str, Any], attempt: Attempt, about: dict[str, Any],
+               reached: dict[str, Any]) -> None:
+    """The member run on what it is `given`, its state kept in `reached` as it goes, and its outcome and what it spent
+    added to `attempt` (a resume adds to the same one)."""
     from rag_wright.api import measure_usage, traced_item
 
-    given = {key: state[key] for key in ("messages", "files") if key in state}
     paused: GraphBubbleUp | None = None
     with traced_item(f"{about['worker']}/{attempt.member}", metadata=about) as span, measure_usage() as usage:
         try:
-            result = await agent.ainvoke(given)
-            attempt.outcome = _outcome(result)
+            async for state in agent.astream(given, stream_mode="values"):
+                reached.update(state)
+            attempt.outcome = _outcome(reached)
         except GraphBubbleUp as pause:
             attempt.outcome, paused = "waiting", pause
         except BaseException:
@@ -270,7 +495,6 @@ async def _run(agent: Any, state: _State, attempt: Attempt, about: dict[str, Any
                         calls_without_cost=usage.calls_without_cost)
     if paused is not None:
         raise paused  # outside the span, which would record a question for a person as an error
-    return result
 
 
 def _outcome(result: dict[str, Any]) -> str:

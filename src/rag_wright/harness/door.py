@@ -78,8 +78,8 @@ def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, mod
         return build_worker(shows_its_views(calls.keep_the_workers(one), definition), settings, model=model,
                             model_id=products, spent=tally, budget=definition.budget, tier=tier)
 
-    child = (build_pattern(spec, build=build, spent=tally, decider=Decider(ledger=ledger), model_id=products,
-                           context_schema=definition.context_schema)
+    child = (build_pattern(spec, build=build, spent=tally, budget=definition.budget,
+                           decider=Decider(ledger=ledger), model_id=products, context_schema=definition.context_schema)
              if "pattern" in spec else build(spec, worker))
     # **The report is the product's own type**, which the state schema does not name, so LangGraph's checkpointer is
     # told of it here, whichever saver the door holds; one not told warns now and will refuse it (PS-108)

@@ -224,11 +224,23 @@ What a route's function is given: the task to choose a member for.
 
 A member, and why it was chosen, in words for the record.
 
+### `Cascade(members: 'Mapping[str, str | dict[str, Any]]', check: 'Check | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False) -> None`
+
+Try the first member; give the task to the second when that attempt is not accepted. One move at most.
+
+An attempt is accepted when it reports, its `status` is `done`, and `check`, if there is one, finds nothing wrong. One that failed, was stopped, or is blocked moves up. The second member gets a brief written by code (the task, why the attempt was not accepted, its report, and its tool calls with what they returned), not its messages. When the second is blocked too, its question goes to the person, and the answer to the second member.
+
+**A report the second member's check rejects is not handed up as good**: the worker ends as one that was stopped, saying why and what was reported.
+
+### `Checked(worker: 'str', member: 'str', brief: 'str', report: 'Any', context: 'Any', run: 'str') -> None`
+
+What a cascade's check is given: a finished report, and the task it answers.
+
 ### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>) -> None`
 
 What one dispatch of a worker with a pattern did.
 
-### `Attempt(member: 'str', model_id: 'str | None', why: 'str', outcome: 'str' = 'running', model_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0) -> None`
+### `Attempt(member: 'str', model_id: 'str | None', why: 'str', outcome: 'str' = 'running', model_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, not_accepted: 'str' = '') -> None`
 
 One member's try at a task.
 
@@ -1068,7 +1080,7 @@ A worker has no middleware and no subagents of its own, so letting the parent bu
 
 **`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is built, after every other middleware, and only on a model whose profile allows the mode.
 
-**`pattern`, a `Route`, arranges the worker's attempts**: a member is chosen for each task, this worker on another model or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+**`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap one and moves up once. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
 
 ### `register_sandbox_profile(profile: 'SandboxProfile') -> 'None'`
 

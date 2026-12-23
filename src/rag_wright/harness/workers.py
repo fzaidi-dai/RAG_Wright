@@ -306,8 +306,8 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
     call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is
     built, after every other middleware, and only on a model whose profile allows the mode.
 
-    **`pattern`, a `Route`, arranges the worker's attempts**: a member is chosen for each task, this worker on another
-    model or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+    **`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap
+    one and moves up once. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
     """
     if definition is not None:
         retry_on = retry_on or definition.retry_on

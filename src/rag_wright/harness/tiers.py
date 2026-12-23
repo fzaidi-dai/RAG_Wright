@@ -220,7 +220,7 @@ def build_orchestrator(
         if "pattern" not in spec:
             return with_its_model(_with_code(budgeted(dressed(spec), tally, definition.budget), model=model,
                                              model_id=products, settings=settings), settings)
-        graph = build_pattern(spec, spent=tally, decider=Decider(ledger=decisions), model_id=products,
+        graph = build_pattern(spec, spent=tally, budget=definition.budget, decider=Decider(ledger=decisions), model_id=products,
                               context_schema=definition.context_schema,
                               build=lambda member, tier: build_worker(dressed(member), settings, model=model,
                                                                       model_id=products, spent=tally,

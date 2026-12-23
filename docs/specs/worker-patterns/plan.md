@@ -1,6 +1,6 @@
 # Worker patterns: plan and ledger
 
-**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan; WP-4 in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
+**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, and WP-4; WP-5 in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
 
 ## Goal
 
@@ -64,6 +64,12 @@ prompt and tools. All members of one pattern return the same report type.
   3 runs of one of our tests (PS-99). If the stronger member is blocked too, its question goes to the person. When the
   answer comes back, the pattern starts at the member that asked, not at the beginning.
 - **A failure moves up like a rejection.** If every member fails, the worker reports a failure as it does today.
+- **A report the second member's check rejects is never handed up as good** (WP-4): the worker ends as a stopped one does,
+  so the run reads `partial`, with the reason and what was reported. A check that itself fails accepts nothing.
+- **A move up needs three model calls left in the run's budget**: to read, act and report. Otherwise it is not made, and the
+  record says so.
+- **The person's answer is matched by count, not by content**: each question the second member asked is owed one dispatch
+  that starts there. In another process that is forgotten, and the dispatch starts cheap.
 
 ## Tasks
 
@@ -78,7 +84,7 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | WP-1c (done 2026-12-23) | **A run stopped by a per-invocation cap is not `complete`.** The 25-model-call and 40-tool-call caps end a tier with a message that reads as its answer | A tier stopped by either cap reads back as `partial`, or `nothing_came_back`, as a budget stop does, at every entry; a real answer is still `complete` |
 | WP-2 (done 2026-12-24) | **Pattern support, with Route.** The `pattern` setting, the shared builder, members, tallies, the dispatch record | A routed worker works under the orchestrator and as the whole agent; only the chosen member runs; a tool's question pauses and resumes inside it; a worker with no pattern builds the same graph as before; live on two models |
 | WP-3 (done 2026-12-24) | **See it.** Members nested correctly in Langfuse, and named in the run events a product receives; each dispatch's record told as an event, because the door drops a finished run's tally | A live trace shows worker, member and calls in order, with each member's cost; a client can tell which member is working |
-| WP-4 | **Cascade.** The check, the brief, one move up, `repeat_safe` | An accepted first attempt never calls the second; a rejection, a failure and a blocked report each move up once; both blocked asks the person once and resumes at the right member; live, a rejected answer is redone |
+| WP-4 (done 2026-12-24) | **Cascade.** The check, the brief, one move up, `repeat_safe` | An accepted first attempt never calls the second; a rejection, a failure and a blocked report each move up once; both blocked asks the person once and resumes at the right member; live, a rejected answer is redone |
 | WP-5 | **Documents.** ADR-0167, `docs/harness.md`, the harness skill, a runnable example | The documentation checks pass; the example runs live |
 
 ### Part 2: several answers (after model routing's solo runs, MR-5)

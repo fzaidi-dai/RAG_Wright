@@ -17,7 +17,7 @@ this file lists where the work is now and what is still open. The full task hist
   profiles of its own (`mr_test-deepseek-flash`, `mr_test-qwen4-35b`, `mr_test-gemini-4-neon`) so that none in use
   changes; **rename or remove these before the next release**, since they are in the engine's built-in list. For the
   migration notes: cached input is counted, and in Langfuse `input` leaves it out (`input_cached_tokens`). MR-2 (can
-  Gemini finish from a brief: yes, `docs/specs/model-routing/handover.md`) done 2026-12-24. WP-4 (Cascade) is in progress. Both were approved on their own; the rest of `docs/specs/model-routing/plan.md` is still proposed.
+  Gemini finish from a brief: yes, `docs/specs/model-routing/handover.md`) done 2026-12-24. WP-4 (Cascade: a cheap member first, one move up) done 2026-12-24. WP-5 (ADR-0167, `docs/harness.md`, the harness skill, an example) is in progress. Both were approved on their own; the rest of `docs/specs/model-routing/plan.md` is still proposed.
 - **Last workstream:** chat views, `docs/specs/chat-views/plan.md` (ADR-0166), CV-1 to CV-7 COMPLETE 2026-12-18:
   MCP App views in a product's own chat, MCP servers as worker tools, every capability kind served over MCP. Live on
   deepseek-flash and in Chrome. TexWright's note: `docs/specs/public-surface/texwright-chat-views.md`.
