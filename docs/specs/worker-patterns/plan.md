@@ -1,6 +1,6 @@
 # Worker patterns: plan and ledger
 
-**Status:** approved 2026-12-23; WP-1 done, WP-1b in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
+**Status:** approved 2026-12-23; WP-1 and WP-1b done, WP-1c in progress. Evidence: [research.md](research.md). Will decide ADR-0167.
 
 ## Goal
 
@@ -73,7 +73,8 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | Id | Task | Accepted when |
 |---|---|---|
 | WP-1 (done 2026-12-23) | **Count budget calls at the start.** `SpendTheRunBudget` claims a call before making it, and gives it back if the call fails. The sub-model calls of `rlm` use the same rule | With one call left, three parallel members make one call between them, and so do two ordinary workers; tokens and totals are otherwise unchanged |
-| WP-1b | **An agent used as a tool counts as it goes.** Its calls count against the calling worker's share when they are made, not when it finishes | Two inner agents running together, or one beside another worker, never pass the share; a finished inner agent's spend is counted once; a pause and resume does not count it twice |
+| WP-1b (done 2026-12-23) | **An agent used as a tool counts as it goes.** Its calls count against the calling worker's share when they are made, not when it finishes | Two inner agents running together, or one beside another worker, never pass the share; a finished inner agent's spend is counted once; a pause and resume does not count it twice |
+| WP-1c | **A run stopped by a per-invocation cap is not `complete`.** The 25-model-call and 40-tool-call caps end a tier with a message that reads as its answer | A tier stopped by either cap reads back as `partial`, or `nothing_came_back`, as a budget stop does, at every entry; a real answer is still `complete` |
 | WP-2 | **Pattern support, with Route.** The `pattern` setting, the shared builder, members, tallies, the dispatch record | A routed worker works under the orchestrator and as the whole agent; only the chosen member runs; a tool's question pauses and resumes inside it; a worker with no pattern builds the same graph as before; live on two models |
 | WP-3 | **See it.** Members nested correctly in Langfuse, and named in the run events a product receives | A live trace shows worker, member and calls in order, with each member's cost; a client can tell which member is working |
 | WP-4 | **Cascade.** The check, the brief, one move up, `repeat_safe` | An accepted first attempt never calls the second; a rejection, a failure and a blocked report each move up once; both blocked asks the person once and resumes at the right member; live, a rejected answer is redone |
@@ -99,7 +100,7 @@ answers is worth its cost.
 
 ## Order with model routing
 
-WP-1 → WP-1b → WP-2 → WP-3 → MR-1 (profiles for the two new models) → MR-2 (can Gemini work from a brief) → WP-4 → WP-5 → MR-3
+WP-1 → WP-1b → WP-1c → WP-2 → WP-3 → MR-1 (profiles for the two new models) → MR-2 (can Gemini work from a brief) → WP-4 → WP-5 → MR-3
 onward.
 
 MR-1 and MR-2 come before the cascade because its brief depends on what MR-2 finds. WP-2 can be tested live on models

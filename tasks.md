@@ -9,8 +9,8 @@ this file lists where the work is now and what is still open. The full task hist
 ## Now
 
 - **Active workstream:** worker patterns, `docs/specs/worker-patterns/plan.md`, approved 2026-12-23: a worker declares how
-  its attempts are arranged (route, cheap-first, later votes). Model routing builds on it. WP-1 (budget calls counted when they start) done 2026-12-23; WP-1b (the same for an agent used
-  as a tool) is in progress.
+  its attempts are arranged (route, cheap-first, later votes). Model routing builds on it. WP-1 (budget calls counted when they start) and WP-1b (the same for an agent used
+  as a tool) done 2026-12-23; WP-1c (a run stopped by a per-invocation cap is not `complete`) is in progress.
 - **Last workstream:** chat views, `docs/specs/chat-views/plan.md` (ADR-0166), CV-1 to CV-7 COMPLETE 2026-12-18:
   MCP App views in a product's own chat, MCP servers as worker tools, every capability kind served over MCP. Live on
   deepseek-flash and in Chrome. TexWright's note: `docs/specs/public-surface/texwright-chat-views.md`.

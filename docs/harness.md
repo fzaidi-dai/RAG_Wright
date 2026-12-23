@@ -909,7 +909,9 @@ worker_spec("season_planner", "Plans a season's fabrics.", prompt,
   `too_deep` and not run, which is also what stops an agent that ends up invoking itself; the caller's deadline
   (`deadline` when passed); and no more model calls than the calling worker has left of its share of the run's
   budget (`budget` when that leaves it too few to run). Each is an outcome, never an exception.
-- **Spend up**: its model calls and tokens are the calling worker's, counted in the run's tally. Seconds in a sandbox
+- **Spend up**: its model calls and tokens are the calling worker's, counted in the run's tally. Each call is claimed
+  from the worker's share before it is made (`AgentLimits.meter`), so agents running together cannot pass it between
+  them. A port of your own that does not claim its calls is counted by its turn's `spent` when it ends. Seconds in a sandbox
   are recorded in the nested run's own tally; no run has a sandbox-seconds budget to pass down.
 - **Its question is the caller's**: when an agent that may pause asks a person, the caller's run pauses with that
   question (`Pending.kind == "nested_agent"`), and the answer resumes it. A resume replays the tool, so each of the

@@ -128,6 +128,9 @@ class AgentLimits:
     parent_run: str | None = None
     #: The agents above, outermost first (for a message that says how it got this deep).
     chain: tuple[str, ...] = ()
+    #: The parent's live share: a harness claims each model call here before making it, so agents running together
+    #: cannot pass `model_calls` between them. A port that does not is counted by its turn's `spent` when it ends.
+    meter: Any = None
 
 
 @dataclass(frozen=True)

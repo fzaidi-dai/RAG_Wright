@@ -326,7 +326,7 @@ An agent capability's result (ADR-0161). `done`: `output` is the output contract
 
 What an agent capability's port returns for one call (`ask` or `answer`): the run, the output it produced as plain data (or `None`), and what it waits on a person for (or `None`). The harness's `AgentCapability` makes one; the engine API reads it, so it never imports the harness.
 
-### `AgentLimits(depth: 'int' = 0, deadline: 'float | None' = None, model_calls: 'int | None' = None, scope: 'Any' = None, parent_run: 'str | None' = None, chain: 'tuple[str, ...]' = ()) -> None`
+### `AgentLimits(depth: 'int' = 0, deadline: 'float | None' = None, model_calls: 'int | None' = None, scope: 'Any' = None, parent_run: 'str | None' = None, chain: 'tuple[str, ...]' = (), meter: 'Any' = None) -> None`
 
 What a nested agent capability inherits from the run that invokes it (ADR-0161): its depth, the parent's deadline (`time.time()` seconds), what the parent may still spend (`model_calls`), and the parent's scope and run, so the child runs under the parent's tenancy on a thread keyed under the parent's run. Going over is an outcome, never an exception.
 

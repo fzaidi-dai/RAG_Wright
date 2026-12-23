@@ -7,7 +7,8 @@ its output contract. The agent it invokes may be a whole harness -- its own orch
 - **within the caller's limits**: one level deeper (past `rag_wright.api.MAX_AGENT_DEPTH` it is degraded, not run,
   which is also what stops an agent that ends up invoking itself), the caller's deadline, and no more model calls than
   the calling worker has left of its share of the run's budget;
-- **with its spend counted as the caller's**: its model calls and tokens are added to the calling worker's tally.
+- **with its spend counted as the caller's**: each model call is claimed from the calling worker's share before it is
+  made, so agents running together cannot pass it between them, and its tokens join the worker's tally.
 
 **Its question is the caller's question.** When it pauses for a person, the caller's run pauses with that question
 (the harness's interrupt), and the person's answer resumes it. Resuming replays the tool from the top, so each step of
@@ -45,13 +46,18 @@ def running_within(limits: Any) -> Iterator[None]:
         _WITHIN.reset(token)
 
 
+def callers_meter() -> Any:
+    """In a nested agent, the meter on the share of the worker that invoked it (`AgentLimits.meter`); else `None`."""
+    return getattr(_WITHIN.get(), "meter", None)
+
+
 def agent_tool(slug: str, resources: Any, *, name: str | None = None, description: str | None = None) -> StructuredTool:
     """The agent capability `slug` as a worker's tool: its input contract in, its output contract (or degrade value)
     out. `resources` is what its factory is given, as `ainvoke_agent(resources=)`."""
     from rag_wright.api import agent_contracts, capability_index
 
     given, _returned = agent_contracts(slug)
-    budget: dict[str, Any] = {}
+    bound: dict[str, Any] = {}  # `share`: the calling worker's `SpendTheRunBudget`, once it is budgeted
 
     async def invoke(runtime: ToolRuntime, **inputs: Any) -> dict:
         from rag_wright.api import AgentLimits, ainvoke_agent
@@ -59,10 +65,11 @@ def agent_tool(slug: str, resources: Any, *, name: str | None = None, descriptio
 
         caller = _WITHIN.get()
         thread = str(((runtime.config or {}).get("configurable") or {}).get("thread_id", ""))
+        meter = bound["share"].meter(thread) if bound else None
         limits = AgentLimits(depth=(caller.depth if caller is not None else 0) + 1,
                              deadline=caller.deadline if caller is not None else None,
-                             model_calls=_left(budget, thread), scope=runtime.context, parent_run=thread,
-                             chain=caller.chain if caller is not None else ())
+                             model_calls=meter.left() if meter is not None else None, scope=runtime.context,
+                             parent_run=thread, chain=caller.chain if caller is not None else (), meter=meter)
         run = f"{thread}.{slug}.{runtime.tool_call_id}"
         steps = _STEPS.setdefault(run, [])
 
@@ -70,7 +77,8 @@ def agent_tool(slug: str, resources: Any, *, name: str | None = None, descriptio
             if index < len(steps):
                 return steps[index]
             steps.append(result := await make())
-            _count(budget, thread, result.spent)
+            if meter is not None:
+                meter.settle(result.spent)
             return result
 
         result = await step(0, lambda: ainvoke_agent(slug, inputs, resources=resources, run_id=run, limits=limits))
@@ -93,30 +101,14 @@ def agent_tool(slug: str, resources: Any, *, name: str | None = None, descriptio
     invoke.__annotations__["runtime"] = ToolRuntime
     tool = StructuredTool.from_function(coroutine=invoke, name=name or slug, args_schema=given,
                                         description=description or capability_index()[slug]["description"])
-    tool.metadata = {**(tool.metadata or {}), "bind_budget": lambda **bound: budget.update(bound)}
+    tool.metadata = {**(tool.metadata or {}), "bind_budget": lambda share: bound.update(share=share)}
     return tool
 
 
-def bind_budget(spec: dict[str, Any], *, spent: Any, tier: str, share: int) -> None:
-    """Give a worker's agent tools the run's tally and the worker's share of model calls, so what a nested agent may
+def bind_budget(spec: dict[str, Any], share: Any) -> None:
+    """Give a worker's agent tools its share of the run's budget (its `SpendTheRunBudget`), so what a nested agent may
     spend is what the worker has left, and what it spends is the worker's (called where the worker is budgeted)."""
     for tool in spec.get("tools", []):
         bind = (getattr(tool, "metadata", None) or {}).get("bind_budget")
         if bind is not None:
-            bind(spent=spent, tier=tier, share=share)
-
-
-def _left(budget: dict[str, Any], thread: str) -> int | None:
-    if not budget:
-        return None
-    model_calls, _ = budget["spent"].of(thread).this_question()
-    return max(0, budget["share"] - model_calls)
-
-
-def _count(budget: dict[str, Any], thread: str, spent: dict | None) -> None:
-    if not budget or not spent:
-        return
-    here = budget["spent"].of(thread).of(budget["tier"])
-    here.model_calls += spent.get("model_calls", 0)
-    here.input_tokens += spent.get("input_tokens", 0)
-    here.output_tokens += spent.get("output_tokens", 0)
+            bind(share)

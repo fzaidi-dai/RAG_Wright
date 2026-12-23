@@ -34,6 +34,7 @@ from rag_wright.harness.batch import ANSWERS
 from rag_wright.harness.clarify import ASK_THE_USER
 from rag_wright.harness.definition import RunBudget
 from rag_wright.harness.dispatch import REFUSED
+from rag_wright.harness.nesting import bind_budget, callers_meter
 from rag_wright.harness.rules import FILE_TOOLS
 from rag_wright.harness.seen import run_key
 from rag_wright.harness.stalled import STOPPED, stall_guard
@@ -43,6 +44,8 @@ from rag_wright.harness.withhold import unoffered
 CHAT_MANAGER, ORCHESTRATOR, WORKER = 0, 1, 2
 #: A tier's own bookkeeping: what these return is not a finding, and passed on reads as a missing tool.
 OWN_TOOLS = frozenset({*FILE_TOOLS, "write_todos"})
+#: What a nested agent's turn reports it spent (`AgentTurn.spent`), as `TierSpend` names it.
+SPENT = ("model_calls", "input_tokens", "output_tokens")
 
 
 @dataclass
@@ -120,8 +123,9 @@ class SpendTheRunBudget(AgentMiddleware):
         self._tier = tier
         #: The chat-manager sees the person's messages; the tiers below run inside its turn.
         self._top = depth == CHAT_MANAGER
-        self._model_calls = budget.model_calls - depth * budget.reserve
-        self._tool_calls = budget.tool_calls - depth * budget.reserve
+        self._reserve = depth * budget.reserve
+        self._model_calls = budget.model_calls - self._reserve
+        self._tool_calls = budget.tool_calls - self._reserve
 
     @property
     def name(self) -> str:
@@ -147,9 +151,9 @@ class SpendTheRunBudget(AgentMiddleware):
         try:
             response = handler(narrowed)
         except BaseException:
-            self._give_back(run)
+            self._give_back(run, callers_meter())
             raise
-        self._count(run, response)
+        self._count(run, response, callers_meter())
         return self._refused(narrowed, request, response)
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
@@ -160,9 +164,9 @@ class SpendTheRunBudget(AgentMiddleware):
         try:
             response = await handler(narrowed)
         except BaseException:
-            self._give_back(run)
+            self._give_back(run, callers_meter())
             raise
-        self._count(run, response)
+        self._count(run, response, callers_meter())
         return self._refused(narrowed, request, response)
 
     def wrap_tool_call(self, request: Any, handler: Any) -> Any:
@@ -173,15 +177,15 @@ class SpendTheRunBudget(AgentMiddleware):
         self._spent.of(run_key(request)).of(self._tier).tool_calls += 1
         return await handler(request)
 
-    def meter(self, run: str) -> "SubCallMeter":
+    def meter(self, run: str) -> "TierMeter":
         """What holds a program's sub-model calls (`llm_query`) to this tier's share of the run's model calls, and
         counts each one as this tier's."""
-        return SubCallMeter(self, run)
+        return TierMeter(self, run)
 
     def _held(self, request: Any) -> tuple[RunSpend, AIMessage | None]:
         """This run's tally, its next model call claimed; or the message the tier ends with when its share is spent."""
         run = self._spent.of(run_key(request))
-        ran_out = self._claim(run)
+        ran_out = self._claim(run, callers_meter())
         if ran_out is None:
             return run, None
         answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
@@ -215,44 +219,80 @@ class SpendTheRunBudget(AgentMiddleware):
                                                                    answered=answered)),
                          additional_kwargs={STOPPED: "budget"})
 
-    def _claim(self, run: RunSpend) -> str | None:
+    def _claim(self, run: RunSpend, caller: Any, *, keep: int = 0) -> str | None:
         """Count this tier's next model call before it is made, or say why it may not be. Nothing awaits between the
-        check and the count, so calls made together cannot take the same one."""
+        check and the count, so calls made together cannot take the same one.
+
+        In a nested agent the call is also its `caller`'s, claimed from the caller's share (WP-1b); `keep` is what the
+        claim must leave there for the nested agent's own tiers above, as the tier's reserve does in its own run."""
         model_calls, _ = run.this_question()
         here = run.of(self._tier)
-        if model_calls >= self._model_calls:
+        if model_calls + keep >= self._model_calls:
+            ran_out = f"This question's budget ran out ({model_calls} model calls for this tier)"
+        else:
+            ran_out = caller.allow(keep=keep + self._reserve) if caller is not None else None
+        if ran_out is None:
+            here.model_calls += 1
+        elif not keep:
             here.stopped_by_budget = True
-            return f"This question's budget ran out ({model_calls} model calls for this tier)"
-        here.model_calls += 1
-        return None
+        return ran_out
 
-    def _give_back(self, run: RunSpend) -> None:
+    def _give_back(self, run: RunSpend, caller: Any) -> None:
         """A claimed call that failed: it costs the tier nothing, so its retry may be made."""
         run.of(self._tier).model_calls -= 1
+        if caller is not None:
+            caller.give_back()
 
-    def _count(self, run: RunSpend, response: Any) -> None:
+    def _count(self, run: RunSpend, response: Any, caller: Any) -> None:
         """The tokens of a claimed call that was answered."""
-        here = run.of(self._tier)
-        for message in getattr(response, "result", None) or [response]:
-            usage = getattr(message, "usage_metadata", None) or {}
-            here.input_tokens += usage.get("input_tokens", 0)
-            here.output_tokens += usage.get("output_tokens", 0)
+        _add_tokens(run.of(self._tier), response)
+        if caller is not None:
+            caller.count(response)
 
 
-class SubCallMeter:
-    """A `rag_wright.api.SubQueries` meter for one run: a sub-call past the tier's share is refused, not made."""
+def _add_tokens(spend: TierSpend, response: Any) -> None:
+    for message in getattr(response, "result", None) or [response]:
+        usage = getattr(message, "usage_metadata", None) or {}
+        spend.input_tokens += usage.get("input_tokens", 0)
+        spend.output_tokens += usage.get("output_tokens", 0)
+
+
+class TierMeter:
+    """A tier's share of one run, for the model calls made on its behalf: an `rlm` program's sub-calls
+    (`rag_wright.api.SubQueries`) and the calls of an agent it invokes (`AgentLimits.meter`). A call past the share is
+    refused, not made. Make it where the tier runs: it keeps the meter the tier's own run is under, if any."""
 
     def __init__(self, budget: SpendTheRunBudget, run: str) -> None:
-        self._budget, self._run = budget, run
+        self._budget, self._run, self._caller = budget, budget._spent.of(run), callers_meter()
+        #: What was counted through this meter, which `settle` does not count again.
+        self._counted = TierSpend()
 
-    def allow(self) -> str | None:
-        return self._budget._claim(self._budget._spent.of(self._run))
+    def left(self) -> int:
+        """The model calls the tier may still make."""
+        model_calls, _ = self._run.this_question()
+        return max(0, self._budget._model_calls - model_calls)
+
+    def allow(self, *, keep: int = 0) -> str | None:
+        ran_out = self._budget._claim(self._run, self._caller, keep=keep)
+        if ran_out is None:
+            self._counted.model_calls += 1
+        return ran_out
 
     def give_back(self) -> None:
-        self._budget._give_back(self._budget._spent.of(self._run))
+        self._budget._give_back(self._run, self._caller)
+        self._counted.model_calls -= 1
 
     def count(self, reply: Any) -> None:
-        self._budget._count(self._budget._spent.of(self._run), reply)
+        self._budget._count(self._run, reply, self._caller)
+        _add_tokens(self._counted, reply)
+
+    def settle(self, spent: dict[str, int] | None) -> None:
+        """Add what an ended agent says it `spent` beyond what was counted here: its tools' own model calls, or all of
+        it for an agent that does not claim its calls."""
+        here = self._run.of(self._budget._tier)
+        for name in SPENT:
+            beyond = max(0, (spent or {}).get(name, 0) - getattr(self._counted, name))
+            setattr(here, name, getattr(here, name) + beyond)
 
 
 def _what_came_back(messages: list, *, latest: bool, answered: frozenset[str] = frozenset()) -> list[str]:
@@ -306,9 +346,7 @@ def run_budget(spent: WhatTheRunSpent, definition: Any, *, tier: str, depth: int
 def budgeted(spec: dict[str, Any], spent: WhatTheRunSpent, budget: RunBudget) -> dict[str, Any]:
     """A worker's spec with the run's budget innermost, under the worker's own name, and just outside it the guard
     against a reply that does nothing (PS-93)."""
-    from rag_wright.harness.nesting import bind_budget
-
+    share = SpendTheRunBudget(spent, budget, tier=spec["name"], depth=WORKER)
     # a nested agent the worker invokes may spend what the worker has left, and its spend is the worker's (ADR-0161)
-    bind_budget(spec, spent=spent, tier=spec["name"], share=budget.model_calls - WORKER * budget.reserve)
-    return {**spec, "middleware": [*spec.get("middleware", []), stall_guard(spec["name"]),
-                                   SpendTheRunBudget(spent, budget, tier=spec["name"], depth=WORKER)]}
+    bind_budget(spec, share)
+    return {**spec, "middleware": [*spec.get("middleware", []), stall_guard(spec["name"]), share]}
