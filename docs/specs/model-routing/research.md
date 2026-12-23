@@ -45,6 +45,8 @@ One October 2026 audit compared commercial routers with a coin flip between two 
 | Nadir (2-tier) | -1.4 |
 | vLLM Semantic Router | -1.0 |
 
+**What "random" means here.** It is not a blind pick among all models. The authors first chose the two best-value models of 26, then weighted the coin so its average cost equals the router's. The budget is met by construction, and the skill is in choosing the pair. Their cheap model was 96% cheaper and only 1.6 points less accurate than the expensive one, which leaves a router little to gain. A random pick across an arbitrary pool of cheap and expensive models would do badly, and a coin cannot enforce a hard cap or check capabilities.
+
 Selected settings, single-turn questions. vLLM Semantic Router is within noise of zero. The authors also propose a router of their own, which scored -0.2. [Wang et al.](https://arxiv.org/html/2610.02762v1)
 
 - **A good single model is hard to beat.** [LLMRouterBench](https://arxiv.org/pdf/2601.07206) (400,000 results, 33 models) found the best routers gain up to 4% accuracy, or save up to 31.7% at equal accuracy. Several others, OpenRouter's included, did not beat the best single model.
@@ -56,7 +58,13 @@ Selected settings, single-turn questions. vLLM Semantic Router is within noise o
 
 [Whose Turn Is It?](https://arxiv.org/html/2610.19292v1) priced the lost cache. At its August prices, moving up to the expensive model in mid-conversation cost about $4.90 per million tokens of context, against $0.50 for moving down. On its spreadsheet tasks, routing did not save money: the cheap model alone matched or beat the router in two of three pairs.
 
-[Relay-Router](https://arxiv.org/html/2612.10269v1) shows the version that works. It makes at most one switch, early, from strong to weak. It reports 13% to 62% lower cost (about 42% on average), with pass rates between 2.1% lower and 0.6% higher. This is a preprint and we have not reproduced it.
+[Relay-Router](https://arxiv.org/html/2612.10269v1) shows the version that works. It makes at most one switch, early, from strong to weak. It reports 13% to 62% lower cost (about 42% on average), with overall pass rates between 2.1 points lower and 0.6 higher. Against the same kind of cost-matched coin flip it won in all nine settings, by 3.0 points on average. Two routers trained on the benchmark's own training split also won on average (+2.4 and +2.3), while RouteLLM, trained on generic preference data, almost never did. Two cautions: the authors tuned their thresholds on the same 56 complex tasks they report, and we have not reproduced it.
+
+### What this means for building it
+
+The evidence is against one part only: a generic component that guesses the best model from the prompt. It is not against budgets, capability checks, fallback or fixed preferences per kind of task, which make no accuracy claim. For agents, choosing per task can pay when it rests on measured results for the specific models. So the first group is worth building now, and the decision step has to earn its place on our own tasks.
+
+[Autobench](https://autobench.org/reports/do-llm-routers-pay-for-themselves.pdf) shows both sides. None of 17 router configurations beat always using one cheap model on both quality and cost (85.3% best-answer rate at $0.0043 a question). Yet perfect hindsight would reach 100% at $0.0018. The gain exists; the routers tested did not capture it.
 
 ## LangChain has the hook and a basic router, but no budget
 
@@ -159,16 +167,39 @@ Run the same gold tasks on each candidate, several times, and store quality by k
 
 **When to stop:** if a fixed model per worker comes within noise of the perfect choice, finish at step 3. We would still have the budget control and flexibility, without a component that adds cost, delay and errors.
 
-## Four decisions for you
+## Which benchmarks the papers use
 
-1. **Do you agree to route per task, not before every call?** We recommend it. Budget and capability checks would still run before every call.
-2. **What should happen when no model qualifies within budget?** We recommend refusing by default, with degrading as a product's choice.
-3. **Whose budget is it?** A cap could cover the deployment, each tenant or both. We recommend both, since the ledger pattern is already per account.
-4. **Which three or four profiles, and which gold tasks, go into the step 2 measurement?**
+| Paper | Tasks | Agent tasks? |
+| --- | --- | --- |
+| Router audit (2610.02762) | 800 evaluation items from 17 benchmarks: coding, maths, knowledge, QA, instruction following, office, tool use, Humanity's Last Exam | Mostly single-turn |
+| Relay-Router (2612.10269) | 466: QMSum summaries (145), mtRAG retrieval QA (165), BFCL function calling (100), terminal tasks from SETA, Terminal-Bench 2.0, Terminal-Bench Pro and OpenThoughts-TBLite (56) | Yes |
+| Whose Turn Is It? (2610.19292) | SheetCopilot (112) and SpreadsheetBench 2 (221), as multi-turn conversations | Yes |
+| WISERouter (2607.23765) | RouterBench (36,497), SWE-Bench Verified (500) | Partly |
+| Pathwise-Budgeted (2611.05835) | RouterBench, LiveCodeBench (844 test), others | No |
+| ParetoBandit (2604.00136) | 1,824 prompts from nine sets, including MMLU, GSM8K, HellaSwag, MBPP, TruthfulQA; LLM-judged | No |
+| Autobench | Long open-ended questions, scored by a ten-model jury | No |
+
+### Proposed gold tasks
+
+Our own tasks decide; public ones check that the result is not peculiar to one product.
+
+- **Ours, 98 questions:** TexWright's behaviour set (53) and multi-step set (21, of which 9 held out), and the engine's plate inspection desk (24, public data). All are agent runs with known answers. TexWright's sets stay in its repo, and sending its data to a provider it does not already use needs approval first.
+- **Public, a small sample:** BFCL for tool calling, mtRAG for cited answers over documents, SpreadsheetBench 2 for long multi-step work, LiveCodeBench for code. Licences and set-up are not checked yet.
+- **Gap:** neither group tests a model as a judge against a rubric. That needs a small set of our own.
+- **Precision:** around 100 tasks gives roughly 8 points either way on a pass rate near 80%. It can show a large difference between models, not a 2-point one.
+
+The harness decision sets in `tests/harness/gold/` (140 items) test the deciders, not the workers, so they do not belong in this comparison.
+
+## Decisions
+
+1. **Route per task, not before every call.** Agreed 2026-12-23. Budget and capability checks still run before every call.
+2. **Refuse by default when no model qualifies within budget.** Agreed 2026-12-23. Degrading is a product's choice.
+3. **Caps cover both the deployment and each tenant.** Agreed 2026-12-23.
+4. **Profiles and gold tasks for the step 2 measurement.** Open; proposal above.
 
 ## Sources and how far to trust them
 
-Most of the papers are recent preprints, and none tested our models or tasks. We read some long papers in part or through extracted summaries. In particular, we did not read Relay-Router's results section directly; its figures come from its introduction. The Whose Turn table came from an extract, partly confirmed by the paper's text. Tool gaps mean "not found in the pages we read".
+Most of the papers are recent preprints, and none tested our models or tasks. We read some long papers in part or through extracted summaries. The router audit's main sections, Relay-Router's results and Whose Turn's method and results were read directly; the budget papers only in part. Tool gaps mean "not found in the pages we read".
 
 - [Dynamic LLM Routers are Often Misguided](https://arxiv.org/html/2610.02762v1), the commercial router audit
 - [LLMRouterBench](https://arxiv.org/pdf/2601.07206) and [RouterArena](https://proceedings.iclr.cc/paper_files/paper/2026/file/4987bb24bc53c198785922d1bd9e18cf-Paper-Conference.pdf) (ICLR 2026), benchmarks
