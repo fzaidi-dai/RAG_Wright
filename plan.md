@@ -10,7 +10,8 @@ The original phased build plan (Phase 0 to 5, July 2026) is complete or retired,
 
 | Workstream | Plan and ledger | State |
 |---|---|---|
-| Model routing | `docs/specs/model-routing/plan.md` | proposed 2026-12-23 |
+| Worker patterns | `docs/specs/worker-patterns/plan.md` | active 2026-12-23 |
+| Model routing | `docs/specs/model-routing/plan.md` | proposed 2026-12-23; builds on worker patterns |
 | MCP Apps | `docs/specs/mcp-apps/plan.md` | complete 2026-12-17 |
 | MCP credits | `docs/specs/mcp-credits/plan.md` | complete 2026-12-09 |
 | Ontology and registry derivation | `docs/specs/ontology-registry-derivation/plan.md` | active 2026-12-10 |

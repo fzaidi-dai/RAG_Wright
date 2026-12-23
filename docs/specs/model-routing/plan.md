@@ -2,6 +2,10 @@
 
 **Status:** proposed 2026-12-23, awaiting approval. Evidence and sources: [research.md](research.md).
 
+**Built on worker patterns** ([plan](../worker-patterns/plan.md), 2026-12-23): a routed worker is an ordinary worker with a
+route and a cascade. That plan builds how attempts are arranged. This one supplies the policy behind the choice, the
+spending caps, and the learning, all of which span many runs. The order across both plans is in the worker-patterns plan.
+
 ## Goal
 
 An agent built on the harness runs each task on the cheapest model that is good enough for it, never exceeds the money it is allowed to spend, works with any registered model profile, and learns from answers later found to be wrong. The design draws on Relay-Router (arXiv 2612.10269); the implementation is our own.
@@ -111,7 +115,7 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | Id | Task | Accepted when |
 |---|---|---|
 | MR-1 | **Cost visibility.** Profiles for the two new models. Price, context size and input kinds on `ModelProfile`; cached input tokens in usage and traces | Each model completes a live tool-calling turn; a repeated long prompt reports cached tokens where the provider does; an unpriced profile reads as unknown, never free |
-| MR-2 | **Handover check.** Can Gemini pick up from a brief of a failed cheap attempt, and does it accept another model's history if we ever need to pass it? | Live: a task failed by a cheap model is completed by Gemini from the brief; what happens with full history is known. Done early because the design depends on it |
+| MR-2 | **Handover check**, before the cascade is built. Can Gemini pick up from a brief of a failed cheap attempt, and does it accept another model's history if we ever need to pass it? | Live: a task failed by a cheap model is completed by Gemini from the brief; what happens with full history is known. Done early because the design depends on it |
 
 ### Part B: measure the gap
 
@@ -125,17 +129,17 @@ One at a time, each with an approval gate. Every code task ends with a live test
 
 | Id | Task | Accepted when |
 |---|---|---|
-| MR-6 | **Policy.** Pool, preference by kind, quality floor and default; filtering in code; the build-time choices (forced tool choice, code mode) follow the chosen model | A worker runs on the profile its kind prefers; one that cannot do the job is never chosen; no policy means today's behaviour exactly |
+| MR-6 | **Policy**, as the choosing function of a `Route` pattern (WP-2). Pool, preference by kind, quality floor and default; filtering in code; the build-time choices (forced tool choice, code mode) follow the chosen model | A worker runs on the profile its kind prefers; one that cannot do the job is never chosen; no policy means today's behaviour exactly |
 | MR-7 | **Spend caps.** Day, week and month; per model and overall; per deployment and tenant; a durable store | Parallel calls from several processes never pass a cap; a refusal names the cap; a crashed call's hold is recovered |
 
 ### Part D: learning and choosing
 
 | Id | Task | Accepted when |
 |---|---|---|
-| MR-8 | **Routing record and late verdicts** | A verdict given after the run, or after a restart, reaches the right record; unknown is never read as passed; one tenant cannot read another's text |
+| MR-8 | **Routing record and late verdicts**, kept from the pattern's dispatch record (WP-2) | A verdict given after the run, or after a restart, reaches the right record; unknown is never read as passed; one tenant cannot read another's text |
 | MR-9 | **Similar tasks and the starting choice** | The choice names the past tasks and tags behind it; no history or an unavailable decider starts cheap; one failure does not send a kind of task to the frontier model |
-| MR-10 | **Two cheap answers, compared** | Agreement returns one answer and disagreement moves up; never used on a task that changes data; both runs count against the caps |
-| MR-11 | **Moving up during a run**, with the brief | At most one move per task, with its reason recorded; survives pause and resume; never passes a cap |
+| MR-10 | **Two cheap answers, compared**, on parallel answers (WP-6) | Agreement returns one answer and disagreement moves up; never used on a task that changes data; both runs count against the caps |
+| MR-11 | **Stopping a failing attempt early.** The cascade (WP-4) moves up when an attempt ends; this ends it sooner, on repeated tool errors or when the decision model says it is off track | At most one move per task, with its reason recorded; survives pause and resume; never passes a cap |
 | MR-12 | **Blame, sample checks and recovery** | Reruns label each failure as above; an all-wrong task never counts towards the frontier model; a kind of task returns to cheap models when they pass again |
 | MR-13 | **Replay, tune and test** (below) | Results reported against every baseline below |
 | MR-14 | **Documents:** ADR, `docs/harness.md`, the harness skill, migration guide | The documentation checks pass |
