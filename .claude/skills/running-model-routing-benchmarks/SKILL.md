@@ -23,12 +23,13 @@ uv run python -m eval.model_routing.run run <name> --take 1 --limit-usd <all> --
 ```
 
 - **Start with `--take 1`** on every benchmark and model, read the results as below, then widen the same campaign. `run`
-  does only what is missing, so `--take`, `--bench`, `--model`, `--half` and `--repeats` add to it.
+  does only what is missing, so `--take`, `--bench`, `--model`, `--half` and `--repeats` add to it. The pilot's saved
+  results have the profiles' old names (`mr_test-...`), so running it again would pay for them again: start a new campaign.
 - **Cheap models first, then the expensive one, a benchmark or two at a time.** Every call sets its highest possible cost
   aside while it runs (24,000 output tokens: $0.36 on Gemini, about a cent on the cheap ones). Many expensive calls at once
   can reach the limit while little is spent. If that happens, run the same command again with fewer at once.
 - **A call that times out keeps its money set aside,** because the provider may bill it. The harness gives up on one call
-  after 60 seconds, or its profile's `agent_call_timeout_s` (180 for `mr_test-deepseek-flash`, since the pilot had $0.80
+  after 60 seconds, or its profile's `agent_call_timeout_s` (180 for `deepseek-v4.1-flash`, since the pilot had $0.80
   set aside this way). Allow for it in the limit.
 - **The limit is the campaign's for good.** It cannot be raised: a new limit is a new campaign, and the user's decision.
 - **`--run-limit-usd` cuts a run short, it does not price it.** A run it ended says `stopped: it had spent ...`. Report

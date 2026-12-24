@@ -87,7 +87,8 @@ usage types together. If you price models in Langfuse yourself, give `input_cach
 **A profile's price is for planning, not for what was spent.** `ModelProfile.price` is the maker's price, and
 `expected_cost(input_tokens, output_tokens)` is `None` for a model with no price, which means unknown and never free. The
 same model can cost many times more at another provider, so the price is a bound only on a profile whose routing sets it
-as a ceiling (`extra_body={"provider": {"max_price": ...}}` on OpenRouter), as the `mr_test-` profiles do.
+as a ceiling (`extra_body={"provider": {"max_price": ...}}` on OpenRouter), as `deepseek-v4.1-flash`, `qwen4-35b` and
+`gemini-4-neon` do.
 
 ---
 

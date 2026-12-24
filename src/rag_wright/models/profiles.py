@@ -230,14 +230,14 @@ PROFILES: dict[str, ModelProfile] = {
         forced_tool_choice=True,
         code_modes=frozenset({"react", "ptc", "codeact", "rlm"}),
     ),
-    # MR-1: the models model routing is built and measured on, under names of their own so that no profile in use
+    # MR-1: the models model routing is built and measured on, as profiles of their own so that none in use
     # changes with it. Selectable, never a default. Each is routed with its maker's price as a ceiling, so `price`
     # bounds what a call costs; `deepseek-flash` takes the fastest provider instead ($0.70 for input was paid on
     # 2026-12-24), and the ceiling makes the same model about 8 times cheaper and 2.6 times slower (12 calls each).
     # Forced tool choice: DeepSeek's is `deepseek-flash`'s measurement, the same release; the other two called a forced
     # tool 3 of 3 times on 2026-12-24, reasoning on, when the message asked for another.
-    "mr_test-deepseek-flash": ModelProfile(
-        model_id="mr_test-deepseek-flash", backend="openrouter", served_model_id="deepseek/deepseek-v4.1-flash-1214",
+    "deepseek-v4.1-flash": ModelProfile(
+        model_id="deepseek-v4.1-flash", backend="openrouter", served_model_id="deepseek/deepseek-v4.1-flash-1214",
         extra_body={"provider": {"sort": "throughput", "max_price": {"prompt": 0.15, "completion": 0.60}}},
         text_extra_body={"reasoning": {"enabled": False}},
         agent_extra_body={"reasoning": {"enabled": True}},
@@ -248,8 +248,8 @@ PROFILES: dict[str, ModelProfile] = {
         price=ModelPrice(input=0.15, output=0.60, cached_input=0.003, as_of="2026-12-24"),
         context_tokens=1_048_576, input_kinds=frozenset({"text", "image"}),
     ),
-    "mr_test-qwen4-35b": ModelProfile(
-        model_id="mr_test-qwen4-35b", backend="openrouter", served_model_id="qwen/qwen4-35b-a3b",
+    "qwen4-35b": ModelProfile(
+        model_id="qwen4-35b", backend="openrouter", served_model_id="qwen/qwen4-35b-a3b",
         extra_body={"provider": {"max_price": {"prompt": 0.06, "completion": 0.36}}},
         structured_extra_body={"reasoning": {"enabled": True}}, structured_max_tokens=_THINKING_CAP,
         text_extra_body={"reasoning": {"enabled": False}},
@@ -258,8 +258,8 @@ PROFILES: dict[str, ModelProfile] = {
         price=ModelPrice(input=0.06, output=0.36, cached_input=0.003, as_of="2026-12-24"),
         context_tokens=1_000_000, input_kinds=frozenset({"text", "image", "video"}),
     ),
-    "mr_test-gemini-4-neon": ModelProfile(
-        model_id="mr_test-gemini-4-neon", backend="openrouter", served_model_id="google/gemini-4-neon",
+    "gemini-4-neon": ModelProfile(
+        model_id="gemini-4-neon", backend="openrouter", served_model_id="google/gemini-4-neon",
         extra_body={"provider": {"max_price": {"prompt": 3.0, "completion": 15.0}}},
         structured_extra_body={"reasoning": {"enabled": True}}, structured_max_tokens=_THINKING_CAP,
         text_extra_body={"reasoning": {"effort": "low"}},  # it answers 400 when reasoning is turned off

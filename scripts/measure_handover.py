@@ -41,8 +41,8 @@ from pydantic import BaseModel, Field
 
 from rag_wright.api import agent_chat_model, measure_usage, profile_for, traced_run
 
-CHEAP = ("mr_test-deepseek-flash", "mr_test-qwen4-35b")
-FRONTIER = "mr_test-gemini-4-neon"
+CHEAP = ("deepseek-v4.1-flash", "qwen4-35b")
+FRONTIER = "gemini-4-neon"
 CALL_CAP = 8  # model calls in one run
 STOP_AFTER = 3  # model calls a `stopped` attempt gets
 REPEATS = 2

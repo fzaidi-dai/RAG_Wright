@@ -23,7 +23,7 @@ from eval.model_routing.terminal import scripted_model as _model
 from eval.model_routing.worker import Row, Worker
 from tests.harness.precedents import _call
 
-CHEAP = "mr_test-qwen4-35b"
+CHEAP = "qwen4-35b"
 needs_bfcl = pytest.mark.skipif(not bfcl.DATA.exists(), reason="BFCL is not downloaded")
 needs_mtrag = pytest.mark.skipif(not mtrag.ROOT.exists(), reason="mtRAG is not downloaded")
 

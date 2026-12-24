@@ -29,7 +29,7 @@ from eval.model_routing.ledger import Ledger, LimitReached
 from eval.model_routing.worker import Row
 
 RUNS = Path("data/model_routing/runs")
-MODELS = ("mr_test-qwen4-35b", "mr_test-deepseek-flash", "mr_test-gemini-4-neon")
+MODELS = ("qwen4-35b", "deepseek-v4.1-flash", "gemini-4-neon")
 #: How many runs of each benchmark go at once: the containers of `sheets` are on this machine and take up to 3 GB each.
 AT_ONCE = {"bfcl": 6, "mtrag": 6, "terminal": 4, "sheets": 3}
 

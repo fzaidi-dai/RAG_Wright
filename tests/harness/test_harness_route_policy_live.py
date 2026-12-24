@@ -16,7 +16,7 @@ from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, 
 
 pytestmark = pytest.mark.model
 
-CHEAP = {"qwen": "mr_test-qwen4-35b", "deepseek": "mr_test-deepseek-flash"}
+CHEAP = {"qwen": "qwen4-35b", "deepseek": "deepseek-v4.1-flash"}
 KINDS = {"lookup": TaskKind(when="Finding fabrics by composition or weight.", prefer=("qwen",)),
          "recording": TaskKind(when="Working from an audio recording of a call.", prefer=("deepseek",),
                                input_kinds=frozenset({"audio"}))}
@@ -59,6 +59,6 @@ def test_A_TASK_NO_MODEL_CAN_DO_IS_REFUSED_WITHOUT_A_CALL() -> None:
 
 
 def test_IN_A_CASCADE_IT_GOES_STRAIGHT_TO_THE_STRONGER_MODEL_THAT_CAN() -> None:
-    _finished, record = _run(Cascade({"cheap": ROUTE, "strong": "mr_test-gemini-4-neon"}, repeat_safe=True), RECORDING)
+    _finished, record = _run(Cascade({"cheap": ROUTE, "strong": "gemini-4-neon"}, repeat_safe=True), RECORDING)
     (tried,) = record.attempts
-    assert (tried.member, tried.model_id) == ("strong", "mr_test-gemini-4-neon") and "audio" in tried.why
+    assert (tried.member, tried.model_id) == ("strong", "gemini-4-neon") and "audio" in tried.why

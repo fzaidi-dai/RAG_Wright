@@ -19,7 +19,7 @@ from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, 
 
 pytestmark = pytest.mark.model
 
-QWEN, GEMINI = "mr_test-qwen4-35b", "mr_test-gemini-4-neon"
+QWEN, GEMINI = "qwen4-35b", "gemini-4-neon"
 KINDS = {"lookup": TaskKind(when="Finding fabrics by composition or weight."), "other": TaskKind(when="Anything else.")}
 
 
@@ -45,7 +45,7 @@ def _run(limits: SpendLimits, pattern: Any) -> tuple[Any, Any]:
 def test_WHAT_THE_STORE_COUNTS_IS_WHAT_THE_PROVIDERS_CHARGED(tmp_path: Path) -> None:
     limits = SpendLimits(caps=(SpendCap(0.5, "day"), SpendCap(0.2, "month", model=QWEN, of="tenant")),
                          store=SqliteSpend(tmp_path / "spend.db"))
-    route = Route({"qwen": QWEN, "deepseek": "mr_test-deepseek-flash"}, default="qwen", choose=RoutePolicy(kinds=KINDS))
+    route = Route({"qwen": QWEN, "deepseek": "deepseek-v4.1-flash"}, default="qwen", choose=RoutePolicy(kinds=KINDS))
     run, used = _run(limits, route)
     every, qwen = limits.status(_a_context())
     assert run.outcome is RunOutcome.COMPLETE and used.calls >= 3 and not used.calls_without_cost

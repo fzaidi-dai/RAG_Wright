@@ -238,11 +238,11 @@ def test_EVERY_MODEL_THE_SEAM_BUILDS_IS_HELD_AND_HAS_AN_OUTPUT_LIMIT(monkeypatch
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
     for build in (build_model, build_agent_model):
-        assert any(isinstance(c, CapGuard) for c in build("mr_test-qwen4-35b").callbacks)
-        assert build("mr_test-qwen4-35b").max_tokens is None, "no limits, nothing changed"
+        assert any(isinstance(c, CapGuard) for c in build("qwen4-35b").callbacks)
+        assert build("qwen4-35b").max_tokens is None, "no limits, nothing changed"
         with spend_scope(_limits(SpendCap(5, "day"), max_output_tokens=9_000), ("acme",)):
-            assert build("mr_test-qwen4-35b").max_tokens == 9_000
-            assert build("mr_test-qwen4-35b", max_tokens=50).max_tokens == 50
+            assert build("qwen4-35b").max_tokens == 9_000
+            assert build("qwen4-35b", max_tokens=50).max_tokens == 50
 
 
 @pytest.mark.parametrize("make", [lambda: SpendCap(0, "day"), lambda: SpendCap(1, "year"), lambda: SpendCap(1, "day", of="team"),

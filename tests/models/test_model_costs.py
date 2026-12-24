@@ -18,7 +18,7 @@ from rag_wright.api import ModelPrice, ModelProfile, cached_input_tokens, measur
 from rag_wright.models import profiles, seam, tracing
 from tests.models.test_tracing import _creds, _FakeLF
 
-POOL = ("mr_test-deepseek-flash", "mr_test-qwen4-35b", "mr_test-gemini-4-neon")
+POOL = ("deepseek-v4.1-flash", "qwen4-35b", "gemini-4-neon")
 PRIORITY = {"input_tokens": 6867, "output_tokens": 27, "total_tokens": 6894,
             "input_token_details": {"audio": 0, "priority": 211, "priority_cache_read": 6656}}
 

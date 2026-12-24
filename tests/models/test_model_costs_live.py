@@ -17,7 +17,7 @@ from rag_wright.api import agent_chat_model, measure_usage, profile_for
 
 pytestmark = pytest.mark.model
 
-POOL = ("mr_test-deepseek-flash", "mr_test-qwen4-35b", "mr_test-gemini-4-neon")
+POOL = ("deepseek-v4.1-flash", "qwen4-35b", "gemini-4-neon")
 
 
 @tool

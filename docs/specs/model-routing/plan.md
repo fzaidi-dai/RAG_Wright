@@ -38,8 +38,9 @@ OpenRouter list prices on 2026-12-23, dollars per million tokens:
 **Corrected 2026-12-24 (MR-1): the table shows each model's cheapest provider, which is not what we pay.** DeepSeek V4.1
 Flash is sold at $0.01 to $0.90 for input by about 60 providers, and `deepseek-flash` takes the fastest: one call paid
 $0.70. Routing is therefore built and measured on profiles of its own, so that none in use changes with it, each with its
-maker's price as a ceiling (input / cached / output): `mr_test-deepseek-flash` 0.15 / 0.003 / 0.60, `mr_test-qwen4-35b`
-0.06 / 0.003 / 0.36, `mr_test-gemini-4-neon` 3.00 / 0.15 / 15.00. The ceiling makes DeepSeek about 8 times cheaper and 2.6
+maker's price as a ceiling (input / cached / output): `deepseek-v4.1-flash` 0.15 / 0.003 / 0.60, `qwen4-35b`
+0.06 / 0.003 / 0.36, `gemini-4-neon` 3.00 / 0.15 / 15.00 (until 2026-12-24 `mr_test-deepseek-flash`, `mr_test-qwen4-35b` and
+`mr_test-gemini-4-neon`, the names in the pilot's saved results). The ceiling makes DeepSeek about 8 times cheaper and 2.6
 times slower. What products should use is decided once routing is measured.
 
 Two consequences:

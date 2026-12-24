@@ -16,7 +16,7 @@ from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, 
 
 pytestmark = pytest.mark.model
 
-MODELS = {"cheap": "mr_test-deepseek-flash", "strong": "mr_test-gemini-4-neon"}
+MODELS = {"cheap": "deepseek-v4.1-flash", "strong": "gemini-4-neon"}
 
 
 def _ask(check: Any, entry: str, message: str, members: Any = MODELS) -> tuple[Any, Any]:
@@ -62,7 +62,7 @@ def test_AN_ACCEPTED_ANSWER_COSTS_ONE_CHEAP_ATTEMPT_UNDER_AN_ORCHESTRATOR() -> N
 
 
 def test_THE_DECISION_MODEL_CHOOSES_WHO_TRIES_AND_THE_STRONGER_MODEL_REDOES_A_REJECTED_ANSWER() -> None:
-    cheap = Route({"lookup": "mr_test-qwen4-35b", "reasoning": "mr_test-deepseek-flash"}, default="reasoning",
+    cheap = Route({"lookup": "qwen4-35b", "reasoning": "deepseek-v4.1-flash"}, default="reasoning",
                   when={"lookup": "One plain lookup of fabrics by composition or weight.",
                         "reasoning": "Several results compared, or a calculation over them."})
     run, spent = _ask(lambda answer: None if answer.member == "strong" else "a second opinion is needed on the match",
@@ -71,6 +71,6 @@ def test_THE_DECISION_MODEL_CHOOSES_WHO_TRIES_AND_THE_STRONGER_MODEL_REDOES_A_RE
 
     assert run.outcome is RunOutcome.COMPLETE and "poplin" in str(run.state["messages"][-1].content).lower()
     first, second = spent.patterns[0].attempts
-    assert (first.member, first.model_id) == ("lookup", "mr_test-qwen4-35b") and "decision model chose" in first.why
+    assert (first.member, first.model_id) == ("lookup", "qwen4-35b") and "decision model chose" in first.why
     assert (second.member, second.outcome, second.model_id) == ("strong", "done", MODELS["strong"])
     assert "matcher/reasoning" not in spent.tiers
