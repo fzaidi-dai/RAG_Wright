@@ -27,6 +27,7 @@ async is `async def` tools, the `a*` middleware hooks, and `ainvoke`/`astream`.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from collections.abc import AsyncIterator
@@ -303,16 +304,10 @@ async def start_run(
     identity = run_id or uuid.uuid4().hex
 
     config = _config(settings, identity, context)
-    async with _accounted(settings, accounting=accounting, run_id=identity):
-        try:
-            state = await agent.ainvoke(
-                _opening_turn(message, continuation, skills), config=config, context=context)
-        finally:
-            # **The LAST abandoned attempt has nothing following it**, so the recorder's
-            # close-on-next-start never reaches it -- and it is the interesting one, because on a failed
-            # run it is the attempt the run died on. `finally`, for the same reason: a run that raised is
-            # exactly when the record is needed.
-            _close_abandoned_attempts(config)
+    async with (_accounted(settings, accounting=accounting, run_id=identity),
+                _recorded(agent, context, config, run_id=identity)):
+        state = await agent.ainvoke(
+            _opening_turn(message, continuation, skills), config=config, context=context)
     return RunResult(run_id=identity, context=context, state=state, waiting_on=pending_in(state.get("__interrupt__")))
 
 
@@ -342,11 +337,9 @@ async def resume_run(
     # would otherwise report only what it spent before the question.
     config = _config(settings, run_id, context)
     resume = await _resume_command(agent, config, answer)
-    async with _accounted(settings, accounting=accounting, run_id=run_id):
-        try:
-            state = await agent.ainvoke(resume, config=config, context=context)
-        finally:
-            _close_abandoned_attempts(config)
+    async with (_accounted(settings, accounting=accounting, run_id=run_id),
+                _recorded(agent, context, config, run_id=run_id)):
+        state = await agent.ainvoke(resume, config=config, context=context)
     return RunResult(run_id=run_id, context=context, state=state, waiting_on=pending_in(state.get("__interrupt__")))
 
 
@@ -381,10 +374,12 @@ async def stream_run(
     _require_context_schema(agent)
     identity = run_id or uuid.uuid4().hex
 
-    async with _accounted(settings, accounting=accounting, run_id=identity):
+    config = _config(settings, identity, context)
+    async with (_accounted(settings, accounting=accounting, run_id=identity),
+                _recorded(agent, context, config, run_id=identity)):
         async for namespace, mode, chunk in agent.astream(
             _opening_turn(message, continuation, skills),
-            config=_config(settings, identity, context),
+            config=config,
             context=context,
             subgraphs=True,
             stream_mode=["updates", "messages", "custom"],
@@ -410,13 +405,11 @@ async def stream_resume(
     _require_context_schema(agent)
     config = _config(settings, run_id, context)
     resume = await _resume_command(agent, config, answer)
-    async with _accounted(settings, accounting=accounting, run_id=run_id):
-        try:
-            async for namespace, mode, chunk in agent.astream(resume, config=config, context=context,
-                                                              subgraphs=True, stream_mode=["updates", "messages", "custom"]):
-                yield run_id, namespace, mode, chunk
-        finally:
-            _close_abandoned_attempts(config)
+    async with (_accounted(settings, accounting=accounting, run_id=run_id),
+                _recorded(agent, context, config, run_id=run_id)):
+        async for namespace, mode, chunk in agent.astream(resume, config=config, context=context,
+                                                          subgraphs=True, stream_mode=["updates", "messages", "custom"]):
+            yield run_id, namespace, mode, chunk
 
 
 async def _resume_command(agent: Any, config: dict[str, Any], answer: Any) -> Command:
@@ -509,6 +502,48 @@ def _already_recorded(recorder: type) -> bool:
     inherited = (var_child_runnable_config.get() or {}).get("callbacks") or []
     handlers = inherited if isinstance(inherited, list) else inherited.inheritable_handlers
     return any(isinstance(handler, recorder) for handler in handlers)
+
+
+@asynccontextmanager
+async def _recorded(agent: Any, context: RunScope, config: dict[str, Any], *, run_id: str) -> AsyncIterator[None]:
+    """Keep the run's trajectory, when a place is named for it (AT-1), and end what the run's recorders left open.
+
+    **The LAST abandoned attempt has nothing following it**, so a recorder's close-on-next-start never reaches it -- and
+    it is the interesting one, because on a failed run it is the attempt the run died on. On every way out, for the
+    same reason: a run that raised is exactly when the record is needed."""
+    from rag_wright.harness.trajectories import RUN_THREAD, TrajectoryRecorder, recorder_for
+
+    recorder = None
+    if _already_recorded(TrajectoryRecorder):
+        # A run inside a run is in its caller's file, under its own thread: the framework's metadata names the caller's.
+        config["metadata"] = {RUN_THREAD: config["configurable"]["thread_id"]}
+    else:
+        recorder = recorder_for(context, run_id, agent=getattr(agent, "name", None) or "agent")
+    if recorder is not None:
+        config["callbacks"] = [*config.get("callbacks", ()), recorder]
+    try:
+        yield
+    except BaseException as error:
+        _close_abandoned_attempts(config)
+        if recorder is not None:
+            stopped = isinstance(error, (asyncio.CancelledError, GeneratorExit))
+            recorder.close("cancelled" if stopped else "failed", error=error)
+        raise
+    _close_abandoned_attempts(config)
+    if recorder is not None:
+        status, messages = await _ended(agent, config)
+        recorder.close(status, messages=messages)
+
+
+async def _ended(agent: Any, config: dict[str, Any]) -> tuple[str, list[Any]]:
+    """What became of a run that did not raise, and its messages; an agent with no checkpointer keeps neither."""
+    try:
+        snapshot = await agent.aget_state(config)
+        outcome = outcome_of(snapshot)
+        return ("completed" if outcome is RunOutcome.COMPLETE else str(outcome)), snapshot.values.get("messages") or []
+    except Exception:
+        logger.debug("harness_trajectory_state_unread", exc_info=True)
+        return "ended", []
 
 
 def _close_abandoned_attempts(config: dict[str, Any]) -> None:

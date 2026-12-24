@@ -173,3 +173,27 @@ def test_a_turn_that_only_answers_still_records_its_text(recorder):
     call = _start(recorder, turn)
     recorder.on_llm_end(_result(), run_id=call, parent_run_id=turn)
     assert recorder.recorded[0]["output"] == "ok"
+
+
+@pytest.mark.parametrize("streamed", [False, True], ids=["start_run", "stream_run"])
+async def test_A_CALL_CANCELLED_AS_THE_RUN_ENDS_IS_CLOSED_AT_EVERY_DOOR(monkeypatch, streamed: bool):
+    """`stream_run` alone left it open: nothing follows the last call to close it, and no callback says it ended."""
+    import asyncio
+
+    from rag_wright.harness import AgentDoor
+    from tests.harness.fabric import _a_context, _fabric, _resources, _settings, never_answers
+
+    opened = []
+    monkeypatch.setattr(models, "open_generation", lambda settings, *, model, input=None: opened.append(Span("s")) or opened[-1])
+    model = never_answers()
+    model.disable_streaming = True  # it hangs when called whole; streamed, the fake fails at once
+    door = AgentDoor(definition=_fabric(), settings=_settings(), resources_for=lambda _context: _resources(),
+                     model=model, entry="orchestrator")
+    run = asyncio.create_task(door.ask(_a_context(), "Match.", run_id="r",
+                                       **({"on_event": lambda event: None} if streamed else {})))
+    while not opened:
+        await asyncio.sleep(0.01)
+    run.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await run
+    assert all(span.ended for span in opened)

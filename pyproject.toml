@@ -28,6 +28,7 @@ classifiers = [
 ]
 dependencies = [
     "arcadedb-python>=0.4.0",
+    "atif>=2.0.0,<3",
     "deepagents>=0.7.15", # floor, not a hard pin: an == bound every downstream consumer (issue 0047, ADR-0015)
     "docling>=2.109.0",
     "docling-core>=2.86.0",
@@ -46,7 +47,7 @@ dependencies = [
     "openai>=2.26,<4",
     "openpyxl>=3.1",
     "pillow>=12.3.0",
-    "pydantic>=2.0",
+    "pydantic>=2.14.0",
     "pypdfium2>=5.11",
     "python-dotenv>=1.2",
     "pyyaml>=6.0.3",

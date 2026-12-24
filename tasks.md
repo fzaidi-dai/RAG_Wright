@@ -8,7 +8,11 @@ this file lists where the work is now and what is still open. The full task hist
 
 ## Now
 
-- **Active workstream:** worker patterns, `docs/specs/worker-patterns/plan.md`, approved 2026-12-23: a worker declares how
+- **Active workstream:** ATIF trajectories, `docs/specs/atif/plan.md` (ADR-0169), approved 2026-12-24: every agent run
+  leaves a full standard record for later work (faults, improving the harness, evals). AT-1 (the recorder, off until
+  `RAG_TRAJECTORY_DIR` names a folder) done 2026-12-24; AT-2 in progress; AT-3 and AT-4 each need their own approval. For the migration notes: the
+  engine now needs Pydantic 2.14 or later, and a streamed run closes a model call cancelled at its very end in Langfuse.
+- **Before it:** worker patterns, `docs/specs/worker-patterns/plan.md`, approved 2026-12-23: a worker declares how
   its attempts are arranged (route, cheap-first, later votes). Model routing builds on it. WP-1 (budget calls counted when they start) WP-1b (the same for an agent used
   as a tool) and WP-1c (a run stopped by a per-invocation cap is `partial`, not `complete`: for the next release's
   migration notes) done 2026-12-23; WP-2 (the `pattern` setting, with Route) done 2026-12-24; WP-3 (members in Langfuse and in the run events, with each dispatch's record) done 2026-12-24; for the migration

@@ -406,11 +406,28 @@ The tier reads the process environment, not your settings object:
 |---|---|
 | `RAG_TRACE_LEVEL` | `off` / `generations` / `verbose`. `verbose` sends prompts, which are customer content |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` | a level alone traces nothing; the keys are needed too |
+| `RAG_TRAJECTORY_DIR` | a folder to keep each run's trajectory in (below); unset, none is written. The files hold the full text of the run |
 | `RAG_QUESTION_ENCODER` | `off` stops the harness embedding tool questions to recognise a repeated ask; without a `question_argument` it loads no model anyway |
 | `OPENROUTER_API_KEY`, or the profile's `api_key_env` | the model credentials, read where the engine builds the model |
 
 Set them before anything builds an agent, in the application and in any script, eval or test that builds a real
 model; otherwise the model client fails with *"Missing credentials"* and nothing names the cause.
+
+### A run's lasting record
+
+Langfuse shows a run as it happens. For work that reads many runs later (finding faults, improving a prompt, making an
+eval from a failed run), name a folder in `RAG_TRAJECTORY_DIR` and every run leaves its trajectory there, in
+[ATIF v2.0](https://atif.harborframework.com/spec/v2.0.md) (ADR-0169):
+
+- **One file for each segment** of a run (its start, each answer or later turn), at
+  `<folder>/<scope>/<run id>/<when>.atif-e.jsonl`, written as the run goes and readable by its owner only.
+- **One trajectory for each agent**: what it was told and offered, every message, reply and tool call, with errors,
+  times, tokens and cost. A call the harness refused is there too. A result the model saw shortened or as a reference is
+  kept as it was shown, with the whole beside it.
+- **Read it with the `atif` package**, which the engine installs: `atif.validate(path)`, and
+  `atif.consolidate(atif.load(path))` for whole trajectories.
+- **The text is as the run had it, secrets included if a tool returned one.** Keep the folder where the tenant's own
+  data may be kept, and use one tenant's runs for that tenant only unless it has agreed otherwise.
 
 ---
 

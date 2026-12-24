@@ -206,4 +206,5 @@ Generated from each ADR's status line; do not edit by hand.
 | [0166](0166-views-in-a-products-own-chat.md) | MCP App views in a product's own chat, and capabilities as MCP servers | accepted | 2026-12-18 |
 | [0167](0167-worker-patterns.md) | A worker declares how its attempts are arranged | accepted | 2026-12-24 |
 | [0168](0168-spend-caps.md) | Spend caps hold a call's highest cost before it is sent | accepted | 2026-12-24 |
+| [0169](0169-atif-trajectories.md) | An agent run's lasting record is an ATIF v2.0 trajectory | accepted | 2026-12-24 |
 <!-- adr-index:end -->
