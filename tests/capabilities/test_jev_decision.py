@@ -108,6 +108,26 @@ def test_jev_decision_live():
     assert 0.0 <= v <= 1.0 and v > 0.5  # a clear 'must' obligation -> rule
 
 
+@pytest.mark.model
+@pytest.mark.skipif(not os.getenv("OPENROUTER_API_KEY"), reason="OPENROUTER_API_KEY not set")
+def test_EVERY_REGISTERED_DECISION_MODEL_ANSWERS_ITSELF_live():
+    """Asked without its fallback, which would hide a model id the endpoint does not know (PS-111)."""
+    import asyncio
+
+    from rag_wright.models.profiles import DECISION_PROFILES
+
+    asked = {"state": "The shirt is blue.", "questions": {"colour": {
+        "type": "choice", "instructions": "Which colour?", "criteria": {"blue": "it is blue", "red": "it is red"}}}}
+
+    async def ask_each():
+        return await asyncio.gather(*(jd._decide(p, asked) for p in DECISION_PROFILES.values()), return_exceptions=True)
+
+    answers = dict(zip(DECISION_PROFILES, asyncio.run(ask_each())))
+    failed = {name: repr(a) for name, a in answers.items() if isinstance(a, BaseException)}
+    assert not failed, failed
+    assert {a["answers"]["colour"]["choice"] for a in answers.values()} == {"blue"}
+
+
 # --- ADR-0119: the decision-model profile ---
 
 
@@ -118,8 +138,8 @@ def test_decision_profile_resolves_and_defaults():
     assert p.endpoint.endswith("/api/alpha/decisions") and p.api_key_env == "OPENROUTER_API_KEY"
     assert 0.0 < p.op_threshold <= 1.0 and 0.0 < p.multilabel_threshold <= 1.0
     # a raw/unregistered id still works (used as its own served id) -> swapping is config, not code
-    raw = decision_profile("typesafe/jev-latest")
-    assert raw.served == "typesafe/jev-latest"
+    raw = decision_profile("typesafe/jev-1.16")
+    assert raw.served == "typesafe/jev-1.16"
 
 
 def test_the_other_decision_models_stay_registered():
@@ -128,6 +148,8 @@ def test_the_other_decision_models_stay_registered():
     from rag_wright.models.profiles import decision_profile
 
     assert decision_profile("jev-1.13").served == "typesafe/jev-1.13"
+    assert decision_profile("jev-latest").served == "~typesafe/jev-latest"  # OpenRouter's aliases start with `~`
+    assert {decision_profile(jev).fallback for jev in ("jev-1.13", "jev-1.14", "jev-latest")} == {"pplx-decider-v1.2"}
     assert decision_profile("pplx-decider-v1.2").served == "perplexity/pplx-decider-v1.2"
 
 

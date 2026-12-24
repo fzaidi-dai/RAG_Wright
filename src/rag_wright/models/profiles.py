@@ -486,7 +486,9 @@ DECISION_PROFILES: dict[str, DecisionModelProfile] = {
                                      fallback="pplx-decider-v1.2", price=_JEV_PRICE),
     "jev-1.14": DecisionModelProfile(model_id="jev-1.14", served_model_id="typesafe/jev-1.14",
                                      fallback="pplx-decider-v1.2", price=_JEV_PRICE),
-    "jev-latest": DecisionModelProfile(model_id="jev-latest", served_model_id="typesafe/jev-latest", price=_JEV_PRICE),
+    # An alias of OpenRouter's, which start with `~`: it follows each new Jev.
+    "jev-latest": DecisionModelProfile(model_id="jev-latest", served_model_id="~typesafe/jev-latest",
+                                       fallback="pplx-decider-v1.2", price=_JEV_PRICE),
     "pplx-decider-v1.2": DecisionModelProfile(model_id="pplx-decider-v1.2",
                                               served_model_id="perplexity/pplx-decider-v1.2",
                                               price=ModelPrice(input=0.02, output=0.0, as_of="2026-12-24")),
