@@ -193,7 +193,7 @@ def _sandboxed(spec: dict[str, Any], acting: CodeActing, mode: str) -> dict[str,
         run, dispatch = dispatch_of(runtime.config)
         callable_tools = {name: _called(tool, runtime) for name, tool in bridged.items()}
         return await python.run(code, run=run, dispatch=dispatch, tools=callable_tools,
-                                calls=acting.calls_per_program)
+                                calls=acting.calls_per_program, store=runtime.store)
 
     run_python.__annotations__["runtime"] = ToolRuntime
     run_python.__doc__ = (f"Run a Python program in a sandbox ({_described(profile)}). Files the program writes "

@@ -502,7 +502,7 @@ One tally per run, and one object that holds them all: passed to `build_chat_age
 
 _(no docstring)_
 
-### `RunSpend(tiers: 'dict[str, TierSpend]' = <factory>, asked: 'int' = 0, question_began: 'tuple[int, int]' = (0, 0), patterns: 'list[Any]' = <factory>) -> None`
+### `RunSpend(tiers: 'dict[str, TierSpend]' = <factory>, asked: 'int' = 0, question_began: 'tuple[int, int]' = (0, 0), patterns: 'list[Any]' = <factory>, snapshots: 'dict[str, str]' = <factory>) -> None`
 
 One run's spend, by tier name: `chat-manager`, `orchestrator`, or a worker's own name (`worker/member` for each member of a worker with a pattern).
 
@@ -1344,7 +1344,7 @@ The sentences a tier is actually told, in the words the model reads them in.
 
 ### `forget_held(store: 'Any', thread_id: 'str') -> 'int'`
 
-Remove a thread's held results from `store`, and say how many; for a product to run where it removes a thread.
+Remove a thread's held results from `store`, and say how many; for a product to run where it removes a thread. The names of its sandboxes' snapshots go too; the snapshots are the provider's.
 
 ### `aforget_held(store: 'Any', thread_id: 'str') -> 'int'`
 

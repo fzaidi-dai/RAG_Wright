@@ -901,6 +901,10 @@ Repeat suppression compares what a tool receives, so two references to the same 
 recording keeps a call's arguments as written and, as `received`, as the tool got them; `guessed_identifiers` counts an
 id passed by reference as supplied.
 
+**With no store given**, a run on an in-memory checkpointer holds its results in memory for as long as that checkpointer
+lives, so they are there after a person's answer and on the next turn. A server that runs for long gives both a durable
+store and a durable checkpointer.
+
 **Where it is held:** the LangGraph store, one item per result, under the run's thread. A durable run needs a durable
 store beside its durable checkpointer, or the build refuses. Held results outlive the turn and are not removed with the
 thread, so remove them where you remove a thread:
@@ -1034,8 +1038,13 @@ register_sandbox_profile(SandboxProfile(
   alone: the same Dockerfile builds on either. The image is built from the Dockerfile and cached by content, so a
   changed Dockerfile is a new image.
 - **The network is blocked** unless the profile names domains. Seconds in the sandbox are the run's
-  (`TierSpend.sandbox_seconds`). `keep_across_pause` snapshots the sandbox when a dispatch ends and starts the worker's
-  next dispatch in the run from it, so a person's answer between them loses nothing.
+  (`TierSpend.sandbox_seconds`). `keep_across_pause` snapshots the sandbox when a dispatch ends or pauses and starts the
+  worker's next programs in the run from it, so a person's answer between them loses no file. The snapshot is named in
+  the run's store (`AgentDoor(store=)`), so any server may resume the run; with none, a worker that is the whole agent
+  keeps it in this process until the run completes.
+- **A program may call a tool that asks the person.** It ends at that call and the run pauses; after the answer it runs
+  again from its start, and the call returns the answer. What it did before the call is done again, so ask first, or
+  make the earlier calls safe to repeat.
 - **A program calls the worker's tools** by importing them: `from tools import list_mills`, then
   `list_mills()` with keyword arguments. Each call is sent to the host over the program's standard output and input,
   run there through the worker's own tool middleware (so it is in the run's call record and budget, under the run's

@@ -27,6 +27,7 @@ import json
 import re
 import secrets
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from langchain.agents.middleware.types import AgentMiddleware, ModelResponse
 from langchain.agents.structured_output import StructuredOutputValidationError
@@ -44,6 +45,11 @@ from rag_wright.harness.seen import SUMMARY_FIELDS
 READ = "read_result"
 #: Where held results are kept in the store; the thread's id follows.
 HELD_UNDER = ("rag_wright", "held")
+#: Where the snapshot each worker's sandbox left is named; the thread's id follows, and the worker is the key.
+SNAPSHOTS_UNDER = ("rag_wright", "sandbox_snapshots")
+#: The store made for each in-memory checkpointer, for as long as that lives: an agent built anew to resume a run finds
+#: what the run held.
+_STORES: WeakKeyDictionary[Any, Any] = WeakKeyDictionary()
 
 #: `@` and an id, then `.field`, `[n]` one item, `[]` every item.
 _REFERENCE = re.compile(r"@(h[0-9a-f]{10})((?:\.[A-Za-z_]\w*(?:\[\d*\])?)*)")
@@ -68,6 +74,11 @@ class UnknownReference(LookupError):
 def held_namespace(thread_id: str) -> tuple[str, ...]:
     """The store namespace a thread's held results are kept under."""
     return (*HELD_UNDER, thread_id or "-")
+
+
+def snapshot_namespace(thread_id: str) -> tuple[str, ...]:
+    """The store namespace the snapshots of a thread's sandboxes are named under."""
+    return (*SNAPSHOTS_UNDER, thread_id)
 
 
 def _draw() -> str:
@@ -114,7 +125,10 @@ class Shelf:
 
 
 def forget_held(store: Any, thread_id: str) -> int:
-    """Remove a thread's held results from `store`, and say how many; for a product to run where it removes a thread."""
+    """Remove a thread's held results from `store`, and say how many; for a product to run where it removes a thread. The
+    names of its sandboxes' snapshots go too; the snapshots are the provider's."""
+    for item in store.search(snapshot_namespace(thread_id), limit=100):
+        store.delete(item.namespace, item.key)
     namespace, gone = held_namespace(thread_id), 0
     while items := store.search(namespace, limit=100):
         for item in items:
@@ -125,6 +139,8 @@ def forget_held(store: Any, thread_id: str) -> int:
 
 async def aforget_held(store: Any, thread_id: str) -> int:
     """`forget_held` on an async store."""
+    for item in await store.asearch(snapshot_namespace(thread_id), limit=100):
+        await store.adelete(item.namespace, item.key)
     namespace, gone = held_namespace(thread_id), 0
     while items := await store.asearch(namespace, limit=100):
         for item in items:
@@ -144,8 +160,10 @@ def store_for_holding(definition: Any, store: Any, checkpointer: Any) -> Any:
 
     if store is not None or getattr(definition, "hold_over", None) is None:
         return store
-    if checkpointer is None or checkpointer is True or isinstance(checkpointer, InMemorySaver):
+    if checkpointer is None or checkpointer is True:
         return InMemoryStore()
+    if isinstance(checkpointer, InMemorySaver):
+        return _STORES.setdefault(checkpointer, InMemoryStore())
     raise ValueError(
         "large results are held by reference in the LangGraph store (PS-96), and this run's checkpointer is durable "
         "while no `store=` was passed: pass a durable store (for example `PostgresStore`), or set "

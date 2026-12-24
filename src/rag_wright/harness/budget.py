@@ -83,6 +83,8 @@ class RunSpend:
     question_began: tuple[int, int] = (0, 0)
     #: What each dispatch of a worker with a pattern did (`patterns.PatternRun`), in the order they began (WP-2).
     patterns: list[Any] = field(default_factory=list)
+    #: The snapshot each worker's sandbox left, by the worker's name, when the run has no store to name it in.
+    snapshots: dict[str, str] = field(default_factory=dict)
 
     def of(self, tier: str) -> TierSpend:
         return self.tiers.setdefault(tier, TierSpend())
