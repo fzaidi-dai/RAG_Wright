@@ -534,6 +534,36 @@ Every tier's and every worker's call record, held by the product so a resumed ru
 
 A worker's spec, its record held here under its name: the worker's factory is the product's, so the record its `worker_spec` made is taken in after it, as the builders add grading and the budget.
 
+### `FileTrajectories(folder: 'str | Path') -> 'None'`
+
+A `TrajectoryStore` in a folder, for one server or several that share a disk.
+
+A run is `<folder>/<scope>/@runs/<run id>/events.atif-e.jsonl`, an ATIF v2.0 events file, with its images and long texts under `blobs/` beside it. Only the owner may read them.
+
+#### `FileTrajectories.folder(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'Path'`
+
+The folder of a run, or of a scope.
+
+#### `FileTrajectories.read(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'Iterator[dict[str, Any]]'`
+
+_(no docstring)_
+
+#### `FileTrajectories.append(self, scope: 'tuple[str, ...]', run_id: 'str', record: 'dict[str, Any]') -> 'None'`
+
+_(no docstring)_
+
+#### `FileTrajectories.keep(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str', data: 'bytes') -> 'str'`
+
+_(no docstring)_
+
+#### `FileTrajectories.kept(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str') -> 'bytes'`
+
+_(no docstring)_
+
+#### `FileTrajectories.delete(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
 ### `RecordTheContext(sink: 'dict[str, Any]', label: 'str') -> 'None'`
 
 Capture the system prompt and every message an agent sees, and what it said, on every turn, into `sink`.
@@ -823,6 +853,10 @@ A provider: starts a sandbox for a profile, tagged, optionally from a snapshot.
 ### `OutputStore: (**kwargs)`
 
 The product's store for what programs produce: `put` returns where the bytes now are.
+
+### `TrajectoryStore: (**kwargs)`
+
+Where runs' ATIF records are kept, each run's under its `scope` and run id. Called from worker threads and from the run's own, one call at a time for a run. An error ends the recording and not the run. `check_trajectory_store` checks the rules.
 
 ## Type aliases
 
@@ -1237,6 +1271,16 @@ Remove a thread's held results from `store`, and say how many; for a product to 
 ### `aforget_held(store: 'Any', thread_id: 'str') -> 'int'`
 
 `forget_held` on an async store.
+
+### `register_trajectory_store(store: 'TrajectoryStore | None', *, secret_patterns: 'Iterable[str]' = ()) -> 'None'`
+
+Keep every run's trajectory in `store`, in place of `RAG_TRAJECTORY_DIR`'s folder; `None` goes back to that.
+
+`secret_patterns` are regular expressions for the product's own kinds of secret, taken out of a record before any store has it, beside the kinds the engine knows.
+
+### `check_trajectory_store(store: 'TrajectoryStore') -> 'None'`
+
+The rules every `TrajectoryStore` keeps. Raises `AssertionError` naming the rule a store breaks; a product runs it on its own store in its tests. It writes under scopes of its own, and deletes them.
 
 ### `every_call(sink: 'dict[str, Any]') -> 'list[dict[str, Any]]'`
 

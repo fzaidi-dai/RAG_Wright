@@ -94,6 +94,12 @@ def shared_namespace(context: Any, leaf: str) -> tuple[str, ...] | None:
     return None if shared is None else (*shared, leaf)
 
 
+def may_be_used_for_others(context: Any) -> bool:
+    """Whether the tenant agreed that what its run leaves may improve anything beyond itself: the context's optional
+    `cross_tenant_use`. **Only `True` is a yes**: a context that does not say, or says anything else, has not agreed."""
+    return getattr(context, "cross_tenant_use", False) is True
+
+
 def thread_key(context: Any, run_id: str) -> str:
     """The run's thread id: its scope and its run id, composed.
 

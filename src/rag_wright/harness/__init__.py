@@ -88,6 +88,12 @@ from rag_wright.harness.tiers import (
     worker_operations,
 )
 from rag_wright.harness.tracing import harness_tracing_on
+from rag_wright.harness.trajectory_store import (
+    FileTrajectories,
+    TrajectoryStore,
+    check_trajectory_store,
+    register_trajectory_store,
+)
 from rag_wright.harness.withhold import withhold
 from rag_wright.harness.workers import CANNOT_ASK, DO_WHAT_WAS_ASKED, WorkerReport, build_worker, worker_spec
 
@@ -135,6 +141,8 @@ __all__ = [
     # results held by reference in the store, removed with a thread (PS-96)
     "forget_held", "aforget_held",
     "ORCHESTRATING_PATH",
+    # the store each run's trajectory goes to
+    "TrajectoryStore", "FileTrajectories", "register_trajectory_store", "check_trajectory_store",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",
     "Grading", "regrade", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",

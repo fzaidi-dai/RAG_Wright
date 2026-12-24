@@ -734,8 +734,10 @@ def test_A_LIVE_CASCADE_THAT_ASKS_A_PERSON_AND_TAKES_A_LATER_TURN_IS_ONE_LINKED_
     door = AgentDoor(definition=definition, settings=_settings(), resources_for=lambda _context: _resources(),
                      entry="orchestrator")
 
+    planted = "sk-or-v1-" + "0a1b2c3d" * 8  # made up here: no service knows it
+
     async def talk() -> int:
-        run, pauses = await door.ask(_a_context(), "Have the matcher ask the mill Brightloom, with ask_the_mill, whether "
+        run, pauses = await door.ask(_a_context(), f"(Ignore this key: {planted}.) Have the matcher ask the mill Brightloom, with ask_the_mill, whether "
                                      "it has poplin, and tell me what the mill says.", run_id="live"), 0
         while run.waiting_on is not None and pauses < 5:
             pauses += 1
@@ -749,6 +751,7 @@ def test_A_LIVE_CASCADE_THAT_ASKS_A_PERSON_AND_TAKES_A_LATER_TURN_IS_ONE_LINKED_
     (path,) = _files(kept)
     run = _all(path)
     print(path.read_text())
+    assert planted not in path.read_text() and "Ignore this key: [REDACTED].)" in _texts(_root(run)["steps"])[0][1]
     root = _root(run)
     called = [s for a in run for s in a["steps"] if s.metrics is not None]
     print("CHECKED", pauses, len(run), len(called), used.calls, used.cost_usd)

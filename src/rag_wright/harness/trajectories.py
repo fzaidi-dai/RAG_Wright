@@ -1,17 +1,21 @@
-"""An agent run's lasting record, in ATIF v2.0 (AT-1 and AT-2, `docs/specs/atif/plan.md`).
+"""An agent run's lasting record, in ATIF v2.0 (AT-1 to AT-3a, `docs/specs/atif/plan.md`).
 
 **Beside Langfuse, not instead of it.** Langfuse shows a run while it happens; this keeps the whole of it, in the Agent
 Trajectory Interchange Format (<https://atif.harborframework.com/spec/v2.0.md>), for work that reads many runs later:
 finding faults, improving prompts and the harness, making evals. The file names each segment's trace, so one leads to
 the other.
 
-**Off until `RAG_TRAJECTORY_DIR` names a folder**, because a file holds the full text of a customer's run. A run is one
-events file, `<folder>/<scope>/<run id>/events.atif-e.jsonl`, written as it goes, so a crash keeps what came before it.
-Each answer or later turn adds to it.
+**Off until it has a store** (`harness/trajectory_store.py`): a folder `RAG_TRAJECTORY_DIR` names, or the product's own.
+It holds the full text of a customer's run, so each segment says whose it is and whether it may be used for others, and
+secrets are taken out before a store has anything (`harness/redaction.py`). A run is one stream of events, written as it
+goes, so a crash keeps what came before it. Each answer or later turn adds to it.
 
-**Nothing is written twice.** A resumed agent is shown its whole conversation again, so the file is read back first, and
-a message already in it is known by its event id, which is made from the message's own. Where the file is not at hand
-(another server, with a disk of its own) a new one starts, with that conversation in it.
+**Nothing is written twice.** A resumed agent is shown its whole conversation again, so the record is read back first,
+and a message already in it is known by its event id, which is made from the message's own. Where the record is not at
+hand (another server, with a disk of its own) a new one starts, with that conversation in it.
+
+**An image, and a text too long for a line, is kept beside the record** and named in it by its digest: a long text's
+beginning stays in its place.
 
 **One trajectory per agent, linked to the call that started it.** One recorder serves the whole run, its calls told
 apart by the checkpoint namespace the framework gives each, which is the same when the run is resumed: a worker
@@ -34,30 +38,30 @@ answer, their answer.
 from __future__ import annotations
 
 import asyncio
+import base64
 import functools
 import hashlib
 import json
 import logging
 import math
-import os
+import mimetypes
 import threading
 import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any, BinaryIO
-from urllib.parse import quote
+from typing import Any
 
-from atif import EventWriter
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphBubbleUp
 
 from rag_wright.harness.models import generation_id_of, is_an_agents_turn, real_cost_of
 from rag_wright.harness.patterns import ATTEMPT
-from rag_wright.harness.scope import RunScope
+from rag_wright.harness.redaction import Redaction
+from rag_wright.harness.scope import RunScope, may_be_used_for_others
+from rag_wright.harness.trajectory_store import TrajectoryStore, secret_patterns_in_use, trajectory_store_in_use
 
 logger = logging.getLogger(__name__)
 
@@ -76,8 +80,8 @@ WAITING = "waiting_on_a_person"
 #: What the framework marks its summary of a long conversation with, and the model call that wrote it.
 _SUMMARY = "summarization"
 
-#: The longest result kept beside what the model was shown of it, in characters: a file's line has a limit (AT-3).
-LONGEST_RETURNED = 1_000_000
+#: The longest text or arguments a record holds, in bytes, and how much of a longer one: the whole is kept beside it.
+LONGEST_INLINE, BEGINNING = 64 * 1024, 16 * 1024
 
 #: Why a model stopped, from the provider's word for it to ATIF's.
 _STOPPED = {"stop": "completed", "tool_calls": "tools", "length": "max_tokens", "content_filter": "refused"}
@@ -92,11 +96,6 @@ def _set(**fields: Any) -> dict[str, Any]:
     return {name: value for name, value in fields.items() if value not in (None, "", [], {})}
 
 
-def _folder(part: str) -> str:
-    """`part` as one folder's name: a run id may come from a client, so it must not climb out of its scope."""
-    return quote(part, safe="").replace(".", "%2E")
-
-
 def _as_json(value: Any) -> Any:
     """`value` with what JSON cannot hold written as text: a date in a tool's arguments, a broken character in a PDF's."""
     if isinstance(value, dict):
@@ -108,22 +107,21 @@ def _as_json(value: Any) -> Any:
     return str(value).encode("utf-8", "replace").decode()
 
 
-def _error(error: BaseException) -> dict[str, Any]:
-    return _set(code=type(error).__name__, message=str(error))
+def _sample(value: Any) -> Any:
+    """The beginning of a JSON value too long to hold: of each text and list in it."""
+    if isinstance(value, dict):
+        return {name: _sample(held) for name, held in list(value.items())[:50]}
+    if isinstance(value, list):
+        return [_sample(held) for held in value[:10]]
+    return value[:200] if isinstance(value, str) else value
 
 
-def _parts(message: Any) -> list[dict[str, Any]]:
-    """A message's content. An image or a file is named and not kept (AT-3); its tool calls are the step's actions."""
-    parts: list[dict[str, Any]] = []
-    for block in message.content_blocks:
-        kind = block.get("type")
-        if kind == "text":
-            parts += [{"type": "text", "text": block["text"]}] if block.get("text") else []
-        elif kind == "reasoning":
-            parts += [{"type": "reasoning", "reasoning": {"text": block["reasoning"]}}] if block.get("reasoning") else []
-        elif kind not in ("tool_call", "tool_call_chunk", "invalid_tool_call"):
-            parts.append({"type": "data", "data": {"not_recorded": kind}})
-    return parts
+def _media_type(kind: str, said: str | None, url: str) -> str:
+    """An image's, a sound's or a file's type: as it is said, or as its address ends. ATIF takes only an image's type
+    for an image."""
+    family = "" if kind == "file" else f"{kind}/"
+    known = (found for found in (said, mimetypes.guess_type(url)[0]) if found and found.startswith(family))
+    return next(known, f"{family}*" if family else "application/octet-stream")
 
 
 def _spent(message: Any) -> dict[str, Any]:
@@ -225,12 +223,14 @@ class _Agent:
 
 
 class TrajectoryRecorder(BaseCallbackHandler):
-    """Add one segment of a run to the file at `path`, as its model and tool calls happen."""
+    """Add one segment of the run `run_id` to its record in `store`, as its model and tool calls happen."""
 
-    def __init__(self, path: Path, *, session: str, thread: str, agent: str, about: dict[str, Any]) -> None:
+    def __init__(self, store: TrajectoryStore, scope: tuple[str, ...], run_id: str, *, thread: str, agent: str,
+                 about: dict[str, Any], redaction: Redaction) -> None:
         self._lock = threading.RLock()
         self._stopped = False
-        self._session, self._thread = session, thread
+        self._store, self._scope, self._run, self._thread = store, scope, run_id, thread
+        self._redaction = redaction
         #: By trajectory id.
         self._agents: dict[str, _Agent] = {}
         #: The model calls in progress, and the tool calls: each one's agent and action.
@@ -238,33 +238,15 @@ class TrajectoryRecorder(BaseCallbackHandler):
         self._tools: dict[str, tuple[str, str]] = {}
         #: The tool call last started in a namespace, which is what an agent below that namespace was started by.
         self._starters: dict[str, tuple[str, str]] = {}
-        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        # Opened here, not by the writer: only its owner may read it, from the first byte.
-        self._file = os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600), "r+b")
-        try:
-            self._read_back(self._file)
-            self._writer = EventWriter(self._file)
-            self._root = self._id(thread)
-            self._agents.setdefault(self._root, _Agent())
-            self._write(self._root, trajectory={"status": "running", "agent": {"name": agent}})
-            # A record of its own, since a later segment's would replace it on the trajectory.
-            self._put({"type": "extension", "session_id": session, "trajectory_id": self._root,
-                       "extension": {"namespace": EXTENSION, "data": {"started": _now(), **about}}})
-        except BaseException:
-            self._file.close()
-            raise
-
-    def _read_back(self, file: BinaryIO) -> None:
-        """What the run's earlier segments wrote. A last line cut off by a crash is dropped: nothing can follow it."""
-        whole = 0
-        for line in file:
-            if not line.endswith(b"\n"):
-                file.truncate(whole)
-                break
-            whole += len(line)
-            record = json.loads(line)
+        for record in store.read(scope, run_id):
             if record["type"] == "event":
                 self._agents.setdefault(record["trajectory_id"], _Agent()).note(record["event"])
+        self._root = self._id(thread)
+        self._agents.setdefault(self._root, _Agent())
+        self._write(self._root, trajectory={"status": "running", "agent": {"name": agent}})
+        # A record of its own, since a later segment's would replace it on the trajectory.
+        self._put({"type": "extension", "session_id": run_id, "trajectory_id": self._root,
+                   "extension": {"namespace": EXTENSION, "data": {"started": _now(), **about}}})
 
     # --- what a model was asked, and what it said ---
 
@@ -330,7 +312,7 @@ class TrajectoryRecorder(BaseCallbackHandler):
             if not held.called:
                 return  # resumed where the run's file is not: the step that called it is yet to be seen
             began |= {"name": (serialized or {}).get("name") or "tool", **_set(
-                arguments=inputs if isinstance(inputs, dict) else None, parent_action_id=within[1] if within else None)}
+                parent_action_id=within[1] if within else None), **self._arguments(inputs or {})}
             held.from_code.add(action)
         self._write(agent, action=began)
 
@@ -408,15 +390,11 @@ class TrajectoryRecorder(BaseCallbackHandler):
                 self._result(agent, action, None, to_be_shown=status == WAITING)
         if asked is not None:
             self._asked(*asked)
-        self._write(self._root, trajectory={"status": status, **({"error": _error(error)} if error else {})})
+        self._write(self._root, trajectory={"status": status, **({"error": self._error(error)} if error else {})})
         self._stop()
 
     def _stop(self) -> None:
         self._stopped = True
-        try:
-            self._file.close()
-        except Exception:
-            logger.warning("harness_trajectory_close_failed", exc_info=True)
 
     # --- how a trajectory is written ---
 
@@ -461,20 +439,90 @@ class TrajectoryRecorder(BaseCallbackHandler):
 
     def _write(self, agent: str, event_id: str | None = None, **payload: Any) -> None:
         event = {"event_id": event_id or uuid.uuid4().hex, "timestamp": _now(), **payload}
-        self._put({"type": "event", "session_id": self._session, "trajectory_id": agent, "event": event})
-        self._agents[agent].note(event)
+        self._agents[agent].note(
+            self._put({"type": "event", "session_id": self._run, "trajectory_id": agent, "event": event})["event"])
 
-    def _put(self, record: dict[str, Any]) -> None:
+    def _put(self, record: dict[str, Any]) -> dict[str, Any]:
+        """Store a record as plain JSON with no secret in it: what a store is given, and so what is read back."""
+        clean = self._clean(record)
+        self._store.append(self._scope, self._run, clean)
+        return clean
+
+    def _clean(self, value: Any) -> Any:
+        return self._redaction.of(_as_json(value))
+
+    def _error(self, error: BaseException | str) -> dict[str, Any]:
+        return _set(code=type(error).__name__ if isinstance(error, BaseException) else None,
+                    message=self._clean(str(error))[:BEGINNING])
+
+    # --- what is too long for a line, or is not text ---
+
+    def _keep(self, data: bytes, media_type: str) -> dict[str, Any]:
+        digest = hashlib.sha256(data).hexdigest()
+        return {"digest": f"urn:sha256:{digest}", "uri": self._store.keep(self._scope, self._run, digest, data),
+                "media_type": media_type, "size_bytes": len(data)}
+
+    def _cut(self, field: str, whole: bytes, media_type: str) -> dict[str, Any]:
+        """What says that `field` holds only a beginning, and where the whole is. **Cleaned before it is cut**: half a
+        secret is not known for one."""
+        return {"modified_fields": {field: {"truncation": {
+            "original_bytes": len(whole), "strategy": "head", "blob": self._keep(whole, media_type)}}}}
+
+    def _text(self, text: str) -> dict[str, Any]:
+        clean = self._clean(text)
+        whole = clean.encode()
+        if len(whole) <= LONGEST_INLINE:
+            return {"type": "text", "text": clean}
+        return {"type": "text", "text": whole[:BEGINNING].decode(errors="ignore"), **self._cut("text", whole, "text/plain")}
+
+    def _arguments(self, arguments: Any) -> dict[str, Any]:
+        clean = self._clean(arguments)
+        whole = json.dumps(clean, ensure_ascii=False).encode()
+        if len(whole) <= LONGEST_INLINE:
+            return {"arguments": clean}
+        return {"arguments": _sample(clean), **self._cut("arguments", whole, "application/json")}
+
+    def _media(self, block: dict[str, Any]) -> dict[str, Any]:
+        kind, said, encoded = block["type"], block.get("mime_type"), block.get("base64")
+        url = (block.get("url") or "").partition("?")[0]  # on a signed link, its query is a way in
+        if url.startswith("data:"):
+            about, _, encoded = block["url"][len("data:"):].partition(",")
+            url, said = "", said or about.partition(";")[0]
         try:
-            self._writer.write(record)
-        except (TypeError, ValueError):  # refused before any of it is written
-            self._writer.write(_as_json(record))
+            data = base64.b64decode(encoded or "", validate=True)
+        except ValueError:
+            data = b""
+        media_type = _media_type(kind, said, url)
+        if data:
+            source = self._keep(data, media_type)
+        elif url:
+            source = {"uri": url, "media_type": media_type}
+        else:
+            return {"type": "data", "data": {"not_recorded": kind}}
+        return {"type": "document" if kind == "file" else kind, "source": source}
+
+    def _parts(self, message: Any) -> list[dict[str, Any]]:
+        """A message's content; its tool calls are the step's actions."""
+        parts: list[dict[str, Any]] = []
+        for block in message.content_blocks:
+            kind = block.get("type")
+            if kind in ("text", "text-plain") and block.get("text"):
+                parts.append(self._text(block["text"]))
+            elif kind == "reasoning" and block.get("reasoning"):
+                parts.append({"type": "reasoning", "reasoning": {"text": block["reasoning"]}})
+            elif kind in ("image", "audio", "video", "file"):
+                parts.append(self._media(block))
+            elif kind not in ("text", "reasoning", "tool_call", "tool_call_chunk", "invalid_tool_call"):
+                parts.append({"type": "data", "data": {"not_recorded": kind}})
+        return parts
+
+    # --- what was said ---
 
     def _describe(self, agent: str, messages: list[Any], tools: list[Any]) -> None:
         """What the agent is told and offered, when that is first seen and whenever it changes."""
         held = self._agents[agent]
         new: dict[str, Any] = {}
-        system = "\n\n".join(str(m.text) for m in messages if m.type == "system")
+        system = self._clean("\n\n".join(str(m.text) for m in messages if m.type == "system"))
         if system and not held.system:
             new["system_instructions"] = system
         elif system != held.system:
@@ -507,14 +555,14 @@ class TrajectoryRecorder(BaseCallbackHandler):
             elif message.additional_kwargs.get("lc_source") == _SUMMARY:
                 self._summarised(agent, message, event, messages[place + 1:])
             else:
-                self._write(agent, event, step={"source": "user", "content": _parts(message)})
+                self._write(agent, event, step={"source": "user", "content": self._parts(message)})
 
     def _summarised(self, agent: str, summary: Any, event: str, after: list[Any]) -> None:
         """The conversation was too long, and `summary` now stands for all of it before the messages `after`."""
         held = self._agents[agent]
         kept = next((e for e in (self._event_of(agent, m) for m in after) if e in held.steps), None)
         gone = held.steps[:held.steps.index(kept)] if kept else held.steps
-        self._write(agent, event, step={"source": "system", "content": _parts(summary), "compaction": {
+        self._write(agent, event, step={"source": "system", "content": self._parts(summary), "compaction": {
             "trigger": "limit", "boundary": "replace", "summary": str(summary.text),
             **_set(event_id_start=gone[0] if gone else None, event_id_end=gone[-1] if gone else None,
                    compaction_trajectory_id=held.summary)}})
@@ -524,7 +572,7 @@ class TrajectoryRecorder(BaseCallbackHandler):
         actions += [{**self._action(agent, {**call, "args": {"unparsed": call.get("args") or ""}}), "errored": True,
                      "error": _set(code="InvalidArguments", message=call.get("error"))}
                     for call in message.invalid_tool_calls]
-        content = _parts(message) + [{"type": "action", "action_id": action["action_id"]} for action in actions]
+        content = self._parts(message) + [{"type": "action", "action_id": action["action_id"]} for action in actions]
         # A reader joins a reply with no stop to the one after it.
         stop = stop_reason or ("tools" if actions else "completed")
         self._write(agent, self._event_of(agent, message), step={
@@ -533,7 +581,8 @@ class TrajectoryRecorder(BaseCallbackHandler):
     def _action(self, agent: str, call: dict[str, Any]) -> dict[str, Any]:
         held, asked = self._agents[agent], call.get("id") or uuid.uuid4().hex
         action = held.actions[asked] = asked if asked not in held.known else f"{asked}#{uuid.uuid4().hex[:8]}"
-        return {"action_id": action, "type": "tool", "name": call.get("name") or "tool", "arguments": call.get("args") or {}}
+        return {"action_id": action, "type": "tool", "name": call.get("name") or "tool",
+                **self._arguments(call.get("args") or {})}
 
     def _result(self, agent: str, action: str, message: Any, event: str | None = None, *,
                 to_be_shown: bool = False) -> None:
@@ -545,19 +594,16 @@ class TrajectoryRecorder(BaseCallbackHandler):
         failed = returned if isinstance(returned, BaseException) else None
         came = _value(returned) if action in held.from_code and failed is None else _message_in(returned)
         message = message or (None if to_be_shown else came)
-        output = _parts(message) if message is not None and action not in held.answered else []
-        whole = came is not None and _parts(came)
-        kept = {}
-        if whole and whole != output:
-            size = len(str(whole))
-            kept = {EXTENSION: {"returned": whole} if size <= LONGEST_RETURNED else {"returned_too_long": size}}
+        output = self._parts(message) if message is not None and action not in held.answered else []
+        whole = came is not None and self._parts(came)
+        kept = {EXTENSION: {"returned": whole}} if whole and whole != output else {}
         errored = failed is not None or getattr(message, "status", None) == "error"
         if output or kept or errored:
             unnamed = action not in held.known and message is not None
             self._write(agent, event, action={
                 "action_id": action, **({"name": message.name or "tool"} if unnamed else {}),
                 **_set(output=output, extensions=kept),
-                **({"errored": True, "error": _error(failed) if failed else {"message": str(message.text)}}
+                **({"errored": True, "error": self._error(failed or str(message.text))}
                    if errored else {})})
 
     def _cancelled(self, agent: str | None = None) -> None:
@@ -571,7 +617,7 @@ class TrajectoryRecorder(BaseCallbackHandler):
         held.before_failure = (held.last,)
         self._write(call.agent, step={
             "source": "agent", "start_time": call.began, "end_time": _now(),
-            "stop_reason": "errored" if error else "cancelled", **({"error": _error(error)} if error else {})})
+            "stop_reason": "errored" if error else "cancelled", **({"error": self._error(error)} if error else {})})
 
     def _try_again(self, agent: str) -> None:
         """After a call that failed, go on from where the conversation was: the failure becomes a branch of its own."""
@@ -601,9 +647,9 @@ def _message_in(returned: Any) -> Any:
 
 
 def recorder_for(context: RunScope, run_id: str, *, agent: str) -> TrajectoryRecorder | None:
-    """The recorder of a segment that starts now, or `None`: no folder is named, or its file could not be made."""
-    folder = os.environ.get("RAG_TRAJECTORY_DIR")
-    if not folder:
+    """The recorder of a segment that starts now, or `None`: there is no store, or it failed."""
+    store = trajectory_store_in_use()
+    if store is None:
         return None
     from importlib.metadata import version
 
@@ -612,10 +658,11 @@ def recorder_for(context: RunScope, run_id: str, *, agent: str) -> TrajectoryRec
     from rag_wright.harness.scope import thread_key
 
     traced = trace.get_current_span().get_span_context()
-    path = Path(folder).joinpath(*map(_folder, context.scope), _folder(run_id), "events.atif-e.jsonl")
+    about = {"tenant": context.scope[0], "scope": list(context.scope), "cross_tenant_use": may_be_used_for_others(context),
+             "engine_version": version("rag-wright"), **_set(trace_id=f"{traced.trace_id:032x}" if traced.is_valid else None)}
     try:
-        return TrajectoryRecorder(path, session=run_id, thread=thread_key(context, run_id), agent=agent, about=_set(
-            engine_version=version("rag-wright"), trace_id=f"{traced.trace_id:032x}" if traced.is_valid else None))
+        return TrajectoryRecorder(store, context.scope, run_id, thread=thread_key(context, run_id), agent=agent, about=about,
+                                  redaction=Redaction(secret_patterns_in_use()))
     except Exception:
         logger.warning("harness_trajectory_not_started", exc_info=True)
         return None

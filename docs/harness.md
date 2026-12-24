@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-134 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+138 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -406,7 +406,7 @@ The tier reads the process environment, not your settings object:
 |---|---|
 | `RAG_TRACE_LEVEL` | `off` / `generations` / `verbose`. `verbose` sends prompts, which are customer content |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` | a level alone traces nothing; the keys are needed too |
-| `RAG_TRAJECTORY_DIR` | a folder to keep each run's trajectory in (below); unset, none is written. The files hold the full text of the run |
+| `RAG_TRAJECTORY_DIR` | a folder to keep each run's trajectory in (below); unset, and with no store registered, none is written. The files hold the full text of the run |
 | `RAG_QUESTION_ENCODER` | `off` stops the harness embedding tool questions to recognise a repeated ask; without a `question_argument` it loads no model anyway |
 | `OPENROUTER_API_KEY`, or the profile's `api_key_env` | the model credentials, read where the engine builds the model |
 
@@ -419,8 +419,8 @@ Langfuse shows a run as it happens. For work that reads many runs later (finding
 eval from a failed run), name a folder in `RAG_TRAJECTORY_DIR` and every run leaves its trajectory there, in
 [ATIF v2.0](https://atif.harborframework.com/spec/v2.0.md) (ADR-0169):
 
-- **One file for each run**, at `<folder>/<scope>/<run id>/events.atif-e.jsonl`, written as the run goes and readable by
-  its owner only. An answer or a later turn adds to it, and nothing is written twice. With several servers, put the
+- **One file for each run**, at `<folder>/<scope>/@runs/<run id>/events.atif-e.jsonl`, written as the run goes and
+  readable by its owner only. An answer or a later turn adds to it, and nothing is written twice. With several servers, put the
   folder on a disk they share: one that cannot see the file starts another.
 - **One trajectory for each agent**: what it was told and offered, every message, reply and tool call, with errors,
   times, tokens and cost. A call the harness refused is there too. A result the model saw shortened or as a reference is
@@ -431,8 +431,26 @@ eval from a failed run), name a folder in `RAG_TRAJECTORY_DIR` and every run lea
 - **What a person was asked, and their answer**, is an action of the type `user_interaction` on the run's own trajectory.
 - **Read it with the `atif` package**, which the engine installs: `atif.validate(path)`, and
   `atif.consolidate(atif.load(path))` for whole trajectories.
-- **The text is as the run had it, secrets included if a tool returned one.** Keep the folder where the tenant's own
-  data may be kept, and use one tenant's runs for that tenant only unless it has agreed otherwise.
+- **Images, and texts over 64 KiB, are kept beside the record**, under `blobs/`, and named in it by their SHA-256; a long
+  text's beginning stays in its place. A linked image is not fetched: its address is kept, without its query.
+- **Secrets are taken out before anything is stored**, and `[REDACTED]` stands in their place: the values of this
+  process's own settings (an environment variable named as a key, a token, a secret or a password), the common kinds of
+  key, and the values of fields named as one. A secret in plain words is not found, nor one inside an image, so the
+  record is still the tenant's own data and is kept where that may be kept.
+- **Whose it is.** Each segment names the tenant (the first part of the run's `scope`) and the scope, and says whether it
+  may be used for anyone else: `cross_tenant_use`, `False` unless the run's context has a `cross_tenant_use` that is
+  `True`. Check every segment of a run before using it beyond its tenant.
+
+To keep runs in your own database, implement `TrajectoryStore` (`read`, `append`, `keep`, `kept`, `delete`), run
+`check_trajectory_store(your_store)` in your tests, and register it once at start-up:
+
+```python
+from rag_wright.harness import FileTrajectories, register_trajectory_store
+
+store = FileTrajectories("/var/lib/product/runs")  # or your own
+register_trajectory_store(store, secret_patterns=(r"ACCT-\d{8}",))  # and your own kinds of secret
+store.delete(("acme",))  # every run of a tenant that asks for it
+```
 
 ---
 

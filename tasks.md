@@ -11,8 +11,8 @@ this file lists where the work is now and what is still open. The full task hist
 - **Active workstream:** ATIF trajectories, `docs/specs/atif/plan.md` (ADR-0169), approved 2026-12-24: every agent run
   leaves a full standard record for later work (faults, improving the harness, evals). AT-1 (the recorder, off until
   `RAG_TRAJECTORY_DIR` names a folder) done 2026-12-24; AT-2 (one linked file for a
-  run, however often it is resumed) done 2026-12-24; AT-3a (redaction, tenant and consent, the storage interface) in
-  progress; AT-3b (the PostgreSQL store) and AT-4 each need their own approval. For the migration notes: the
+  run, however often it is resumed) done 2026-12-24; AT-3a (redaction, tenant and consent, the storage interface)
+  done 2026-12-24; AT-3b (the PostgreSQL store) in progress; AT-4 needs its own approval. For the migration notes: the
   engine now needs Pydantic 2.14 or later, a streamed run closes a model call cancelled at its very end in Langfuse, and
   Langfuse shows the model calls an RLM worker's programs make.
 - **Before it:** worker patterns, `docs/specs/worker-patterns/plan.md`, approved 2026-12-23: a worker declares how
@@ -66,6 +66,7 @@ this file lists where the work is now and what is still open. The full task hist
 | PS-110 | One model call is abandoned after 60 s (`MODEL_ATTEMPT_DEADLINE_S`, `harness/models.py`) and made again, whatever the model. Seen in MR-4: long thinking passes it, the work is lost, and the provider may bill it. Proposed: let the model profile say how long one attempt may take, 60 s otherwise. Accepted when a profile with a longer limit is not abandoned at 60 s and the others are. Built 2026-12-24: `ModelProfile.agent_call_timeout_s`, read from each call's model; the socket and the turn's limit follow it | engine | done 2026-12-24 |
 | PS-111 | The decision profile `jev-latest` answered 400 ("Model typesafe/jev-latest does not exist"): OpenRouter's aliases start with `~`, and the profile left it out since it was added (2026-10-05). Accepted when every registered decision model answers live without its fallback. Built 2026-12-24: the profile asks for `~typesafe/jev-latest` (Jev 1.16 that day), and falls back to `pplx-decider-v1.2` like the other Jev profiles | engine | done 2026-12-24 |
 | PS-112 | `GoldSet` ignores a field it does not know: TexWright's `tests/evals/test_dossier_live.py` gave it `provenance`, which belongs to `GoldItem`, and its item was labelled `hand`, not `generated`, with no error. Proposed: the gold-set contracts reject unknown fields. Accepted when such a call raises an error naming the field, and gold imported from CSV, XLSX and JSONL still loads. A migration note, since a call that passes today would raise | engine | to do, after TexWright's fix |
+| PS-113 | Langfuse at `verbose` is sent prompts and replies with any secret in them: put `harness/redaction.py` before it, as ATIF records have. Found in AT-3a. Accepted when a planted key reaches no Langfuse generation | engine | to do |
 | AG-5a | The plate desk eval's asks-back gate failed by rounding in one repeat (4 of 6 asked back, against 67%; 6 of 6 in the other): make asking back on open questions repeatable (the measure is `tests/harness/test_agent_example_eval_live.py`) | engine | `docs/specs/agent-capabilities/plan.md` |
 | ARD-091 | ARD v0.91 renamed the skill media type to `application/agent-skills+md`; the mirror still writes v0.9's `application/ai-skill+md` (found in AG-1) | engine | done 2026-12-16 |
 | EV-7 | Human labels from a Langfuse annotation queue into a gold set, with an agreement report (optional) | engine | `docs/specs/evals/plan.md` |

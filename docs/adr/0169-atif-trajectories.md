@@ -1,6 +1,6 @@
 # ADR-0169: An agent run's lasting record is an ATIF v2.0 trajectory
 
-**Status:** accepted (AT-1 and AT-2, `docs/specs/atif/plan.md`) · **Date:** 2026-12-24 · **Builds on:** ADR-0139, ADR-0167
+**Status:** accepted (AT-1 to AT-3a, `docs/specs/atif/plan.md`) · **Date:** 2026-12-24 · **Builds on:** ADR-0139, ADR-0167
 
 ## Context
 
@@ -24,7 +24,13 @@ and, later, training need each run's full record in a form other tools read. The
 5. **Off until a folder is named** (`RAG_TRAJECTORY_DIR`), because the files hold customers' text. Files go under the
    run's scope. A failure to record never fails a run.
 6. **The `atif` package writes it**, and Pydantic's floor becomes 2.14, which its validator and reader need.
-7. What ATIF has no field for goes in the extension `io.dreamai.rag-wright`.
+7. **Where a record goes is a small interface** (`TrajectoryStore`), registered once for the process as an output store
+   is. Files are the first store behind it. Every call names the scope, and `check_trajectory_store` checks that a store
+   keeps scopes apart.
+8. **Secrets are taken out before a store has anything**, by the recorder and not by each store, so no store can forget.
+9. **A tenant's records are for that tenant.** Each segment carries `cross_tenant_use`, and only a context that says
+   `True` makes it so.
+10. What ATIF has no field for goes in the extension `io.dreamai.rag-wright`.
 
 ## Consequences
 
@@ -33,5 +39,7 @@ and, later, training need each run's full record in a form other tools read. The
 - A run resumed on a server that cannot see its file starts another there, which holds the conversation again. The
   PostgreSQL store (AT-3b) is for a product with several servers, and for search and totals; files stay the default.
 - What a program calls (code acting) now reaches the run's callbacks, so Langfuse shows an RLM worker's sub-calls too.
-- Until AT-3a, secrets are not removed and images are named but not kept.
+- A secret in plain words, or in an image, is not found: a record is still the tenant's private data.
+- Agreement is recorded as it was when the segment ran. When a tenant withdraws it, the product deletes the records or
+  stops using them.
 - Harbor 0.31.0 reads ATIF v1.8, so its own tools need a converted copy (AT-4).
