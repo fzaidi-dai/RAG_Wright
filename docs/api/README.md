@@ -622,6 +622,14 @@ One gold item's outputs and errors, one slot per repeat (`None` error = the call
 
 One scorer's verdict: `gate` holds the gated measures, `thresholds` what they must reach, `diagnostics` what is reported and never gated.
 
+### `EvalComparison(*, gold_set: str, gold_version: str, repeats: tuple[int, int], cases: list[rag_wright.contracts.evals.CaseChange]) -> None`
+
+What a change did to each case of a gold set (`compare_evals`).
+
+### `CaseChange(*, item_id: str, change: Literal['fixed', 'broke', 'unstable', 'still_right', 'still_wrong', 'no_answer'], right_before: int, right_after: int, error_before: Optional[str] = None, error_after: Optional[str] = None) -> None`
+
+One case before and after a change. `fixed` and `broke`: every repeat was one way and is now the other. `unstable`: the repeats disagree, before or after. `no_answer`: a call failed, before or after.
+
 ### `TableRow(*, table_ref: str, sheet: Optional[str] = None, page: Optional[int] = None, row_index: int, columns: list[str], values: list[str]) -> None`
 
 One data row of a parsed table, read from the parse's cell GRID (exact cell text, whitespace collapsed) -- whole even when the chunker split the table. `columns` is the table's first row as parsed; `row_index` is the 0-based grid row (data rows start at 1). Domain-neutral: what a column MEANS is the domain's decision.
@@ -1273,6 +1281,24 @@ Run `task` on every item of `gold`, `repeats` times, `concurrency` jobs at a tim
 ### `rescore_eval(report: 'EvalReport', gold: 'GoldSet', scorers: 'Sequence[Scorer]') -> 'EvalReport'`
 
 Score a saved report's outputs again (new scorers, thresholds or a corrected gold) without calling the task.
+
+### `score_answers(gold: 'GoldSet', predictions: 'Mapping[str, Any]', *, right: 'Right', share: 'float' = 1.0) -> 'ScorerResult'`
+
+A scorer of any answers `right` can judge. Gate: the share of cases that are right, at least `share`. A case with no answer is not right. Diagnostics: the ids of the wrong ones, and of those with no answer.
+
+### `checked_by(checks: 'Mapping[str, Right]', otherwise: 'Optional[Right]' = None) -> 'Right'`
+
+The check each item names in `metadata["check"]`, as the function that judges it; `otherwise` judges the items that name none, against what they expect.
+
+### `compare_evals(gold: 'GoldSet', before: 'EvalReport', after: 'EvalReport', right: 'Right') -> 'EvalComparison'`
+
+What changed for each case of `gold` between two reports. The reports may hold more cases, so two runs of the whole set can be compared on each part of `hold_back`; neither calls the task again. Raises `ValueError` for reports of two different sets or versions, or with a case of `gold` missing.
+
+### `hold_back(gold: 'GoldSet', share: 'float' = 0.3) -> 'tuple[GoldSet, GoldSet]'`
+
+`gold` in two: the cases to work with, and about `share` of them to keep unseen until the change is finished. Items of one `group` stay together. A case is always on the same side, however many are added later.
+
+Raises `ValueError` when a side would be empty, as one can be with a handful of groups.
 
 ### `table_rows(source_document: 'Any') -> 'list[TableRow]'`
 

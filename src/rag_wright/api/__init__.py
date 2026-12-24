@@ -72,9 +72,9 @@ from rag_wright.ingestion.builder import (
 )
 from rag_wright.capabilities.rlm_chunking import BoundaryDiscoverer
 from rag_wright.ingestion.evaluate import DocumentEvaluation, IngestionEvaluation, LabelEvaluation, aevaluate_ingestion, evaluate_ingestion
-from rag_wright.contracts.evals import EvalReport, GoldItem, GoldSet, ItemResult, ScorerResult
+from rag_wright.contracts.evals import CaseChange, EvalComparison, EvalReport, GoldItem, GoldSet, ItemResult, ScorerResult
 from rag_wright.evals import (GoldImportError, GoldMapping, aload_gold_set, arun_eval, lenient_match, load_gold_set,
-                              rescore_eval, run_eval,
+                              rescore_eval, run_eval, checked_by, compare_evals, hold_back, score_answers,
                               score_candidate_choice, score_classification, score_extraction, score_generation,
                               score_ingestion, score_judgment, score_relational, score_retrieval)
 from rag_wright.ingestion.tables import table_rows
@@ -173,6 +173,7 @@ __all__ = [
     "ItemResult", "ScorerResult", "score_classification", "score_candidate_choice", "lenient_match",
     "score_retrieval", "score_relational", "score_extraction", "score_judgment",
     "score_generation", "score_ingestion", "arun_eval", "run_eval", "rescore_eval",
+    "score_answers", "checked_by", "compare_evals", "hold_back", "EvalComparison", "CaseChange",
     "table_rows", "TableRow",
     # OD-11 (FR-C.8, ADR-0163): ontology derivation's request, proposal and review (the functions imported on first use)
     "DerivationRequest", "OntologyProposal", "ProposedTerm", "SchemaProposal", "ReviewItem", "ReviewDecision",

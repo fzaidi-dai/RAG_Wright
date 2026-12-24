@@ -516,6 +516,9 @@ report = await arun_eval(gold, task, [my_scorer], repeats=3, concurrency=4)
   empty memory. Nothing is charged; usage still goes to your sink, under the agent's name with `/eval`.
 - The runs are recorded like any other, with ids that start with `eval-`.
 
+Then [compare the eval before and after a fix](evals.md#compare-before-and-after-a-change): which cases it fixed, which it
+broke, and which cannot be told. `checked_by` judges each case by the check its reviewer named.
+
 **In PostgreSQL**, for several servers, search and totals (the `rag-wright[postgres]` extra). Two roles: the one that
 creates the tables, once, when you deploy, and the one the product connects as, which the database holds to one tenant at
 a time:

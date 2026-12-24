@@ -254,3 +254,16 @@ def test_REPEATS_OF_A_CASE_ARE_RUNS_OF_THEIR_OWN() -> None:
     report = _eval(_door(None, _reports("twill"), _reports("denim")), repeats=2)
     assert [output["swatches"] for output in report.items[0].outputs] == [["twill"], ["denim"]]
     assert report.flips == ["one"]
+
+
+def test_A_FIXED_AGENT_IS_SHOWN_TO_FIX_WHAT_THE_OLD_ONE_GOT_WRONG() -> None:
+    from rag_wright.api import checked_by, compare_evals
+
+    cases = [GoldItem(id=ident, input={"request": ident, "earlier": [], "questions": []}, expected=None,
+                      metadata={"check": "matches_twill"}) for ident in ("one", "two")]
+    gold = GoldSet(name="wrong answers", version="1", items=cases)
+    before = _eval(_door(None, _reports("denim"), _reports("twill")), *cases)
+    after = _eval(_door(None, _reports("twill"), _reports("denim")), *cases)
+    right = checked_by({"matches_twill": lambda case, answer: answer["swatches"] == ["twill"]})
+    changed = compare_evals(gold, before, after, right).by_change
+    assert (changed["fixed"], changed["broke"]) == (["one"], ["two"])

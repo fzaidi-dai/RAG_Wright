@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Literal, Optional, get_args
 
 from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 
@@ -138,3 +138,33 @@ class EvalReport(BaseModel):
     def flips(self) -> list[str]:
         """Ids of the items whose answered repeats disagree."""
         return [i.item_id for i in self.items if i.flipped]
+
+
+Change = Literal["fixed", "broke", "unstable", "still_right", "still_wrong", "no_answer"]
+
+
+class CaseChange(BaseModel):
+    """One case before and after a change. `fixed` and `broke`: every repeat was one way and is now the other.
+    `unstable`: the repeats disagree, before or after. `no_answer`: a call failed, before or after."""
+
+    item_id: str
+    change: Change
+    right_before: int  # repeats that were right
+    right_after: int
+    error_before: Optional[str] = None  # the first
+    error_after: Optional[str] = None
+
+
+class EvalComparison(BaseModel):
+    """What a change did to each case of a gold set (`compare_evals`)."""
+
+    gold_set: str
+    gold_version: str
+    repeats: tuple[int, int]  # before, after
+    cases: list[CaseChange]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def by_change(self) -> dict[Change, list[str]]:
+        """The ids of the cases of each kind of change, the empty kinds too."""
+        return {change: [case.item_id for case in self.cases if case.change == change] for change in get_args(Change)}
