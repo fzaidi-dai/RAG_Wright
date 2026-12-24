@@ -355,7 +355,7 @@ def remembering(definition: Any, seen: Any = None, tier: str = "") -> list:
     if seen is not None:  # the run's records, which a resumed run is built with again (PS-91)
         seen.keep(tier, record)
     return [OneAnswerPerTurn(definition.same_question), TheModelWasTold(),
-            RememberWhatWasCalled(record, encoder=question_encoder(),
+            RememberWhatWasCalled(record, encoder=question_encoder() if definition.question_argument else None,
                                   carry_forward=definition.carry_forward),
             TheSubjectIsNotAFilesystem(record, signposts=definition.prompts)]
 

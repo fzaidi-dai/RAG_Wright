@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import os
 import statistics
 from collections import defaultdict
 from collections.abc import Iterable
@@ -144,7 +143,6 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=1)
     asked = parser.parse_args()
     load_dotenv()
-    os.environ.setdefault("RAG_QUESTION_ENCODER", "off")  # it would load an embedding model no benchmark uses
 
     if asked.what in ("plan", "run"):
         rows = wanted(asked.bench or list(AT_ONCE), asked.model or list(MODELS), asked.half or ["tuning"], asked.take,

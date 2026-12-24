@@ -211,11 +211,15 @@ def worker_middleware(ledger: Any = None, name: str = "", *,
                       model_calls: int | None = None,
                       tool_calls: int | None = None,
                       holding: list | None = None,
-                      same_question: dict[str, Any] | None = None) -> list:
+                      same_question: dict[str, Any] | None = None,
+                      asks: bool = True) -> list:
     """What every worker carries.
 
     `holding` is the worker's `handover.PassByReference` (PS-96), outer of its run record so a repeat is recognised by
     the values a tool receives; `worker_spec(definition=)` makes it from the product's `hold_over`.
+
+    `asks` is whether one of the worker's own tools has a `question_argument`, which a product declares once for all its
+    tools: a worker that asks no question must not load the question encoder.
 
     **The audit that produced this list, and the defect it closes.** Workers were never bare -- every deep
     agent carries `FRAMEWORK_DEFAULTS`, summarization included. What they lacked was OURS:
@@ -257,7 +261,7 @@ def worker_middleware(ledger: Any = None, name: str = "", *,
                  if ledger is not None and name else [])
     return [withhold(*WITHHELD_FROM_WORKERS),
             OneAnswerPerTurn(same_question), TheModelWasTold(), *recording, *(holding or []),
-            RememberWhatWasCalled(seen, encoder=question_encoder(),
+            RememberWhatWasCalled(seen, encoder=question_encoder() if question_argument and asks else None,
                                   carry_forward=carry_forward),
             TheSubjectIsNotAFilesystem(seen, signposts=signposts, then=STOP_LOOKING),
             *error_middleware(retry_on=retry_on, message_for=message_for, **_caps(model_calls, tool_calls))]
@@ -365,7 +369,8 @@ def _spec(name: str, description: str, prompt: str, tools: list, report: type, l
                                             carry_forward=carry_forward,
                                             read_framing=read_framing,
                                             model_calls=model_calls, tool_calls=tool_calls,
-                                            holding=holding, same_question=same_question)}
+                                            holding=holding, same_question=same_question,
+                                            asks=any(tool.name in (question_argument or {}) for tool in tools))}
 
 
 

@@ -3,10 +3,16 @@ product import behaves: one generation emitter per call, the engine's query enco
 switchable off), and a run's generations grouped under its run id."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
+from langchain_core.tools import tool
+from pydantic import BaseModel
 
 from rag_wright import api
 from rag_wright.harness import models, seen, tracing
+from rag_wright.harness.tiers import remembering
+from rag_wright.harness.workers import worker_spec
 
 
 @pytest.fixture(autouse=True)
@@ -92,3 +98,57 @@ def test_an_encoder_that_cannot_be_built_is_none_not_a_failed_run(monkeypatch):
 
     monkeypatch.setattr(api, "query_embedder", boom)
     assert seen.question_encoder() is None
+
+
+class _Report(BaseModel):
+    status: str = "done"
+
+
+@tool
+def ask_document(document: str, question: str) -> str:
+    """Ask one document a question."""
+    return "42"
+
+
+@tool
+def add(a: int, b: int) -> int:
+    """Add two numbers."""
+    return a + b
+
+
+def _definition(**kw):
+    return SimpleNamespace(repeatable=frozenset({"ask_document"}), same_question={}, carry_forward=None, prompts=None,
+                           **kw)
+
+
+def _encoder_of(middleware):
+    return next(m for m in middleware if isinstance(m, seen.RememberWhatWasCalled))._encoder
+
+
+@pytest.fixture
+def built(monkeypatch):
+    """How many times the encoder was built, starting from a process that has not built one."""
+    times = []
+    monkeypatch.setattr(seen, "_QUESTION_ENCODER", [])
+    monkeypatch.delenv("RAG_QUESTION_ENCODER", raising=False)
+    monkeypatch.setattr(api, "query_embedder", lambda: times.append(1) or "ENC")
+    return times
+
+
+@pytest.mark.parametrize("question_argument", [None, {}, {"ask_document": "question"}])
+def test_A_WORKER_WHOSE_TOOLS_ASK_NO_QUESTION_NEVER_LOADS_THE_ENCODER(built, question_argument):
+    """The last case is a product's whole mapping, handed to a worker that holds none of the tools it names."""
+    spec = worker_spec("sums", "Adds.", "Add.", [add], _Report, question_argument=question_argument)
+    assert _encoder_of(spec["middleware"]) is None and built == []
+
+
+def test_a_worker_whose_tool_asks_a_question_has_the_encoder(built):
+    spec = worker_spec("reader", "Reads.", "Read.", [add, ask_document], _Report,
+                       question_argument={"ask_document": "question"})
+    assert _encoder_of(spec["middleware"]) == "ENC" and built == [1]
+
+
+@pytest.mark.parametrize("question_argument, encoder", [({}, None), ({"ask_document": "question"}, "ENC")])
+def test_a_tier_loads_the_encoder_only_when_the_product_declares_a_question(built, question_argument, encoder):
+    assert _encoder_of(remembering(_definition(question_argument=question_argument))) == encoder
+    assert len(built) == (encoder is not None)

@@ -332,6 +332,9 @@ def question_encoder() -> Any:
     not cost two retrievals and two answer-model calls. It is the encoder retrieval itself embeds queries with, so
     "these two questions are alike" means the same here as inside a search.
 
+    **Called only where a tool has a `question_argument`**: building it loads the model, seconds and its memory in every
+    process, which an agent that asks no question should not pay.
+
     **`None` rather than a raise**: similarity is an optimisation, and without it every call simply runs. **It is
     switchable**, so it can be ruled out when a run misbehaves: `RAG_QUESTION_ENCODER=off`.
     """

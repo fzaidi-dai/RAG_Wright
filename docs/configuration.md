@@ -121,7 +121,8 @@ its own generations. Other keyword arguments go to the chat model (`timeout`, `m
 
 The agent harness (`rag_wright.harness`) uses the same model and tracing settings. Its design and every field a
 product declares are in [the agent harness](harness.md). Its one switch: `RAG_QUESTION_ENCODER=off` stops it
-embedding tool questions to recognise repeats.
+embedding tool questions to recognise repeats. An agent whose tools declare no `question_argument` never loads that
+model.
 
 ## A self-hosted model server (Qwen on Modal)
 

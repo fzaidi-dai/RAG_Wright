@@ -406,7 +406,7 @@ The tier reads the process environment, not your settings object:
 |---|---|
 | `RAG_TRACE_LEVEL` | `off` / `generations` / `verbose`. `verbose` sends prompts, which are customer content |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` | a level alone traces nothing; the keys are needed too |
-| `RAG_QUESTION_ENCODER` | `off` stops the harness embedding tool questions to recognise a repeated ask |
+| `RAG_QUESTION_ENCODER` | `off` stops the harness embedding tool questions to recognise a repeated ask; without a `question_argument` it loads no model anyway |
 | `OPENROUTER_API_KEY`, or the profile's `api_key_env` | the model credentials, read where the engine builds the model |
 
 Set them before anything builds an agent, in the application and in any script, eval or test that builds a real
