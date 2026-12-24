@@ -33,6 +33,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
+from rag_wright.util.sqlite_wal import connect_shared
+
 
 class InsufficientCredits(Exception):
     """A hold the account's available credits cannot cover."""
@@ -181,9 +183,7 @@ class SqliteLedger:
             db.executescript(_SCHEMA)
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=30, isolation_level=None)
-        db.execute("PRAGMA journal_mode=WAL")
-        return db
+        return connect_shared(self.path)
 
     def _write(self, work: Callable[[sqlite3.Connection], Any]) -> Any:
         db = self._connect()
