@@ -1,6 +1,6 @@
 # Worker patterns: plan and ledger
 
-**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4 and WP-5; WP-4b before MR-6. Evidence: [research.md](research.md). Decision: ADR-0167.
+**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4, WP-4b and WP-5; MR-6 is next. Evidence: [research.md](research.md). Decision: ADR-0167.
 
 ## Goal
 
@@ -87,7 +87,7 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | WP-3 (done 2026-12-24) | **See it.** Members nested correctly in Langfuse, and named in the run events a product receives; each dispatch's record told as an event, because the door drops a finished run's tally | A live trace shows worker, member and calls in order, with each member's cost; a client can tell which member is working |
 | WP-4 (done 2026-12-24) | **Cascade.** The check, the brief, one move up, `repeat_safe` | An accepted first attempt never calls the second; a rejection, a failure and a blocked report each move up once; both blocked asks the person once and resumes at the right member; live, a rejected answer is redone |
 | WP-5 (done 2026-12-24) | **Documents.** ADR-0167, `docs/harness.md`, the harness skill, a runnable example | The documentation checks pass; the example runs live |
-| WP-4b | **A cascade that first chooses.** Its first member may be a `Route`, so one of several cheap models tries before the move up. In the plan's sketch and left out of WP-4; approved 2026-12-24, before MR-6 | The route's choice and both attempts are in one record; the stronger member still runs at most once; a person's answer returns to the member that asked |
+| WP-4b (done 2026-12-24) | **A cascade that first chooses.** Its first member may be a `Route`, so one of several cheap models tries before the move up. In the plan's sketch and left out of WP-4; approved 2026-12-24, before MR-6 | The route's choice and both attempts are in one record; the stronger member still runs at most once; a person's answer returns to the member that asked |
 
 ### Part 2: several answers (after model routing's solo runs, MR-5)
 

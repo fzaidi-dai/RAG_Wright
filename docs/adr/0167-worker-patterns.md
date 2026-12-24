@@ -39,8 +39,9 @@ whole history again at full price.
 - Budget calls had to be counted when they start, not when they finish, or members could pass a limit together (WP-1).
 - A cascade is only as good as what tells it an attempt failed. A wrong answer that looks right passes a check that
   does not look for it; learning from later verdicts is the model-routing plan's.
-- **A cascade's members are two fixed workers.** Choosing among several cheap models before moving up needs a `Route`
-  as the first member, which is refused today.
+- **A cascade's first member may be a `Route`** (WP-4b, 2026-12-24), so one of several cheap models tries before the move
+  up. It is the only nesting: the members are one flat list with one record, so the move up stays single, and a person's
+  answer goes to the member that asked rather than through the route again.
 - The answer to a person's question is matched to the member that asked by count, in this process. After a restart the
   next attempt starts at the first member, which costs one cheap attempt.
 

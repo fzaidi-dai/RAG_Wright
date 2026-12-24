@@ -991,9 +991,22 @@ function fails, declines or names no member.
 - **It saves money only if the first member usually succeeds**: every task that moves up pays for both. Read the records
   before you keep it.
 
+**Several cheap models, then the strong one.** A cascade's first member may be a `Route`, which chooses who tries:
+
+```python
+from rag_wright.harness import Cascade, Route
+
+Cascade({"cheap": Route({"lookup": "qwen3.8-27b-or", "reasoning": "deepseek-flash"}, default="reasoning",
+                        when={"lookup": "One plain lookup.", "reasoning": "Several results compared, or a calculation."}),
+         "strong": "qwen/qwen3.7-plus"}, check=cites_its_reports)
+```
+
+The members are then `lookup`, `reasoning` and `strong`; `cheap` only names the route. A task still moves up at most once,
+and always to `strong`, never to the other cheap member. One record holds the route's reason and both attempts. A question
+handed up by a cheap member (`blocked_moves_up=False`) is answered to that member, whatever the route would choose by then.
+
 **The record.** Each dispatch leaves a `PatternRun`: the members, and an `Attempt` for each try, with its `outcome`, `why` it
 ran, `not_accepted`, calls, tokens and cost. It is told as `dispatch` run events (section 5), and in Langfuse each attempt is
 a span. `not_accepted` can quote the report, so treat the record as the tenant's data; the span carries only `why`.
 
-**Not supported:** a pattern inside a pattern, so a cascade cannot first choose among several cheap models; more than one
-move up; and several members answering at once.
+**Not supported:** any other pattern inside a pattern; more than one move up; and several members answering at once.

@@ -1,4 +1,5 @@
-"""WP-4 live: a rejected answer is redone by the stronger model, and an accepted one is not (about 15 calls, $0.10)."""
+"""WP-4 and WP-4b live: a rejected answer is redone by the stronger model, an accepted one is not, and the first attempt
+may be one the decision model chose among two cheap models (about 25 calls, $0.20)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from rag_wright.harness import AgentDoor, Cascade, Checked, RunOutcome, thread_for, worker_spec
+from rag_wright.harness import AgentDoor, Cascade, Checked, Route, RunOutcome, thread_for, worker_spec
 from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, _fabric, _resources, _settings
 
 pytestmark = pytest.mark.model
@@ -18,12 +19,12 @@ pytestmark = pytest.mark.model
 MODELS = {"cheap": "mr_test-deepseek-flash", "strong": "mr_test-gemini-4-neon"}
 
 
-def _ask(check: Any, entry: str, message: str) -> tuple[Any, Any]:
+def _ask(check: Any, entry: str, message: str, members: Any = MODELS) -> tuple[Any, Any]:
     def matcher(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec("matcher", "Finds fabric compositions matching a requirement set.",
                            "Call match_compositions with the requirement, then report the matching ids in `swatches`.",
                            FabricToolSurface().build(context, resources), FabricFindings, ledger=ledger,
-                           definition=_fabric(), pattern=Cascade(MODELS, check=check, repeat_safe=True))
+                           definition=_fabric(), pattern=Cascade(members, check=check, repeat_safe=True))
 
     door = AgentDoor(definition=dataclasses.replace(_fabric(), workers=(matcher,), routing=None,
                                                     model_id_for=lambda _settings: MODELS["cheap"]),
@@ -58,3 +59,18 @@ def test_AN_ACCEPTED_ANSWER_COSTS_ONE_CHEAP_ATTEMPT_UNDER_AN_ORCHESTRATOR() -> N
 
     assert run.outcome is RunOutcome.COMPLETE and "poplin" in str(run.state["messages"][-1].content).lower()
     assert [a.member for a in spent.patterns[0].attempts] == ["cheap"], spent.patterns
+
+
+def test_THE_DECISION_MODEL_CHOOSES_WHO_TRIES_AND_THE_STRONGER_MODEL_REDOES_A_REJECTED_ANSWER() -> None:
+    cheap = Route({"lookup": "mr_test-qwen4-35b", "reasoning": "mr_test-deepseek-flash"}, default="reasoning",
+                  when={"lookup": "One plain lookup of fabrics by composition or weight.",
+                        "reasoning": "Several results compared, or a calculation over them."})
+    run, spent = _ask(lambda answer: None if answer.member == "strong" else "a second opinion is needed on the match",
+                      "orchestrator", "Which swatches match cotton poplin at 120 gsm?",
+                      {"cheap": cheap, "strong": MODELS["strong"]})
+
+    assert run.outcome is RunOutcome.COMPLETE and "poplin" in str(run.state["messages"][-1].content).lower()
+    first, second = spent.patterns[0].attempts
+    assert (first.member, first.model_id) == ("lookup", "mr_test-qwen4-35b") and "decision model chose" in first.why
+    assert (second.member, second.outcome, second.model_id) == ("strong", "done", MODELS["strong"])
+    assert "matcher/reasoning" not in spent.tiers

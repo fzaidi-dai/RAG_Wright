@@ -224,11 +224,13 @@ What a route's function is given: the task to choose a member for.
 
 A member, and why it was chosen, in words for the record.
 
-### `Cascade(members: 'Mapping[str, str | dict[str, Any]]', check: 'Check | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False) -> None`
+### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Route]', check: 'Check | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False) -> None`
 
 Try the first member; give the task to the second when that attempt is not accepted. One move at most.
 
 An attempt is accepted when it reports, its `status` is `done`, and `check`, if there is one, finds nothing wrong. One that failed, was stopped, or is blocked moves up. The second member gets a brief written by code (the task, why the attempt was not accepted, its report, and its tool calls with what they returned), not its messages. When the second is blocked too, its question goes to the person, and the answer to the second member.
+
+**The first may be a `Route`**, which chooses one of its own members to try: `{"cheap": Route(...), "strong": ...}`. The task still moves up at most once, to the second and never to another of the route's. A question the chosen member asked a person is answered to that member, whatever the route would choose by then.
 
 **A report the second member's check rejects is not handed up as good**: the worker ends as one that was stopped, saying why and what was reported.
 

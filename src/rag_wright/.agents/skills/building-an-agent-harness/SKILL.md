@@ -542,6 +542,8 @@ The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 
   write a different value, and the first one's stays. Let such a worker report, and write in a later step.
 - **Hand over what was found, not only what failed.** Measured (25 of 25 handovers finished correctly): given a brief with
   no tool results, the stronger model read every document again and cost more than starting afresh; with them it did not.
+- **Several cheap models?** Make the cascade's first member a `Route`: it chooses who tries, and the task still moves up at
+  most once. Worth it only when your measurements show the cheap models failing on different kinds of task.
 - **Measure on your own tasks before you choose the members.** Give each model the same tasks through your real worker,
   grade with something other than the model, and compare pass rate, cost and time. A handful of tasks finds the faults in
   your setup; it does not rank the models.
