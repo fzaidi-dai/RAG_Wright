@@ -23,14 +23,18 @@ from typing import Any
 
 from langgraph.errors import GraphBubbleUp
 
-from rag_wright.api import (OUTPUTS, WORK, BucketMount, HostCopy, SandboxProfile, output_store, record_sandbox_seconds,
-                            sandbox_backend)
+from rag_wright.api import (OUTPUTS, WORK, BucketMount, HostCopy, SandboxProfile, SnapshotGone, output_store,
+                            record_sandbox_seconds, sandbox_backend)
 from rag_wright.harness.budget import WhatTheRunSpent
 from rag_wright.harness.handover import snapshot_namespace
 from rag_wright.harness.opened import opened
 
 #: How much of a program's output the model is shown.
 SHOWN_CHARS = 4000
+
+#: What the first program of a sandbox is told when the files kept for it are gone.
+FILES_LOST = ("the files earlier programs of this run kept are gone, so this sandbox began empty; make again what you "
+              "still need")
 
 #: What starts a line the `tools` module writes to ask for a call.
 MARK = "\x1erw-tool "
@@ -74,6 +78,8 @@ class _Open:
     store: Any = None
     copied: set[str] = field(default_factory=set)
     programs: int = 0
+    #: The snapshot it was to start from is gone, and no program has been told.
+    files_lost: bool = False
 
 
 class SandboxedPython:
@@ -112,7 +118,9 @@ class SandboxedPython:
             self.spent.of(run).of(self.worker).sandbox_seconds += seconds
         if pauses:
             raise pauses[0]
-        return {"exit_code": result.exit_code, "timed_out": result.timed_out,
+        lost, box.files_lost = box.files_lost, False
+        return {**({"files_lost": FILES_LOST} if lost else {}),
+                "exit_code": result.exit_code, "timed_out": result.timed_out,
                 "stdout": result.stdout[-SHOWN_CHARS:], "stderr": result.stderr[-SHOWN_CHARS // 2:],
                 "outputs": await self._outputs(box, run)}
 
@@ -153,8 +161,11 @@ class SandboxedPython:
         tags = {"run": run[:63], "worker": self.worker, "profile": self.profile.name}
         try:
             restore = await self._kept(run, store) if self.profile.keep_across_pause else None
-            return _Open(await sandbox_backend(self.profile.provider).start(self.profile, tags=tags, restore=restore),
-                         store)
+            start = partial(sandbox_backend(self.profile.provider).start, self.profile, tags=tags)
+            try:
+                return _Open(await start(restore=restore), store)
+            except SnapshotGone:
+                return _Open(await start(restore=None), store, files_lost=True)
         except Exception:
             self._open.pop((run, dispatch), None)  # so the next program tries again
             raise

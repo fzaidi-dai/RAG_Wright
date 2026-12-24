@@ -20,7 +20,7 @@ from rag_wright.harness.agent import CHAT_MANAGER_PROMPT, build_chat_agent
 from rag_wright.harness.budget import RunSpend, TierSpend, WhatTheRunSpent
 from rag_wright.harness.code import CodeActing
 from rag_wright.api import (BucketMount, FileTrajectories, HostCopy, OutputStore, PostgresTrajectories, ProviderCapabilities,
-                            RunSummary, SandboxBackend, SandboxProfile, SandboxRun, SandboxSession, TrajectoryStore,
+                            RunSummary, SandboxBackend, SandboxProfile, SandboxRun, SandboxSession, SnapshotGone, TrajectoryStore,
                             check_trajectory_store, export_trajectory, register_output_store, register_sandbox_backend,
                             register_sandbox_profile, sandbox_profile)
 from rag_wright.harness.clarify import clarification_tool
@@ -125,7 +125,7 @@ __all__ = [
     # how a worker's attempts are arranged, and the record each dispatch leaves
     "Route", "RouteTask", "Chosen", "Refused", "RoutePolicy", "TaskKind", "Cascade", "Checked", "PatternRun", "Attempt",
     # where a worker's Python runs: named sandbox profiles over a provider
-    "SandboxProfile", "HostCopy", "BucketMount", "ProviderCapabilities", "SandboxRun", "SandboxSession", "SandboxBackend",
+    "SandboxProfile", "HostCopy", "BucketMount", "ProviderCapabilities", "SandboxRun", "SnapshotGone", "SandboxSession", "SandboxBackend",
     "OutputStore", "register_sandbox_profile", "register_sandbox_backend", "register_output_store", "sandbox_profile", "WorkerReport", "CANNOT_ASK", "DO_WHAT_WAS_ASKED", "build_worker",
     # human in the loop and the run's event stream
     "clarification_tool", "ConfirmTheView", "RunEvent", "translate", "what_was_finished",

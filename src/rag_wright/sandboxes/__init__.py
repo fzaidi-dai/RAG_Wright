@@ -106,6 +106,10 @@ class SandboxRun:
 Answer = Callable[[str], Awaitable[str | None]]
 
 
+class SnapshotGone(LookupError):
+    """The provider no longer has the snapshot a sandbox was to start from: it keeps one for a time, or it was removed."""
+
+
 @runtime_checkable
 class SandboxSession(Protocol):
     async def run(self, command: list[str], *, timeout_s: float, answer: Answer | None = None) -> SandboxRun: ...
@@ -118,7 +122,8 @@ class SandboxSession(Protocol):
 
 @runtime_checkable
 class SandboxBackend(Protocol):
-    """A provider: starts a sandbox for a profile, tagged, optionally from a snapshot."""
+    """A provider: starts a sandbox for a profile, tagged, optionally from a snapshot (`SnapshotGone` when it no longer has
+    that one)."""
 
     capabilities: ProviderCapabilities
 

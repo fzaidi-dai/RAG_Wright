@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-154 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+155 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -1041,7 +1041,9 @@ register_sandbox_profile(SandboxProfile(
   (`TierSpend.sandbox_seconds`). `keep_across_pause` snapshots the sandbox when a dispatch ends or pauses and starts the
   worker's next programs in the run from it, so a person's answer between them loses no file. The snapshot is named in
   the run's store (`AgentDoor(store=)`), so any server may resume the run; with none, a worker that is the whole agent
-  keeps it in this process until the run completes.
+  keeps it in this process until the run completes. A provider keeps a snapshot for a time (Modal, 30 days): after that
+  the worker starts with no files, and its first program's result says so (`files_lost`). A provider of your own raises
+  `SnapshotGone` for one it no longer has.
 - **A program may call a tool that asks the person.** It ends at that call and the run pauses; after the answer it runs
   again from its start, and the call returns the answer. What it did before the call is done again, so ask first, or
   make the earlier calls safe to repeat.

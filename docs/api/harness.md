@@ -298,6 +298,10 @@ What a provider can give a profile.
 
 One command's result.
 
+### `SnapshotGone`
+
+The provider no longer has the snapshot a sandbox was to start from: it keeps one for a time, or it was removed.
+
 ### `WorkerReport(*, status: str, need: str = '') -> None`
 
 What every worker carries, whatever else it returns.
@@ -926,7 +930,7 @@ class GenProto[T](Protocol): def meth(self) -> T: ...
 
 ### `SandboxBackend: (**kwargs)`
 
-A provider: starts a sandbox for a profile, tagged, optionally from a snapshot.
+A provider: starts a sandbox for a profile, tagged, optionally from a snapshot (`SnapshotGone` when it no longer has that one).
 
 ### `OutputStore: (**kwargs)`
 

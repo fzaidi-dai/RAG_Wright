@@ -1,4 +1,5 @@
-"""AG-C2 live: sandbox profiles on Modal, outputs to GCS (ADR-0161).
+"""AG-C2 live: sandbox profiles on Modal, outputs to GCS (ADR-0161). They use the account of the Modal key in
+`.env`, never the one `~/.modal.toml` names.
 
 A worker's `run_python` is driven by a scripted model, so the only spend is Modal time: a minimal profile (network
 blocked, outputs copied to the bucket), a profile built from a Dockerfile (plotting), a one-minute L4 GPU, and a
@@ -23,6 +24,7 @@ from rag_wright.harness import (CodeActing, HostCopy, SandboxProfile, WhatTheRun
                                 build_chat_agent,
                                 register_output_store, register_sandbox_profile, start_run, worker_spec)
 from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, _fabric, _resources, _settings
+from tests.harness.modal_account import require_the_env_account
 from tests.harness.precedents import recording
 
 pytestmark = pytest.mark.sandbox
@@ -59,6 +61,7 @@ def store() -> GcsStore:
 def nothing_left_running():
     """After the module: no sandbox of these tests is still running under the app (each is terminated when its
     dispatch ends). The app itself stays, empty: `App.lookup` makes a deployed app record sandboxes attach to."""
+    require_the_env_account()
     yield
     import modal
 

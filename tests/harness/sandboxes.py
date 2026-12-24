@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from rag_wright.harness import ProviderCapabilities, SandboxRun
+from rag_wright.harness import ProviderCapabilities, SandboxRun, SnapshotGone
 
 
 class FakeSession:
@@ -88,6 +88,8 @@ class FakeSandboxes:
         self.restored: list[str | None] = []
 
     async def start(self, profile: Any, *, tags: dict[str, str], restore: str | None = None) -> FakeSession:
+        if restore and not Path(restore).exists():
+            raise SnapshotGone(restore)
         root = Path(tempfile.mkdtemp(prefix="sandbox-"))
         self.restored.append(restore)
         if restore:

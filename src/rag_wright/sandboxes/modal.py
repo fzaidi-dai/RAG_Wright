@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from rag_wright.sandboxes import OUTPUTS, WORK, Answer, BucketMount, ProviderCapabilities, SandboxProfile, SandboxRun
+from rag_wright.sandboxes import OUTPUTS, WORK, Answer, BucketMount, ProviderCapabilities, SandboxProfile, SandboxRun, SnapshotGone
 
 #: The Modal app every sandbox is created under.
 APP = "rag-wright-sandboxes"
@@ -45,8 +45,10 @@ class ModalSandboxes:
             session = ModalSession(sandbox, self._slots)
             await session.run(["mkdir", "-p", OUTPUTS, WORK], timeout_s=30)
             return session
-        except BaseException:
+        except BaseException as error:
             self._slots.release()
+            if restore and isinstance(error, modal.exception.NotFoundError):
+                raise SnapshotGone(restore) from error
             raise
 
 

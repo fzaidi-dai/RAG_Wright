@@ -111,6 +111,7 @@ dev = [
     "pytest>=8.0",
     "pytest-asyncio>=1.4.0",
     "ruff>=0.6",
+    "langgraph-checkpoint-postgres==3.0.*",  # tests only; 3.1 and later need a newer langgraph-checkpoint than we lock
 ]
 
 [build-system]
@@ -139,7 +140,7 @@ markers = [
     "rerank: opt-in live BGE-reranker cross-encoder (downloads the model); run with -m rerank",
     "ner: opt-in live spaCy NER model (en_core_web_sm); run with -m ner",
     "oauth: opt-in OAuth flow against a local Keycloak (RAG_TEST_KEYCLOAK_URL, default http://127.0.0.1:8180) and the hosted clients' published CIMD documents; run with -m oauth",
-    "sandbox: opt-in sandbox profiles on Modal (MODAL_TOKEN_ID/SECRET) with outputs to GCS (GOOGLE_APPLICATION_CREDENTIALS, RAG_TEST_SANDBOX_BUCKET); includes a one-minute L4 GPU run; run with -m sandbox",
+    "sandbox: opt-in sandbox profiles on Modal (MODAL_TOKEN_ID/SECRET from .env, never ~/.modal.toml; RAG_TEST_MODAL_WORKSPACE, optional, the only workspace allowed) with outputs to GCS (GOOGLE_APPLICATION_CREDENTIALS, RAG_TEST_SANDBOX_BUCKET); includes a one-minute L4 GPU run; run with -m sandbox",
     "postgres: opt-in test needing a local PostgreSQL (RAG_TEST_POSTGRES_URL, default postgresql://postgres@127.0.0.1:5544/postgres); run with -m postgres",
     "valkey: opt-in test needing a local Valkey (RAG_TEST_VALKEY_URL, default redis://127.0.0.1:6380/0); run with -m valkey",
 ]

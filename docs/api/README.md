@@ -178,6 +178,10 @@ What a provider can give a profile.
 
 One command's result.
 
+### `SnapshotGone`
+
+The provider no longer has the snapshot a sandbox was to start from: it keeps one for a time, or it was removed.
+
 ### `SubQueries(model: 'Any', *, concurrency: 'int' = 8) -> 'None'`
 
 `llm_query` and `llm_query_batch` over one model.
@@ -730,7 +734,7 @@ class GenProto[T](Protocol): def meth(self) -> T: ...
 
 ### `SandboxBackend: (**kwargs)`
 
-A provider: starts a sandbox for a profile, tagged, optionally from a snapshot.
+A provider: starts a sandbox for a profile, tagged, optionally from a snapshot (`SnapshotGone` when it no longer has that one).
 
 ### `OutputStore: (**kwargs)`
 

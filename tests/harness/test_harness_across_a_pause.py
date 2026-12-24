@@ -10,6 +10,9 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import gc
+import json
+import shutil
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -19,7 +22,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.memory import InMemoryStore
 
-from rag_wright.harness import (AgentDoor, CodeActing, RunOutcome, SandboxProfile, aforget_held, forget_held,
+from rag_wright.harness import (AgentDoor, CodeActing, RunOutcome, SandboxProfile, SnapshotGone, aforget_held, forget_held,
                                 register_sandbox_backend, register_sandbox_profile, thread_for, worker_spec)
 from rag_wright.harness.handover import store_for_holding
 from tests.harness.fabric import FabricFindings, FabricToolSurface, _a_context, _fabric, _resources, _settings
@@ -29,6 +32,7 @@ from tests.harness.test_harness_run_closes import REPORT, _call, _door, _program
 
 KEEPS = CodeActing(mode="codeact", runtime="sandbox", sandbox="keeps")
 WRITE, READ = "open('state.txt', 'w').write('kept')", "print(open('state.txt').read())"
+ASK = "from tools import ask\nprint('answered', ask())"
 
 
 @pytest.fixture
@@ -140,8 +144,6 @@ class ReadsWhatItWasShown(BaseChatModel):
         return self
 
     def _generate(self, messages: list, stop: Any = None, run_manager: Any = None, **how: Any) -> ChatResult:
-        import json
-
         returned = [message for message in messages if message.type == "tool"]
         if messages[-1].content == "brief":
             reply = _call("FabricFindings", {"status": "done", "swatches": [f"swatch {n} " + "y" * 60
@@ -187,3 +189,63 @@ def test_AN_IN_MEMORY_STORE_LASTS_AS_LONG_AS_ITS_CHECKPOINTER() -> None:
     del saver, held
     gc.collect()
     assert len(_STORES) == kept - 1
+
+
+@pytest.mark.parametrize("store", [None, "given"])
+def test_A_SNAPSHOT_THE_PROVIDER_NO_LONGER_HAS_COSTS_THE_FILES_AND_NOT_THE_RUN(sandboxes: FakeSandboxes,
+                                                                             store: Any) -> None:
+    """Providers keep a snapshot for a while (Modal for 30 days), and a run on a durable store may be resumed later. The
+    worker starts afresh and its first program's result says so."""
+    look = "import os\nprint(os.path.exists('state.txt'))"
+    door = _door(_metered((*_programs("run_python", WRITE, ASK, look, look), REPORT)), KEEPS)
+    door.store = InMemoryStore() if store else None
+
+    async def run() -> Any:
+        assert (await door.ask(_a_context(), "Go.", run_id="r")).outcome is RunOutcome.WAITING_ON_A_PERSON
+        for snapshot in sandboxes.snapshots:
+            shutil.rmtree(snapshot)
+        return await door.answer(_a_context(), "r", "red")
+
+    result = asyncio.run(run())
+
+    assert result.outcome is RunOutcome.COMPLETE
+    _written, answered, first, second = _results(result)
+    assert "answered red" in answered and "files_lost" in answered
+    assert "False" in first and "files_lost" not in first + second, "said once"
+
+
+@pytest.mark.parametrize(("restore", "raised"), [("gone", SnapshotGone), (None, None)])
+@pytest.mark.parametrize("provider", ["modal", "daytona"])
+def test_EACH_PROVIDER_SAYS_A_SNAPSHOT_IS_GONE_AND_NOTHING_ELSE_IS(provider: str, restore: str | None, raised: Any,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    """The provider's own not-found error, from its real SDK, with its one call stubbed."""
+    async def missing(*_args: Any, **_how: Any) -> Any:
+        raise not_found("no such thing")
+
+    if provider == "modal":
+        import modal
+
+        from rag_wright.sandboxes.modal import ModalSandboxes
+
+        not_found = modal.exception.NotFoundError
+        backend: Any = ModalSandboxes(max_concurrent=1)
+        backend._app = object()
+        monkeypatch.setattr(modal.Image, "from_id", lambda _id: object())
+        monkeypatch.setattr(modal.Sandbox, "create", SimpleNamespace(aio=missing))
+    else:
+        import daytona
+        from daytona.v0 import DaytonaNotFoundError
+
+        from rag_wright.sandboxes.daytona import DaytonaSandboxes
+
+        not_found = DaytonaNotFoundError
+        backend = DaytonaSandboxes(max_concurrent=1)
+        monkeypatch.setattr(daytona, "AsyncDaytona", lambda: SimpleNamespace(v0=SimpleNamespace(create=missing)))
+
+    async def start_twice() -> None:
+        for _ in range(2):  # the one slot is given back each time
+            with pytest.raises(raised or not_found):
+                await asyncio.wait_for(backend.start(SandboxProfile(name="p", provider=provider), tags={},
+                                                     restore=restore), 10)
+
+    asyncio.run(start_twice())
