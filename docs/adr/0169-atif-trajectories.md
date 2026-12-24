@@ -40,6 +40,8 @@ and, later, training need each run's full record in a form other tools read. The
 12. **A verdict is one more record of the run** (`record_verdict`), given whenever it is known. Nothing is written over,
     the last one stands, and none means unknown. A verdict that cannot be written raises, unlike a recording that fails.
     A tier's grade against the product's rules is kept apart from it: it judges behaviour, not the result.
+    It is of one turn: the last when it is given, or the one it names. Each segment that starts a turn records what was
+    asked, because the harness also puts messages of its own into a conversation (`judged_turns` reads both back).
 13. What ATIF has no field for goes in the extension `io.dreamai.rag-wright`.
 
 ## Consequences

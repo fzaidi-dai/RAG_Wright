@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-144 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+146 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -451,9 +451,24 @@ record_verdict(("acme", "ss26"), "run-1", RunVerdict(passed=False, by="a reviewe
 last = verdicts_on(("acme", "ss26"), "run-1")[-1]
 ```
 
+In a chat, say which answer it is of: `RunVerdict(..., turn=2)`. Without it, a verdict is of the last turn when it is given.
+
 It raises when the run has no record or the verdict could not be written, and it may block, so call it with
 `asyncio.to_thread` from async code. How each tier behaved, when the run is graded against your rules (section 8), is
 recorded by itself, as a `grade` on that tier's trajectory. That says nothing of whether the answer was right.
+
+**Collect the answers that were judged wrong**, to find a fault or to make an eval of them:
+
+```python
+from rag_wright.harness import judged_turns
+
+for wrong in judged_turns(("acme",)):  # with passed=True, the ones judged right
+    print(wrong.request, wrong.earlier, wrong.answer, wrong.verdict.why, wrong.repeats)
+```
+
+Each is one turn: what was asked, the turns before it, what the agent asked a person, and its answer as it was when it was
+judged. The same request failing again is one item. It takes a scope, so it never mixes tenants; `cross_tenant_use` says
+whether an item may serve anyone else. What the right answer would have been is for a person or a check to say.
 
 **In PostgreSQL**, for several servers, search and totals (the `rag-wright[postgres]` extra). Two roles: the one that
 creates the tables, once, when you deploy, and the one the product connects as, which the database holds to one tenant at
@@ -487,7 +502,7 @@ wrong = store.runs(("acme",), passed=False)  # by their last verdict: each is a 
 - **Images and long texts** are in the database too, or in another store with `blobs=`, such as `FileTrajectories` or your
   own over object storage.
 
-**In another store**, implement `TrajectoryStore` (`read`, `append`, `keep`, `kept`, `flush`, `delete`), run
+**In another store**, implement `TrajectoryStore` (`read`, `append`, `keep`, `kept`, `flush`, `judged`, `delete`), run
 `check_trajectory_store(your_store)` in your tests, and register it once at start-up:
 
 ```python

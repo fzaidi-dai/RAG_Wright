@@ -304,10 +304,10 @@ async def start_run(
     identity = run_id or uuid.uuid4().hex
 
     config = _config(settings, identity, context)
+    opening = _opening_turn(message, continuation, skills)
     async with (_accounted(settings, accounting=accounting, run_id=identity),
-                _recorded(agent, context, config, run_id=identity)):
-        state = await agent.ainvoke(
-            _opening_turn(message, continuation, skills), config=config, context=context)
+                _recorded(agent, context, config, run_id=identity, opening=opening)):
+        state = await agent.ainvoke(opening, config=config, context=context)
     return RunResult(run_id=identity, context=context, state=state, waiting_on=pending_in(state.get("__interrupt__")))
 
 
@@ -375,10 +375,11 @@ async def stream_run(
     identity = run_id or uuid.uuid4().hex
 
     config = _config(settings, identity, context)
+    opening = _opening_turn(message, continuation, skills)
     async with (_accounted(settings, accounting=accounting, run_id=identity),
-                _recorded(agent, context, config, run_id=identity)):
+                _recorded(agent, context, config, run_id=identity, opening=opening)):
         async for namespace, mode, chunk in agent.astream(
-            _opening_turn(message, continuation, skills),
+            opening,
             config=config,
             context=context,
             subgraphs=True,
@@ -515,9 +516,10 @@ def _already_recorded(recorder: type) -> bool:
 
 @asynccontextmanager
 async def _recorded(agent: Any, context: RunScope, config: dict[str, Any], *, run_id: str,
+                    opening: dict[str, Any] | None = None,
                     answer: tuple[Any, Any] | None = None) -> AsyncIterator[None]:
     """Keep the run's trajectory, when a place is named for it (AT-1), and end what the run's recorders left open.
-    `answer` is a resumed run's: the interrupts it was waiting on, and what the person said.
+    `opening` is a turn's input, and `answer` is a resumed run's: the interrupts it was waiting on, and what the person said.
 
     **The LAST abandoned attempt has nothing following it**, so a recorder's close-on-next-start never reaches it -- and
     it is the interesting one, because on a failed run it is the attempt the run died on. On every way out, for the
@@ -533,7 +535,8 @@ async def _recorded(agent: Any, context: RunScope, config: dict[str, Any], *, ru
         # In a thread: a long run's file is read back first.
         name = getattr(agent, "name", None)
         recorder = await asyncio.to_thread(recorder_for, context, run_id,
-                                           agent=name if name and name != "LangGraph" else "agent")
+                                           agent=name if name and name != "LangGraph" else "agent",
+                                           request=opening and opening["messages"][-1]["content"])
     if recorder is not None:
         config["callbacks"] = [*config.get("callbacks", ()), recorder]
         if answer is not None and (asked := _asked(answer[0])) is not None:

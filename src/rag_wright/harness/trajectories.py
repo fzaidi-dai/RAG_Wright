@@ -229,7 +229,7 @@ class TrajectoryRecorder(BaseCallbackHandler):
     """Add one segment of the run `run_id` to its record in `store`, as its model and tool calls happen."""
 
     def __init__(self, store: TrajectoryStore, scope: tuple[str, ...], run_id: str, *, thread: str, agent: str,
-                 about: dict[str, Any], redaction: Redaction) -> None:
+                 about: dict[str, Any], redaction: Redaction, request: str | None = None) -> None:
         self._lock = threading.RLock()
         self._stopped = False
         self._store, self._scope, self._run, self._thread = store, scope, run_id, thread
@@ -248,7 +248,8 @@ class TrajectoryRecorder(BaseCallbackHandler):
         self._agents.setdefault(self._root, _Agent())
         self._write(self._root, trajectory={"status": "running", "agent": {"name": agent}})
         # A record of its own, since a later segment's would replace it on the trajectory.
-        self._extend(self._root, {"started": _now(), **about})
+        # What is asked too: the harness puts words of its own among a turn's, and a later reader must know them apart.
+        self._extend(self._root, {"started": _now(), **about, **({"request": self._text(request)} if request else {})})
 
     # --- what a model was asked, and what it said ---
 
@@ -663,8 +664,9 @@ def _message_in(returned: Any) -> Any:
     return messages[-1] if messages else None
 
 
-def recorder_for(context: RunScope, run_id: str, *, agent: str) -> TrajectoryRecorder | None:
-    """The recorder of a segment that starts now, or `None`: there is no store, or it failed."""
+def recorder_for(context: RunScope, run_id: str, *, agent: str, request: str | None = None) -> TrajectoryRecorder | None:
+    """The recorder of a segment that starts now, or `None`: there is no store, or it failed. `request` is what a new
+    turn asks; a segment that goes on after a question has none."""
     store = trajectory_store_in_use()
     if store is None:
         return None
@@ -679,7 +681,7 @@ def recorder_for(context: RunScope, run_id: str, *, agent: str) -> TrajectoryRec
              "engine_version": version("rag-wright"), **_set(trace_id=f"{traced.trace_id:032x}" if traced.is_valid else None)}
     try:
         return TrajectoryRecorder(store, context.scope, run_id, thread=thread_key(context, run_id), agent=agent, about=about,
-                                  redaction=Redaction(secret_patterns_in_use()))
+                                  redaction=Redaction(secret_patterns_in_use()), request=request)
     except Exception:
         logger.warning("harness_trajectory_not_started", exc_info=True)
         return None

@@ -24,7 +24,7 @@ def register_trajectory_store(store: TrajectoryStore | None, *, secret_patterns:
     """
     global _registered, _patterns
     if store is not None and not isinstance(store, TrajectoryStore):
-        raise TypeError(f"{type(store).__name__} is not a TrajectoryStore: it needs read, append, keep, kept, flush and delete")
+        raise TypeError(f"{type(store).__name__} is not a TrajectoryStore: it needs read, append, keep, kept, flush, judged and delete")
     _registered, _patterns = store, tuple(re.compile(pattern) for pattern in secret_patterns)
 
 

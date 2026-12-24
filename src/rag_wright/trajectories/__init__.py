@@ -17,7 +17,7 @@ import uuid
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol, runtime_checkable
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from atif import EventWriter
 
@@ -51,6 +51,11 @@ class TrajectoryStore(Protocol):
         nothing to do."""
         ...
 
+    def judged(self, scope: tuple[str, ...], *, passed: bool, limit: int) -> list[tuple[tuple[str, ...], str]]:
+        """The runs of `scope` and of the narrower scopes in it that a verdict says this of (`says_passed`), the
+        latest first, at most `limit`: each one's scope and run id. A run nobody has judged is in neither list."""
+        ...
+
     def delete(self, scope: tuple[str, ...], run_id: str | None = None) -> None:
         """Delete one run, or with no `run_id` every run of `scope` and of the narrower scopes in it: a tenant's all, by
         the first part of its scope. For runs that are over: one still working goes on writing."""
@@ -77,6 +82,12 @@ def blob_uri(digest: str) -> str:
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise KeyError(digest)
     return f"blobs/sha256/{digest[:2]}/{digest}"
+
+
+def says_passed(record: dict[str, Any]) -> bool | None:
+    """What a record says of its run, if it is a verdict: whether the run passed."""
+    verdict = ((record.get("extension") or {}).get("data") or {}).get("verdict") or {}
+    return verdict.get("passed")
 
 
 class FileTrajectories:
@@ -134,6 +145,18 @@ class FileTrajectories:
 
     def flush(self, scope: tuple[str, ...], run_id: str) -> None:
         """Nothing to do: a record is in its file when `append` returns."""
+
+    def judged(self, scope: tuple[str, ...], *, passed: bool, limit: int) -> list[tuple[tuple[str, ...], str]]:
+        """Reads the runs' files, newest first, until it has enough: for a great many, `PostgresTrajectories`."""
+        files = sorted(self.folder(scope).rglob("@runs/*/events.atif-e.jsonl"), key=lambda path: -path.stat().st_mtime)
+        found = []
+        for path in files:
+            *within, _, run_id, _ = map(unquote, path.relative_to(self._root).parts)
+            if any(says_passed(record) is passed for record in self.read(tuple(within), run_id)):
+                found.append((tuple(within), run_id))
+                if len(found) == limit:
+                    break
+        return found
 
     def delete(self, scope: tuple[str, ...], run_id: str | None = None) -> None:
         folder = self.folder(scope, run_id)
@@ -221,6 +244,12 @@ def check_trajectory_store(store: TrajectoryStore) -> None:
                 f"what one scope's run holds is reached through another's: {scope}, {run_id}")
         for scope, run_id in ((tenant, "two"), (narrower, "one"), (capital, "one"), (other, "one")):
             store.append(scope, run_id, records[0])
+        for scope, passed in ((narrower, False), (other, False), (capital, True)):
+            store.append(scope, "one", {"type": "extension", "session_id": "one", "trajectory_id": "t", "extension": {
+                "namespace": "check", "data": {"verdict": {"passed": passed}}}})
+            store.flush(scope, "one")
+        assert [store.judged(tenant, passed=said, limit=9) for said in (False, True)] == [[(narrower, "one")], []], (
+            "a scope's judged runs are its own and its narrower scopes', and one nobody judged is not among them")
         store.delete(tenant, "one")
         assert held(tenant) == [] and not has(tenant), "a deleted run leaves nothing"
         assert held(tenant, "two") and held(narrower), "deleting a run deletes no other"

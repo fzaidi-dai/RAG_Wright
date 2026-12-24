@@ -564,6 +564,10 @@ _(no docstring)_
 
 Nothing to do: a record is in its file when `append` returns.
 
+#### `FileTrajectories.judged(self, scope: 'tuple[str, ...]', *, passed: 'bool', limit: 'int') -> 'list[tuple[tuple[str, ...], str]]'`
+
+Reads the runs' files, newest first, until it has enough: for a great many, `PostgresTrajectories`.
+
 #### `FileTrajectories.delete(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'None'`
 
 _(no docstring)_
@@ -606,13 +610,21 @@ _(no docstring)_
 
 The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they ended, a model they used, whether they were judged to have `passed`, when they started (from `since`, before `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`).
 
+#### `PostgresTrajectories.judged(self, scope: 'tuple[str, ...]', *, passed: 'bool', limit: 'int') -> 'list[_Run]'`
+
+_(no docstring)_
+
 ### `RunSummary(scope: 'tuple[str, ...]', run_id: 'str', agent: 'str | None', status: 'str | None', error: 'str | None', started: 'datetime', updated: 'datetime', models: 'list[str]', model_calls: 'int', tool_calls: 'int', errors: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', cross_tenant_use: 'bool', passed: 'bool | None') -> None`
 
 What one run came to. Counts and cost are of the whole run, its workers and nested agents included.
 
-### `RunVerdict(passed: 'bool | None', by: 'str', score: 'float | None' = None, why: 'str' = '', given: 'datetime' = <factory>) -> None`
+### `RunVerdict(passed: 'bool | None', by: 'str', score: 'float | None' = None, why: 'str' = '', given: 'datetime' = <factory>, turn: 'int | None' = None) -> None`
 
 One judgement of a finished run: whether it `passed`, a `score` on the judge's own scale, or both.
+
+### `JudgedTurn(scope: 'tuple[str, ...]', run_id: 'str', turn: 'int', request: 'str', earlier: 'tuple[tuple[str, str], ...]', asked: 'tuple[tuple[str, str], ...]', answer: 'str', verdict: 'RunVerdict', cross_tenant_use: 'bool', repeats: 'tuple[str, ...]' = ()) -> None`
+
+One turn of a run, with the last verdict on it.
 
 ### `RecordTheContext(sink: 'dict[str, Any]', label: 'str') -> 'None'`
 
@@ -1338,11 +1350,17 @@ Write one run as an ATIF v2.0 events file in `folder`, with its images and long 
 
 ### `record_verdict(scope: 'tuple[str, ...]', run_id: 'str', verdict: 'RunVerdict', *, store: 'TrajectoryStore | None' = None) -> 'None'`
 
-Add `verdict` to the record of a run that has ended or waits, in the registered store or `store`. It has been written when this returns, so it may block: from async code, use `asyncio.to_thread`. Raises `LookupError` when the run has no record there, and the store's own error when it cannot be written.
+Add `verdict` to the record of a run that has ended or waits, in the registered store or `store`. It has been written when this returns, so it may block: from async code, use `asyncio.to_thread`. Raises `LookupError` when the run has no record there, or no such turn, and the store's own error when it cannot be written.
 
 ### `verdicts_on(scope: 'tuple[str, ...]', run_id: 'str', *, store: 'TrajectoryStore | None' = None) -> 'list[RunVerdict]'`
 
 What the run was judged to be, in the order it was said: the last stands. **None means unknown, not passed.**
+
+### `judged_turns(scope: 'tuple[str, ...]', *, passed: 'bool' = False, store: 'TrajectoryStore | None' = None, limit: 'int' = 100) -> 'list[JudgedTurn]'`
+
+The turns whose last verdict says they did not pass, or with `passed=True` that they did, of `scope` and of the narrower scopes in it, from at most `limit` runs, the latest first. The same request after the same earlier ones is one turn, its latest, with the others' run ids in `repeats`. A turn nobody has judged is in neither list.
+
+Reads each run's record, so it may block: from async code, use `asyncio.to_thread`.
 
 ### `every_call(sink: 'dict[str, Any]') -> 'list[dict[str, Any]]'`
 

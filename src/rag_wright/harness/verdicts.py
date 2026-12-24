@@ -31,23 +31,31 @@ class RunVerdict:
     score: float | None = None
     why: str = ""
     given: datetime = field(default_factory=lambda: datetime.now(UTC))
+    #: Which of the run's turns it is of, from 1; `None` is the last one when it is given. **Say it in a chat**: by the
+    #: time a person complains of an answer, the conversation may have gone on.
+    turn: int | None = None
 
     def __post_init__(self) -> None:
         if not self.by or (self.passed is None and self.score is None):
             raise ValueError("a verdict says who gives it, and whether the run passed or its score")
         if self.score is not None and not math.isfinite(self.score):
             raise ValueError(f"a score is a number, not {self.score}")
+        if self.turn is not None and self.turn < 1:
+            raise ValueError(f"turns are counted from 1, not {self.turn}")
 
 
 def record_verdict(scope: tuple[str, ...], run_id: str, verdict: RunVerdict, *,
                    store: TrajectoryStore | None = None) -> None:
     """Add `verdict` to the record of a run that has ended or waits, in the registered store or `store`. It has been
     written when this returns, so it may block: from async code, use `asyncio.to_thread`. Raises `LookupError` when the
-    run has no record there, and the store's own error when it cannot be written."""
-    store = _store(store)
-    root = next((record["trajectory_id"] for record, about in _ours(store, scope, run_id) if "started" in about), None)
-    if root is None:
+    run has no record there, or no such turn, and the store's own error when it cannot be written."""
+    store = store_of(store)
+    started = [(record["trajectory_id"], about) for record, about in _ours(store, scope, run_id) if "started" in about]
+    if not started:
         raise LookupError(f"no run {run_id!r} in {scope!r}")
+    root, turns = started[0][0], sum("request" in about for _, about in started)
+    if verdict.turn is not None and verdict.turn > turns:
+        raise LookupError(f"run {run_id!r} has {turns} turns, and the verdict is of turn {verdict.turn}")
     said = {**asdict(verdict), "given": verdict.given.isoformat()}
     store.append(scope, run_id, {
         "type": "extension", "session_id": run_id, "trajectory_id": root,
@@ -57,11 +65,17 @@ def record_verdict(scope: tuple[str, ...], run_id: str, verdict: RunVerdict, *,
 
 def verdicts_on(scope: tuple[str, ...], run_id: str, *, store: TrajectoryStore | None = None) -> list[RunVerdict]:
     """What the run was judged to be, in the order it was said: the last stands. **None means unknown, not passed.**"""
-    said = [about["verdict"] for _, about in _ours(_store(store), scope, run_id) if "verdict" in about]
-    return [RunVerdict(**{**one, "given": datetime.fromisoformat(one["given"])}) for one in said]
+    return [said for _, about in _ours(store_of(store), scope, run_id) if (said := verdict_in(about)) is not None]
 
 
-def _store(given: TrajectoryStore | None) -> TrajectoryStore:
+def verdict_in(about: dict[str, Any]) -> RunVerdict | None:
+    """The verdict one of the engine's own records holds, if it holds one."""
+    said = about.get("verdict")
+    return None if said is None else RunVerdict(**{**said, "given": datetime.fromisoformat(said["given"])})
+
+
+def store_of(given: TrajectoryStore | None) -> TrajectoryStore:
+    """The store `given`, or the one in use. Raises `LookupError` when there is neither."""
     store = given or trajectory_store_in_use()
     if store is None:
         raise LookupError("no trajectories are kept: register_trajectory_store, or name a folder in RAG_TRAJECTORY_DIR")

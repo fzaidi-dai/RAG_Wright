@@ -265,6 +265,12 @@ class InADict:
     def kept(self, scope: tuple[str, ...], run_id: str, digest: str) -> bytes:
         return self.blobs[scope, run_id, digest]
 
+    def judged(self, scope, *, passed, limit):
+        from rag_wright.trajectories import says_passed
+
+        return [key for key, held in self.runs.items() if key[0][:len(scope)] == scope
+                and any(says_passed(record) is passed for record in held)][:limit]
+
     def flush(self, scope: tuple[str, ...], run_id: str) -> None: ...
 
     def delete(self, scope: tuple[str, ...], run_id: str | None = None) -> None:

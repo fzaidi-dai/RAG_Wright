@@ -62,8 +62,10 @@ CREATE TABLE IF NOT EXISTS {s}.runs (
     agent text, status text, error text, started timestamptz, updated timestamptz, models text[] NOT NULL DEFAULT '{{}}',
     model_calls bigint NOT NULL DEFAULT 0, tool_calls bigint NOT NULL DEFAULT 0, errors bigint NOT NULL DEFAULT 0,
     input_tokens bigint NOT NULL DEFAULT 0, output_tokens bigint NOT NULL DEFAULT 0, cost_usd numeric NOT NULL DEFAULT 0,
-    cross_tenant_use boolean NOT NULL DEFAULT false, passed boolean,
+    cross_tenant_use boolean NOT NULL DEFAULT false,
     PRIMARY KEY (tenant, scope, run_id), CHECK (scope[1] = tenant));
+ALTER TABLE {s}.runs ADD COLUMN IF NOT EXISTS passed boolean,
+    ADD COLUMN IF NOT EXISTS verdicts boolean[] NOT NULL DEFAULT '{{}}';
 CREATE INDEX IF NOT EXISTS runs_started ON {s}.runs (tenant, started DESC);
 CREATE TABLE IF NOT EXISTS {s}.blobs (
     tenant text NOT NULL, scope text[] NOT NULL, run_id text NOT NULL, digest text NOT NULL, data bytea NOT NULL,
@@ -115,7 +117,7 @@ segments AS (SELECT * FROM run WHERE about ? 'started'),
 root AS (SELECT seq, event->'trajectory' AS told FROM run
          WHERE agent = (SELECT agent FROM segments ORDER BY seq LIMIT 1) AND event ? 'trajectory')
 INSERT INTO {{s}}.runs (tenant, scope, run_id, agent, status, error, started, updated, models, model_calls, tool_calls,
-                      errors, input_tokens, output_tokens, cost_usd, cross_tenant_use, passed)
+                      errors, input_tokens, output_tokens, cost_usd, cross_tenant_use, passed, verdicts)
 SELECT %(tenant)s, %(scope)s, %(run_id)s,
     (SELECT told#>>'{{{{agent,name}}}}' FROM root WHERE told#>'{{{{agent,name}}}}' IS NOT NULL ORDER BY seq DESC LIMIT 1),
     (SELECT told->>'status' FROM root WHERE told ? 'status' ORDER BY seq DESC LIMIT 1),
@@ -131,12 +133,15 @@ SELECT %(tenant)s, %(scope)s, %(run_id)s,
     coalesce(sum((event#>>'{{{{step,metrics,cost_usd}}}}')::numeric), 0),
     coalesce((SELECT bool_and(about->'cross_tenant_use' = 'true') FROM segments), false),
     (SELECT (about#>>'{{{{verdict,passed}}}}')::boolean FROM run WHERE about#>>'{{{{verdict,passed}}}}' IS NOT NULL
-     ORDER BY seq DESC LIMIT 1)
+     ORDER BY seq DESC LIMIT 1),
+    (SELECT coalesce(array_agg(DISTINCT (about#>>'{{{{verdict,passed}}}}')::boolean), '{{{{}}}}') FROM run
+     WHERE about#>>'{{{{verdict,passed}}}}' IS NOT NULL)
 FROM run
 ON CONFLICT (tenant, scope, run_id) DO UPDATE SET (agent, status, error, started, updated, models, model_calls, tool_calls,
-    errors, input_tokens, output_tokens, cost_usd, cross_tenant_use, passed) = (EXCLUDED.agent, EXCLUDED.status, EXCLUDED.error,
+    errors, input_tokens, output_tokens, cost_usd, cross_tenant_use, passed, verdicts) = (EXCLUDED.agent, EXCLUDED.status, EXCLUDED.error,
     EXCLUDED.started, EXCLUDED.updated, EXCLUDED.models, EXCLUDED.model_calls, EXCLUDED.tool_calls, EXCLUDED.errors,
-    EXCLUDED.input_tokens, EXCLUDED.output_tokens, EXCLUDED.cost_usd, EXCLUDED.cross_tenant_use, EXCLUDED.passed)
+    EXCLUDED.input_tokens, EXCLUDED.output_tokens, EXCLUDED.cost_usd, EXCLUDED.cross_tenant_use, EXCLUDED.passed,
+    EXCLUDED.verdicts)
 """
 
 
@@ -294,6 +299,12 @@ class PostgresTrajectories:
                          limit=limit)
         return [RunSummary(**{**dict(zip(columns.split(", "), row)), "scope": tuple(row[0]),
                               "cost_usd": float(row[13])}) for row in rows]
+
+    def judged(self, scope: tuple[str, ...], *, passed: bool, limit: int) -> list[_Run]:
+        validate_run(scope)
+        rows = self._ask(scope, f"SELECT scope, run_id FROM {{s}}.runs WHERE {_WITHIN} AND %(passed)s = ANY (verdicts) "
+                                "ORDER BY updated DESC, run_id LIMIT %(limit)s", passed=passed, limit=limit)
+        return [(tuple(within), run_id) for within, run_id in rows]
 
     # --- the database ---
 
