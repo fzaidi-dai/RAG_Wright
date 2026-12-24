@@ -59,7 +59,8 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 > ask (`docs/releasing.md`). No workstream is active, so agree the next one first. The last three, each COMPLETE:
 > **evals from failed runs** (`docs/specs/agent-run-evals/plan.md`), **ATIF trajectories** (`docs/specs/atif/plan.md`,
 > ADR-0169) and **worker patterns** (`docs/specs/worker-patterns/plan.md`), with model routing on them (MR-5 and Part D
-> parked). `tasks.md` has the open items and the notes for the next migration guide. Since the release and before those,
+> parked). `tasks.md` has the open items; the next release's guide is
+> `docs/specs/public-surface/migration-0.25.0.md`. Since the release and before those,
 > **PS-99** (ADR-0165): every role defaults to the named profile `deepseek-flash`
 > (OpenRouter's newest DeepSeek Flash; Qwen stays selectable), and every model-call path traces to Langfuse when
 > tracing is on. Then **chat views** (`docs/specs/chat-views/plan.md`, ADR-0166), COMPLETE 2026-12-18: MCP App views
@@ -75,7 +76,7 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 > (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
 > (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
 > the doc set, the user guides, the skills and this file). `tasks.md` is the short live ledger: where the work is and the open items (EV-7,
-> PS-33, openai 3 support, the planned `ontology_registry_derivation`, the ADR-0015 re-check). Each workstream keeps its
+> PS-112, PS-119, the ADR-0015 re-check). Each workstream keeps its
 > plan and ledger under `docs/specs/<name>/`; `plan.md` lists them. The release history is `CHANGELOG.md` and each
 > release's migration guide under `docs/specs/public-surface/`; the task history before 2026-12 is
 > `docs/archive/misc/tasks-ledger-2026-07-to-2026-12.md`.

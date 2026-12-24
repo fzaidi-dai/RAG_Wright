@@ -9,6 +9,8 @@ this file lists where the work is now and what is still open. The full task hist
 ## Now
 
 - **Active workstream:** none; agree the next one first.
+- **Migration guide:** every "for the migration notes" below is in `docs/specs/public-surface/migration-0.25.0.md`
+  (2026-12-25). A later change that a product would notice goes straight into the guide.
 - **Last:** evals from failed runs, `docs/specs/agent-run-evals/plan.md`, COMPLETE 2026-12-25: an answer judged wrong
   becomes a test case. EF-1 (collect them from the runs' records), EF-2 (turn them into cases), EF-3 (run the agent on
   them), EF-4 (compare before and after a fix) and EF-5 (live proof and docs) done. Then PS-113, PS-114 and PS-115, below.
@@ -87,12 +89,12 @@ this file lists where the work is now and what is still open. The full task hist
 | AG-5a | (done 2026-12-25, the missed mark accepted) Make asking back on open questions repeatable. Cause: with `entry="orchestrator"` the decision model dispatched the one worker and nobody considered asking (0 of 22 asked back). Fixed: the tier's own model takes the first step there (ADR-0146 addendum). First step measured after: 33 of 36 open asked back (mark 35, missed by 2: "bright" twice, "thin" once), 0 of 24 clear. The eval has 48 questions, not yet run end to end | engine | `docs/specs/agent-capabilities/plan.md` |
 | ARD-091 | ARD v0.91 renamed the skill media type to `application/agent-skills+md`; the mirror still writes v0.9's `application/ai-skill+md` (found in AG-1) | engine | done 2026-12-16 |
 | EV-7 | Human labels from a Langfuse annotation queue into a gold set, with an agreement report (optional) | engine | `docs/specs/evals/plan.md` |
-| PS-33 | An `agent` capability kind for a harness compiled to a graph (ADR-0156); in progress as the agent-capabilities workstream | engine | `docs/specs/agent-capabilities/plan.md` |
+| PS-33 | An `agent` capability kind for a harness compiled to a graph (ADR-0156) | engine | done 2026-12-07: `docs/specs/agent-capabilities/plan.md` |
 | openai 3 | Support openai 3: port the loop-local async HTTP client to its httpx (bounded `<3` today, RX-3a) | engine | done 2026-12-16 |
 | DOC-1 | One procedural guide for a product on the engine: `docs/domain-adaptation/README.md` rewritten as phases (goal, produces, skills in order, docs, gate) from spec to deploy and upgrades | engine | done 2026-12-13 |
 | DOC-2 | Point the other sequences at DOC-1's guide (the `specifying-a-product-on-the-engine` step 6, `using-the-rag-wright-engine` §4, the starter playbook §3 and CLAUDE.md skill table) so the order lives in one place | engine | done 2026-12-13 |
 | DOC-3 | A UI template for products: PARKED until TexWright and RuleWright share their front-end experience | engine | parked |
-| `ontology_registry_derivation` | Derive an ontology for a domain that has none ready-made, from its corpus, database schemas and more (roadmap; SPEC FR-C.8) | engine | `SPEC.md` section 16 |
+| `ontology_registry_derivation` | Derive an ontology for a domain that has none ready-made, from its corpus, database schemas and more (SPEC FR-C.8, ADR-0163) | engine | done 2026-12-16: `docs/specs/ontology-registry-derivation/plan.md` |
 
 ## Closed when the history was archived
 

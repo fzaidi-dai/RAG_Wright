@@ -113,11 +113,11 @@ functions, not slugs (ADR-0118).
   for a human, never merged (ADR-0004, ADR-0151). Keys fold accents and keep every script; a product adds its role
   words and company forms through `EntityRules`. Resolution links clusters and relationship endpoints to the
   registry, closed-world (ADR-0013). Full coreference waits behind a seam.
-- **FR-C.8 Ontology and registry (`ontology_registry_derivation`). Built differently today; derivation planned.** A
+- **FR-C.8 Ontology and registry (`ontology_registry_derivation`). Built.** A
   pack that has an ontology declares its types in its `.ttl` (`load_kg_schema`, `ensure_pack_schema`, ADR-0066) and
-  builds its registry (ADR-0067). The slug is reserved for a planned capability on the engine's roadmap: deriving an
-  ontology for a domain that cannot provide a ready-made one, from its corpus, its database schemas and other
-  sources, with a model's help or otherwise. Until it is built the slug has no implementation and no manifest.
+  builds its registry (ADR-0067). For a domain that cannot provide a ready-made one, or whose pack lacks terms, the
+  capability derives additions from its corpus, its database schemas or an Open Knowledge Format bundle. It proposes
+  terms, each with a verbatim quote, and never edits the pack: a person reviews what is uncertain (ADR-0163).
 - **FR-C.9 Generation and vision-to-text (`generation`, `vision_to_text`). Built.** Two capabilities (ADR-0014). The
   answer generator writes grounded, cited answers that state their support, and "none" is an abstention
   (`api.agenerate_answer`, ADR-0137). Vision-to-text transcribes page images at ingestion.
@@ -255,8 +255,8 @@ FR-K (ADR-0127). Still open:
 4. A low-priority background ingestion mode beside the bulk mode.
 5. Whether to materialize a canonical entity skeleton.
 6. Whether a domain LoRA is needed on top of the grounding.
-7. How `ontology_registry_derivation` derives an ontology when a domain has none ready-made: from which sources (the
-   corpus, database schemas, others), with which mix of a model and deterministic steps, and how a human reviews it.
+7. Answered by ADR-0163: how `ontology_registry_derivation` derives an ontology when a domain has none ready-made, from
+   which sources, with which mix of a model and deterministic steps, and how a human reviews it.
 
 ## 17. Domain portability
 
