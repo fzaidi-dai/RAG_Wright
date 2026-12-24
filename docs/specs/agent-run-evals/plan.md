@@ -1,6 +1,6 @@
 # Evals from failed runs: plan and ledger
 
-**Status:** approved 2026-12-24; EF-1 done, EF-2 done, EF-3 done, EF-4 done, EF-5 in progress. Each task is approved on its own.
+**Status:** COMPLETE 2026-12-25 (approved 2026-12-24). EF-1 to EF-5 done.
 
 **Goal:** a run judged wrong becomes a test case, so a fix is proven and the same mistake cannot return unnoticed.
 **Reuse:** run records and verdicts (ADR-0169), and the eval toolkit (`GoldSet`, `arun_eval`, `EvalReport`). No new dependency.
@@ -20,7 +20,7 @@
   - Done when: a tool that changes data cannot run unless the product allows it; a stopped or paused run is reported as such, not as a wrong answer.
 - **EF-4 Compare before and after.** *(done 2026-12-24)* Score by the product's check or an existing scorer, over repeats, and list what was fixed, what broke and what is unstable. Some cases are held back while fixing.
   - Done when: a planted fix and a planted regression are both reported correctly.
-- **EF-5 Prove it live, and document it.** Plant a fault in the sample agent, record and judge its runs, build the cases, fix the fault, and show the eval go from failing to passing. Update `docs/evals.md` and the `creating-evals` skill.
+- **EF-5 Prove it live, and document it.** *(done 2026-12-25)* Plant a fault in the sample agent, record and judge its runs, build the cases, fix the fault, and show the eval go from failing to passing. Update `docs/evals.md` and the `creating-evals` skill.
 
 ## Cost
 - EF-1 to EF-4 use scripted models: $0. EF-5: about 5 cases, before and after, roughly 50 calls and $0.10, with a hard cap of $0.25. I will confirm the exact count with you first.
@@ -31,7 +31,15 @@
 2. **Reviewers work in a spreadsheet or a JSONL file.** A review screen belongs to the product.
 3. **Left out:** automatic fixing and prompt optimisation (GEPA); both need these evals first.
 
+## The live proof (EF-5, 2026-12-24)
+The plate inspection desk on `deepseek-v4.1-flash`; the planted fault: its tool gave the first 1,000 of 1,941 plates.
+Recorded and judged 5 runs: 3 wrong, 2 right, as the data says. Eval before the fix failed (the 3 wrong in both repeats),
+after it passed. Compared: 3 `fixed`, 2 `still_right`, nothing broke, no errors. 76 calls and $0.0093, after a first run of 3
+calls and $0.0012. `tests/harness/test_harness_agent_eval_live.py`.
+
 ## Found while building
+- **A program that reads many rows is slow** (EF-5, carded as PS-114): the live test took 9 min 46 s, and its model calls
+  about 4 s a run.
 - **A turn is what is judged, not a run** (EF-1). In a chat a complaint can come after the conversation went on, so a verdict
   may name its turn, and the record is read only up to the verdict.
 - **What was asked is recorded as such** (EF-1). The harness puts messages of its own into a conversation, so the first

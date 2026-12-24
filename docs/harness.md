@@ -506,7 +506,9 @@ report = await arun_eval(gold, task, [my_scorer], repeats=3, concurrency=4)
   `context_for` give the scope of your test data. Naming a tool that is an agent allows all of that agent's tools, and a
   sandbox's own network and writable mounts are not covered.
 - **`cap_usd` is for the whole eval**, beside your own spend caps. A call holds the most it could cost before it is sent, so
-  a small cap with many cases side by side is reached early: lower `concurrency` or `max_output_tokens`.
+  a small cap with many cases side by side is reached early: lower `concurrency` or `max_output_tokens`. The agent's model
+  needs a `price` in its profile, because a call of unknown cost is refused; the default profile, which follows the newest
+  version, has none, so name a version that does.
 - **A run that gave no answer is an error, not a wrong answer**: `RunStopped` (by its budget, a cap or the eval's cap),
   `RunPaused` (it asked a person something) or `ToolRefused`. `EvalReport` keeps errors apart, and a scorer counts them
   wrong.

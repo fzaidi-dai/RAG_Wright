@@ -8,7 +8,8 @@ description: >-
   per-capability-KIND metrics (extraction / classification / retrieval / graph / generation / judgment), the
   gate-vs-diagnostic split, building the gold cheaply, and running it with the engine's eval toolkit
   (`load_gold_set` from an expert's own files, one `score_*` per kind, `arun_eval` with repeats and errors kept apart,
-  an `EvalReport` a backend can return, optional Langfuse datasets and runs). An eval is the executable acceptance
+  an `EvalReport` a backend can return, optional Langfuse datasets and runs), and turning an agent's failed runs into
+  cases and comparing before and after a fix. An eval is the executable acceptance
   criterion; training data IS an eval.
 ---
 
@@ -90,6 +91,7 @@ on a diagnostic). Each kind has its scorer on `rag_wright.api` (tested in the en
 | generation / QA | `score_generation` | citation recall, correct abstention, groundedness |
 | graph / relational | `score_relational` | recall over the answer set |
 | ingestion structure / unit labelling | `score_ingestion` | `evaluate_ingestion`'s checks (+ label accuracy) |
+| an agent's or any free answer | `score_answers`, with your own check | the share of cases that are right |
 | candidate-then-choose | `score_candidate_choice` | candidate coverage, value-level recall and precision |
 
 - **Extraction** (section → records, items, requirements): recall / precision / F1 of extracted items vs gold,
@@ -245,6 +247,26 @@ print("at 0.9 precision:", rescore_eval(saved, gold, [stricter]).passed)
 2. Implement the minimum to pass the gate (green).
 3. A/B alternatives (rule / trained classifier / decision model / LLM) on the SAME gold; select on gate + diagnostics + cost + calibration.
 4. Keep the eval; it is the regression guard (the Beyonce rule — if you shipped it, it has an eval).
+
+## 8. From an agent's failed runs
+Once an agent is in use, its failures are the best source of cases: real requests, really answered wrong. The harness does
+the mechanics (`docs/harness.md`, "Collect the answers that were judged wrong"; `docs/evals.md`); these are the decisions.
+
+1. **Judge runs as they happen** (`record_verdict`): a person's complaint, or a check in code. In a chat, name the turn.
+2. **Collect** with `judged_turns(scope)`, and add some judged right (`passed=True`): without them an eval cannot show
+   that a fix broke something.
+3. **A reviewer says what is right**: `write_cases` writes the file, `load_cases` reads it back and refuses a case with
+   neither an expected result nor a check. Never fill in the agent's own answer, or another model's, as the expected one.
+   Prefer a check in code to a text to compare: many wordings of an answer are right.
+4. **Run the agent on them**: `agent_task` for `arun_eval`. Name in `may_run` only tools that change nothing, or point
+   `context_for` at test data. Set `cap_usd`, and measure one case's calls before the whole set: an agent makes several.
+5. **See it fail first.** An eval that passes on the faulty agent does not test the fault.
+6. **Set some aside** with `hold_back`, fix while looking only at the rest, then compare both parts with `compare_evals`.
+7. **Read `unstable` and `no_answer` as what they are**: not fixed. Use three repeats or more. A run that was stopped or
+   that paused for a person gave no answer; look at why before you look at the prompt.
+
+One tenant's runs make evals for that tenant only, unless every run used says otherwise (`cross_tenant_use`), and when a
+tenant's runs are deleted, the cases made of them go too: each names its runs in `metadata`.
 
 ## Anti-patterns (seen, do not repeat)
 - **Overall accuracy** instead of a per-class floor — hides dead classes.

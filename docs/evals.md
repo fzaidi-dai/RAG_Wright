@@ -42,6 +42,22 @@ In a web backend, start `arun_eval` as a background job (keep a reference to the
 poll the `progress` lines, and return `report.model_dump(mode="json")`. The `creating-evals` skill has a complete,
 tested example.
 
+## From an agent's failed runs
+
+An agent's own runs give the best cases: what people really asked, and got wrong. The harness keeps each run and its
+verdict, and turns them into a gold set:
+
+| step | |
+|---|---|
+| 1. Judge the runs | `record_verdict`, by a person or by a check in code |
+| 2. Collect the judged answers | `judged_turns`, the wrong ones and some right ones |
+| 3. Let a reviewer say what is right | `write_cases`, then `load_cases` |
+| 4. Run the agent on them | `agent_task` under `arun_eval` |
+| 5. Fix, run again, compare | `compare_evals`, below |
+
+Each is described in [the harness guide](harness.md), under "Collect the answers that were judged wrong".
+`tests/harness/test_harness_agent_eval_live.py` goes the whole way on a real model.
+
 ## Compare before and after a change
 
 ```python
@@ -70,7 +86,8 @@ Each case is one of these, and `right_before` and `right_after` say in how many 
 | `still_right`, `still_wrong` | no change |
 | `no_answer` | a call failed before or after; `error_before` and `error_after` say why |
 
-With one repeat nothing can be unstable, and chance reads as `fixed` or `broke`: use three or more. A check says `True` or
+`EvalReport.flips` compares the outputs themselves, so an agent that words a right answer in two ways is listed there and is
+not unstable here. With one repeat nothing can be unstable, and chance reads as `fixed` or `broke`: use three or more. A check says `True` or
 `False` and nothing else. `hold_back` keeps the cases of one `group` together and never moves a case to the other side when
 you add more. If the change does well on `work` and not on `unseen`, it fits the cases and not the fault.
 

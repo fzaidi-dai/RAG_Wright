@@ -9,8 +9,8 @@ this file lists where the work is now and what is still open. The full task hist
 ## Now
 
 - **Active workstream:** evals from failed runs, `docs/specs/agent-run-evals/plan.md`, approved 2026-12-24: an answer
-  judged wrong becomes a test case. EF-1 (collect them from the runs' records) done; EF-2 (turn them into cases) done; EF-3 (run the agent on them) done; EF-4 (compare before and after a fix)
-  done; EF-5 (live proof and docs) in progress.
+  judged wrong becomes a test case. EF-1 (collect them from the runs' records), EF-2 (turn them into cases), EF-3 (run the
+  agent on them) and EF-4 (compare before and after a fix) and EF-5 (live proof and docs) done. Workstream COMPLETE 2026-12-25.
 - **Before it:** ATIF trajectories, `docs/specs/atif/plan.md` (ADR-0169), approved 2026-12-24: every agent run
   leaves a full standard record for later work (faults, improving the harness, evals). AT-1 (the recorder, off until
   `RAG_TRAJECTORY_DIR` names a folder) done 2026-12-24; AT-2 (one linked file for a
@@ -71,6 +71,7 @@ this file lists where the work is now and what is still open. The full task hist
 | PS-111 | The decision profile `jev-latest` answered 400 ("Model typesafe/jev-latest does not exist"): OpenRouter's aliases start with `~`, and the profile left it out since it was added (2026-10-05). Accepted when every registered decision model answers live without its fallback. Built 2026-12-24: the profile asks for `~typesafe/jev-latest` (Jev 1.16 that day), and falls back to `pplx-decider-v1.2` like the other Jev profiles | engine | done 2026-12-24 |
 | PS-112 | `GoldSet` ignores a field it does not know: TexWright's `tests/evals/test_dossier_live.py` gave it `provenance`, which belongs to `GoldItem`, and its item was labelled `hand`, not `generated`, with no error. Proposed: the gold-set contracts reject unknown fields. Accepted when such a call raises an error naming the field, and gold imported from CSV, XLSX and JSONL still loads. A migration note, since a call that passes today would raise | engine | to do, after TexWright's fix |
 | PS-113 | Langfuse at `verbose` is sent prompts and replies with any secret in them: put `harness/redaction.py` before it, as ATIF records have. Found in AT-3a. Accepted when a planted key reaches no Langfuse generation | engine | to do |
+| PS-114 | A `quickjs` program that reads many rows is slow, and far slower beside others: the interpreter copies a tool's result into the program cell by cell. Measured 2026-12-24 with a scripted model on 1,941 rows of 29 cells: 5.0 s alone and 164 s for five at once, against 0.4 s and 1.0 s when the same rows go in as one JSON text; `timeout_s=30` did not stop it. Proposed: hand a large result over as JSON and parse it inside the program, the program unchanged. Accepted when five such programs at once take under 5 s, programs get the same values, and the time limit covers the hand-over. Found in EF-5 | engine | to do |
 | AG-5a | The plate desk eval's asks-back gate failed by rounding in one repeat (4 of 6 asked back, against 67%; 6 of 6 in the other): make asking back on open questions repeatable (the measure is `tests/harness/test_agent_example_eval_live.py`) | engine | `docs/specs/agent-capabilities/plan.md` |
 | ARD-091 | ARD v0.91 renamed the skill media type to `application/agent-skills+md`; the mirror still writes v0.9's `application/ai-skill+md` (found in AG-1) | engine | done 2026-12-16 |
 | EV-7 | Human labels from a Langfuse annotation queue into a gold set, with an agreement report (optional) | engine | `docs/specs/evals/plan.md` |
