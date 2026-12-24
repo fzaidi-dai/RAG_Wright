@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage
 
-from rag_wright.harness import RoutingThresholds, build_orchestrator
+from rag_wright.harness import AgentDoor, RoutingThresholds, RunOutcome, build_orchestrator
 from rag_wright.harness.decisions import WhatTheRunDecided
 from tests.harness.fabric import _a_context, _resources, _settings
 from tests.harness.gold.loom import loom
@@ -150,3 +150,19 @@ def test_ROUTING_OFF_THE_ORCHESTRATOR_NEVER_ASKS_AND_PLANS_AS_BEFORE(needs) -> N
 
     assert decision.asked == []
     assert "task" in offered[0]
+
+
+def test_AN_ORCHESTRATOR_THAT_OPENS_THE_RUN_TAKES_ITS_FIRST_STEP_ITSELF_AND_MAY_ASK(needs) -> None:
+    """AG-5a: a worker may be needed and the question still leave a choice to the person. The decision model is asked only
+    the first, so a worker it dispatched was never asked about; here no tier above has asked either."""
+    decision = needs(sourcing_worker=0.9)
+    model, offered = recording(AIMessage(content="", tool_calls=[{
+        "name": "ask_the_user", "args": {"question": "Cheapest by metre or by order?"}, "id": "q", "type": "tool_call"}]))
+    door = AgentDoor(definition=loom(), resources_for=lambda context: _resources(), settings=_settings(),
+                     entry="orchestrator", model=model)
+
+    run = asyncio.run(door.ask(_a_context(), BRIEF))
+
+    assert run.outcome is RunOutcome.WAITING_ON_A_PERSON
+    assert {"task", "ask_the_user"} <= set(offered[0]), "its first call has every tool"
+    assert decision.asked == []

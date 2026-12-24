@@ -51,7 +51,7 @@ def _chat_manager(*args: Any, **kwargs: Any) -> Any:
 def _orchestrator(*args: Any, **kwargs: Any) -> Any:
     from rag_wright.harness.tiers import build_orchestrator
 
-    return build_orchestrator(*args, **kwargs)
+    return build_orchestrator(*args, opens_the_run=True, **kwargs)
 
 
 def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, model: Any = None, checkpointer: Any = None,

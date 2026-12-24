@@ -87,3 +87,18 @@ had registered `jev_decision` in its capability catalog, which made an implement
 a product's action. The decider now registers the engine's capability itself on first use and calls it through the
 capability layer by name; availability is the engine's configuration (the decision model's profile and credentials)
 alone, and without it the tiers route as before with one warning per process. A product does nothing.
+
+## Addendum (AG-5a, 2026-12-25): an orchestrator that opens the run is not routed
+
+D2 answers "is this worker needed?". For an open question ("How many plates have a severe defect?", 0.84) the honest
+answer is yes, and the one-worker fast path then dispatched it with no call of the orchestrator's model, so nobody
+considered asking the person. Beneath a chat-manager D1 does that first; with `AgentDoor(entry="orchestrator")` no tier
+does. Measured on the plate desk's first step, 46 runs of 18 open questions and 24 of 12 clear ones: routed by the
+decision model, 0 of 22 open ones were asked back; left to `deepseek-flash`, 23 of 24, and 0 of 4 clear ones were.
+
+So `RouteTheBrief` is left out where the run opens at the orchestrator, whatever `RoutingThresholds.d2` says; beneath a
+chat-manager nothing changes. It costs a clear question one call of the tier's model. Measured again after the change (60 runs, 80
+calls, $0.06): 33 of 36 open ones were asked back (92%, against a mark of 95% set beforehand, so missed) and 0 of 24
+clear ones. The misses were "How bright are the plates?" both times and "How many thin plates are there?" once: the
+model's own judgement, not routing. Asking the decision model a second
+question, whether the request leaves a choice open, would keep the fast path; it is unmeasured and not adopted.

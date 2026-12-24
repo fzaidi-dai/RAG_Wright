@@ -167,6 +167,10 @@ def build_orchestrator(
     #: The run's call records (`WhatTheRunCalled`), passed again to the agent a resume is built with (PS-91). One is
     #: made when none is given.
     seen: Any = None,
+    #: Whether a run opens at this tier (`AgentDoor(entry="orchestrator")`), so that nothing above it has considered asking
+    #: the person. Its own model then takes the first step: the decision model is asked only which workers a request
+    #: needs, and one it dispatched left the question of what the person meant unasked (AG-5a).
+    opens_the_run: bool = False,
 ) -> Any:
     """The planning tier, compiled as an agent in its own right.
 
@@ -274,10 +278,10 @@ def build_orchestrator(
             # Outer of the router, so a brief it dispatches in code, with no model call, is still recorded.
             *graded("orchestrator", "orchestrator", definition, settings, grading),
             # **Innermost of the tier's own**, so everything above still shapes and observes the routed call; absent
-            # when the product turned routing off.
+            # when the product turned routing off, and when this tier opens the run.
             *([RouteTheBrief(Decider(ledger=decisions), workers={spec["name"]: spec["description"] for spec in workers},
                              ledger=decisions, threshold=definition.routing.d2)]
-              if definition.routing is not None else []),
+              if definition.routing is not None and not opens_the_run else []),
             *(extra_middleware or []),
             # A reply that does nothing is asked for once, then ends the tier (PS-93); outside the budget, so it counts.
             stall_guard("orchestrator"),

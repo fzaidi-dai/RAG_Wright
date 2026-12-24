@@ -119,7 +119,8 @@ class RoutingThresholds:
 
     #: D1, the chat-manager's route: ask the person, or delegate to the orchestrator.
     d1: float = 0.7
-    #: D2, which workers the orchestrator dispatches: a worker is sent at this probability of "needed" or more.
+    #: D2, which workers the orchestrator dispatches: a worker is sent at this probability of "needed" or more. Not used
+    #: where a run opens at the orchestrator: its own model takes the first step there, and may ask the person.
     d2: float = 0.5
     #: B1, whether the brief can be the person's words verbatim.
     b1: float = 0.6

@@ -220,6 +220,8 @@ class RouteTheBrief(AgentMiddleware):
 
     The decision model's yes per worker is noted on the run's ledger, so each worker's `D2` row carries it: as the
     row's confidence when the decision model decided, as an input when the model did.
+
+    Left out where a run opens at the orchestrator: nothing here asks whether the request is clear, and no tier above has.
     """
 
     def __init__(self, decider: Decider, *, workers: dict[str, str], ledger: Any, threshold: float) -> None:
