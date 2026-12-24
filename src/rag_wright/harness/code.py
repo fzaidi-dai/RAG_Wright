@@ -37,6 +37,7 @@ from typing import Any, Literal
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool
+from langgraph.constants import TAG_NOSTREAM
 from langgraph.prebuilt import ToolRuntime
 
 logger = logging.getLogger(__name__)
@@ -264,7 +265,12 @@ def bridge(tool: BaseTool, middleware: list[Any]) -> BaseTool:
             given = dict(request.tool_call["args"])
             if "runtime" in getattr(tool, "_injected_args_keys", frozenset()):
                 given["runtime"] = request.runtime
-            produced["value"] = value = await tool.arun(given)
+            # The interpreter calls from a thread of its own, where the run's callbacks are lost: without them a
+            # program's model calls reached neither Langfuse nor the run's trajectory (AT-2).
+            config = request.runtime.config or {}
+            produced["value"] = value = await tool.arun(
+                given, callbacks=config.get("callbacks"), metadata=config.get("metadata"),
+                tags=[TAG_NOSTREAM])  # what a program asks a model is not the agent talking
             produced["reply"] = ToolMessage(content=value if isinstance(value, str) else json.dumps(value, default=str),
                                             name=tool.name, tool_call_id=call_id)
             return produced["reply"]

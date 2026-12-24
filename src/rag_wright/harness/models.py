@@ -279,6 +279,14 @@ def token_usage_of(response: LLMResult) -> dict[str, int]:
 THE_TOP_TIER = "the tier invoked directly"
 
 
+def is_an_agents_turn(metadata: dict[str, Any] | None) -> bool:
+    """Whether a model call is an agent's own turn, by the step the framework says it is in: not one a tool makes, nor
+    the framework's own (a summary of a long conversation). One with no step named is taken to be."""
+    about = metadata or {}
+    step = (about.get("langgraph_checkpoint_ns") or "").split("|")[-1]
+    return not about.get("lc_source") and (not step or step.startswith("model:"))
+
+
 def _output_of(response: LLMResult) -> Any:
     """A call's output as recorded: its text, or, when it called tools, the message with its calls (PS-99). Keeping
     only the text recorded nothing for a tool-call turn, which hid every worker's final report from the trace."""
@@ -392,9 +400,12 @@ class GenerationRecorder(BaseCallbackHandler):
         # because cancellation is a `BaseException` and reaches neither callback. **Only this turn's** (PS-32):
         # one recorder serves the whole run, so a parallel worker's call is open at the same time and is not
         # abandoned because another call started.
-        self._close_replaced_attempts(parent_run_id)
+        # **And only an agent's own turn** (AT-2): a tool may have several calls open at once (`llm_query_batch`), all
+        # with the tool for a parent, and none is another's retry.
+        turn_of = parent_run_id if is_an_agents_turn(metadata) else None
+        self._close_replaced_attempts(turn_of)
         self._started[run_id] = time.monotonic()
-        self._turn[run_id] = parent_run_id
+        self._turn[run_id] = turn_of
         self._by[run_id] = (metadata or {}).get("lc_agent_name") or THE_TOP_TIER
         turn = messages[0] if messages and isinstance(messages[0], list) else (messages or [])
         self._asked[run_id] = [_as_recorded(message) for message in turn]

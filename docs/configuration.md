@@ -184,6 +184,7 @@ operational detail.
 | `RAG_MODELS_DIR` | root for trained classifier weights (default `data/models`) |
 | `EMBED_DEVICE` / `DOCLING_DEVICE` | device for the local embedder and reranker, and for document parsing. Unset: CUDA when present; on Apple Silicon the embedder and reranker use Metal under one process lock and parsing uses CPU |
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` / `RAG_TRACE_LEVEL` | tracing ([Observability](observability.md)) |
+| `RAG_TRAJECTORY_DIR` | a folder to keep each agent run's full record in, in ATIF v2.0 ([Harness](harness.md)); unset, none is kept |
 | `RAG_EVAL_BACKEND` | `local` (default) or `langfuse`, for `arun_eval` ([Evals](evals.md)) |
 | `RAG_QUESTION_ENCODER` | `off` disables the harness's repeat detection |
 | `MCP_OAUTH_CLIENT_SECRET` / `MCP_OAUTH_SIGNING_KEY` | an agent's MCP server in `oidc_proxy` mode: its client secret at the OIDC provider, and the key it signs its own tokens and encrypts its OAuth state with (names set in `McpAuth`) |

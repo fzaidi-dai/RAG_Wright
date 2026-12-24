@@ -336,10 +336,10 @@ async def resume_run(
     # **The resumed half is accounted too.** A run that paused for a human and then did most of its work
     # would otherwise report only what it spent before the question.
     config = _config(settings, run_id, context)
-    resume = await _resume_command(agent, config, answer)
+    pending = await _pending(agent, config)
     async with (_accounted(settings, accounting=accounting, run_id=run_id),
-                _recorded(agent, context, config, run_id=run_id)):
-        state = await agent.ainvoke(resume, config=config, context=context)
+                _recorded(agent, context, config, run_id=run_id, answer=(pending, answer))):
+        state = await agent.ainvoke(_resume_command(pending, answer), config=config, context=context)
     return RunResult(run_id=run_id, context=context, state=state, waiting_on=pending_in(state.get("__interrupt__")))
 
 
@@ -404,19 +404,23 @@ async def stream_resume(
     """
     _require_context_schema(agent)
     config = _config(settings, run_id, context)
-    resume = await _resume_command(agent, config, answer)
+    pending = await _pending(agent, config)
     async with (_accounted(settings, accounting=accounting, run_id=run_id),
-                _recorded(agent, context, config, run_id=run_id)):
-        async for namespace, mode, chunk in agent.astream(resume, config=config, context=context,
+                _recorded(agent, context, config, run_id=run_id, answer=(pending, answer))):
+        async for namespace, mode, chunk in agent.astream(_resume_command(pending, answer), config=config, context=context,
                                                           subgraphs=True, stream_mode=["updates", "messages", "custom"]):
             yield run_id, namespace, mode, chunk
 
 
-async def _resume_command(agent: Any, config: dict[str, Any], answer: Any) -> Command:
+async def _pending(agent: Any, config: dict[str, Any]) -> Any:
+    """The interrupts a paused run is waiting on."""
+    return (await agent.aget_state(config)).interrupts
+
+
+def _resume_command(pending: Any, answer: Any) -> Command:
     """The resume for a paused run. **Several questions pending take the one answer each** (PS-83): LangGraph refuses a
     bare resume value then, and the person was shown them as one question (`Pending`), so their one reply answers all
     of them."""
-    pending = (await agent.aget_state(config)).interrupts
     return Command(resume={question.id: answer for question in pending} if len(pending) > 1 else answer)
 
 
@@ -495,32 +499,45 @@ def _config(settings: Any, run_id: str, context: RunScope) -> dict[str, Any]:
     return config
 
 
-def _already_recorded(recorder: type) -> bool:
-    """Whether the run this one is started inside, if any, passes down a recorder."""
+def _callers() -> Any:
+    """The callbacks of the run this one is started inside, or `None`."""
     from langchain_core.runnables.config import var_child_runnable_config
 
-    inherited = (var_child_runnable_config.get() or {}).get("callbacks") or []
+    return (var_child_runnable_config.get() or {}).get("callbacks")
+
+
+def _already_recorded(recorder: type) -> bool:
+    """Whether the run this one is started inside, if any, passes down a recorder."""
+    inherited = _callers() or []
     handlers = inherited if isinstance(inherited, list) else inherited.inheritable_handlers
     return any(isinstance(handler, recorder) for handler in handlers)
 
 
 @asynccontextmanager
-async def _recorded(agent: Any, context: RunScope, config: dict[str, Any], *, run_id: str) -> AsyncIterator[None]:
+async def _recorded(agent: Any, context: RunScope, config: dict[str, Any], *, run_id: str,
+                    answer: tuple[Any, Any] | None = None) -> AsyncIterator[None]:
     """Keep the run's trajectory, when a place is named for it (AT-1), and end what the run's recorders left open.
+    `answer` is a resumed run's: the interrupts it was waiting on, and what the person said.
 
     **The LAST abandoned attempt has nothing following it**, so a recorder's close-on-next-start never reaches it -- and
     it is the interesting one, because on a failed run it is the attempt the run died on. On every way out, for the
     same reason: a run that raised is exactly when the record is needed."""
-    from rag_wright.harness.trajectories import RUN_THREAD, TrajectoryRecorder, recorder_for
+    from rag_wright.harness.trajectories import RUN_CALLER, RUN_THREAD, TrajectoryRecorder, recorder_for
 
     recorder = None
     if _already_recorded(TrajectoryRecorder):
         # A run inside a run is in its caller's file, under its own thread: the framework's metadata names the caller's.
-        config["metadata"] = {RUN_THREAD: config["configurable"]["thread_id"]}
+        config["metadata"] = {RUN_THREAD: config["configurable"]["thread_id"],
+                              RUN_CALLER: str(getattr(_callers(), "parent_run_id", None))}
     else:
-        recorder = recorder_for(context, run_id, agent=getattr(agent, "name", None) or "agent")
+        # In a thread: a long run's file is read back first.
+        name = getattr(agent, "name", None)
+        recorder = await asyncio.to_thread(recorder_for, context, run_id,
+                                           agent=name if name and name != "LangGraph" else "agent")
     if recorder is not None:
         config["callbacks"] = [*config.get("callbacks", ()), recorder]
+        if answer is not None and (asked := _asked(answer[0])) is not None:
+            recorder.answered(*asked, answer[1])
     try:
         yield
     except BaseException as error:
@@ -531,19 +548,27 @@ async def _recorded(agent: Any, context: RunScope, config: dict[str, Any], *, ru
         raise
     _close_abandoned_attempts(config)
     if recorder is not None:
-        status, messages = await _ended(agent, config)
-        recorder.close(status, messages=messages)
+        status, messages, interrupts = await _ended(agent, config)
+        recorder.close(status, messages=messages, asked=_asked(interrupts))
 
 
-async def _ended(agent: Any, config: dict[str, Any]) -> tuple[str, list[Any]]:
-    """What became of a run that did not raise, and its messages; an agent with no checkpointer keeps neither."""
+def _asked(interrupts: Any) -> tuple[str, Pending] | None:
+    """What a pause asks, under its interrupts' ids, which are the same when the run is resumed."""
+    pending = pending_in(interrupts)
+    return None if pending is None else (",".join(question.id for question in interrupts), pending)
+
+
+async def _ended(agent: Any, config: dict[str, Any]) -> tuple[str, list[Any], Any]:
+    """What became of a run that did not raise, its messages and what it waits on; an agent with no checkpointer keeps
+    none of them."""
     try:
         snapshot = await agent.aget_state(config)
         outcome = outcome_of(snapshot)
-        return ("completed" if outcome is RunOutcome.COMPLETE else str(outcome)), snapshot.values.get("messages") or []
+        status = "completed" if outcome is RunOutcome.COMPLETE else str(outcome)
+        return status, snapshot.values.get("messages") or [], snapshot.interrupts
     except Exception:
         logger.debug("harness_trajectory_state_unread", exc_info=True)
-        return "ended", []
+        return "ended", [], ()
 
 
 def _close_abandoned_attempts(config: dict[str, Any]) -> None:

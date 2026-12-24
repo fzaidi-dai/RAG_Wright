@@ -1,6 +1,6 @@
 # ATIF trajectories: plan and ledger
 
-**Status:** approved 2026-12-24; AT-1 done, AT-2 in progress. Decision: ADR-0169. Each later task is approved on its own.
+**Status:** approved 2026-12-24; AT-1 and AT-2 done, AT-3a in progress. Decision: ADR-0169. Each later task is approved on its own.
 
 ## Goal
 
@@ -31,8 +31,9 @@ happens. ATIF is the lasting record that later work reads.
 ## How it is recorded
 
 One callback handler beside `GenerationRecorder`, attached in `harness/runs.py`, the one place every run passes. Each
-call names its agent by its checkpoint namespace, so each agent of a run is its own trajectory, in one events file for
-each segment (`.atif-e.jsonl`, written as the run goes, so a crash keeps what came before it).
+call names its agent by its checkpoint namespace, so each agent of a run is its own trajectory, in one events file
+for the run (`.atif-e.jsonl`, written as the run goes, so a crash keeps what came before it). An answer or a later turn
+adds to that file.
 
 The callbacks alone are not enough: a refused call, or one answered from the run's record, never reaches a tool. So
 a tool's result is read from the next model call's messages, and only its times and errors from the callbacks.
@@ -41,9 +42,17 @@ a tool's result is read from the next model call's messages, and only its times 
 
 | Id | What | Accepted when | Status |
 |---|---|---|---|
-| AT-1 | The recorder: messages, tools, results, errors, times, tokens and cost, one trajectory per agent, a file per segment. `atif` and Pydantic 2.14 added. A nested agent has its own trajectory in its caller's file. `stream_run` closes a call cancelled at the very end, as the other doors do | a scripted run and a live run each give a file the official validator passes with no error, holding every model call, tool call, refusal and the final answer, in full; off by default; a recorder that fails does not fail the run | done |
-| AT-2 | The whole story: sub-agents and nested agents linked to the call that started them, retries and moves to a stronger model, questions to a person and their answers, resumed runs and later turns without repeats, context trimming | a paused, resumed, two-worker cascade run consolidates into one linked session with nothing twice | todo |
-| AT-3 | Tenancy and storage: consent status and tenant on each record, secrets redacted, a storage hook a product can supply, images and large results kept as separate files | one tenant's files cannot be reached through another's; a planted key never reaches a file | todo |
+| AT-1 | The recorder: messages, tools, results, errors, times, tokens and cost, one trajectory per agent. `atif` and Pydantic 2.14 added. A nested agent has its own trajectory in its caller's file. `stream_run` closes a call cancelled at the very end, as the other doors do | a scripted run and a live run each give a file the official validator passes with no error, holding every model call, tool call, refusal and the final answer, in full; off by default; a recorder that fails does not fail the run | done |
+| AT-2 | The whole story: sub-agents and nested agents linked to the call that started them, retries and moves to a stronger model, questions to a person and their answers, resumed runs and later turns in the run's one file without repeats, summaries of a long conversation. What a program calls is recorded, and traced to Langfuse | a paused, resumed, two-worker cascade run consolidates into one linked session with nothing twice | done |
+| AT-3a | What a record may hold, and where it goes: consent status and tenant on each record, secrets redacted before anything is stored, a storage interface with the file store behind it, images and large results kept apart and named by reference | one tenant's records cannot be reached through another's; a planted key never reaches a store | in progress |
+| AT-3b | The PostgreSQL store: every event as JSON, and one row per run (tenant, status, models, tokens, cost, errors) to search and total; tenant separation enforced by the database; deletion of a tenant's records; export as a valid ATIF file; events written in small batches in the background | a run stored there exports to the same trajectories as the file store; one tenant's session reads no other's rows; two servers continue one run | todo |
 | AT-4 | Verdicts, late ones included, in the engine's extension; the Harbor benchmark agent saves its trajectories, with a v1.8 copy for Harbor 0.31.0 | a graded run and a Harbor trial each carry their verdict | todo |
 
-Token ids and log probabilities are left out: only reinforcement learning needs them, on a model we serve ourselves.
+Left out: token ids and log probabilities, which only reinforcement learning needs, on a model we serve ourselves; and
+the framework's shortening of long arguments in old memory-file writes, which stay recorded as first written.
+
+## Where records are stored (decided 2026-12-24)
+
+PostgreSQL, with files as the default for a deployment that has no database. ATIF fixes the shape of the records, not
+where they are. ArcadeDB was considered: every deployment has it, but the graph is not for analytical data (`SPEC.md`
+section 8), and a heavy report would compete with users' searches.

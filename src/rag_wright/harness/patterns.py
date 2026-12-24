@@ -37,6 +37,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, NotRequired, TypedDict
 
 from deepagents.middleware.filesystem import FilesystemState
+from langchain_core.callbacks import adispatch_custom_event
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
@@ -49,6 +50,8 @@ from rag_wright.harness.tracing import add_to_span
 
 logger = logging.getLogger(__name__)
 
+#: The event the run's callbacks are told when a member's attempt ends or pauses, with the attempt (AT-2).
+ATTEMPT = "rag_wright_attempt"
 #: Marks the brief a second member is given: its first turn is not the tier above dispatching the worker again.
 MOVED_UP = "rag_wright_moved_up"
 #: What `STOPPED` says of a report the last member's check rejected.
@@ -387,6 +390,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
                         tried.not_accepted += "; the run's budget has too little left to move up"
         finally:
             runtime.stream_writer({"dispatch": asdict(record)})
+            await adispatch_custom_event(ATTEMPT, {"pattern": pattern_name, **asdict(tried)})
         if failed is not None:
             raise failed
         if tried.not_accepted and tried.outcome == "done":

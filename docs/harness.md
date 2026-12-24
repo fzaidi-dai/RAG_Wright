@@ -419,11 +419,16 @@ Langfuse shows a run as it happens. For work that reads many runs later (finding
 eval from a failed run), name a folder in `RAG_TRAJECTORY_DIR` and every run leaves its trajectory there, in
 [ATIF v2.0](https://atif.harborframework.com/spec/v2.0.md) (ADR-0169):
 
-- **One file for each segment** of a run (its start, each answer or later turn), at
-  `<folder>/<scope>/<run id>/<when>.atif-e.jsonl`, written as the run goes and readable by its owner only.
+- **One file for each run**, at `<folder>/<scope>/<run id>/events.atif-e.jsonl`, written as the run goes and readable by
+  its owner only. An answer or a later turn adds to it, and nothing is written twice. With several servers, put the
+  folder on a disk they share: one that cannot see the file starts another.
 - **One trajectory for each agent**: what it was told and offered, every message, reply and tool call, with errors,
   times, tokens and cost. A call the harness refused is there too. A result the model saw shortened or as a reference is
   kept as it was shown, with the whole beside it.
+- **Linked**: a worker, a cascade's member or an agent used as a tool names the call that started it
+  (`parent_action_id`), and a member says how its attempt ended and why it was not accepted. A model call that failed
+  and was made again is a branch (`parent_reason: "retry"`), and a summary of a long conversation says what it replaced.
+- **What a person was asked, and their answer**, is an action of the type `user_interaction` on the run's own trajectory.
 - **Read it with the `atif` package**, which the engine installs: `atif.validate(path)`, and
   `atif.consolidate(atif.load(path))` for whole trajectories.
 - **The text is as the run had it, secrets included if a tool returned one.** Keep the folder where the tenant's own
