@@ -1,0 +1,9 @@
+[project]
+name = "model-routing-harbor"
+version = "0"
+description = "Harbor, which runs two of the model-routing benchmarks (MR-3). An environment of its own: it needs a fastmcp the engine cannot use, and is never an engine dependency."
+requires-python = ">=3.12"
+dependencies = ["harbor[modal]==0.31.0", "pyyaml", "openpyxl==3.1.5", "tqdm"]
+
+[tool.uv]
+package = false

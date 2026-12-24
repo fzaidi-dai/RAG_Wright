@@ -1,6 +1,6 @@
 # Model routing: plan and ledger
 
-**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24) MR-2 (done 2026-12-24) and MR-3 (in progress, with Harbor in an environment of its own, for evaluation only) were approved on their own. Evidence and sources: [research.md](research.md).
+**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24), MR-2 (done 2026-12-24) were approved on their own, and so were MR-3 (done 2026-12-24) and MR-4 (in progress). Nothing after MR-4 is approved. Evidence and sources: [research.md](research.md).
 
 **Built on worker patterns** ([plan](../worker-patterns/plan.md), 2026-12-23): a routed worker is an ordinary worker with a
 route and a cascade. That plan builds how attempts are arranged. This one supplies the policy behind the choice, the
@@ -129,7 +129,7 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | Id | Task | Accepted when |
 |---|---|---|
 | MR-3 | **Benchmark runners**, outside the shipped package. Each task runs through our harness, not the benchmark's own agent | Each benchmark's own grader passes a known-good answer and fails a known-bad one |
-| MR-4 | **Pilot:** 3 tasks per benchmark, 3 models, once (36 runs) | Every run is graded and priced; the full run's cost is stated from measured figures |
+| MR-4 | **Pilot:** 3 tasks per benchmark, 3 models, once (36 runs), under an enforced limit of $3 in all. **And the skill** for running these campaigns: a new one, or part of `building-an-agent-harness` | Every run is graded and priced; the full run's cost is stated from measured figures; MR-5 can be started at any time, whole or in part, with one command |
 | MR-5 | **Solo runs:** all three models on the full sample, twice | A table of pass rate and cost by kind and model, with the best single model, the best fixed choice per kind, the best possible choice per task, how often one cheap model solves what the other fails, and how often they agree on a wrong answer. You decide on Part D from it |
 
 ### Part C: caps and fixed preferences (needed whatever MR-5 shows)
@@ -168,15 +168,34 @@ MR-5 informs Part D but does not cancel it: whatever it shows, you decide.
 |---|---|---|---|---|
 | BFCL v3 multi-turn | 80 of 800 | tool calling | final state and required calls, by code | yes |
 | mtRAG | 80 of 842 | answers from documents | needs an LLM judge | no, too few steps |
-| Terminal-Bench 2.0 | 50 of about 89 | long terminal work | the task's own tests in Docker (to confirm) | yes |
-| SpreadsheetBench 2 | 50 of 321 | multi-step workbooks | cell comparison, by code | yes |
+| Terminal-Bench 2.0 | 50 of 89 | long terminal work | the task's own tests, in its container | yes |
+| SpreadsheetBench 2 Verified | 50 of 247 | multi-step workbooks | cell comparison, by code | yes |
 
 260 tasks, split by source into a tuning half and a held-out half before any run. With 130 held-out tasks run twice, only differences of several points are detectable.
 
 - **SpreadsheetBench 2:** chart tasks are left out because they need a vision judge. The data card says MIT; the code repository states no licence.
-- **mtRAG:** we use the setting that supplies the passages, so the model is tested and not our retrieval. To confirm: that the task files carry the passages. The judge must not be one of the three models.
-- **Terminal-Bench and SpreadsheetBench 2** both run on Harbor, which accepts a custom agent. Its interface is still to be grounded.
-- **Machine:** 55 GB of disk is free, and the task images' total size is unknown. MR-3 checks it; Harbor can also run on Modal or Daytona.
+- **mtRAG:** we use the setting that supplies the passages, so the model is tested and not our retrieval.
+
+**What MR-3 settled (2026-12-24).** The runners are in `eval/model_routing/`; its README says how to set up and run them.
+
+- **Each grader tells good from bad.** BFCL: 12 references pass, and the same with one turn missing fail. Terminal-Bench:
+  the known solutions of two tasks score 1, doing nothing scores 0. SpreadsheetBench 2: in each of its three categories the
+  known edits score 1 and the unchanged workbook 0. mtRAG: the reference answer and a proper "I do not have that" get 10 of
+  10, a wrong and an invented answer get 1.
+- **The mtRAG judge is `openai/gpt-5.6-luna-pro:batch`,** about $0.0008 a question and two questions an answer. A batch of
+  10 took about 6 minutes; OpenRouter allows itself a day. We use the benchmark's prompts and its way of combining the two
+  verdicts. Its third measure, RAGAS faithfulness, is left out, and it sets no pass mark: ours is 0.7, and the score is kept
+  so it can move. The scores do not compare with published ones.
+- **The limit is enforced** for models, containers and the judge together, across processes: the highest possible cost is
+  set aside before anything is sent.
+- **Harbor cannot share the engine's environment** (it needs a newer `fastmcp`), so it has its own, and our worker is a
+  separate process that sends its commands through it. No key enters a container. Harbor reports usage unless told not to;
+  the runners tell it not to.
+- **Terminal-Bench runs on Modal.** Its images are for Intel machines and take 49 GB. The sample is drawn from the 67 tasks
+  with an image under 1 GB and a limit of 30 minutes or less, so it says little about the longest tasks.
+- **SpreadsheetBench 2 runs in local Docker,** 3 at a time. We use its Verified release without the chart tasks. The
+  worker gets 30 minutes, not the benchmark's 3 hours, and works in the terminal, without the benchmark's viewer tool.
+- **The sample is fixed in `sample.json`,** in a tuning and a held-out half that share no scenario, conversation or project.
 
 ## Cost
 
