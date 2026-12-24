@@ -130,7 +130,7 @@ One at a time, each with an approval gate. Every code task ends with a live test
 |---|---|---|
 | MR-3 | **Benchmark runners**, outside the shipped package. Each task runs through our harness, not the benchmark's own agent | Each benchmark's own grader passes a known-good answer and fails a known-bad one |
 | MR-4 | **Pilot:** 3 tasks per benchmark, 3 models, once (36 runs), under an enforced limit of $3 in all. **And the skill** for running these campaigns: a new one, or part of `building-an-agent-harness` | Every run is graded and priced; the full run's cost is stated from measured figures; MR-5 can be started at any time, whole or in part, with one command |
-| MR-5 | **Solo runs:** all three models on the full sample, twice | A table of pass rate and cost by kind and model, with the best single model, the best fixed choice per kind, the best possible choice per task, how often one cheap model solves what the other fails, and how often they agree on a wrong answer. You decide on Part D from it |
+| MR-5 | **Parked 2026-12-24**, and Part D, which is decided from it, waits with it. **Solo runs:** all three models on the full sample, twice | A table of pass rate and cost by kind and model, with the best single model, the best fixed choice per kind, the best possible choice per task, how often one cheap model solves what the other fails, and how often they agree on a wrong answer. You decide on Part D from it |
 
 ### Part C: caps and fixed preferences (needed whatever MR-5 shows)
 

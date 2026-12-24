@@ -110,7 +110,7 @@ answers is worth its cost.
 ## Order with model routing
 
 WP-1 → WP-1b → WP-1c → WP-2 → WP-3 → MR-1 (profiles for the two new models) → MR-2 (can Gemini work from a brief) → WP-4 → WP-5 → MR-3 to
-MR-5 → WP-4b → MR-6 onward.
+MR-4 (MR-5 parked 2026-12-24) → WP-4b → MR-6 onward.
 
 MR-1 and MR-2 come before the cascade because its brief depends on what MR-2 finds. WP-2 can be tested live on models
 that are already registered.
