@@ -93,6 +93,9 @@ you add more. If the change does well on `work` and not on `unseen`, it fits the
 
 ## Langfuse (optional)
 
+Secrets are taken out of what Langfuse is given ([Observability](observability.md)); the scorers and the report have the
+values as they are.
+
 `arun_eval(..., langfuse=True)`, or `RAG_EVAL_BACKEND=langfuse` (see [Configuration](configuration.md)), runs the same
 eval on Langfuse: the gold set becomes a dataset (items upserted, dropped items archived, the version recorded as
 `report.dataset_version`), each repeat a dataset run (`report.run_urls`), each scorer's gates pushed as run scores.

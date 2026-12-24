@@ -21,7 +21,7 @@ its decisions. Each tool is therefore bridged through the worker's own tool midd
 it. The one exception is holding a large result by reference: a program needs the value, not a reference to it.
 
 **A result crosses into QuickJS whole.** The interpreter copies a value into a program cell by cell, slowly, and outside
-the program's time limit; so a table or a list crosses as one JSON text (`rag_wright.harness.packing`).
+the program's time limit; so a table or a list crosses as one JSON text (`rag_wright.harness.quickjs`).
 
 **Code reaches only the worker's own tools.** A tier's program cannot call a tool its tier does not hold, so the
 orchestrator still runs nothing (and a worker cannot reach another worker's operations).
@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import json
 import logging
-import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -138,7 +137,7 @@ def with_its_code(spec: dict[str, Any], *, profile: Any, sub_model: Any = None) 
         return _sandboxed(own, acting, mode)
     from langchain_quickjs import CodeInterpreterMiddleware
 
-    from rag_wright.harness.packing import packing, unpacking
+    from rag_wright.harness.quickjs import naming_its_limit, packing, unpacking
 
     middleware = list(own.get("middleware", []))
     tools = list(own.get("tools", []))
@@ -146,32 +145,8 @@ def with_its_code(spec: dict[str, Any], *, profile: Any, sub_model: Any = None) 
     interpreter = CodeInterpreterMiddleware(ptc=bridged or None, subagents=False, timeout=acting.timeout_s,
                                             memory_limit=acting.memory_mb * 1024 * 1024,
                                             max_ptc_calls=acting.calls_per_program)
-    interpreter.tools = [_naming_its_limit(unpacking(program), acting.timeout_s) for program in interpreter.tools]
+    interpreter.tools = [naming_its_limit(unpacking(program), acting.timeout_s) for program in interpreter.tools]
     return {**own, "tools": [] if mode == "codeact" else tools, "middleware": [*middleware, interpreter]}
-
-
-def _naming_its_limit(program: BaseTool, timeout_s: float) -> BaseTool:
-    """The interpreter's `eval`, which tells the model when its program ran out of time.
-
-    The library calls a program stopped by its limit after an `await` a deadlock, and says to look for a missing
-    resolver. A real deadlock before the limit has passed keeps the library's words. One after it, behind a slow tool,
-    cannot be told from the limit, so the message names both.
-    """
-    run = program.coroutine  # type: ignore[attr-defined]
-
-    async def timed(runtime: Any, code: str) -> Any:
-        began = time.monotonic()
-        message = await run(runtime=runtime, code=code)
-        printed, deadlock, _ = message.content.rpartition('<error type="Deadlock">')
-        if not deadlock or not message.content.endswith("</error>") or time.monotonic() - began < timeout_s:
-            return message
-        return message.model_copy(update={"content": (
-            f'{printed}<error type="Timeout">The program was stopped: it ran past its limit of {timeout_s:g} s, not '
-            "counting its waits for tools. Do less in one program. (If it cannot have run that long, it awaits a "
-            "promise that nothing resolves.)</error>")})
-
-    timed.__annotations__ = dict(run.__annotations__)
-    return program.model_copy(update={"coroutine": timed})
 
 
 def _sub_queries(spec: dict[str, Any], acting: CodeActing, model: Any) -> list[BaseTool]:

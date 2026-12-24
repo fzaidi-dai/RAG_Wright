@@ -349,6 +349,13 @@ the run's - recorded, budgeted, under the error policy - because the bridge woul
 The model's profile gates the mode (`code_modes`). Measured: `codeact` 7 calls where `ptc`, holding both its tools and
 `eval`, flailed to 23; give a worker whose work is a program only the program.
 
+**Decide where large data is worked on before you write the tool.** A QuickJS program has no files, no network and no
+Python: what it computes over is copied into it. Return the rows up to some 20,000 of 30 cells; past that, filter or
+total in the tool's own database, or give the worker Python in a sandbox profile (`docs/harness.md` section 13 has the
+table). **Time several programs at once, not one**: a hand-over that took 5 s alone took 164 s for five users, and
+no test of one had shown it. A program past its `timeout_s` is told so and the worker writes a smaller one, so set the
+limit for the program's own work: its waits for tools are not counted.
+
 ## Take the tool away. Do not ask the model not to use it.
 
 **This is the single most repeated lesson in this harness**, and it has four faces:
@@ -631,6 +638,18 @@ asking any decision model well is the `decision-model` skill.
 
 **Derive a decision from what the tier DID, never from what the model announces.** A model asked to report
 its own decision reports an intention.
+
+## Runs are recorded, judged, and become evals
+
+With a trajectory store registered, every run leaves a full record (`docs/harness.md`). Three habits make it pay:
+
+- **Say how each run turned out** (`record_verdict`), from a check in code or a person's complaint. A run nobody judged
+  is unknown, not passed.
+- **Turn the failures into cases** (`judged_turns`, `write_cases`, `load_cases`), run the agent on them (`agent_task`), and
+  compare before and after the fix (`compare_evals`). The `creating-evals` skill, section 8, has the decisions.
+- **Name your own kinds of secret once** (`register_secret_patterns`): they are taken out of records and Langfuse traces
+  alike. A trace at `verbose` still holds customers' text, and an error's text can hold a key at any level, so never
+  put a secret in a prompt and count on the cleaning.
 
 ## Grading your own runs
 

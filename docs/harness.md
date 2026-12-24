@@ -560,7 +560,7 @@ wrong = store.runs(("acme",), passed=False)  # by their last verdict: each is a 
 from rag_wright.harness import FileTrajectories, register_trajectory_store
 
 store = FileTrajectories("/var/lib/product/runs")  # or your own
-register_trajectory_store(store, secret_patterns=(r"ACCT-\d{8}",))  # and your own kinds of secret
+register_trajectory_store(store, secret_patterns=(r"ACCT-\d{8}",))  # your own kinds of secret, for traces too
 store.delete(("acme",))  # every run of a tenant that asks for it
 ```
 

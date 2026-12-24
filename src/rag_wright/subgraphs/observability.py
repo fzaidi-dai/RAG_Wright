@@ -26,6 +26,8 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Any, Iterator, Optional
 
+from rag_wright.util.redaction import Redaction
+
 try:  # the API may be importable standalone (transitive dep) -> gate ACTIVATION on a real provider, not this
     from opentelemetry import context as _context
     from opentelemetry import trace as _trace
@@ -66,6 +68,18 @@ def _tracer():
 
 
 @contextmanager
+def _span(tracer: Any, name: str) -> Iterator[Any]:
+    """The current span over the block. An error that ends it is told without its secrets: OpenTelemetry would send its
+    text and its stack as they are, and Langfuse takes spans named for a model from any tracer."""
+    with tracer.start_as_current_span(name, record_exception=False, set_status_on_exception=False) as span:
+        try:
+            yield span
+        except Exception as error:
+            span.set_status(_trace.StatusCode.ERROR, Redaction()(f"{type(error).__name__}: {error}"))
+            raise
+
+
+@contextmanager
 def business_span(name: str, **attributes: Any) -> Iterator[Any]:
     """A domain/business span on the AMBIENT tracer (never a new provider). No-op when OTel is absent.
 
@@ -76,7 +90,7 @@ def business_span(name: str, **attributes: Any) -> Iterator[Any]:
     if tr is None:
         yield None
         return
-    with tr.start_as_current_span(name) as span:
+    with _span(tr, name) as span:
         for key, value in attributes.items():
             span.set_attribute(key, value)
         yield span
@@ -91,7 +105,7 @@ def raw_llm_span(name: str, *, model: str, system: Optional[str] = None) -> Iter
     if tr is None:
         yield None
         return
-    with tr.start_as_current_span(name) as span:
+    with _span(tr, name) as span:
         span.set_attribute(_GENAI_MODEL, model)
         if system:
             span.set_attribute(_GENAI_SYSTEM, system)

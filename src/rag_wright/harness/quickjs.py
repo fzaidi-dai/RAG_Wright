@@ -1,17 +1,20 @@
-"""A tool's result, handed to a QuickJS program as one JSON text.
+"""What the harness changes in the QuickJS interpreter it runs a worker's programs in.
 
-The interpreter library (`langchain_quickjs`) copies a result into the program one value at a time: 1,941 rows of 29
+**A tool's result is handed to a program as one JSON text.** The interpreter library (`langchain_quickjs`) copies a result into the program one value at a time: 1,941 rows of 29
 cells took 5 s, and 164 s in five programs at once. Nor did the program's time limit see it, because that clock stops
 while a program waits for a tool. One text crosses at once, and the program parses it on its own clock.
 
 `packing` is the tool's side and `unpacking` the program's. A program is written the same and gets the same values: what
 JSON cannot say (`NaN`, the infinities, a whole number past 2^53) travels beside it and is put back.
+
+**A program stopped by its time limit is told so** (`naming_its_limit`), where the library says it deadlocked.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import time
 from typing import Any
 
 from langchain_core.messages import ToolMessage
@@ -42,15 +45,20 @@ for (const [name, call] of Object.entries(tools)) {
 """.replace("PACKED", _PACKED)
 
 
+def _calling(tool: BaseTool, call: Any) -> BaseTool:
+    """`tool`, calling `call` in place of its own coroutine; its annotations say what LangChain injects."""
+    call.__annotations__ = dict(tool.coroutine.__annotations__)  # type: ignore[attr-defined]
+    return tool.model_copy(update={"coroutine": call})
+
+
 def packing(tool: BaseTool) -> BaseTool:
     """`tool`, a bridged one, giving a table or a list as one JSON text."""
-    call = tool.coroutine  # type: ignore[attr-defined]
+    run = tool.coroutine  # type: ignore[attr-defined]
 
     async def packed(**given: Any) -> Any:
-        return _pack(await call(**given))
+        return _pack(await run(**given))
 
-    packed.__annotations__ = dict(call.__annotations__)
-    return tool.model_copy(update={"coroutine": packed})
+    return _calling(tool, packed)
 
 
 def unpacking(program: BaseTool) -> BaseTool:
@@ -61,8 +69,32 @@ def unpacking(program: BaseTool) -> BaseTool:
         await run(runtime=runtime, code=_UNPACK)  # on its own, so the program's errors keep their line numbers
         return await run(runtime=runtime, code=code)
 
-    unpacked.__annotations__ = dict(run.__annotations__)
-    return program.model_copy(update={"coroutine": unpacked})
+    return _calling(program, unpacked)
+
+
+def naming_its_limit(program: BaseTool, timeout_s: float) -> BaseTool:
+    """The interpreter's `eval`, which tells the model when its program ran out of time.
+
+    The library calls a program stopped by its limit after an `await` a deadlock, and says to look for a missing
+    resolver. A real deadlock before the limit has passed keeps the library's words. One after it, behind a slow tool,
+    cannot be told from the limit, so the message names both.
+    """
+    run = program.coroutine  # type: ignore[attr-defined]
+
+    async def timed(runtime: Any, code: str) -> Any:
+        began = time.monotonic()
+        message = await run(runtime=runtime, code=code)
+        # The error comes last and its text is escaped, so the last of these is its own, whatever the program printed.
+        printed, _, error = message.content.rpartition('<error type="')
+        deadlocked = error.startswith('Deadlock">') and error.endswith("</error>")
+        if not deadlocked or time.monotonic() - began < timeout_s:
+            return message
+        return message.model_copy(update={"content": (
+            f'{printed}<error type="Timeout">The program was stopped: it ran past its limit of {timeout_s:g} s, not '
+            "counting its waits for tools. Do less in one program. (If it cannot have run that long, it awaits a "
+            "promise that nothing resolves.)</error>")})
+
+    return _calling(program, timed)
 
 
 def _pack(result: Any) -> Any:

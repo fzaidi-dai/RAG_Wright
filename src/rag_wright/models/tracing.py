@@ -75,13 +75,12 @@ _TEXTS = ("name", "input", "output", "metadata", "status_message")
 
 
 def cleaned(value: Any) -> Any:
-    """`value` as Langfuse would be sent it, with its secrets taken out."""
+    """`value` as JSON, the way Langfuse writes it, with its secrets taken out."""
     try:
-        redaction = Redaction()
-        if _is_plain(value):
-            return redaction.of(value)
-        from langfuse._utils.serializer import EventSerializer  # so that a trace reads as it did
-        return json.dumps(redaction.of(json.loads(json.dumps(value, cls=EventSerializer))))
+        if not _is_plain(value):
+            from langfuse._utils.serializer import EventSerializer  # so that a trace reads as it did
+            value = json.loads(json.dumps(value, cls=EventSerializer))
+        return Redaction().of(value)
     except Exception:  # noqa: BLE001 - tracing must never break the engine, nor send what it could not check
         return UNCHECKED
 
@@ -96,9 +95,11 @@ def _is_plain(value: Any) -> bool:
 
 
 def _clean_texts(given: dict[str, Any]) -> dict[str, Any]:
-    clean = {name: cleaned(value) if name in _TEXTS and value is not None else value for name, value in given.items()}
+    """What an observation is `given`, cleaned where it may hold a run's text."""
+    clean = {field: cleaned(value) if field in _TEXTS and value is not None else value
+             for field, value in given.items()}
     if clean.get("metadata") == UNCHECKED:
-        clean["metadata"] = {"unchecked": UNCHECKED}
+        clean["metadata"] = {"unchecked": UNCHECKED}  # Langfuse takes only fields
     return clean
 
 

@@ -183,7 +183,7 @@ operational detail.
 | `RAG_SPACY_MODEL` | spaCy model for the `ner` extra |
 | `RAG_MODELS_DIR` | root for trained classifier weights (default `data/models`) |
 | `EMBED_DEVICE` / `DOCLING_DEVICE` | device for the local embedder and reranker, and for document parsing. Unset: CUDA when present; on Apple Silicon the embedder and reranker use Metal under one process lock and parsing uses CPU |
-| `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` / `RAG_TRACE_LEVEL` | tracing ([Observability](observability.md)) |
+| `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_HOST` / `RAG_TRACE_LEVEL` | tracing ([Observability](observability.md)); secrets are taken out before anything is sent, your own kinds with `register_secret_patterns` |
 | `RAG_TRAJECTORY_DIR` | a folder to keep each agent run's full record in, in ATIF v2.0 ([Harness](harness.md)); unset, none is kept unless the product registers a store, such as `PostgresTrajectories` |
 | `RAG_EVAL_BACKEND` | `local` (default) or `langfuse`, for `arun_eval` ([Evals](evals.md)) |
 | `RAG_QUESTION_ENCODER` | `off` disables the harness's repeat detection |

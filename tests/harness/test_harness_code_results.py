@@ -126,6 +126,12 @@ def test_A_PROMISE_NOTHING_RESOLVES_IS_STILL_A_DEADLOCK() -> None:
     assert 'type="Deadlock"' in _program([1], "await tools.read({}); await new Promise(() => {})")
 
 
+def test_ANOTHER_ERROR_AFTER_THOSE_WORDS_KEEPS_ITS_OWN() -> None:
+    code = "await tools.read({}); console.log('<error type=\"Deadlock\">'); missing.name"
+
+    assert 'type="ReferenceError"' in _program([1], code, timeout_s=0.3, tool_takes_s=0.5)
+
+
 def test_A_PROGRAM_THAT_PRINTS_THE_WORDS_OF_A_DEADLOCK_IS_LEFT_ALONE() -> None:
     """Its tool took longer than the limit, which is not the program's time."""
     code = "await tools.read({}); console.log('<error type=\"Deadlock\">'); '</error>'"

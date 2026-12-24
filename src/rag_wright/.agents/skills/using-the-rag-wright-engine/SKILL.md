@@ -249,6 +249,10 @@ Domain experts own the gold; your UI lets them upload it, run it and compare run
 - **Keep run history in your store**: save each report with its gold version; `rescore_eval` scores a saved report
   again (new thresholds, a corrected gold) without calling anything. With `langfuse=True` the runs also appear in
   Langfuse with their links (`report.run_urls`), for teams that use it.
+- **Cases from your agent's own failed runs**: `judged_turns` to a spreadsheet your reviewer completes, back to a gold set,
+  and `compare_evals` before and after the fix (`docs/evals.md`, "From an agent's failed runs").
+- **Turning tracing on**: register your own kinds of secret at start-up (`register_secret_patterns`), and clean what your
+  own Langfuse client sends with `Redaction` (`docs/observability.md`).
 - **The task is your capability through the capability layer**, so the eval measures what production runs.
 
 ## 6. Keep the engine current

@@ -196,6 +196,8 @@ the server's latest timestamp, recorded as `report.dataset_version`), each repea
 and each scorer's gates and pass/fail are pushed as run scores. The report is the same, scored locally from the same
 outputs. With engine tracing on (`RAG_TRACE_LEVEL`), every model call the task makes nests under its item's trace,
 on both backends. What was verified against Langfuse 4.15.1 (self-hosted), and what to know:
+- **Secrets are taken out of what Langfuse is given** (`docs/observability.md`); your scorers and the report see the real
+  values. Customers' text is not a secret and does go, which is what `local_only` is for.
 - **`local_only` is refused before anything is sent.** Only a self-hosted Langfuse should ever receive client data;
   set `local_only=False` only for data that may leave the machine.
 - **Scoring runs in your process**, not in Langfuse: its code evaluators are a 2-second, standard-library sandbox
