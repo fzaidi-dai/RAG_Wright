@@ -12,7 +12,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from rag_wright.sandboxes import OUTPUTS, WORK, Answer, BucketMount, ProviderCapabilities, SandboxProfile, SandboxRun, SnapshotGone
+from rag_wright.sandboxes import (OUTPUTS, WORK, Answer, BucketMount, ProviderCapabilities, SandboxProfile, SandboxRun,
+                                   SnapshotGone, set_up_or_close)
 
 #: The Modal app every sandbox is created under.
 APP = "rag-wright-sandboxes"
@@ -41,15 +42,19 @@ class ModalSandboxes:
                 app=self._app, image=image, cpu=profile.cpu, memory=profile.memory_mb, gpu=profile.gpu,
                 timeout=profile.timeout_s, idle_timeout=profile.idle_timeout_s, workdir=WORK,
                 **_network(profile), volumes=_volumes(profile))
-            await sandbox.set_tags.aio(tags)
-            session = ModalSession(sandbox, self._slots)
-            await session.run(["mkdir", "-p", OUTPUTS, WORK], timeout_s=30)
-            return session
         except BaseException as error:
             self._slots.release()
             if restore and isinstance(error, modal.exception.NotFoundError):
                 raise SnapshotGone(restore) from error
             raise
+        session = ModalSession(sandbox, self._slots)
+
+        async def set_up() -> None:
+            await sandbox.set_tags.aio(tags)
+            await session.run(["mkdir", "-p", OUTPUTS, WORK], timeout_s=30)
+
+        await set_up_or_close(session, set_up())
+        return session
 
 
 def _image(profile: SandboxProfile) -> Any:

@@ -18,9 +18,13 @@ runs code on a model's behalf can name a profile the same way.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from dataclasses import dataclass
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal, Protocol, runtime_checkable
+
+logger = logging.getLogger(__name__)
 
 #: Where a sandbox's outputs and its working files live.
 OUTPUTS = "/outputs"
@@ -136,6 +140,20 @@ class OutputStore(Protocol):
     """The product's store for what programs produce: `put` returns where the bytes now are."""
 
     async def put(self, key: str, data: bytes) -> str: ...
+
+
+async def set_up_or_close(session: SandboxSession, setting_up: Awaitable[Any]) -> None:
+    """Await `setting_up`, and close `session` when that fails or is cancelled: its caller never gets a sandbox to close,
+    and the provider would run it, and bill it, until its idle or time limit. The first error is the one raised."""
+    try:
+        await setting_up
+    except BaseException:
+        try:
+            await asyncio.shield(session.close())  # to its end, though the start be cancelled again
+        except Exception:
+            logger.warning("a sandbox whose setting up failed could not be ended; it runs until its idle or time limit",
+                           exc_info=True)
+        raise
 
 
 _BACKENDS: dict[str, Any] = {}

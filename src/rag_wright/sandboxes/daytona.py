@@ -19,7 +19,8 @@ import shlex
 import uuid
 from typing import Any
 
-from rag_wright.sandboxes import OUTPUTS, WORK, Answer, ProviderCapabilities, SandboxProfile, SandboxRun, SnapshotGone
+from rag_wright.sandboxes import (OUTPUTS, WORK, Answer, ProviderCapabilities, SandboxProfile, SandboxRun, SnapshotGone,
+                                   set_up_or_close)
 
 
 class DaytonaSandboxes:
@@ -49,14 +50,14 @@ class DaytonaSandboxes:
             params = (CreateSandboxFromSnapshotParams(snapshot=restore, **common) if restore else
                       CreateSandboxFromImageParams(image=_image(profile), resources=_resources(profile), **common))
             sandbox = await client.create(params, timeout=900)
-            session = DaytonaSession(sandbox, client, self._slots)
-            await session.run(["mkdir", "-p", OUTPUTS, WORK], timeout_s=30)
-            return session
         except BaseException as error:
             self._slots.release()
             if restore and isinstance(error, DaytonaNotFoundError):
                 raise SnapshotGone(restore) from error
             raise
+        session = DaytonaSession(sandbox, client, self._slots)
+        await set_up_or_close(session, session.run(["mkdir", "-p", OUTPUTS, WORK], timeout_s=30))
+        return session
 
 
 def _image(profile: SandboxProfile) -> Any:

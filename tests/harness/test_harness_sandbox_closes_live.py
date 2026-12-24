@@ -1,4 +1,4 @@
-"""PS-116 and PS-117 on a real provider: a sandbox is closed however its run ends, and its files outlive a question.
+"""PS-116 to PS-118 on a real provider: a sandbox is closed however its run ends, and its files outlive a question.
 
 Three runs with a scripted model, so the only spend is Modal's: one asks the person between writing a file and reading it
 back, one is cancelled while its sandbox starts, one fails. The same check runs on the local stand-in with the rest of
@@ -113,3 +113,28 @@ def test_ON_MODAL() -> None:
     from rag_wright.sandboxes.modal import ModalSandboxes
 
     asyncio.run(_check("modal", ModalSandboxes(max_concurrent=1), no_such_snapshot="im-0000000000000000000000"))
+
+
+@pytest.mark.sandbox
+def test_ON_MODAL_A_SANDBOX_THAT_COULD_NOT_BE_SET_UP_IS_ENDED(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One sandbox: Modal makes it and tags it, and making its folders fails here."""
+    require_the_env_account()
+    from rag_wright.sandboxes.modal import ModalSandboxes, ModalSession
+
+    made: list[ModalSession] = []
+
+    async def fails(self: ModalSession, *_args: Any, **_how: Any) -> None:
+        assert await self._sandbox.poll.aio() is None, "it is running"
+        made.append(self)
+        raise ConnectionError("no folders")
+
+    monkeypatch.setattr(ModalSession, "run", fails)
+
+    async def start() -> None:
+        profile = SandboxProfile(name="closes-setup", cpu=0.125, memory_mb=256, timeout_s=120, idle_timeout_s=60)
+        with pytest.raises(ConnectionError):
+            await ModalSandboxes(max_concurrent=1).start(profile, tags={"run": uuid.uuid4().hex[:8]})
+        assert len(made) == 1 and await _running("modal", made) == 0
+        print("[check] its setting up failed, and it was ended", flush=True)
+
+    asyncio.run(start())
