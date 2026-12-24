@@ -1,6 +1,9 @@
 # Draft issue for `quickjs-rs`
 
-Not sent. Where it would go: <https://github.com/langchain-ai/quickjs-rs/issues>. Everything below the line is the issue.
+**Not needed: fixed in quickjs-rs 0.4.0 (2026-12-10), so it was not sent.** Checked 2026-12-25 with the script below: 0.2.4,
+0.2.6 and 0.3.0 raise `DeadlockError`, 0.4.0 raises `TimeoutError` (their item 68). `langchain-quickjs` 0.4.3, the latest,
+still requires quickjs-rs below 0.4.0, so the engine keeps its workaround (`naming_its_limit`, PS-115) until PS-119.
+Everything below the line is the draft as it was.
 
 ---
 
