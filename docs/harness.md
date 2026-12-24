@@ -988,6 +988,20 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
 - **A program's call always runs.** A tool the product lists in `repeatable` has its repeats served from the run's
   record for the model; a call from code is kept on the record but never served from it, since each program is fresh
   code that needs the value (found live: a served reminder reached a program as text, which it parsed wrongly).
+- **A QuickJS program can read a large result.** A tool's table or list crosses into the program as one JSON text and
+  is a value again before the program sees it, so there is nothing to parse. Measured on 1,941 rows of 29 cells: five
+  programs at once take 1 s (164 s before), and 23,292 rows fit in the default 64 MB. Reading the result counts against
+  `timeout_s`; waiting for the tool does not.
+- **Choose where large data is worked on.** The QuickJS interpreter has no files, no network and no Python, so it cannot
+  open a CSV or use pandas; what it computes over is copied into it.
+
+  | the data | do this |
+  |---|---|
+  | up to some 20,000 rows of 30 cells | return the rows from the tool, and let the program compute |
+  | more, and a query can narrow it | filter or total in the tool's own database, and return the result |
+  | more, and the work needs all of it | Python in a sandbox profile (below), with pandas or polars in its Dockerfile and the data in its image; a tool's result still crosses into a sandbox as text |
+- In QuickJS a program stopped by `timeout_s` after its first `await` is reported as `Deadlock`, not `Timeout`
+  (`langchain_quickjs`).
 - In QuickJS a failed call reaches the program as `Host function failed`, without the reason (`langchain_quickjs`);
   the model is given the reason by the error policy. Python programs get the reason (`tools.ToolError`).
 

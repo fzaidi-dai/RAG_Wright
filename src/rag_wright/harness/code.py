@@ -20,6 +20,9 @@ node, so every tool middleware the worker carries would be skipped: the run's ca
 its decisions. Each tool is therefore bridged through the worker's own tool middleware, in the order the agent applies
 it. The one exception is holding a large result by reference: a program needs the value, not a reference to it.
 
+**A result crosses into QuickJS whole.** The interpreter copies a value into a program cell by cell, slowly, and outside
+the program's time limit; so a table or a list crosses as one JSON text (`rag_wright.harness.packing`).
+
 **Code reaches only the worker's own tools.** A tier's program cannot call a tool its tier does not hold, so the
 orchestrator still runs nothing (and a worker cannot reach another worker's operations).
 
@@ -134,12 +137,15 @@ def with_its_code(spec: dict[str, Any], *, profile: Any, sub_model: Any = None) 
         return _sandboxed(own, acting, mode)
     from langchain_quickjs import CodeInterpreterMiddleware
 
+    from rag_wright.harness.packing import packing, unpacking
+
     middleware = list(own.get("middleware", []))
     tools = list(own.get("tools", []))
-    bridged = [bridge(tool, middleware) for tool in tools]
+    bridged = [packing(bridge(tool, middleware)) for tool in tools]
     interpreter = CodeInterpreterMiddleware(ptc=bridged or None, subagents=False, timeout=acting.timeout_s,
                                             memory_limit=acting.memory_mb * 1024 * 1024,
                                             max_ptc_calls=acting.calls_per_program)
+    interpreter.tools = [unpacking(program) for program in interpreter.tools]
     return {**own, "tools": [] if mode == "codeact" else tools, "middleware": [*middleware, interpreter]}
 
 
