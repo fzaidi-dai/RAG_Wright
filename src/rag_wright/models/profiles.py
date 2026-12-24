@@ -74,6 +74,10 @@ class ModelProfile(BaseModel):
     # harness's router can force the one tool it chose. Measured per model, never assumed: False = the router offers
     # the tool alone without forcing it.
     forced_tool_choice: bool = False
+    # PS-110: how long one agent call to this model may take, in seconds, before the harness abandons it and makes it
+    # again; None = the harness's own limit (60 s). For a model whose long thinking passes that: an abandoned call's work
+    # is lost, and its provider may bill it. The turn's limit grows with it, so its retries still have room.
+    agent_call_timeout_s: Optional[float] = Field(default=None, gt=0)
     # AG-C1 (ADR-0161): the ways an agent on this model may act -- "react" (tools, one call a turn), "ptc" and
     # "codeact" (writing code that calls its tools), "rlm" (codeact with a sub-model call from code). Measured per model, never assumed: a model that codes poorly does
     # worse acting by code, so a mode not listed here falls back to "react".
@@ -233,6 +237,8 @@ PROFILES: dict[str, ModelProfile] = {
         extra_body={"provider": {"sort": "throughput", "max_price": {"prompt": 0.15, "completion": 0.60}}},
         text_extra_body={"reasoning": {"enabled": False}},
         agent_extra_body={"reasoning": {"enabled": True}},
+        # 5 of 270 calls passed 60 s in the MR-4 pilot; 24,000 tokens at its slowest, 137 a second, take 175 s
+        agent_call_timeout_s=180,
         forced_tool_choice=True,
         code_modes=frozenset({"react", "ptc", "codeact", "rlm"}),
         price=ModelPrice(input=0.15, output=0.60, cached_input=0.003, as_of="2026-12-24"),

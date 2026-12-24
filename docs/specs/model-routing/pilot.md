@@ -54,8 +54,9 @@ or the network made us redo.
 | One dropped connection ended a run | two runs of 19 minutes lost | the call is made again |
 | Each call was a trace of its own | a run could not be read in Langfuse | one session for each run |
 
-**Not fixed, in the engine (PS-110):** a single model call is abandoned after 60 seconds and made again. Long thinking passes
-that, so the work is lost and may be billed. It should be settled before MR-5, since DeepSeek meets it often.
+**Fixed since, in the engine (PS-110):** a single model call was abandoned after 60 seconds and made again, whatever the
+model. A profile can now allow longer. DeepSeek has 180 seconds: 5 of its 270 calls in the pilot had passed 60. No Qwen
+call did, and one of Gemini's, whose other calls all ended within 17 seconds.
 
 ## The price of MR-5
 

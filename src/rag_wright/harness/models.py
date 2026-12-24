@@ -105,6 +105,23 @@ MODEL_TURN_DEADLINE_S = 190.0
 #: turn ceiling. **Calibrate this against the COMPILED path, never against raw calls.**
 MODEL_ATTEMPT_DEADLINE_S = 60.0
 
+#: Where a model carries its profile's own limit on one call (`ModelProfile.agent_call_timeout_s`), in its `metadata`.
+#: **On the model, because a clock is built before its model is known**: a worker usually runs on its parent's.
+CALL_TIMEOUT = "agent_call_timeout_s"
+
+
+def attempt_deadline_of(model: Any) -> float:
+    """How long one attempt on this model may take: its profile's limit, or the harness's."""
+    return (getattr(model, "metadata", None) or {}).get(CALL_TIMEOUT) or MODEL_ATTEMPT_DEADLINE_S
+
+
+def turn_deadline_of(model: Any) -> float:
+    """How long one turn on this model may take: the harness's limit, or more when its attempts need more."""
+    from rag_wright.harness.errors import MODEL_ATTEMPTS, RETRY_BACKOFF_BUDGET_S
+
+    own = (getattr(model, "metadata", None) or {}).get(CALL_TIMEOUT)
+    return max(MODEL_TURN_DEADLINE_S, own * MODEL_ATTEMPTS + RETRY_BACKOFF_BUDGET_S) if own else MODEL_TURN_DEADLINE_S
+
 
 def agent_chat_model(settings: Any, model_id: str) -> Any:
     """The agent's chat model, built by the engine and bounded by our clocks.
@@ -130,11 +147,14 @@ def agent_chat_model(settings: Any, model_id: str) -> Any:
     # **The credentials reach the engine through its ENVIRONMENT** (the model profile names the key variable);
     # setting it is the product's job, before the run. Naming the provider is what the substrate must not do.
     # `trace=False`: the engine meter still meters; `GenerationRecorder` emits the generation.
+    own = api.profile_for(model_id).agent_call_timeout_s
     model = api.agent_chat_model(
         model_id,
         trace=False,
-        timeout=MODEL_REQUEST_TIMEOUT_S,
+        # a reply that is not streamed sends nothing while the model thinks, so the socket waits as long as the attempt
+        timeout=own or MODEL_REQUEST_TIMEOUT_S,
         max_retries=MODEL_RETRIES,
+        **({"metadata": {CALL_TIMEOUT: own}} if own else {}),
     )
     _disable_the_catch_all_subagent(model)
     return model

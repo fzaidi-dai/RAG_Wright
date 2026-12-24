@@ -114,7 +114,9 @@ model = agent_chat_model("qwen3.8-27b-modal-or", max_retries=0)  # None: the GEN
 ```
 
 The profile sets the backend, endpoint, key and reasoning flags (`agent_extra_body`), and whether the model honours
-a forced tool choice (`forced_tool_choice`; read a profile with `profile_for(model_id)`). Every call is recorded in
+a forced tool choice (`forced_tool_choice`; read a profile with `profile_for(model_id)`). `agent_call_timeout_s` is how
+long one agent call may take before the harness abandons it and makes it again: 60 seconds unless the profile says
+otherwise, which a model with long thinking needs. Every call is recorded in
 active `measure_usage()` scopes and traced to Langfuse when tracing is on; pass `trace=False` if the caller traces
 its own generations. Other keyword arguments go to the chat model (`timeout`, `max_retries`, `max_tokens`,
 `callbacks`).

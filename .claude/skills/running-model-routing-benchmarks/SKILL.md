@@ -28,7 +28,8 @@ uv run python -m eval.model_routing.run run <name> --take 1 --limit-usd <all> --
   aside while it runs (24,000 output tokens: $0.36 on Gemini, about a cent on the cheap ones). Many expensive calls at once
   can reach the limit while little is spent. If that happens, run the same command again with fewer at once.
 - **A call that times out keeps its money set aside,** because the provider may bill it. The harness gives up on one call
-  after 60 seconds, which long thinking passes: allow for it in the limit (the pilot had $0.80 set aside this way).
+  after 60 seconds, or its profile's `agent_call_timeout_s` (180 for `mr_test-deepseek-flash`, since the pilot had $0.80
+  set aside this way). Allow for it in the limit.
 - **The limit is the campaign's for good.** It cannot be raised: a new limit is a new campaign, and the user's decision.
 - **`--run-limit-usd` cuts a run short, it does not price it.** A run it ended says `stopped: it had spent ...`. Report
   those apart: the model did not fail, and its real cost is higher than the figure.

@@ -17,6 +17,7 @@ them is this module's job.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from typing import Any
 
 from langchain.agents.middleware.types import AgentMiddleware
@@ -105,8 +106,9 @@ class ADeadlineForOneModelTurn(AgentMiddleware):
     `ainvoke`.
     """
 
-    def __init__(self, seconds: float, *, bounds: str, raises: type[Exception]) -> None:
+    def __init__(self, seconds: float | Callable[[Any], float], *, bounds: str, raises: type[Exception]) -> None:
         super().__init__()
+        # A number, or what gives one for the model being called: a model's profile may allow it longer (PS-110).
         self._seconds = seconds
         self._bounds = bounds
         # **Which ceiling this is, expressed as the exception it raises.** The two have opposite retry
@@ -125,8 +127,9 @@ class ADeadlineForOneModelTurn(AgentMiddleware):
         return handler(request)
 
     async def awrap_model_call(self, request: Any, handler: Any) -> Any:
+        seconds = self._seconds(request.model) if callable(self._seconds) else self._seconds
         try:
-            async with asyncio.timeout(self._seconds) as bound:
+            async with asyncio.timeout(seconds) as bound:
                 return await handler(request)
         except TimeoutError as expired:
             # **Relabel ONLY our own expiry**. `ModelTooSlow` subclasses `TimeoutError`, so
@@ -145,7 +148,7 @@ class ADeadlineForOneModelTurn(AgentMiddleware):
             if not bound.expired():
                 raise
             message = (
-                f"{self._bounds} passed its {self._seconds:.0f}s deadline and was abandoned. A socket "
+                f"{self._bounds} passed its {seconds:.0f}s deadline and was abandoned. A socket "
                 "timeout cannot bound this: it measures the gap between bytes, not elapsed time."
             )
             raise self._raises(message) from expired
@@ -179,12 +182,12 @@ def error_middleware(*, retry_on: tuple[type[BaseException], ...], message_for: 
     )
 
     from rag_wright.harness.caps import ModelCallCap, ToolCallCap
-    from rag_wright.harness.models import MODEL_ATTEMPT_DEADLINE_S, MODEL_TURN_DEADLINE_S
+    from rag_wright.harness.models import attempt_deadline_of, turn_deadline_of
 
     return [
         # **Row zero, outermost: the absolute bound.** First is outermost, so this bounds the whole
         # retry sequence rather than any one attempt of it -- the backstop that cannot be retried past.
-        ADeadlineForOneModelTurn(MODEL_TURN_DEADLINE_S, bounds="the whole turn",
+        ADeadlineForOneModelTurn(turn_deadline_of, bounds="the whole turn",
                                  raises=ModelTurnTooSlow),
         # Row one: the system's problem. **`retry_on` is named, never `Exception`** -- the default would
         # retry a ScopeViolation, which is re-attempting a leak with backoff.
@@ -200,7 +203,7 @@ def error_middleware(*, retry_on: tuple[type[BaseException], ...], message_for: 
         # that one at 60s and trying again is very probably FASTER than waiting for it, because the tail
         # is provider variance rather than anything about the request. Without this, the outer ceiling
         # fired at 190s, no retry ever ran, and three workers' completed reports were thrown away.
-        ADeadlineForOneModelTurn(MODEL_ATTEMPT_DEADLINE_S, bounds="one attempt",
+        ADeadlineForOneModelTurn(attempt_deadline_of, bounds="one attempt",
                                  raises=ModelAttemptTooSlow),
         # Row two: the model's problem -- but only for failures it can actually act on. Everything else
         # returns None from `message_for` and propagates, which is the "bubbles to a developer" level.

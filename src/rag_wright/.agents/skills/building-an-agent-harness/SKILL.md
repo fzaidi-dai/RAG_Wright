@@ -548,7 +548,8 @@ The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 
 - **Read runs, not only the table.** Open a pass and a failure of each kind. In our own pilot a grader passed runs that had
   done nothing, and replies cut at a low output limit looked like a model giving up.
 - **Give a thinking model room.** Its output limit covers its thoughts (8,000 tokens was too few for the cheap models we
-  ran), and one call is abandoned after 60 seconds and made again, which the provider may still bill.
+  ran), and one call is abandoned after 60 seconds and made again, which the provider may still bill. When its calls
+  need longer, register its profile with `agent_call_timeout_s`; the turn's own limit grows with it.
 - **Let a tool ignore arguments it does not take.** Two cheap models invented one for a function without any, were told so by
   the error, and repeated it until they were stopped.
 - **A cap needs the highest cost of a call before it is sent,** not its real cost after: price times the output limit, set

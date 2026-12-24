@@ -267,3 +267,77 @@ async def test_A_REAL_TURN_BREACH_STILL_REPORTS_ITSELF(monkeypatch: Any) -> None
         await _agent(never_answers()).ainvoke(GO)
 
     assert "whole turn" in str(breach.value), f"the turn clock no longer says which bound fired: {breach.value}"
+
+
+# --- a model that needs longer ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def thinker(monkeypatch: Any) -> str:
+    """A model id whose profile gives one call 0.6 s, where the harness gives any other 0.2 s and its turn 0.7 s."""
+    from rag_wright.models import profiles
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
+    monkeypatch.setitem(profiles.PROFILES, "thinker", profiles.ModelProfile(
+        model_id="thinker", backend="openrouter", agent_call_timeout_s=0.6))
+    monkeypatch.setattr("rag_wright.harness.models.MODEL_ATTEMPT_DEADLINE_S", 0.2)
+    monkeypatch.setattr("rag_wright.harness.models.MODEL_TURN_DEADLINE_S", 0.7)
+    monkeypatch.setattr("rag_wright.harness.errors.RETRY_BACKOFF_BUDGET_S", 5.0)
+    return "thinker"
+
+
+def _takes(seconds: float, model_id: str, calls: list) -> Any:
+    """A model built as the harness builds it for `model_id`, whose every call takes `seconds`."""
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+
+    from rag_wright.harness.models import agent_chat_model
+
+    class Slow(GenericFakeChatModel):
+        def bind_tools(self, tools: Any, **kwargs: Any):
+            return self
+
+        async def _agenerate(self, *args: Any, **kwargs: Any):
+            calls.append(1)
+            await asyncio.sleep(seconds)
+            return await super()._agenerate(*args, **kwargs)
+
+    return Slow(messages=iter([AIMessage(content="answered")] * 9), metadata=agent_chat_model(None, model_id).metadata)
+
+
+async def test_A_MODEL_WHOSE_PROFILE_GIVES_IT_LONGER_IS_NOT_ABANDONED(thinker: str) -> None:
+    calls: list = []
+    state = await _agent(_takes(0.4, thinker, calls)).ainvoke(GO)
+    assert state["messages"][-1].content == "answered" and len(calls) == 1
+
+
+async def test_ANY_OTHER_MODEL_KEEPS_THE_HARNESSS_LIMIT(thinker: str) -> None:
+    calls: list = []
+    with pytest.raises(ModelTurnTooSlow):
+        await _agent(_takes(0.4, "qwen3.8-27b-or", calls)).ainvoke(GO)
+    assert calls
+
+
+async def test_A_LONGER_ATTEMPT_LEAVES_ITS_RETRIES_ROOM(thinker: str) -> None:
+    """The turn's 0.7 s would end this in its second attempt: the turn grows with the attempt, so all three run."""
+    calls: list = []
+    with pytest.raises(ModelAttemptTooSlow):
+        await _agent(_takes(5, thinker, calls)).ainvoke(GO)
+    assert len(calls) == 3
+
+
+def test_THE_SOCKET_WAITS_AS_LONG_AS_THE_ATTEMPT(thinker: str) -> None:
+    """A reply that is not streamed sends nothing while the model thinks, so a shorter socket timeout would end it."""
+    from rag_wright.harness.models import agent_chat_model
+
+    assert agent_chat_model(None, thinker).request_timeout == 0.6
+    assert agent_chat_model(None, "qwen3.8-27b-or").request_timeout == MODEL_REQUEST_TIMEOUT_S
+
+
+@pytest.mark.parametrize("seconds", [0, -1])
+def test_A_LIMIT_THAT_NO_CALL_COULD_MEET_IS_REFUSED(seconds: float) -> None:
+    from pydantic import ValidationError
+
+    from rag_wright.models.profiles import ModelProfile
+
+    with pytest.raises(ValidationError):
+        ModelProfile(model_id="m", agent_call_timeout_s=seconds)
