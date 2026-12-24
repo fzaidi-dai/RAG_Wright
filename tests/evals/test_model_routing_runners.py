@@ -119,10 +119,44 @@ def test_A_WORKER_THE_LIMIT_STOPS_IS_NOT_FAILED(tmp_path: Path) -> None:
 
 def test_A_RUN_THAT_SPENT_ITS_OWN_LIMIT_FAILS_AND_THE_CAMPAIGN_GOES_ON(tmp_path: Path) -> None:
     ledger, row = Ledger(tmp_path / "l.db", 1.0), Row("b", "t", CHEAP, 0)
-    model = _model(_call("write_todos", {"todos": []}, "1"), _report("late"))
-    assert _ask(row, ledger, model, run_limit_usd=0.001) is None  # the first call's cost is unknown, so held
+    ledger.settle(ledger.hold(row.run, CHEAP, 0.02), 0.01)
+    assert _ask(row, ledger, _model(_report("late")), run_limit_usd=0.01) is None
     assert row.outcome.startswith("stopped: ") and not row.broke
-    assert _ask(Row("b", "t2", CHEAP, 0), ledger, _model(_report("yes"))).answer == "yes"
+    assert _ask(Row("b", "t2", CHEAP, 0), ledger, _model(_report("yes")), run_limit_usd=0.01).answer == "yes"
+
+
+def test_MONEY_SET_ASIDE_FOR_A_LOST_CALL_DOES_NOT_END_ITS_RUN(tmp_path: Path) -> None:
+    ledger, row = Ledger(tmp_path / "l.db", 1.0), Row("b", "t", CHEAP, 0)
+    ledger.hold(row.run, CHEAP, 0.3)  # it timed out, so its cost is not known
+    assert _ask(row, ledger, _model(_report("yes")), run_limit_usd=0.1).answer == "yes"
+    assert ledger.spent() > 0.3
+
+
+def test_A_LOST_CONNECTION_DOES_NOT_LOSE_THE_RUN(tmp_path: Path) -> None:
+    def replies() -> Any:
+        raise openai.APIConnectionError(request=httpx.Request("POST", "http://x"))
+        yield
+
+    model = _model(_report("yes"))
+    good, lost = model.messages, [replies()]
+
+    class Flaky:
+        def __iter__(self) -> Any:
+            return self
+
+        def __next__(self) -> Any:
+            return next(lost.pop()) if lost else next(good)
+
+    model.messages = Flaky()
+    row = Row("b", "t", CHEAP, 0)
+    assert _ask(row, Ledger(tmp_path / "l.db", 1.0), model).answer == "yes" and not lost
+
+
+def test_A_REPLY_CUT_AT_THE_OUTPUT_LIMIT_IS_NAMED(tmp_path: Path) -> None:
+    cut = [AIMessage(content="", response_metadata={"finish_reason": "length"}, id=f"cut{n}") for n in range(4)]
+    row = Row("b", "t", CHEAP, 0)
+    assert _ask(row, Ledger(tmp_path / "l.db", 1.0), _model(*cut)) is None
+    assert "output limit" in row.outcome
 
 
 def test_AN_EQUAL_CALL_RUNS_AGAIN(tmp_path: Path) -> None:
@@ -156,6 +190,19 @@ def test_BFCLS_CHECKER_PASSES_THE_REFERENCE_AND_FAILS_A_MISSING_TURN(task: str) 
 
 
 @needs_bfcl
+def test_A_RUN_ID_THAT_STARTS_WITH_A_DIGIT_IS_GRADED_LIKE_ANY_OTHER() -> None:
+    """The benchmark evaluates a variable named after the run. Such a name is not valid Python, so every call failed on
+    both sides, the two states were equal, and doing nothing useful passed (found in the pilot)."""
+    task = "multi_turn_base_163"
+    looked = [["get_flight_cost(travel_from='SFO', travel_to='LAX', travel_date='2026-11-16', travel_class='business')"]]
+    assert not bfcl.grade(task, [looked, looked], "5468bd37")[0]
+
+    talk = bfcl.Conversation(bfcl.tasks()[task], "5468bd37")
+    airports = next(t for t in talk.tools() if t.name == "user_list_all_airports")
+    assert "SFO" in asyncio.run(airports.ainvoke({}))
+
+
+@needs_bfcl
 def test_A_BFCL_CONVERSATION_RUNS_THROUGH_THE_HARNESS(tmp_path: Path) -> None:
     said = [_call("user_cd", {"folder": "document"}, "1"), _call("user_mkdir", {"dir_name": "temp"}, "2"),
             _call("user_mv", {"source": "final_report.pdf", "destination": "temp"}, "3"), _report("a"),
@@ -166,7 +213,7 @@ def test_A_BFCL_CONVERSATION_RUNS_THROUGH_THE_HARNESS(tmp_path: Path) -> None:
             _call("user_mv", {"source": "previous_report.pdf", "destination": "temp"}, "8"),
             _call("user_cd", {"folder": "temp"}, "9"),
             _call("user_diff", {"file_name1": "final_report.pdf", "file_name2": "previous_report.pdf"}, "10"), _report("d")]
-    row = asyncio.run(bfcl.run(Row("bfcl", "multi_turn_base_0", CHEAP, 0), Ledger(tmp_path / "l.db", 1.0),
+    row = asyncio.run(bfcl.run(Row("bfcl", "multi_turn_base_0", CHEAP, 0, run="0a"), Ledger(tmp_path / "l.db", 1.0),
                                model=_model(*said)))
     assert (row.passed, row.outcome, row.detail["why"]) == (True, "done", "")
     assert [len(turn) for turn in row.detail["made"]] == [3, 2, 1, 4]

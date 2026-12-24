@@ -69,6 +69,12 @@ def _schema(spec: Any) -> Any:
             for key, value in spec.items()}
 
 
+def _name(run: str) -> str:
+    """The benchmark names a variable after it and evaluates that, so it must not start with a digit: every call would
+    fail for the worker and the reference alike, and the two would compare as equal."""
+    return f"run_{run}"
+
+
 class Conversation:
     """One task's services, the functions offered at each turn, and the calls made on them."""
 
@@ -91,7 +97,7 @@ class Conversation:
             # built from parsed values, so the checker's `eval` only ever sees literals
             text = f"{doc['name']}({', '.join(f'{key}={value!r}' for key, value in given.items())})"
             self.made[self.turn].append([text])
-            results, _ = self._execute([text], self.task["initial_config"], self.task["involved_classes"], self.run,
+            results, _ = self._execute([text], self.task["initial_config"], self.task["involved_classes"], _name(self.run),
                                        self.task["id"], long_context="long_context" in self.task["id"])
             return str(results[0])
 
@@ -107,7 +113,7 @@ class Conversation:
 def grade(task: str, made: list[list[list[str]]], run: str) -> tuple[bool, str]:
     """Whether these calls, by turn and step, do what the reference's do; and why not."""
     entry = tasks()[task]
-    verdict = _benchmark()[1](made, entry["truth"], entry, task.rsplit("_", 1)[0], run)
+    verdict = _benchmark()[1](made, entry["truth"], entry, task.rsplit("_", 1)[0], _name(run))
     return bool(verdict["valid"]), "" if verdict["valid"] else f"{verdict['error_type']}: {verdict['error_message']}"
 
 

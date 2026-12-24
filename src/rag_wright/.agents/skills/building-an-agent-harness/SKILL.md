@@ -525,8 +525,15 @@ The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 
   Every task that moves up pays for both attempts.
 - **`Route` or `Cascade`?** Route when the task itself tells you which model it needs. Cascade when only the attempt does.
 - **The check is the part that matters.** Without one, a cascade notices only an attempt that failed, stopped or said it
-  was blocked, never a confident wrong answer. Check in code what code can be sure of: ids that exist, totals that add up,
-  citations that are present. Asking a model whether the answer looks right is a second opinion, not a check.
+  was blocked, never a confident wrong answer. Use code for what code can settle: ids that exist, totals that add up,
+  citations that are present. It is exact, free and repeatable. Use a model for what needs judgement: is every claim
+  supported by the passage it cites, is the whole question answered. `check` may be async and call one.
+- **A model as the check:** ask specific questions, not whether the answer is good. It is given the report, not what the
+  tools returned, so put the evidence in the report or fetch it. Prefer another model than the worker's. Measure it first on
+  answers you know are good and bad: too lenient lets errors through, too strict pays for the stronger model needlessly. A
+  check that raises rejects the answer, so decide what an outage of the judge should do.
+- **A judge inside the worker** (a graph node or a middleware) is a different thing: it lets the same model try again. For
+  the task to move up, the worker must end `blocked` or without a report.
 - **Return the reason, in words the next model can use.** It goes into the brief: "the desk has no record of P-9" tells it
   what to redo, and "invalid" does not.
 - **A failing check is visible.** Rejected twice, the run reads `partial`. Many of those mean the check is wrong, or the
@@ -535,6 +542,17 @@ The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 
   write a different value, and the first one's stays. Let such a worker report, and write in a later step.
 - **Hand over what was found, not only what failed.** Measured (25 of 25 handovers finished correctly): given a brief with
   no tool results, the stronger model read every document again and cost more than starting afresh; with them it did not.
+- **Measure on your own tasks before you choose the members.** Give each model the same tasks through your real worker,
+  grade with something other than the model, and compare pass rate, cost and time. A handful of tasks finds the faults in
+  your setup; it does not rank the models.
+- **Read runs, not only the table.** Open a pass and a failure of each kind. In our own pilot a grader passed runs that had
+  done nothing, and replies cut at a low output limit looked like a model giving up.
+- **Give a thinking model room.** Its output limit covers its thoughts (8,000 tokens was too few for the cheap models we
+  ran), and one call is abandoned after 60 seconds and made again, which the provider may still bill.
+- **Let a tool ignore arguments it does not take.** Two cheap models invented one for a function without any, were told so by
+  the error, and repeated it until they were stopped.
+- **A cap needs the highest cost of a call before it is sent,** not its real cost after: price times the output limit, set
+  aside, then replaced. Checking afterwards lets parallel runs pass the cap together.
 
 ## Durability and metering
 

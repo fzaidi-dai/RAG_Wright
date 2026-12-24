@@ -1,6 +1,6 @@
 # Model routing: plan and ledger
 
-**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24), MR-2 (done 2026-12-24) were approved on their own, and so were MR-3 (done 2026-12-24) and MR-4 (in progress). Nothing after MR-4 is approved. Evidence and sources: [research.md](research.md).
+**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24), MR-2 (done 2026-12-24) were approved on their own, and so were MR-3 (done 2026-12-24) and MR-4 (done 2026-12-24; [the pilot](pilot.md)). Nothing after MR-4 is approved. Evidence and sources: [research.md](research.md).
 
 **Built on worker patterns** ([plan](../worker-patterns/plan.md), 2026-12-23): a routed worker is an ordinary worker with a
 route and a cascade. That plan builds how attempts are arranged. This one supplies the policy behind the choice, the
@@ -203,8 +203,8 @@ The pilot measures this. Until then, an estimate from **assumed** tokens per tas
 
 | Step | Runs | Estimate |
 |---|---|---|
-| MR-4 pilot | 36 | about $3 |
-| MR-5 solo runs | 1,560 | about $100, nearly all Gemini |
+| MR-4 pilot | 36 | done: $2.05 known, $0.80 more set aside, of a limit of $3 |
+| MR-5 solo runs | 1,560 | about $90 measured by the pilot, up to $120; $71 of it Gemini |
 | MR-13 replay | none; decision-model calls only | under $1 |
 | MR-13 live test | up to 260 | about $10 to $45, depending on how many move up |
 

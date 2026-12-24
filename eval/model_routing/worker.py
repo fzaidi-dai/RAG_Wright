@@ -8,14 +8,19 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from rag_wright.api import measure_usage
+import openai
+
+from rag_wright.api import measure_usage, traced_run
 from rag_wright.harness import (AgentDefinition, AgentDoor, AgentPrompts, ModelAttemptTooSlow, RunBudget, RunOutcome,
                                  WorkerReport, agent_chat_model, worker_spec)
 
 from eval.model_routing.ledger import Ledger, PayFirst, RunLimitReached
 
-#: Each call's output limit. A call holds the price of all of it, so it also decides how early the limit bites.
-MAX_TOKENS = 8000
+#: Each call's output limit, thinking included: at 8,000 the cheap models' replies were cut in the middle of a thought
+#: (MR-4). A call holds the price of all of it, so it also decides how early the campaign's limit bites.
+MAX_TOKENS = 24_000
+#: Troubles that pass: the call is made again (and its cost set aside again), so a long run is not lost to one of them.
+PASSING = (ModelAttemptTooSlow, openai.APIConnectionError, openai.RateLimitError, openai.InternalServerError)
 #: How the outcome of a run that an error or the campaign's limit ended begins. It is run again, never graded.
 BROKE = "error: "
 
@@ -105,7 +110,7 @@ def _definition(prompt: str, tools: list[Any], note: str, calls: int) -> AgentDe
                            looking_for_subjects="", subject_file_endings=(), worker_filesystem_note=note,
                            orchestrator_description="", label="Benchmark")
     definition = AgentDefinition(
-        surface=surface, workers=(worker,), context_schema=Scope, retry_on=(ModelAttemptTooSlow,), message_for=lambda error: None,
+        surface=surface, workers=(worker,), context_schema=Scope, retry_on=PASSING, message_for=lambda error: None,
         model_id_for=lambda settings: "", prompts=prompts,
         repeatable=frozenset(),  # what a tool reads changes, so an equal call always runs and is never answered from the record
         question_argument={}, framings=(), carry_forward=None, rules=(), decision_points=(), read_framing=None,
@@ -122,8 +127,8 @@ class Worker:
         self.row, self.ledger, self.tools = row, ledger, tools if callable(tools) else (lambda: list(tools))
         self.prompt, self.note, self.calls = prompt, note, calls
         made = model or agent_chat_model(None, row.model)
-        guard = PayFirst(ledger, row.run, row.model, run_limit_usd)
-        self.model = made.model_copy(update={"max_tokens": MAX_TOKENS, "callbacks": [*(made.callbacks or []), guard]})
+        self.guard = PayFirst(ledger, row.run, row.model, run_limit_usd)
+        self.model = made.model_copy(update={"max_tokens": MAX_TOKENS, "callbacks": [*(made.callbacks or []), self.guard]})
         self.door = AgentDoor(definition=self._define(), resources_for=lambda context: None, entry="worker",
                               worker="worker", model=self.model, name="model-routing")
 
@@ -135,12 +140,14 @@ class Worker:
         self.door.definition = self._define()  # a turn may bring new tools
         began, row = time.monotonic(), self.row
         report = None
-        with measure_usage() as used:
+        with (measure_usage() as used,
+              traced_run(job_id=row.run, name=f"{row.bench} {row.task} {row.model}", one_trace=True)):
             try:
                 run = await self.door.ask(Scope(row.bench), message, run_id=row.run)
                 # an earlier turn's report stays in the state, so it counts only when this turn ended on it
                 report = run.state.get("structured_response") if run.outcome is RunOutcome.COMPLETE else None
-                row.outcome = report.status if report else "stopped without a report"
+                cut = f", {self.guard.cut} replies cut at the output limit" if self.guard.cut else ""
+                row.outcome = report.status if report else f"stopped without a report{cut}"
             except RunLimitReached as error:
                 row.outcome = str(error)
             except Exception as error:  # noqa: BLE001 - kept on the row: it says nothing about the model
