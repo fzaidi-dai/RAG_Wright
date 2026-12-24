@@ -17,8 +17,9 @@ from rag_wright.harness.accounting import accounted_run
 from rag_wright.harness.agent import CHAT_MANAGER_PROMPT, build_chat_agent
 from rag_wright.harness.budget import RunSpend, TierSpend, WhatTheRunSpent
 from rag_wright.harness.code import CodeActing
-from rag_wright.api import (BucketMount, HostCopy, OutputStore, ProviderCapabilities, SandboxBackend, SandboxProfile,
-                            SandboxRun, SandboxSession, register_output_store, register_sandbox_backend,
+from rag_wright.api import (BucketMount, FileTrajectories, HostCopy, OutputStore, PostgresTrajectories, ProviderCapabilities,
+                            RunSummary, SandboxBackend, SandboxProfile, SandboxRun, SandboxSession, TrajectoryStore,
+                            check_trajectory_store, export_trajectory, register_output_store, register_sandbox_backend,
                             register_sandbox_profile, sandbox_profile)
 from rag_wright.harness.clarify import clarification_tool
 from rag_wright.harness.confirm import ConfirmTheView
@@ -88,12 +89,7 @@ from rag_wright.harness.tiers import (
     worker_operations,
 )
 from rag_wright.harness.tracing import harness_tracing_on
-from rag_wright.harness.trajectory_store import (
-    FileTrajectories,
-    TrajectoryStore,
-    check_trajectory_store,
-    register_trajectory_store,
-)
+from rag_wright.harness.trajectory_store import register_trajectory_store
 from rag_wright.harness.withhold import withhold
 from rag_wright.harness.workers import CANNOT_ASK, DO_WHAT_WAS_ASKED, WorkerReport, build_worker, worker_spec
 
@@ -142,7 +138,8 @@ __all__ = [
     "forget_held", "aforget_held",
     "ORCHESTRATING_PATH",
     # the store each run's trajectory goes to
-    "TrajectoryStore", "FileTrajectories", "register_trajectory_store", "check_trajectory_store",
+    "TrajectoryStore", "FileTrajectories", "PostgresTrajectories", "RunSummary", "register_trajectory_store",
+    "check_trajectory_store", "export_trajectory",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",
     "Grading", "regrade", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",

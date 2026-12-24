@@ -72,6 +72,82 @@ For planning, never for what was spent: a call's real cost is the one its provid
 
 A call of this size, in US dollars. `cached_input_tokens` are part of `input_tokens`.
 
+### `FileTrajectories(folder: 'str | Path') -> 'None'`
+
+A `TrajectoryStore` in a folder, for one server or several that share a disk.
+
+A run is `<folder>/<scope>/@runs/<run id>/events.atif-e.jsonl`, an ATIF v2.0 events file, with its images and long texts under `blobs/` beside it. Only the owner may read them.
+
+#### `FileTrajectories.folder(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'Path'`
+
+The folder of a run, or of a scope.
+
+#### `FileTrajectories.read(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'Iterator[dict[str, Any]]'`
+
+_(no docstring)_
+
+#### `FileTrajectories.append(self, scope: 'tuple[str, ...]', run_id: 'str', record: 'dict[str, Any]') -> 'None'`
+
+_(no docstring)_
+
+#### `FileTrajectories.keep(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str', data: 'bytes') -> 'str'`
+
+_(no docstring)_
+
+#### `FileTrajectories.kept(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str') -> 'bytes'`
+
+_(no docstring)_
+
+#### `FileTrajectories.flush(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'None'`
+
+Nothing to do: a record is in its file when `append` returns.
+
+#### `FileTrajectories.delete(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
+### `PostgresTrajectories(url: 'str', *, schema: 'str' = 'rag_wright_trajectories', blobs: 'TrajectoryStore | None' = None, batch_s: 'float' = 0.25, give_up_s: 'float' = 30.0) -> 'None'`
+
+A `TrajectoryStore` in PostgreSQL (the `rag-wright[postgres]` extra), shared by every server that names it.
+
+`url` is a libpq connection string for an ordinary role that may read and write the tables of `schema`. `blobs` is another store for the images and long texts, such as `FileTrajectories` or a product's own over object storage; with none they are in the database.
+
+#### `PostgresTrajectories.setup(self, *, role: 'str | None' = None) -> 'None'`
+
+Create the schema and its tables, if they are not there, and give `role`, the one the product connects as, what it needs of them. Run it when deploying, on a store whose `url` names a role that may create a schema.
+
+#### `PostgresTrajectories.read(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'list[dict[str, Any]]'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.append(self, scope: 'tuple[str, ...]', run_id: 'str', record: 'dict[str, Any]') -> 'None'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.keep(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str', data: 'bytes') -> 'str'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.kept(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str') -> 'bytes'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.flush(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'None'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.delete(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.runs(self, scope: 'tuple[str, ...]', *, status: 'str | None' = None, model: 'str | None' = None, text: 'str | None' = None, since: 'datetime | None' = None, until: 'datetime | None' = None, limit: 'int' = 100) -> 'list[RunSummary]'`
+
+The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they ended, a model they used, when they started (from `since`, before `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`).
+
+### `RunSummary(scope: 'tuple[str, ...]', run_id: 'str', agent: 'str | None', status: 'str | None', error: 'str | None', started: 'datetime', updated: 'datetime', models: 'list[str]', model_calls: 'int', tool_calls: 'int', errors: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', cross_tenant_use: 'bool') -> None`
+
+What one run came to. Counts and cost are of the whole run, its workers and nested agents included.
+
 ### `SandboxProfile(name: 'str', provider: 'str' = 'modal', dockerfile: 'str | None' = None, python_packages: 'tuple[str, ...]' = (), cpu: 'float' = 1.0, memory_mb: 'int' = 1024, gpu: 'str | None' = None, network: "Literal['blocked'] | tuple[str, ...]" = 'blocked', timeout_s: 'int' = 600, idle_timeout_s: 'int' = 120, program_timeout_s: 'int' = 120, keep_across_pause: 'bool' = False, outputs: 'HostCopy | BucketMount | None' = None) -> None`
 
 Everything about where code runs. Registered by name; a worker names only the profile.
@@ -602,6 +678,10 @@ OD-16: how much of a question the pack covers. `coverage` is the share of the te
 
 Callables you pass to the engine; any function with this signature conforms.
 
+### `TrajectoryStore: (**kwargs)`
+
+Where runs' ATIF records are kept, each run's under its `scope` and run id. Called from worker threads and from the run's own, one call at a time for a run. An error ends the recording and not the run. `check_trajectory_store` checks the rules.
+
 ### `SandboxSession: (**kwargs)`
 
 Base class for protocol classes.
@@ -803,6 +883,14 @@ The registered profile for a model id, or a safe default profile for an unregist
 ### `agent_chat_model(model: 'Optional[str]' = None, *, temperature: 'float' = 0.0, trace: 'bool' = True, **overrides: 'Any') -> 'BaseChatModel'`
 
 The chat model for an agent: `model` is an engine model id (a registered profile's key, or any served id); `None` takes the GENERAL role's model. `overrides` are the chat model's own settings (`timeout`, `max_retries`, `max_tokens`, `callbacks`, ...). Retries are the caller's to place: an agent harness usually keeps them in its middleware and passes `max_retries=0`. `trace=False` keeps the metering and emits no Langfuse generation, for a caller that emits its own (so a call is never traced twice).
+
+### `check_trajectory_store(store: 'TrajectoryStore') -> 'None'`
+
+The rules every `TrajectoryStore` keeps. Raises `AssertionError` naming the rule a store breaks; a product runs it on its own store in its tests. It writes under scopes of its own, and deletes them.
+
+### `export_trajectory(store: 'TrajectoryStore', scope: 'tuple[str, ...]', run_id: 'str', folder: 'str | Path') -> 'Path'`
+
+Write one run as an ATIF v2.0 events file in `folder`, with its images and long texts beside it, for the `atif` package or any tool that reads the format; the file's path. Raises `LookupError` when the store has no such run, and `FileExistsError` rather than write over a file.
 
 ### `register_sandbox_profile(profile: 'SandboxProfile') -> 'None'`
 

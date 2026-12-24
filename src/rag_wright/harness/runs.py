@@ -550,6 +550,7 @@ async def _recorded(agent: Any, context: RunScope, config: dict[str, Any], *, ru
     if recorder is not None:
         status, messages, interrupts = await _ended(agent, config)
         recorder.close(status, messages=messages, asked=_asked(interrupts))
+        await asyncio.to_thread(recorder.flush)
 
 
 def _asked(interrupts: Any) -> tuple[str, Pending] | None:

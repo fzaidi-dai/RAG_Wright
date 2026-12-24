@@ -140,6 +140,7 @@ markers = [
     "ner: opt-in live spaCy NER model (en_core_web_sm); run with -m ner",
     "oauth: opt-in OAuth flow against a local Keycloak (RAG_TEST_KEYCLOAK_URL, default http://127.0.0.1:8180) and the hosted clients' published CIMD documents; run with -m oauth",
     "sandbox: opt-in sandbox profiles on Modal (MODAL_TOKEN_ID/SECRET) with outputs to GCS (GOOGLE_APPLICATION_CREDENTIALS, RAG_TEST_SANDBOX_BUCKET); includes a one-minute L4 GPU run; run with -m sandbox",
+    "postgres: opt-in test needing a local PostgreSQL (RAG_TEST_POSTGRES_URL, default postgresql://postgres@127.0.0.1:5544/postgres); run with -m postgres",
     "valkey: opt-in test needing a local Valkey (RAG_TEST_VALKEY_URL, default redis://127.0.0.1:6380/0); run with -m valkey",
 ]
 
@@ -172,6 +173,7 @@ forbidden_modules = [
     "rag_wright.spans",
     "rag_wright.store",
     "rag_wright.subgraphs",
+    "rag_wright.trajectories",
     "rag_wright.util",
 ]
 # rag_wright.api re-exports internals; only a DIRECT import from the harness is the violation
@@ -195,6 +197,7 @@ source_modules = [
     "rag_wright.spans",
     "rag_wright.store",
     "rag_wright.subgraphs",
+    "rag_wright.trajectories",
     "rag_wright.util",
 ]
 forbidden_modules = ["rag_wright.harness"]

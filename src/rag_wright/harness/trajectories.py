@@ -57,11 +57,12 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphBubbleUp
 
+from rag_wright.api import TrajectoryStore
 from rag_wright.harness.models import generation_id_of, is_an_agents_turn, real_cost_of
 from rag_wright.harness.patterns import ATTEMPT
 from rag_wright.harness.redaction import Redaction
 from rag_wright.harness.scope import RunScope, may_be_used_for_others
-from rag_wright.harness.trajectory_store import TrajectoryStore, secret_patterns_in_use, trajectory_store_in_use
+from rag_wright.harness.trajectory_store import secret_patterns_in_use, trajectory_store_in_use
 
 logger = logging.getLogger(__name__)
 
@@ -97,14 +98,15 @@ def _set(**fields: Any) -> dict[str, Any]:
 
 
 def _as_json(value: Any) -> Any:
-    """`value` with what JSON cannot hold written as text: a date in a tool's arguments, a broken character in a PDF's."""
+    """`value` with what JSON, or a database's, cannot hold written as text: a date in a tool's arguments, a broken or a
+    zero character in a PDF's."""
     if isinstance(value, dict):
         return {_as_json(str(key)): _as_json(held) for key, held in value.items()}
     if isinstance(value, (list, tuple, set, frozenset)):
         return [_as_json(held) for held in value]
     if value is None or isinstance(value, (bool, int)) or (isinstance(value, float) and math.isfinite(value)):
         return value
-    return str(value).encode("utf-8", "replace").decode()
+    return str(value).encode("utf-8", "replace").decode().replace("\0", "\ufffd")
 
 
 def _sample(value: Any) -> Any:
@@ -392,6 +394,13 @@ class TrajectoryRecorder(BaseCallbackHandler):
             self._asked(*asked)
         self._write(self._root, trajectory={"status": status, **({"error": self._error(error)} if error else {})})
         self._stop()
+
+    def flush(self) -> None:
+        """Wait until any server can read the segment, which `close` ended. May block."""
+        try:
+            self._store.flush(self._scope, self._run)
+        except Exception:
+            logger.warning("harness_trajectory_not_flushed", exc_info=True)
 
     def _stop(self) -> None:
         self._stopped = True

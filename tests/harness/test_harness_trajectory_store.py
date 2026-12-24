@@ -265,6 +265,8 @@ class InADict:
     def kept(self, scope: tuple[str, ...], run_id: str, digest: str) -> bytes:
         return self.blobs[scope, run_id, digest]
 
+    def flush(self, scope: tuple[str, ...], run_id: str) -> None: ...
+
     def delete(self, scope: tuple[str, ...], run_id: str | None = None) -> None:
         for held in (self.runs, self.blobs):
             for key in [k for k in held if k[0][:len(scope)] == scope and (run_id is None or k[:2] == (scope, run_id))]:

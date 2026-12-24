@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-138 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+141 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -420,8 +420,8 @@ eval from a failed run), name a folder in `RAG_TRAJECTORY_DIR` and every run lea
 [ATIF v2.0](https://atif.harborframework.com/spec/v2.0.md) (ADR-0169):
 
 - **One file for each run**, at `<folder>/<scope>/@runs/<run id>/events.atif-e.jsonl`, written as the run goes and
-  readable by its owner only. An answer or a later turn adds to it, and nothing is written twice. With several servers, put the
-  folder on a disk they share: one that cannot see the file starts another.
+  readable by its owner only. An answer or a later turn adds to it, and nothing is written twice. With several servers, use
+  PostgreSQL (below) or put the folder on a disk they share: one that cannot see the file starts another.
 - **One trajectory for each agent**: what it was told and offered, every message, reply and tool call, with errors,
   times, tokens and cost. A call the harness refused is there too. A result the model saw shortened or as a reference is
   kept as it was shown, with the whole beside it.
@@ -441,7 +441,37 @@ eval from a failed run), name a folder in `RAG_TRAJECTORY_DIR` and every run lea
   may be used for anyone else: `cross_tenant_use`, `False` unless the run's context has a `cross_tenant_use` that is
   `True`. Check every segment of a run before using it beyond its tenant.
 
-To keep runs in your own database, implement `TrajectoryStore` (`read`, `append`, `keep`, `kept`, `delete`), run
+**In PostgreSQL**, for several servers, search and totals (the `rag-wright[postgres]` extra). Two roles: the one that
+creates the tables, once, when you deploy, and the one the product connects as, which the database holds to one tenant at
+a time:
+
+```python
+from datetime import UTC, datetime, timedelta
+
+from rag_wright.harness import PostgresTrajectories, export_trajectory, register_trajectory_store
+
+PostgresTrajectories("postgresql://owner@db/product").setup(role="product_app")  # when deploying
+
+store = PostgresTrajectories("postgresql://product_app@db/product")
+register_trajectory_store(store)  # at start-up
+
+week = datetime.now(UTC) - timedelta(days=7)
+for run in store.runs(("acme",), status="failed", since=week, text="washed linen"):
+    print(run.run_id, run.error, run.models, run.cost_usd)
+    export_trajectory(store, run.scope, run.run_id, f"exports/{run.run_id}")  # an ATIF file, for any tool that reads it
+```
+
+- **The agent does not wait for it.** Records are written in the background, a quarter of a second at a time, and only the
+  end of a run (or of its part before a question) waits for them. With the database away, recording ends and the run goes
+  on. A process that crashes loses what it had not written yet.
+- **A reporting tool reads the table `runs`** in the schema `rag_wright_trajectories`: a row a run, with its tenant, status,
+  models, calls, errors, tokens and cost. The database shows it no row until it names a tenant, with
+  `SELECT set_config('ragwright.tenant', 'acme', false)`. For totals over every tenant, give your own operators' tool a
+  role with `BYPASSRLS`.
+- **Images and long texts** are in the database too, or in another store with `blobs=`, such as `FileTrajectories` or your
+  own over object storage.
+
+**In another store**, implement `TrajectoryStore` (`read`, `append`, `keep`, `kept`, `flush`, `delete`), run
 `check_trajectory_store(your_store)` in your tests, and register it once at start-up:
 
 ```python

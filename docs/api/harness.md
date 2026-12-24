@@ -560,9 +560,55 @@ _(no docstring)_
 
 _(no docstring)_
 
+#### `FileTrajectories.flush(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'None'`
+
+Nothing to do: a record is in its file when `append` returns.
+
 #### `FileTrajectories.delete(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'None'`
 
 _(no docstring)_
+
+### `PostgresTrajectories(url: 'str', *, schema: 'str' = 'rag_wright_trajectories', blobs: 'TrajectoryStore | None' = None, batch_s: 'float' = 0.25, give_up_s: 'float' = 30.0) -> 'None'`
+
+A `TrajectoryStore` in PostgreSQL (the `rag-wright[postgres]` extra), shared by every server that names it.
+
+`url` is a libpq connection string for an ordinary role that may read and write the tables of `schema`. `blobs` is another store for the images and long texts, such as `FileTrajectories` or a product's own over object storage; with none they are in the database.
+
+#### `PostgresTrajectories.setup(self, *, role: 'str | None' = None) -> 'None'`
+
+Create the schema and its tables, if they are not there, and give `role`, the one the product connects as, what it needs of them. Run it when deploying, on a store whose `url` names a role that may create a schema.
+
+#### `PostgresTrajectories.read(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'list[dict[str, Any]]'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.append(self, scope: 'tuple[str, ...]', run_id: 'str', record: 'dict[str, Any]') -> 'None'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.keep(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str', data: 'bytes') -> 'str'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.kept(self, scope: 'tuple[str, ...]', run_id: 'str', digest: 'str') -> 'bytes'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.flush(self, scope: 'tuple[str, ...]', run_id: 'str') -> 'None'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.delete(self, scope: 'tuple[str, ...]', run_id: 'str | None' = None) -> 'None'`
+
+_(no docstring)_
+
+#### `PostgresTrajectories.runs(self, scope: 'tuple[str, ...]', *, status: 'str | None' = None, model: 'str | None' = None, text: 'str | None' = None, since: 'datetime | None' = None, until: 'datetime | None' = None, limit: 'int' = 100) -> 'list[RunSummary]'`
+
+The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they ended, a model they used, when they started (from `since`, before `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`).
+
+### `RunSummary(scope: 'tuple[str, ...]', run_id: 'str', agent: 'str | None', status: 'str | None', error: 'str | None', started: 'datetime', updated: 'datetime', models: 'list[str]', model_calls: 'int', tool_calls: 'int', errors: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', cross_tenant_use: 'bool') -> None`
+
+What one run came to. Counts and cost are of the whole run, its workers and nested agents included.
 
 ### `RecordTheContext(sink: 'dict[str, Any]', label: 'str') -> 'None'`
 
@@ -1281,6 +1327,10 @@ Keep every run's trajectory in `store`, in place of `RAG_TRAJECTORY_DIR`'s folde
 ### `check_trajectory_store(store: 'TrajectoryStore') -> 'None'`
 
 The rules every `TrajectoryStore` keeps. Raises `AssertionError` naming the rule a store breaks; a product runs it on its own store in its tests. It writes under scopes of its own, and deletes them.
+
+### `export_trajectory(store: 'TrajectoryStore', scope: 'tuple[str, ...]', run_id: 'str', folder: 'str | Path') -> 'Path'`
+
+Write one run as an ATIF v2.0 events file in `folder`, with its images and long texts beside it, for the `atif` package or any tool that reads the format; the file's path. Raises `LookupError` when the store has no such run, and `FileExistsError` rather than write over a file.
 
 ### `every_call(sink: 'dict[str, Any]') -> 'list[dict[str, Any]]'`
 

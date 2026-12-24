@@ -12,7 +12,8 @@ this file lists where the work is now and what is still open. The full task hist
   leaves a full standard record for later work (faults, improving the harness, evals). AT-1 (the recorder, off until
   `RAG_TRAJECTORY_DIR` names a folder) done 2026-12-24; AT-2 (one linked file for a
   run, however often it is resumed) done 2026-12-24; AT-3a (redaction, tenant and consent, the storage interface)
-  done 2026-12-24; AT-3b (the PostgreSQL store) in progress; AT-4 needs its own approval. For the migration notes: the
+  done 2026-12-24; AT-3b (the PostgreSQL store) done 2026-12-24; AT-4
+  (verdicts, Harbor) in progress: one Harbor task at most, no benchmark run. For the migration notes: the
   engine now needs Pydantic 2.14 or later, a streamed run closes a model call cancelled at its very end in Langfuse, and
   Langfuse shows the model calls an RLM worker's programs make.
 - **Before it:** worker patterns, `docs/specs/worker-patterns/plan.md`, approved 2026-12-23: a worker declares how
