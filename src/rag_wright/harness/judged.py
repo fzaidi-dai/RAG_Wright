@@ -9,6 +9,7 @@ does. And they are the tenant's own: `cross_tenant_use` says whether one may ser
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Iterable
@@ -44,6 +45,21 @@ class JudgedTurn:
     #: The other runs, of the same scope, where the same was asked and judged the same.
     repeats: tuple[str, ...] = ()
 
+    @property
+    def id(self) -> str:
+        """The same for the same request after the same earlier ones, in the same scope, whatever the run."""
+        return _named(self.scope, [*(request for request, _ in self.earlier), self.request])
+
+    @property
+    def conversation(self) -> str:
+        """The same for every turn of a conversation, and for others that began with the same request."""
+        return _named(self.scope, [self.earlier[0][0] if self.earlier else self.request])
+
+
+def _named(scope: tuple[str, ...], requests: list[str]) -> str:
+    alike = [" ".join(request.split()).casefold() for request in requests]
+    return hashlib.sha256(json.dumps([scope, alike]).encode()).hexdigest()[:16]
+
 
 def judged_turns(scope: tuple[str, ...], *, passed: bool = False, store: TrajectoryStore | None = None,
                  limit: int = 100) -> list[JudgedTurn]:
@@ -55,15 +71,14 @@ def judged_turns(scope: tuple[str, ...], *, passed: bool = False, store: Traject
     if not scope:
         raise ValueError("an empty scope is every tenant's")
     kept = store_of(store)
-    found: dict[Any, JudgedTurn] = {}
+    found: dict[str, JudgedTurn] = {}
     for within, run_id in kept.judged(scope, passed=passed, limit=limit):
         for turn in _turns_judged(kept, within, run_id):
             if turn.verdict.passed is not passed:
                 continue
-            asked = (within, *(" ".join(request.split()).casefold() for request in (*(q for q, _ in turn.earlier), turn.request)))
-            latest = found.setdefault(asked, turn)
+            latest = found.setdefault(turn.id, turn)
             if run_id not in (latest.run_id, *latest.repeats):
-                found[asked] = replace(latest, repeats=(*latest.repeats, run_id))
+                found[turn.id] = replace(latest, repeats=(*latest.repeats, run_id))
     return list(found.values())
 
 

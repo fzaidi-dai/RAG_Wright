@@ -40,6 +40,7 @@ from rag_wright.harness.events import RunEvent, translate, what_was_finished
 from rag_wright.harness.faults import Fault, InjectFaults
 from rag_wright.harness.grading import GRADER_ERROR, GradeThisTier, Grading, Verdict, grading_middleware, regrade, rule_tools
 from rag_wright.harness.handover import aforget_held, forget_held
+from rag_wright.harness.cases import load_cases, write_cases
 from rag_wright.harness.judged import JudgedTurn, judged_turns
 from rag_wright.harness.liveness import InMemoryRuns, Live, RunRegistry, ValkeyRuns
 from rag_wright.harness.mcp import RUNNING, build_agent_mcp, build_operations_mcp, envelope
@@ -142,7 +143,7 @@ __all__ = [
     # the store each run's trajectory goes to
     "TrajectoryStore", "FileTrajectories", "PostgresTrajectories", "RunSummary", "register_trajectory_store",
     "check_trajectory_store", "export_trajectory", "RunVerdict", "record_verdict", "verdicts_on",
-    "JudgedTurn", "judged_turns",
+    "JudgedTurn", "judged_turns", "write_cases", "load_cases",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",
     "Grading", "regrade", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",

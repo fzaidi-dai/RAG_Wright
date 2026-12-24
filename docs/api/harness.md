@@ -1362,6 +1362,18 @@ The turns whose last verdict says they did not pass, or with `passed=True` that 
 
 Reads each run's record, so it may block: from async code, use `asyncio.to_thread`.
 
+### `write_cases(turns: 'Iterable[JudgedTurn]', path: 'str | Path') -> 'int'`
+
+Write `turns` to a new `.xlsx` or `.jsonl` file, for a reviewer to complete, and return how many cases it has. The same request judged wrong in one run and right in another is one case, the wrong one.
+
+Raises `FileExistsError` rather than write over a reviewer's work, and `ValueError` for no turns, for turns of several tenants that may not be mixed, and for text a spreadsheet cannot hold whole (a `.jsonl` file can).
+
+### `load_cases(source: 'str | Path | IngestSource', *, name: 'str', version: 'str', checks: 'Collection[str]' = ()) -> 'GoldSet'`
+
+The completed file as a gold set. `checks` are the names of the product's own checks, the only ones a case may name.
+
+An item's `input` is `{"request", "earlier", "questions"}`, its `expected` is what the reviewer wrote or `None`, and its `metadata` has the `check`, and the `scope`, `run_id`, `turn` and `runs` it came from. Raises `GoldImportError` for a case with neither an expected result nor a check, naming every one, and for anything else that would make the set wrong. A reviewer leaves a case out by deleting its row.
+
 ### `every_call(sink: 'dict[str, Any]') -> 'list[dict[str, Any]]'`
 
 Every tool call the agent made, in order, **with its arguments** and the turn it was made on.

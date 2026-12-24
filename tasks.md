@@ -9,7 +9,7 @@ this file lists where the work is now and what is still open. The full task hist
 ## Now
 
 - **Active workstream:** evals from failed runs, `docs/specs/agent-run-evals/plan.md`, approved 2026-12-24: an answer
-  judged wrong becomes a test case. EF-1 (collect them from the runs' records) done; EF-2 (turn them into cases) in progress.
+  judged wrong becomes a test case. EF-1 (collect them from the runs' records) done; EF-2 (turn them into cases) done; EF-3 (run the agent on them) in progress.
 - **Before it:** ATIF trajectories, `docs/specs/atif/plan.md` (ADR-0169), approved 2026-12-24: every agent run
   leaves a full standard record for later work (faults, improving the harness, evals). AT-1 (the recorder, off until
   `RAG_TRAJECTORY_DIR` names a folder) done 2026-12-24; AT-2 (one linked file for a

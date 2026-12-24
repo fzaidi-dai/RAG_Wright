@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-146 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+148 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -469,6 +469,27 @@ for wrong in judged_turns(("acme",)):  # with passed=True, the ones judged right
 Each is one turn: what was asked, the turns before it, what the agent asked a person, and its answer as it was when it was
 judged. The same request failing again is one item. It takes a scope, so it never mixes tenants; `cross_tenant_use` says
 whether an item may serve anyone else. What the right answer would have been is for a person or a check to say.
+
+**Make eval cases of them.** Write them to a new spreadsheet or `.jsonl` file, for a reviewer to complete:
+
+```python
+from rag_wright.harness import judged_turns, load_cases, write_cases
+
+wrong, right = judged_turns(("acme",)), judged_turns(("acme",), passed=True)
+write_cases([*wrong, *right], "cases.xlsx")  # the right ones show later that a fix broke nothing
+# ... the reviewer fills in Expected, or Check, on each row ...
+gold = load_cases("cases.xlsx", name="wrong answers", version="1", checks=["names_the_weight"])
+```
+
+On each row the reviewer gives the `Expected` result, or in `Check` the name of one of your own checks, or both, and
+deletes the rows that make no useful case. A row with neither is refused: the engine never takes an agent's answer for the
+right one, even when it was judged right. The reviewer may edit the request too, and the case keeps its id. The same
+request failing later has that id as well (`JudgedTurn.id`), so you can leave out what has been reviewed. A file is never
+written over. A spreadsheet's cell holds 32,767 characters; a longer text is refused, and a `.jsonl` file holds it.
+
+`gold` is a `GoldSet` for the [eval toolkit](evals.md), kept off any hosted backend (`local_only`). Each case names its
+runs in `metadata` (`scope`, `runs`): when you delete a tenant's runs, delete its cases too. Cases of several tenants are
+refused in one file unless every one has `cross_tenant_use`.
 
 **In PostgreSQL**, for several servers, search and totals (the `rag-wright[postgres]` extra). Two roles: the one that
 creates the tables, once, when you deploy, and the one the product connects as, which the database holds to one tenant at
