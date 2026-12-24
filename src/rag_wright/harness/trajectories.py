@@ -7,7 +7,7 @@ the other.
 
 **Off until it has a store** (`harness/trajectory_store.py`): a folder `RAG_TRAJECTORY_DIR` names, or the product's own.
 It holds the full text of a customer's run, so each segment says whose it is and whether it may be used for others, and
-secrets are taken out before a store has anything (`harness/redaction.py`). A run is one stream of events, written as it
+secrets are taken out before a store has anything (`util/redaction.py`). A run is one stream of events, written as it
 goes, so a crash keeps what came before it. Each answer or later turn adds to it.
 
 **Nothing is written twice.** A resumed agent is shown its whole conversation again, so the record is read back first,
@@ -57,13 +57,12 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphBubbleUp
 
-from rag_wright.api import TrajectoryStore
+from rag_wright.api import Redaction, TrajectoryStore
 from rag_wright.harness.grading import GRADED
 from rag_wright.harness.models import generation_id_of, is_an_agents_turn, real_cost_of
 from rag_wright.harness.patterns import ATTEMPT
-from rag_wright.harness.redaction import Redaction
 from rag_wright.harness.scope import RunScope, may_be_used_for_others
-from rag_wright.harness.trajectory_store import secret_patterns_in_use, trajectory_store_in_use
+from rag_wright.harness.trajectory_store import trajectory_store_in_use
 
 logger = logging.getLogger(__name__)
 
@@ -681,7 +680,7 @@ def recorder_for(context: RunScope, run_id: str, *, agent: str, request: str | N
              "engine_version": version("rag-wright"), **_set(trace_id=f"{traced.trace_id:032x}" if traced.is_valid else None)}
     try:
         return TrajectoryRecorder(store, context.scope, run_id, thread=thread_key(context, run_id), agent=agent, about=about,
-                                  redaction=Redaction(secret_patterns_in_use()), request=request)
+                                  redaction=Redaction(), request=request)
     except Exception:
         logger.warning("harness_trajectory_not_started", exc_info=True)
         return None

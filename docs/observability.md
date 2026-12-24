@@ -20,6 +20,24 @@ Activation gates on real **configuration**, never on importability (langfuse and
 
 Tracing never breaks a model call: every langfuse touch degrades to a no-op on error.
 
+**No secret is sent, at either level.** Before anything goes to Langfuse the engine takes out what it knows to be a secret:
+the values of this process's own settings (an environment variable named as a key, a token, a secret or a password), the
+common kinds of key, and the values of fields named as one, by the same rules as a run's record. That covers prompts,
+replies, metadata, the text of an error that ends a step, and what an eval on the Langfuse backend sends. Name your own
+kinds once, at start-up; they count for records and traces alike:
+
+```python
+from rag_wright.api import register_secret_patterns
+
+register_secret_patterns([r"ACCT-\d{8}"])
+```
+
+- A secret in plain words is not found, nor one inside an image. A trace at `verbose` still holds your customers' text.
+- A value that cannot be checked is not sent; the trace says so in its place.
+- It covers what goes through the engine. What your product gives its own Langfuse client is yours to clean:
+  `Redaction().of(value)` from `rag_wright.api` applies the same rules.
+- It costs about 30 ms for a 200 KB prompt, at `verbose` only.
+
 ---
 
 ## What is emitted

@@ -8,6 +8,9 @@ the report records as an error in its slot. Each scorer's gates and pass/fail ar
 scored locally, from the same outputs, exactly as the local runner scores it. Every model call made inside a task
 nests under that item's trace (the SDK's item span is the current context). Nothing reads observations, so no
 endpoint the self-hosted server lacks is used (EV-4: the v2 observations list answers 404).
+
+No secret is sent (`models/tracing.py`): Langfuse is given each item, output and error with its secrets taken out, while
+the task, the scorers and the report have them as they are.
 """
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ import time
 from typing import Any, Callable, Optional, Sequence
 
 from rag_wright.contracts.evals import EvalReport, GoldSet, ItemResult
+from rag_wright.models.tracing import cleaned
 
 
 def _dataset_items(client: Any, gold: GoldSet) -> str:
@@ -26,10 +30,10 @@ def _dataset_items(client: Any, gold: GoldSet) -> str:
     keep = {f"{gold.name}:{i.id}" for i in gold.items}
     stamps = []
     for item in gold.items:
-        meta = {**item.metadata, "gold_id": item.id, "group": item.group, "provenance": item.provenance,
-                "gold_version": gold.version}
+        meta = {**{name: cleaned(held) for name, held in item.metadata.items()}, "gold_id": item.id,
+                "group": cleaned(item.group), "provenance": item.provenance, "gold_version": gold.version}
         stamps.append(client.create_dataset_item(dataset_name=gold.name, id=f"{gold.name}:{item.id}",
-                                                 input=item.input, expected_output=item.expected,
+                                                 input=cleaned(item.input), expected_output=cleaned(item.expected),
                                                  metadata=meta).updated_at)
     for old in existing:
         if old.id not in keep:
@@ -63,9 +67,11 @@ async def arun_on_langfuse(gold: GoldSet, task: Callable, scorers: Sequence[Call
             nonlocal done
             gid = item.metadata["gold_id"]
             try:
-                out: dict = {"output": await call(task, by_id[gid])}
+                outputs[gid][r] = await call(task, by_id[gid])
+                out: dict = {"output": cleaned(outputs[gid][r])}
             except Exception as exc:  # noqa: BLE001 - never raise: run_experiment would drop the item
-                out = {"error": f"{type(exc).__name__}: {exc}"}
+                errors[gid][r] = f"{type(exc).__name__}: {exc}"
+                out = {"error": cleaned(errors[gid][r])}
             done += 1
             say(f"[eval] {done}/{n} {gid} r{r + 1} " + (f"error: {out['error']}" if "error" in out else "ok"))
             return out
@@ -74,9 +80,10 @@ async def arun_on_langfuse(gold: GoldSet, task: Callable, scorers: Sequence[Call
     def error_flag(*, output: Any, **_: Any) -> Any:
         return Evaluation(name="error", value="error" in (output or {}), data_type="BOOLEAN")
 
-    def run_scores(scorer: Callable) -> Callable:
+    def run_scores(scorer: Callable, r: int) -> Callable:
         def evaluate(*, item_results: list, **_: Any) -> list:
-            preds = {r.item.metadata["gold_id"]: r.output["output"] for r in item_results if "output" in r.output}
+            ran = [row.item.metadata["gold_id"] for row in item_results if "output" in row.output]
+            preds = {gid: outputs[gid][r] for gid in ran}
             result = scorer(gold, preds)
             evs = [Evaluation(name=f"{result.scorer}:{m}", value=v) for m, v in result.gate.items() if v is not None]
             return evs + [Evaluation(name=f"{result.scorer}:passed", value=result.passed, data_type="BOOLEAN")]
@@ -85,18 +92,10 @@ async def arun_on_langfuse(gold: GoldSet, task: Callable, scorers: Sequence[Call
     for r in range(repeats):
         res = await asyncio.to_thread(
             dataset.run_experiment, name=task_name, run_name=f"{base} r{r + 1}", task=make_task(r),
-            evaluators=[error_flag], run_evaluators=[run_scores(s) for s in scorers], max_concurrency=concurrency,
+            evaluators=[error_flag], run_evaluators=[run_scores(s, r) for s in scorers], max_concurrency=concurrency,
             metadata={"gold_version": gold.version, "engine_version": engine_version, "models": ",".join(models)})
-        seen = set()
-        for row in res.item_results:
-            gid = row.item.metadata["gold_id"]
-            seen.add(gid)
-            if "error" in row.output:
-                errors[gid][r] = row.output["error"]
-            else:
-                outputs[gid][r] = row.output["output"]
-        for gid in set(by_id) - seen:
-            errors[gid][r] = "missing from the Langfuse run"
+        for gid in set(by_id) - {row.item.metadata["gold_id"] for row in res.item_results}:
+            outputs[gid][r], errors[gid][r] = None, "missing from the Langfuse run"
         if res.dataset_run_url:
             urls.append(res.dataset_run_url)
     await asyncio.to_thread(client.flush)

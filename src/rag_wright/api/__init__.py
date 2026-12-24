@@ -90,6 +90,7 @@ from rag_wright.api.kg import (aspan_search, entities_by_name, kg_count, kg_dele
 from rag_wright.capabilities.span_search import SpanHit
 from rag_wright.api.tracing import (finish_generation, flush_tracing, start_generation, trace_level, traced_item,
                                     traced_run, traced_step, tracing_on)
+from rag_wright.util.redaction import Redaction, register_secret_patterns
 from rag_wright.api.credits import (Balance, CreditLedger, Entry, InMemoryLedger, InsufficientCredits, PaymentRequired,
                                     Paywall, SqliteLedger, check_ledger)
 from rag_wright.api.metering import (USAGE_META, UsageRecord, UsageSink, caller_of, collected, credits_of, meter_calls, metered,
@@ -157,6 +158,7 @@ __all__ = [
     "HtmlView", "PrefabView", "ViewCSP", "add_views", "caller_of", "UsageTotals", "ModelUsage", "traced_run", "traced_step",
     "traced_item",
     "tracing_on", "trace_level", "start_generation", "finish_generation", "flush_tracing",  # PS-32: own-generation emitters
+    "Redaction", "register_secret_patterns",  # secrets taken out of run records and traces
     "register_capability",
     # G5: a product authors + loads its own pack through the API (no engine internals)
     "CapabilityManifest", "agent_contracts", "ainvoke_agent", "aread_agent", "AgentResult", "AgentTurn", "AgentLimits", "MAX_AGENT_DEPTH", "answer_as", "load_pack", "engine_capabilities", "register_canonical_slugs", "canonical_capability_slugs",

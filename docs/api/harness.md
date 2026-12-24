@@ -1354,7 +1354,7 @@ Remove a thread's held results from `store`, and say how many; for a product to 
 
 Keep every run's trajectory in `store`, in place of `RAG_TRAJECTORY_DIR`'s folder; `None` goes back to that.
 
-`secret_patterns` are regular expressions for the product's own kinds of secret, taken out of a record before any store has it, beside the kinds the engine knows.
+`secret_patterns`, when given, are the product's own kinds of secret (`rag_wright.api.register_secret_patterns`), taken out of a record before any store has it.
 
 ### `check_trajectory_store(store: 'TrajectoryStore') -> 'None'`
 

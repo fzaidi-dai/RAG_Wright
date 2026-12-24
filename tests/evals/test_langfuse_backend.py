@@ -163,3 +163,41 @@ def test_the_local_runner_opens_a_current_span_per_item_so_model_calls_nest(monk
     monkeypatch.setattr(tracing, "traced_item", fake_item)
     asyncio.run(arun_eval(GOLD, parity, [CLS], repeats=2))
     assert sorted(opened) == sorted(f"eval parity i{n} r{r}" for n in range(4) for r in (1, 2))
+
+
+def test_langfuse_is_sent_no_secret_and_the_scorers_and_the_report_have_the_values():
+    key = "sk-proj-" + "Ab1_" * 12
+    gold = GoldSet(name="keys", version="1", local_only=False, items=[
+        GoldItem(id=key, input={"ask": key}, expected=key, group=key, metadata={"note": key}),
+        GoldItem(id="b", input="b", expected="b")])
+    scored, sent = [], []
+
+    async def task(item):
+        if item.id == "b":
+            raise ValueError(f"refused {key}")
+        return item.input["ask"]
+
+    def scorer(gold_set, predictions):
+        scored.append(predictions)
+        return score_classification(gold_set, {"b": "b", **predictions}, floor=0.5)
+
+    class Watched(FakeLangfuse):
+        def get_dataset(self, name, *, version=None, **_):
+            dataset = super().get_dataset(name, version=version)
+            run = dataset.run_experiment
+
+            def watched(**given):
+                result = run(**given)
+                sent.extend(row.output for row in result.item_results)
+                return result
+            dataset.run_experiment = watched
+            return dataset
+
+    lf = Watched()
+    report = asyncio.run(arun_eval(gold, task, [scorer], langfuse=True, langfuse_client=lf))
+
+    item = lf.items[f"keys:{key}"]
+    assert key not in str([item["input"], item["expected_output"], item["metadata"]["note"], item["metadata"]["group"], sent])
+    assert sent == [{"output": "[REDACTED]"}, {"error": "ValueError: refused [REDACTED]"}]
+    assert scored[0] == {key: key} and report.items[0].outputs == [key]
+    assert report.items[1].errors == [f"ValueError: refused {key}"]

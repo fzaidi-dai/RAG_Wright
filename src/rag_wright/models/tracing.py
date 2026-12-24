@@ -13,14 +13,22 @@ being installed says nothing about whether the operator wants telemetry (the Fas
 issue). `generations` emits model+usage+latency+metadata; `verbose` also captures the input prompt and output.
 
 Tracing must NEVER break a model call: every langfuse touch is wrapped and degrades to a no-op on any error.
+
+**No secret is sent, at either level** (`util/redaction.py`): every observation is opened by `_open` and handed out as
+`_Cleaned`, which clean what they are given. Langfuse's own `mask` is not relied on: clients of one key share the first
+one's settings, so a product that made its client first would switch the engine's mask off, and a mask never sees the
+error that ends a span.
 """
 
 from __future__ import annotations
 
+import json
 import os
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from typing import Any, Iterator, Optional
+
+from rag_wright.util.redaction import Redaction
 
 _LEVELS = ("off", "generations", "verbose")
 
@@ -60,6 +68,58 @@ def _get_client() -> Any:
     return _client
 
 
+#: Sent in place of a value whose secrets could not be looked for.
+UNCHECKED = "[NOT SENT: it could not be checked for secrets]"
+#: What an observation is given that may hold text of a run's.
+_TEXTS = ("name", "input", "output", "metadata", "status_message")
+
+
+def cleaned(value: Any) -> Any:
+    """`value` as Langfuse would be sent it, with its secrets taken out."""
+    try:
+        redaction = Redaction()
+        if _is_plain(value):
+            return redaction.of(value)
+        from langfuse._utils.serializer import EventSerializer  # so that a trace reads as it did
+        return json.dumps(redaction.of(json.loads(json.dumps(value, cls=EventSerializer))))
+    except Exception:  # noqa: BLE001 - tracing must never break the engine, nor send what it could not check
+        return UNCHECKED
+
+
+def _is_plain(value: Any) -> bool:
+    """Whether `value` is JSON already, media included: the SDK uploads that itself, so it is left where it is."""
+    if isinstance(value, dict):
+        return all(isinstance(key, str) and _is_plain(held) for key, held in value.items())
+    if isinstance(value, list):
+        return all(map(_is_plain, value))
+    return value is None or isinstance(value, (str, int, float)) or type(value).__name__ == "LangfuseMedia"
+
+
+def _clean_texts(given: dict[str, Any]) -> dict[str, Any]:
+    clean = {name: cleaned(value) if name in _TEXTS and value is not None else value for name, value in given.items()}
+    if clean.get("metadata") == UNCHECKED:
+        clean["metadata"] = {"unchecked": UNCHECKED}
+    return clean
+
+
+class _Cleaned:
+    """A Langfuse observation that is given nothing before its secrets are taken out."""
+
+    def __init__(self, observation: Any) -> None:
+        self._observation = observation
+
+    def update(self, **given: Any) -> "_Cleaned":
+        self._observation.update(**_clean_texts(given))
+        return self
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._observation, name)
+
+
+def _open(client: Any, **given: Any) -> _Cleaned:
+    return _Cleaned(client.start_observation(**_clean_texts(given)))
+
+
 def start_generation(*, model: str, input: Any = None, label: Optional[str] = None,
                      role: Optional[str] = None, stage: Optional[str] = None,
                      metadata: Optional[dict[str, Any]] = None) -> Any:
@@ -77,8 +137,8 @@ def start_generation(*, model: str, input: Any = None, label: Optional[str] = No
     md = {"label": label, "role": role, "stage": stage, **(metadata or {})}
     md = {k: v for k, v in md.items() if v is not None}
     try:
-        return lf.start_observation(
-            name=label or stage or "llm", as_type="generation",
+        return _open(
+            lf, name=label or stage or "llm", as_type="generation",
             input=input if verbose else None, model=model, metadata=md or None,
         )
     except Exception:  # noqa: BLE001 - never let tracing break a model call
@@ -151,7 +211,7 @@ def traced_step(name: str, *, metadata: Optional[dict[str, Any]] = None) -> Iter
         return
     obs = None
     try:
-        obs = lf.start_observation(name=name, as_type="span", metadata=metadata or None)
+        obs = _open(lf, name=name, as_type="span", metadata=metadata or None)
     except Exception:  # noqa: BLE001 - never let tracing break the step
         obs = None
     try:
@@ -174,14 +234,27 @@ def traced_item(name: str, *, metadata: Optional[dict[str, Any]] = None) -> Iter
     cm = None
     if lf is not None:
         try:
-            cm = lf.start_as_current_observation(name=name, as_type="span", metadata=metadata or None)
+            cm = lf.start_as_current_observation(as_type="span",
+                                                 **_clean_texts({"name": name, "metadata": metadata or None}))
         except Exception:  # noqa: BLE001 - never let tracing break the item
             cm = None
     if cm is None:
         yield None
         return
-    with cm as span:
-        yield span
+    failed: Optional[Exception] = None
+    with cm as observation:
+        span = _Cleaned(observation)
+        try:
+            yield span
+        except Exception as error:  # noqa: BLE001 - raised again below
+            # Kept from the span's own exit, which would send the error's text and its stack as they are.
+            failed = error
+            try:
+                span.update(level="ERROR", status_message=f"{type(error).__name__}: {error}")
+            except Exception:  # noqa: BLE001 - never let tracing hide the error
+                pass
+    if failed is not None:
+        raise failed
 
 
 #: Whether an agent run is being traced here: one started inside it is an agent used as a tool.
@@ -237,7 +310,8 @@ def _in_session(session_id: Optional[str], name: Optional[str], metadata: dict[s
     try:
         from langfuse import propagate_attributes
         md = {k: v for k, v in metadata.items() if v is not None}
-        cm = propagate_attributes(session_id=session_id, metadata=md or None, trace_name=name)
+        clean = _clean_texts({"name": name, "metadata": md or None})
+        cm = propagate_attributes(session_id=session_id, metadata=clean["metadata"], trace_name=clean["name"])
         cm.__enter__()
     except Exception:  # noqa: BLE001
         cm = None

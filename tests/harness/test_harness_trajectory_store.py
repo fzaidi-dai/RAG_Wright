@@ -155,7 +155,7 @@ def test_A_PLANTED_SECRET_REACHES_NO_FILE_WHEREVER_IT_WAS(kept: Path, monkeypatc
     "postgresql://user:s3cr3tpw@db/x", "CLIENT_SECRET=a1b2c3d4", "{'refresh_token': 'a1b2c3d4'}",
 ])
 def test_THE_COMMON_KINDS_OF_SECRET_ARE_KNOWN(text: str) -> None:
-    from rag_wright.harness.redaction import Redaction
+    from rag_wright.api import Redaction
 
     clean = Redaction()(f"before {text} after")
     assert "[REDACTED]" in clean and clean.startswith("before ") and clean.endswith(" after"), clean
@@ -168,7 +168,7 @@ def test_THE_COMMON_KINDS_OF_SECRET_ARE_KNOWN(text: str) -> None:
     "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
 ])
 def test_ORDINARY_TEXT_IS_LEFT_ALONE(text: str) -> None:
-    from rag_wright.harness.redaction import Redaction
+    from rag_wright.api import Redaction
 
     assert Redaction()(text) == text
 
@@ -179,7 +179,7 @@ def test_NO_TEXT_CAN_HOLD_UP_A_RUN(piece: str) -> None:
     """A tool's reply is anybody's text. A pattern that starts again at each piece would take minutes on this."""
     import time
 
-    from rag_wright.harness.redaction import Redaction
+    from rag_wright.api import Redaction
 
     clean, began = Redaction(), time.perf_counter()
     clean(piece * (1_000_000 // len(piece)))

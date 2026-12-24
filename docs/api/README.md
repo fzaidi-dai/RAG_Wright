@@ -472,6 +472,14 @@ The usage accumulated within one `measure_usage()` block: top-level totals (call
 
 Per-model totals within a scope (`cost_usd` sums KNOWN per-call costs only).
 
+### `Redaction() -> 'None'`
+
+Takes the secrets out of a text, or out of every text in a JSON value: this process's own settings as they are now, the product's own kinds, and the kinds known here.
+
+#### `Redaction.of(self, value: 'Any') -> 'Any'`
+
+_(no docstring)_
+
 ### `CapabilityManifest(slug: 'str', kind: 'EntryKind', display_name: 'str', description: 'str', representative_queries: 'tuple[str, ...]', tags: 'tuple[str, ...]' = (), requires: 'tuple[str, ...]' = (), skill_runtime: 'Optional[SkillRuntime]' = None, golden_eval_ref: 'Optional[str]' = None, response_bounds: 'Optional[ResponseBounds]' = None, capability_interface: 'Optional[CapabilityInterface]' = None, impl_ref: 'Optional[str]' = None, agent: 'Optional[AgentBoundary]' = None, pricing: 'Optional[Pricing]' = None, input_contract: 'Optional[str]' = None, skill_ref: 'Optional[str]' = None) -> None`
 
 The committed ARD authoring data for one capability (what registration cannot derive).
@@ -1153,6 +1161,10 @@ Attach a completed call's results to a generation opened by `start_generation` a
 ### `flush_tracing() -> 'None'`
 
 Hand the engine client's buffered spans to the exporter now (a caller emitting its own generations wants a stalled run visible while it stalls). A no-op when tracing is off; never raises.
+
+### `register_secret_patterns(patterns: 'Iterable[str]') -> 'None'`
+
+The product's own kinds of secret, as regular expressions, in place of those registered before. They are taken out of every run record and every trace, beside the kinds the engine knows.
 
 ### `register_capability(manifest: 'CapabilityManifest') -> 'None'`
 

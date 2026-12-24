@@ -1,4 +1,4 @@
-"""Secrets taken out of what a run leaves behind (AT-3a).
+"""Secrets taken out of what a run leaves behind: its record, and its traces.
 
 Three ways to know one: it is the value of one of this process's own settings (an environment variable named as a key, a
 token, a secret or a password), it is written the way a known kind is, or it is the value of a field named as one. A
@@ -51,14 +51,25 @@ def _as_written(value: str) -> set[str]:
     return forms
 
 
-class Redaction:
-    """Takes the secrets out of a text, or out of every text in a JSON value. `extra` are a product's own kinds."""
+_products_own: tuple[re.Pattern[str], ...] = ()
 
-    def __init__(self, extra: Iterable[re.Pattern[str]] = ()) -> None:
+
+def register_secret_patterns(patterns: Iterable[str]) -> None:
+    """The product's own kinds of secret, as regular expressions, in place of those registered before. They are taken
+    out of every run record and every trace, beside the kinds the engine knows."""
+    global _products_own
+    _products_own = tuple(re.compile(pattern) for pattern in patterns)
+
+
+class Redaction:
+    """Takes the secrets out of a text, or out of every text in a JSON value: this process's own settings as they are
+    now, the product's own kinds, and the kinds known here."""
+
+    def __init__(self) -> None:
         own = {form for name, value in os.environ.items() if _SETTING.search(name) and len(value) >= _SHORTEST
                for form in _as_written(value)}
         self._own = re.compile("|".join(map(re.escape, sorted(own, key=len, reverse=True)))) if own else None
-        self._extra = tuple(extra)
+        self._extra = _products_own
 
     def __call__(self, text: str) -> str:
         if self._own is not None:

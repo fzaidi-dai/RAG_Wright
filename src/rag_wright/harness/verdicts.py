@@ -15,10 +15,9 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from rag_wright.api import TrajectoryStore
-from rag_wright.harness.redaction import Redaction
+from rag_wright.api import Redaction, TrajectoryStore
 from rag_wright.harness.trajectories import EXTENSION
-from rag_wright.harness.trajectory_store import secret_patterns_in_use, trajectory_store_in_use
+from rag_wright.harness.trajectory_store import trajectory_store_in_use
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +58,7 @@ def record_verdict(scope: tuple[str, ...], run_id: str, verdict: RunVerdict, *,
     said = {**asdict(verdict), "given": verdict.given.isoformat()}
     store.append(scope, run_id, {
         "type": "extension", "session_id": run_id, "trajectory_id": root,
-        "extension": {"namespace": EXTENSION, "data": Redaction(secret_patterns_in_use()).of({"verdict": said})}})
+        "extension": {"namespace": EXTENSION, "data": Redaction().of({"verdict": said})}})
     store.flush(scope, run_id)
 
 
