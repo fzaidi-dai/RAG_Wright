@@ -20,6 +20,9 @@ workers dispatched in one turn, a program's batch) each found the last one free 
 
 **Innermost on every tier**, so it counts the calls that reached the model and the tools that ran: a turn the router
 settled without a model call, or a repeat served from the record, costs nothing and is not counted.
+
+**A spend cap reached ends a tier the same way** (MR-7): the call was not sent, so it is given back, and the tier ends
+naming the cap and passing on what came back.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from typing import Any
 from langchain.agents.middleware.types import AgentMiddleware
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
+from rag_wright.api import SpendCapReached
 from rag_wright.harness.batch import ANSWERS
 from rag_wright.harness.clarify import ASK_THE_USER
 from rag_wright.harness.definition import RunBudget
@@ -153,6 +157,9 @@ class SpendTheRunBudget(AgentMiddleware):
         narrowed = self._within_tools(request, run)
         try:
             response = handler(narrowed)
+        except SpendCapReached as reached:
+            self._give_back(run, callers_meter())
+            return self._last_word(request, _no_money(reached), "spend")
         except BaseException:
             self._give_back(run, callers_meter())
             raise
@@ -166,6 +173,9 @@ class SpendTheRunBudget(AgentMiddleware):
         narrowed = self._within_tools(request, run)
         try:
             response = await handler(narrowed)
+        except SpendCapReached as reached:
+            self._give_back(run, callers_meter())
+            return self._last_word(request, _no_money(reached), "spend")
         except BaseException:
             self._give_back(run, callers_meter())
             raise
@@ -174,11 +184,17 @@ class SpendTheRunBudget(AgentMiddleware):
 
     def wrap_tool_call(self, request: Any, handler: Any) -> Any:
         self._spent.of(run_key(request)).of(self._tier).tool_calls += 1
-        return handler(request)
+        try:
+            return handler(request)
+        except SpendCapReached as reached:
+            return _tool_stopped(request, reached)
 
     async def awrap_tool_call(self, request: Any, handler: Any) -> Any:
         self._spent.of(run_key(request)).of(self._tier).tool_calls += 1
-        return await handler(request)
+        try:
+            return await handler(request)
+        except SpendCapReached as reached:
+            return _tool_stopped(request, reached)
 
     def meter(self, run: str) -> "TierMeter":
         """What holds a program's sub-model calls (`llm_query`) to this tier's share of the run's model calls, and
@@ -191,10 +207,14 @@ class SpendTheRunBudget(AgentMiddleware):
         ran_out = self._claim(run, callers_meter())
         if ran_out is None:
             return run, None
+        return run, self._last_word(request, ran_out, "budget")
+
+    def _last_word(self, request: Any, ran_out: str, stopped: str) -> AIMessage:
+        """What the tier ends with when a limit is reached: which, and what came back before it."""
         answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
-        return run, AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
-                                                                            answered=answered)),
-                              additional_kwargs={STOPPED: "budget"})
+        return AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
+                                                                   answered=answered)),
+                         additional_kwargs={STOPPED: stopped})
 
     def _within_tools(self, request: Any, run: RunSpend) -> Any:
         """The request, with no tools once the run's tool calls reach this tier's share."""
@@ -213,14 +233,11 @@ class SpendTheRunBudget(AgentMiddleware):
         called = unoffered(narrowed, response) if narrowed is not request else []
         if not called:
             return response
-        answered = frozenset((getattr(request, "state", None) or {}).get("answered_needs") or ())
         names = ", ".join(f"`{name}`" for name in dict.fromkeys(called))
         _, tool_calls = self._spent.of(run_key(request)).this_question()
         ran_out = (f"This question's budget ran out ({tool_calls} tool calls for this tier), so {names} did not "
                    "run")
-        return AIMessage(content=_stopped(ran_out, _what_came_back(request.messages or [], latest=self._top,
-                                                                   answered=answered)),
-                         additional_kwargs={STOPPED: "budget"})
+        return self._last_word(request, ran_out, "budget")
 
     def _claim(self, run: RunSpend, caller: Any, *, keep: int = 0) -> str | None:
         """Count this tier's next model call before it is made, or say why it may not be. Nothing awaits between the
@@ -251,6 +268,17 @@ class SpendTheRunBudget(AgentMiddleware):
         _add_tokens(run.of(self._tier), response)
         if caller is not None:
             caller.count(response)
+
+
+def _no_money(reached: SpendCapReached) -> str:
+    return f"A spend cap was reached ({reached})"
+
+
+def _tool_stopped(request: Any, reached: SpendCapReached) -> ToolMessage:
+    """What the model is told of a tool whose own model call would pass a cap: other tools may still work."""
+    call = request.tool_call
+    return ToolMessage(content=f"{_no_money(reached)}, so `{call['name']}` did not finish. The same call will stop again.",
+                       tool_call_id=call["id"], name=call["name"], status="error")
 
 
 def _add_tokens(spend: TierSpend, response: Any) -> None:

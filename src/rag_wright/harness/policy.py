@@ -145,13 +145,14 @@ class RoutePolicy:
                 return f"{member} got {measured:.2f} of them right, under {self.floor:.2f}"
         return ""
 
-    def first_fit(self, kind: str | None, carried: Needs, profiles: Mapping[str, Any],
-                  default: str) -> tuple[str | None, str]:
-        """The first member that qualifies, in the order this kind prefers them, and why those before it do not."""
+    def first_fit(self, kind: str | None, carried: Needs, profiles: Mapping[str, Any], default: str,
+                  no_money: Mapping[str, str]) -> tuple[str | None, str]:
+        """The first member that qualifies, in the order this kind prefers them, and why those before it do not.
+        `no_money` says why a member's next call would pass a spend cap; empty for one that has room."""
         prefer = self.kinds[kind].prefer if kind is not None else ()
         passed: list[str] = []
         for member in dict.fromkeys((*prefer, default, *profiles)):
-            why = self.unfit(kind, carried, member, profiles[member])
+            why = self.unfit(kind, carried, member, profiles[member]) or no_money[member]
             if not why:
                 return member, "; ".join(passed)
             passed.append(why)

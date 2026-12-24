@@ -614,6 +614,39 @@ resumed = await resume_run(build_chat_agent(context, resources, settings, defini
 
 Like the ledger and the tally, it lives in the process that holds it: a resume in another process starts with none.
 
+### Spend caps: money over a day, a week or a month
+
+`RunBudget` bounds one question in calls. A spend cap bounds what model calls cost over time, for the whole deployment or
+for each tenant, on one model or all of them:
+
+```python
+from rag_wright.api import SpendCap, SpendLimits, SqliteSpend
+
+limits = SpendLimits(store=SqliteSpend("spend.db"), caps=(
+    SpendCap(60, "month"),                                    # everything the deployment spends
+    SpendCap(10, "month", model="qwen3.8-27b-or"),            # one expensive model
+    SpendCap(2, "day", of="tenant")))                         # the same amount for each tenant
+```
+
+Give it to the door: `AgentDoor(..., spend=limits)`. It covers every model call of a run: its tiers, its tools' own calls
+made through the engine, a program's sub-calls, and the decision model. For work outside a run, use
+`with spend_scope(limits, scope):`.
+
+- **A call holds its highest possible cost before it is sent**, then settles at what the provider charged, so calls made
+  together cannot pass a cap between them. Near a cap a call may be refused while some money is left.
+- **Each model needs a `price` in its profile.** Without one its cost has no bound, and under a cap the call raises
+  `ValueError`. Make the price a ceiling: where a model is sold at many prices, limit the profile's routing to the same one.
+- **A call with no output limit is given `max_output_tokens`** (32,000). A lower limit holds less and cuts longer replies.
+- **When a cap is reached the tier ends**, naming the cap, with what came back, as it does on the run's budget. A tool that
+  reaches one tells the model. A `RoutePolicy` passes over a model with no money left, and a `Cascade` does not move up to
+  one. A route with a function of your own runs what it chose, which then stops.
+- **What is left is never in the answer**, as it would tell one tenant of the others. Read it with `limits.status(scope)`,
+  off the event loop; refusals are logged with their figures (`spend_cap_reached`).
+- **A call that never came back** keeps its hold for `lease_s` (15 minutes) and is then freed. If the provider billed it,
+  the record does not show it, so set a limit on the provider's key as well.
+- **`SqliteSpend` is for the processes of one machine.** For several, implement `SpendStore` in the database they share and
+  run `check_spend_store` on it in your tests. Days are UTC, and weeks begin on Monday.
+
 ### What a served call spent: usage records
 
 Every call served over MCP is metered (ADR-0162), whether or not anything is charged for it. Each call -- or, for an

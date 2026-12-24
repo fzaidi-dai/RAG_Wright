@@ -58,7 +58,7 @@ What a paused run is waiting on: one `question` to show, and the `needs` behind 
 
 `kind` says which pause: `ask_the_user` (the chat-manager asked), `confirm_view` (the view moved) or `batched_needs` (the workers' needs, batched by the orchestrator, or several questions pending at once). `needs` is never empty: a single question is its own one need, so a product renders fields from it alone.
 
-### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', worker: 'str | None' = None, checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None, usage: 'Any' = None, name: 'str' = 'agent', paywall: 'Any' = None, pricing: 'Any' = None, runs: 'RunRegistry' = <factory>, tool_pricing: 'dict[str, Any]' = <factory>) -> None`
+### `AgentDoor(definition: 'Any', resources_for: 'Callable[[Any], Any]', settings: 'Any' = None, entry: 'str' = 'chat_manager', worker: 'str | None' = None, checkpointer: 'Any' = None, store: 'Any' = None, model: 'Any' = None, skills: 'dict[str, str] | None' = None, accounting: 'Any' = None, usage: 'Any' = None, name: 'str' = 'agent', paywall: 'Any' = None, pricing: 'Any' = None, runs: 'RunRegistry' = <factory>, tool_pricing: 'dict[str, Any]' = <factory>, spend: 'Any' = None) -> None`
 
 One product's agent, opened at the tier `entry` names, for any surface to drive.
 
@@ -246,9 +246,9 @@ The task's kind, and how it was told, or why it was not.
 
 Why `member`, on a model with this `profile` (`None`: unknown), does not qualify; empty when it does.
 
-#### `RoutePolicy.first_fit(self, kind: 'str | None', carried: 'Needs', profiles: 'Mapping[str, Any]', default: 'str') -> 'tuple[str | None, str]'`
+#### `RoutePolicy.first_fit(self, kind: 'str | None', carried: 'Needs', profiles: 'Mapping[str, Any]', default: 'str', no_money: 'Mapping[str, str]') -> 'tuple[str | None, str]'`
 
-The first member that qualifies, in the order this kind prefers them, and why those before it do not.
+The first member that qualifies, in the order this kind prefers them, and why those before it do not. `no_money` says why a member's next call would pass a spend cap; empty for one that has room.
 
 ### `TaskKind(when: 'str' = '', prefer: 'tuple[str, ...]' = (), input_kinds: 'frozenset[str]' = frozenset(), context_tokens: 'int' = 0, quality: 'Mapping[str, float]' = <factory>) -> None`
 

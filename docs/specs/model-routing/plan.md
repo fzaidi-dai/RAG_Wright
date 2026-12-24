@@ -1,6 +1,6 @@
 # Model routing: plan and ledger
 
-**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24), MR-2 (done 2026-12-24) were approved on their own, and so were MR-3 (done 2026-12-24) and MR-4 (done 2026-12-24; [the pilot](pilot.md)). MR-6 (done 2026-12-24) was approved on its own too, and MR-7 is in progress; MR-5 is parked. Nothing else is approved. Evidence and sources: [research.md](research.md).
+**Status:** proposed 2026-12-23, awaiting approval; MR-1 (done 2026-12-24), MR-2 (done 2026-12-24) were approved on their own, and so were MR-3 (done 2026-12-24) and MR-4 (done 2026-12-24; [the pilot](pilot.md)). MR-6 (done 2026-12-24) was approved on its own too, and so was MR-7 (done 2026-12-24); MR-5 is parked. Nothing else is approved. Evidence and sources: [research.md](research.md).
 
 **Built on worker patterns** ([plan](../worker-patterns/plan.md), 2026-12-23): a routed worker is an ordinary worker with a
 route and a cascade. That plan builds how attempts are arranged. This one supplies the policy behind the choice, the
@@ -137,7 +137,7 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | Id | Task | Accepted when |
 |---|---|---|
 | MR-6 (done 2026-12-24) | **Policy**, as the choosing function of a `Route` pattern (WP-2). Pool, preference by kind, quality floor and default; filtering in code; the build-time choices (forced tool choice, code mode) follow the chosen model | A worker runs on the profile its kind prefers; one that cannot do the job is never chosen; no policy means today's behaviour exactly |
-| MR-7 | **Spend caps.** Day, week and month; per model and overall; per deployment and tenant; a durable store | Parallel calls from several processes never pass a cap; a refusal names the cap; a crashed call's hold is recovered |
+| MR-7 (done 2026-12-24) | **Spend caps** (ADR-0168). Day, week and month; per model and overall; per deployment and tenant; a durable store | Parallel calls from several processes never pass a cap; a refusal names the cap; a crashed call's hold is recovered |
 
 ### Part D: learning and choosing
 

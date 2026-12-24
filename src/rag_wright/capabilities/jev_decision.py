@@ -11,12 +11,16 @@ It is I/O-bound (a network call), so it is an ASYNC `model` capability -- invoke
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import time
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+#: Tokens a decision model adds to a request of its own (measured 2026-12-24: about 290), with room.
+_OWN_TOKENS = 600
 
 
 async def jev_decision(resources: Any, inputs: dict) -> dict:  # noqa: ARG001 - API model, store-independent
@@ -44,7 +48,7 @@ async def _decide(prof: Any, inputs: dict) -> dict:
     """One decision model asked, its reply with `answered_by`, the profile that answered (PS-89)."""
     import httpx
 
-    from rag_wright.models import tracing
+    from rag_wright.models import spend, tracing
     from rag_wright.models.usage import record_usage
 
     api_key = os.environ.get(prof.api_key_env)
@@ -52,6 +56,10 @@ async def _decide(prof: Any, inputs: dict) -> dict:
         raise RuntimeError(f"jev_decision requires {prof.api_key_env}")
     body = {"model": prof.served, "state": inputs["state"], "questions": inputs["questions"]}
     timeout = float(os.environ.get("RAG_JEV_TIMEOUT_S", str(prof.timeout_s)))
+    # MR-7: a decision is paid for, so it holds its cost under a spend cap like any model call. Off the loop: the store
+    # may block.
+    most = prof.price.cost(spend.tokens_at_most(body) + _OWN_TOKENS, 0) if prof.price else None
+    held = await asyncio.to_thread(spend.hold, prof.model_id, most)
     started = time.perf_counter()
     # PS-99: traced like any model call, so a run's routing and a decision eval are visible in the trace.
     gen = tracing.start_generation(model=prof.model_id, input=body, stage="decision")
@@ -62,6 +70,8 @@ async def _decide(prof: Any, inputs: dict) -> dict:
             r.raise_for_status()
             out = r.json()
     except Exception as exc:
+        if held is not None and isinstance(exc, httpx.HTTPStatusError):  # refused, so not billed
+            await asyncio.to_thread(held.settle, 0.0)
         tracing.finish_generation(gen, latency_ms=(time.perf_counter() - started) * 1000,
                                   metadata={"error": type(exc).__name__})
         raise
@@ -70,6 +80,8 @@ async def _decide(prof: Any, inputs: dict) -> dict:
     usage = out.get("usage") or {} if isinstance(out, dict) else {}
     latency_ms = (time.perf_counter() - started) * 1000
     tokens = {"input": int(usage.get("input_tokens") or 0), "output": int(usage.get("output_tokens") or 0)}
+    if held is not None:
+        await asyncio.to_thread(held.settle, held.usd if usage.get("cost") is None else float(usage["cost"]))
     record_usage(prof.model_id, input_tokens=tokens["input"], output_tokens=tokens["output"], cost=usage.get("cost"),
                  latency_ms=latency_ms)
     tracing.finish_generation(gen, output=out, usage=tokens, cost=usage.get("cost"), latency_ms=latency_ms)

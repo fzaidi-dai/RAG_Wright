@@ -27,6 +27,7 @@ its attempt ends or pauses, and in Langfuse each attempt is a span, `worker/memb
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import inspect
 import json
@@ -300,13 +301,21 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         """Why the policy says this member cannot take the task; empty when it can, or there is no policy."""
         return "" if policy is None else policy.unfit(kind, carried_by(state["messages"]), member, profiles[member])
 
+    async def no_money(member: str, state: _State) -> str:
+        """Why the member's next call would pass a spend cap; empty when it has room, or there are no caps."""
+        from rag_wright.api import no_room_for
+
+        used = specs[member].get("model_id") or model_id
+        return f"{member}: {why}" if used and (why := await asyncio.to_thread(no_room_for, used, state["messages"])) else ""
+
     async def by_policy(state: _State, task: RouteTask) -> tuple[Chosen | Refused, str | None]:
         """The policy's choice, or, in a cascade, the stronger member when no cheap one qualifies; and the kind."""
         kind, told = await policy.kind_for(task, decider, route.threshold)
         cheap = {name: profiles[name] for name in route.members}
-        member, passed = policy.first_fit(kind, carried_by(state["messages"]), cheap, route.default)
+        broke = dict(zip(cheap, await asyncio.gather(*(no_money(name, state) for name in cheap)), strict=True))
+        member, passed = policy.first_fit(kind, carried_by(state["messages"]), cheap, route.default, broke)
         if member is None and isinstance(pattern, Cascade):
-            why = unfit(large, kind, state)
+            why = unfit(large, kind, state) or await no_money(large, state)
             member, passed = None if why else large, "; ".join(filter(None, (passed, why)))
         if member is None and policy.when_none_fits == "refuse":
             return Refused(f"{told}, and none qualifies: {passed}"), kind
@@ -370,7 +379,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
                 tried.not_accepted = await _why_not(pattern, tried, failed, reached, Checked(
                     worker, name, _brief(state), reached.get("structured_response"), runtime.context, run))
                 if tried.not_accepted and name != large:
-                    if why := unfit(large, state.get("kind"), state):
+                    if why := unfit(large, state.get("kind"), state) or await no_money(large, state):
                         tried.not_accepted += f"; it does not move up: {why}"
                     elif _calls_left(spent, budget, f"{worker}/{large}", run) >= ENOUGH_CALLS:
                         return Command(goto="attempt", update=_moving_up(state, name, large, tried, given, reached))
@@ -426,6 +435,7 @@ async def _why_not(cascade: Cascade, tried: Attempt, failed: Exception | None, r
         return f"it failed ({type(failed).__name__})"
     if answer.report is None:
         return {"budget": "it was stopped: the run's budget ran out", "cap": "it was stopped: it used all its calls",
+                "spend": "it was stopped: a spend cap was reached",
                 }.get(tried.outcome, "it ended without a report")
     if tried.outcome != "done":
         # the last member's goes to the tier above as it is, and a blocked one's question to the person

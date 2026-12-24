@@ -32,6 +32,7 @@ from openai import (APIConnectionError, APITimeoutError, BadRequestError, Defaul
                     RateLimitError)
 from pydantic import PrivateAttr
 
+from rag_wright.models import spend
 from rag_wright.models.profiles import profile_for
 
 log = logging.getLogger(__name__)
@@ -286,6 +287,9 @@ def build_model(model_id: str, *, temperature: float = 0.0, _client_cls: type[Ch
     if extra_body:
         params["extra_body"] = extra_body
     params.update(overrides)  # caller overrides win
+    if params.get("max_tokens") is None and (most := spend.output_limit()) is not None:
+        params["max_tokens"] = most  # under a spend cap a call's cost needs a bound (MR-7)
+    params["callbacks"] = [*(params.get("callbacks") or []), spend.CapGuard(model_id)]
     cls = _client_cls or ChatOpenAI  # resolve at call time so a monkeypatched `seam.ChatOpenAI` (tests) is honored
     conn = resolve_connection(model_id)  # ADR-0100: backend + base_url + key + served id, from the profile
     if "http_async_client" not in params and not os.getenv("OPENAI_PROXY"):  # a proxy builds its own client

@@ -48,7 +48,7 @@ No deployed model server has this name (never deployed, or stopped).
 
 What `amodel_server_status` found. `deployed`: the Modal app exists. `running`: a container is up (the GPU is billing); False when scaled to zero after idling. `healthy`: False when nothing runs; for a running container, `None` unless `check_health=True`, then whether it answers `/health` (False while it starts). `weights_cached`: the spec's model weights are in the weights Volume, so a deploy or cold start skips the download (an empty `modal app list` says nothing about this).
 
-### `DecisionModelProfile(*, model_id: str, served_model_id: Optional[str] = None, endpoint: str = 'https://openrouter.ai/api/alpha/decisions', api_key_env: str = 'OPENROUTER_API_KEY', timeout_s: float = 60.0, op_threshold: float = 0.5, multilabel_threshold: float = 0.6, fallback: Optional[str] = None) -> None`
+### `DecisionModelProfile(*, model_id: str, served_model_id: Optional[str] = None, endpoint: str = 'https://openrouter.ai/api/alpha/decisions', api_key_env: str = 'OPENROUTER_API_KEY', timeout_s: float = 60.0, op_threshold: float = 0.5, multilabel_threshold: float = 0.6, fallback: Optional[str] = None, price: Optional[rag_wright.models.profiles.ModelPrice] = None) -> None`
 
 How to reach a typed-DECISION model (TypeSafe Jev, or an on-prem Laya decisions server). This is a DIFFERENT API surface from `ModelProfile`: a decision model POSTs a `state` + typed `questions` to a Decisions endpoint and returns calibrated typed answers (`noul`/`choice`/`score`), not chat completions -- so it needs its own profile shape (endpoint + served id + key env + default thresholds), not the structured-output fields.
 
@@ -67,6 +67,10 @@ What a call of this size is expected to cost in US dollars, or `None` when the p
 What a model is expected to cost, in US dollars per million tokens: the price its maker charges.
 
 For planning, never for what was spent: a call's real cost is the one its provider reports (`cost_usd`). One model can be sold at very different prices (DeepSeek V4.1 Flash: $0.01 to $0.90 for input over some 60 providers on 2026-12-24), so this bounds a call only where the profile's routing carries it as a ceiling (OpenRouter's `provider.max_price`).
+
+#### `ModelPrice.cost(self, input_tokens: 'int', output_tokens: 'int', *, cached_input_tokens: 'int' = 0) -> 'float'`
+
+A call of this size, in US dollars. `cached_input_tokens` are part of `input_tokens`.
 
 ### `SandboxProfile(name: 'str', provider: 'str' = 'modal', dockerfile: 'str | None' = None, python_packages: 'tuple[str, ...]' = (), cpu: 'float' = 1.0, memory_mb: 'int' = 1024, gpu: 'str | None' = None, network: "Literal['blocked'] | tuple[str, ...]" = 'blocked', timeout_s: 'int' = 600, idle_timeout_s: 'int' = 120, program_timeout_s: 'int' = 120, keep_across_pause: 'bool' = False, outputs: 'HostCopy | BucketMount | None' = None) -> None`
 
@@ -303,6 +307,66 @@ What one call, or one segment of an agent run, spent.
 #### `UsageRecord.as_meta(self) -> 'dict[str, Any]'`
 
 The record as JSON-ready data.
+
+### `SpendCap(usd: 'float', per: "Literal['day', 'week', 'month']", model: 'str | None' = None, of: "Literal['deployment', 'tenant']" = 'deployment') -> None`
+
+At most `usd` per `per`.
+
+#### `SpendCap.covers(self, model: 'str') -> 'bool'`
+
+_(no docstring)_
+
+#### `SpendCap.since(self, today: 'date') -> 'date'`
+
+The first day of the period `today` is in.
+
+### `SpendLimits(caps: 'tuple[SpendCap, ...]', store: 'SpendStore', max_output_tokens: 'int' = 32000, lease_s: 'float' = 900.0, now: 'Callable[[], datetime]' = <factory>) -> None`
+
+The caps of a deployment and where its spending is kept: one for all that should share them.
+
+#### `SpendLimits.status(self, scope: 'Any') -> 'list[CapStatus]'`
+
+Where each cap stands for this scope's tenant. Reads the store, so call it off the event loop.
+
+### `InMemorySpend() -> 'None'`
+
+One process's `SpendStore`, for tests: a restart forgets it.
+
+#### `InMemorySpend.counted(self, cap: 'SpendCap', *, tenant: 'str', now: 'datetime') -> 'tuple[int, int]'`
+
+_(no docstring)_
+
+#### `InMemorySpend.hold(self, key: 'str', nano: 'int', *, tenant: 'str', model: 'str', caps: 'tuple[SpendCap, ...]', now: 'datetime', lease_s: 'float') -> 'tuple[SpendCap, int] | None'`
+
+_(no docstring)_
+
+#### `InMemorySpend.settle(self, key: 'str', nano: 'int') -> 'None'`
+
+_(no docstring)_
+
+### `SqliteSpend(path: 'str | Path') -> 'None'`
+
+A durable `SpendStore` in one SQLite file, shared by the processes of one machine. Each write is one `BEGIN IMMEDIATE` transaction, which takes the file's write lock before it reads. Servers on several machines need a store in a database they share: implement `SpendStore` there.
+
+#### `SqliteSpend.counted(self, cap: 'SpendCap', *, tenant: 'str', now: 'datetime') -> 'tuple[int, int]'`
+
+_(no docstring)_
+
+#### `SqliteSpend.hold(self, key: 'str', nano: 'int', *, tenant: 'str', model: 'str', caps: 'tuple[SpendCap, ...]', now: 'datetime', lease_s: 'float') -> 'tuple[SpendCap, int] | None'`
+
+_(no docstring)_
+
+#### `SqliteSpend.settle(self, key: 'str', nano: 'int') -> 'None'`
+
+_(no docstring)_
+
+### `SpendCapReached(cap: 'SpendCap', *, needed_usd: 'float', left_usd: 'float') -> 'None'`
+
+A call that could pass a cap, so it was not sent. Its text names the cap and not what is left: a run passes it on to its reader, and what the deployment has left tells one tenant of the others. The figures are its fields.
+
+### `CapStatus(cap: 'SpendCap', spent_usd: 'float', held_usd: 'float') -> None`
+
+One cap and where it stands, in US dollars.
 
 ### `HtmlView(*, visibility: Annotated[list[Literal['model', 'app']], MinLen(min_length=1)] = <factory>, html: str | pathlib.Path, page: Optional[str] = None, csp: rag_wright.api.views.ViewCSP = <factory>, permissions: list[typing.Literal['camera', 'microphone', 'geolocation', 'clipboard_write']] = <factory>, prefers_border: Optional[bool] = None) -> None`
 
@@ -575,6 +639,12 @@ Where an account's credits are kept. See the module docstring for the rules ever
 ### `UsageSink: (**kwargs)`
 
 Where usage records go: the product's ledger, a queue, a log.
+
+### `SpendStore: (**kwargs)`
+
+Where spending is kept, for every process that shares the caps. Called from worker threads, so it may block.
+
+What is settled is kept per day, tenant and model, whatever the caps are, so a cap added later counts what was already spent. Amounts are billionths of a dollar. `check_spend_store` checks these rules.
 
 ### `Segmenter: (chunk_id: 'str', text: 'str', layout: 'Sequence[LayoutItem]') -> 'list[Span]'`
 
@@ -923,6 +993,18 @@ A FastMCP middleware that meters every tool call (see `metered`), and charges th
 ### `with_usage(result: 'Any', records: 'list[UsageRecord]') -> 'Any'`
 
 A FastMCP `ToolResult` (or plain data) with `records` in its `_meta`.
+
+### `check_spend_store(make: 'Callable[[], SpendStore]') -> 'None'`
+
+The rules every `SpendStore` keeps, checked on fresh stores from `make`. Raises `AssertionError` naming the rule a store breaks; a product runs it on its own store in its tests.
+
+### `spend_scope(limits: 'SpendLimits | None', scope: 'Any') -> 'Iterator[None]'`
+
+Keep every model call made inside to `limits`, for the tenant of `scope` (a run's, or its tuple). `None`: no limits of its own. Inside another scope a call keeps to both, and the same limits entered twice hold once.
+
+### `no_room_for(model: 'str', messages: 'list') -> 'str'`
+
+Why `model`'s next call on `messages` would pass a cap in force, or an empty string. It holds nothing, so the call may still be refused. Reads the store, so call it off the event loop.
 
 ### `add_views(server: 'Any', views: 'Mapping[str, HtmlView | PrefabView]') -> 'Any'`
 

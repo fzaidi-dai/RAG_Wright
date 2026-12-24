@@ -166,6 +166,9 @@ class AgentDoor:
     #: `{tool name: Pricing}`: what a call from a view (`call_from_view`) is charged, with `paywall` (ADR-0166). A tool
     #: not named is metered and free, as on `build_operations_mcp`.
     tool_pricing: dict[str, Any] = field(default_factory=dict)
+    #: What its model calls may cost in a day, a week or a month (a `rag_wright.api.SpendLimits`), for the deployment and
+    #: each tenant. A tier that reaches a cap ends naming it, with what came back. `None`: no caps.
+    spend: Any = None
     _carried: dict[str, dict[str, Any]] = field(default_factory=dict, init=False, repr=False)
     _background: set[Any] = field(default_factory=set, init=False, repr=False)
 
@@ -278,7 +281,7 @@ class AgentDoor:
         (`visibility=["model"]`), and `PaymentRequired` for a priced call the account cannot cover."""
         import json
 
-        from rag_wright.api import metered
+        from rag_wright.api import metered, spend_scope
         from rag_wright.api.views import drawn
 
         validate_scope(context)
@@ -292,10 +295,11 @@ class AgentDoor:
         if found is None:
             raise PermissionError(f"no tool {tool!r} a view may call in this scope")
         try:
-            async with metered(self.usage, scope=context, caller=getattr(context, "caller", None),
-                               capability=f"{self.name}/{tool}", run_id=None, paywall=self.paywall,
-                               pricing=self.tool_pricing.get(tool)):
-                output = await found.ainvoke(arguments)
+            with spend_scope(self.spend, context):
+                async with metered(self.usage, scope=context, caller=getattr(context, "caller", None),
+                                   capability=f"{self.name}/{tool}", run_id=None, paywall=self.paywall,
+                                   pricing=self.tool_pricing.get(tool)):
+                    output = await found.ainvoke(arguments)
         except Exception as error:  # noqa: BLE001 - told to the view only when the product explains it
             told = self.definition.message_for(error)
             if told is None:
@@ -330,13 +334,17 @@ class AgentDoor:
         async with self._metered(context, run_id, starts=False, reserved=reserved):
             await self._resume_unmetered(context, run_id, answer, on_event)
 
-    def _metered(self, context: RunScope, run_id: str, *, starts: bool, reserved: str | None = None) -> Any:
-        """One run segment metered and charged (ADR-0162): where the work runs, so a run in the background is counted
-        fully. `reserved` is its hold, when one was made before the work went to the background."""
-        from rag_wright.api import metered
+    @asynccontextmanager
+    async def _metered(self, context: RunScope, run_id: str, *, starts: bool, reserved: str | None = None):
+        """One run segment metered, charged (ADR-0162) and held to the spend caps: where the work runs, so a run in the
+        background is counted fully. `reserved` is its hold, when one was made before the work went to the background."""
+        from rag_wright.api import metered, spend_scope
 
-        return metered(self.usage, scope=context, caller=getattr(context, "caller", None), capability=self.name,
-                       run_id=run_id, paywall=self.paywall, pricing=self.pricing, starts=starts, reserved=reserved)
+        with spend_scope(self.spend, context):
+            async with metered(self.usage, scope=context, caller=getattr(context, "caller", None), capability=self.name,
+                               run_id=run_id, paywall=self.paywall, pricing=self.pricing, starts=starts,
+                               reserved=reserved):
+                yield
 
     async def _reserved(self, context: RunScope, run_id: str, *, starts: bool) -> str | None:
         """Hold a background segment's credits now, so a run that cannot be paid for is refused at once (and its claim

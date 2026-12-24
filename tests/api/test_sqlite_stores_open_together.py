@@ -13,8 +13,8 @@ import pytest
 
 _OPEN = """
 import sys
-from rag_wright.api import SqliteLedger
-make = {"ledger": SqliteLedger}[sys.argv[1]]
+from rag_wright.api import SqliteLedger, SqliteSpend
+make = {"ledger": SqliteLedger, "spend": SqliteSpend}[sys.argv[1]]
 print("ready", flush=True)
 sys.stdin.readline()
 for n in range(25):
@@ -22,7 +22,7 @@ for n in range(25):
 """
 
 
-@pytest.mark.parametrize("store", ["ledger"])
+@pytest.mark.parametrize("store", ["ledger", "spend"])
 def test_PROCESSES_THAT_OPEN_A_NEW_STORE_TOGETHER_ALL_SUCCEED(store: str, tmp_path) -> None:
     script = tmp_path / "opens.py"
     script.write_text(_OPEN)

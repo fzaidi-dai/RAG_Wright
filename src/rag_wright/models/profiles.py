@@ -45,6 +45,12 @@ class ModelPrice(BaseModel):
     #: The day it was read, as an ISO date: prices change.
     as_of: str
 
+    def cost(self, input_tokens: int, output_tokens: int, *, cached_input_tokens: int = 0) -> float:
+        """A call of this size, in US dollars. `cached_input_tokens` are part of `input_tokens`."""
+        cached = self.input if self.cached_input is None else self.cached_input
+        return ((input_tokens - cached_input_tokens) * self.input + cached_input_tokens * cached
+                + output_tokens * self.output) / 1_000_000
+
 
 class ModelProfile(BaseModel):
     """How a given model id must be driven for a forced structured-output call."""
@@ -115,9 +121,7 @@ class ModelProfile(BaseModel):
         `cached_input_tokens` are part of `input_tokens`."""
         if self.price is None:
             return None
-        cached = self.price.input if self.price.cached_input is None else self.price.cached_input
-        return ((input_tokens - cached_input_tokens) * self.price.input + cached_input_tokens * cached
-                + output_tokens * self.price.output) / 1_000_000
+        return self.price.cost(input_tokens, output_tokens, cached_input_tokens=cached_input_tokens)
 
 
 class ModelRole(str, Enum):
@@ -467,20 +471,25 @@ class DecisionModelProfile(BaseModel):
     #: The decision model asked when this one fails, once and never past it (PS-89): on 2026-11-26 every Jev version
     #: failed upstream, and every product's decision paths fell back to the LLM.
     fallback: Optional[str] = None
+    #: What a call is expected to cost, as on `ModelProfile`: a call under a spend cap needs one.
+    price: Optional[ModelPrice] = None
 
     @property
     def served(self) -> str:
         return self.served_model_id or self.model_id
 
 
+#: Read off OpenRouter's own bill for a call of each: input only, whatever it answers.
+_JEV_PRICE = ModelPrice(input=0.042, output=0.0, as_of="2026-12-24")
 DECISION_PROFILES: dict[str, DecisionModelProfile] = {
     "jev-1.13": DecisionModelProfile(model_id="jev-1.13", served_model_id="typesafe/jev-1.13",
-                                     fallback="pplx-decider-v1.2"),
+                                     fallback="pplx-decider-v1.2", price=_JEV_PRICE),
     "jev-1.14": DecisionModelProfile(model_id="jev-1.14", served_model_id="typesafe/jev-1.14",
-                                     fallback="pplx-decider-v1.2"),
-    "jev-latest": DecisionModelProfile(model_id="jev-latest", served_model_id="typesafe/jev-latest"),
+                                     fallback="pplx-decider-v1.2", price=_JEV_PRICE),
+    "jev-latest": DecisionModelProfile(model_id="jev-latest", served_model_id="typesafe/jev-latest", price=_JEV_PRICE),
     "pplx-decider-v1.2": DecisionModelProfile(model_id="pplx-decider-v1.2",
-                                              served_model_id="perplexity/pplx-decider-v1.2"),
+                                              served_model_id="perplexity/pplx-decider-v1.2",
+                                              price=ModelPrice(input=0.02, output=0.0, as_of="2026-12-24")),
 }
 #: ADR-0147: Jev 1.14, since Jev returned from its outage of 2026-11-26 (Perplexity's decider was the default during
 #: it, and stays registered).

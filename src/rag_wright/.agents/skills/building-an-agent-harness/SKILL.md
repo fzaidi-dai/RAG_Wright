@@ -547,6 +547,9 @@ The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 
 - **Choosing by kind of task?** Declare a `RoutePolicy` rather than writing the function: the members each kind prefers,
   what it needs, your measured quality and a floor. Code keeps a task from a model that cannot read or hold it, and
   refuses when none can. It trusts the profile, so state `input_kinds` and `context_tokens` there.
+- **Put a spend cap on the expensive member** (`AgentDoor(spend=SpendLimits(...))`): `RunBudget` counts one question's
+  calls, and only a cap bounds the month's bill. A cascade then keeps the cheap answer's failure rather than moving up with
+  no money left. Every model used needs a `price`, and several machines need a `SpendStore` in a database they share.
 - **Measure on your own tasks before you choose the members.** Give each model the same tasks through your real worker,
   grade with something other than the model, and compare pass rate, cost and time. A handful of tasks finds the faults in
   your setup; it does not rank the models.

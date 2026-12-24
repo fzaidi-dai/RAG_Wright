@@ -92,6 +92,8 @@ from rag_wright.api.credits import (Balance, CreditLedger, Entry, InMemoryLedger
                                     Paywall, SqliteLedger, check_ledger)
 from rag_wright.api.metering import (USAGE_META, UsageRecord, UsageSink, caller_of, collected, credits_of, meter_calls, metered,
                                      payment_required, reserve, with_usage)
+from rag_wright.models.spend import (CapStatus, InMemorySpend, SpendCap, SpendCapReached, SpendLimits, SpendStore,
+                                     SqliteSpend, check_spend_store, no_room_for, spend_scope)
 from rag_wright.api.views import HtmlView, PrefabView, ViewCSP, add_views
 from rag_wright.api.purchases import Purchase, PurchaseError, StripePurchases, stripe_webhook
 from rag_wright.api.usage import (ModelUsage, UsageTotals, cached_input_tokens, measure_usage, record_sandbox_seconds,
@@ -145,6 +147,9 @@ __all__ = [
     "measure_usage", "record_usage", "record_sandbox_seconds", "cached_input_tokens",
     "CreditLedger", "Paywall", "PaymentRequired", "payment_required", "credits_of", "reserve", "InMemoryLedger", "SqliteLedger", "InsufficientCredits", "Balance", "Entry", "check_ledger", "StripePurchases", "stripe_webhook", "Purchase", "PurchaseError", "UsageRecord", "UsageSink", "USAGE_META", "metered",
     "collected", "meter_calls", "with_usage",
+    # spend caps: what model calls may cost in a day, a week or a month, for the deployment and each tenant
+    "SpendCap", "SpendLimits", "SpendStore", "InMemorySpend", "SqliteSpend", "SpendCapReached", "CapStatus",
+    "check_spend_store", "spend_scope", "no_room_for",
     # MA-1 (ADR-0164): views on served MCP tools (MCP Apps)
     "HtmlView", "PrefabView", "ViewCSP", "add_views", "caller_of", "UsageTotals", "ModelUsage", "traced_run", "traced_step",
     "traced_item",
