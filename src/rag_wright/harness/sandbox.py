@@ -13,14 +13,17 @@ standard input. It needs no network and no secret in the sandbox, and any provid
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 from rag_wright.api import (OUTPUTS, WORK, BucketMount, HostCopy, SandboxProfile, output_store, record_sandbox_seconds,
                             sandbox_backend)
+from rag_wright.harness.opened import opened
 
 #: How much of a program's output the model is shown.
 SHOWN_CHARS = 4000
@@ -70,28 +73,29 @@ class SandboxedPython:
     """A worker's `run_python` tool and the dispatch-scoped sandbox behind it.
 
     The sandbox is opened by the dispatch's first program and closed by `close`, which the worker's middleware calls
-    when the dispatch ends. Keyed by the dispatch, so two dispatches of one worker running side by side never share a
-    sandbox, and a run never shares one with another run.
+    when the dispatch ends, or by its run when the dispatch did not end (`rag_wright.harness.opened`). Keyed by the
+    dispatch, so two dispatches of one worker running side by side never share a sandbox, and a run never shares one with
+    another run.
     """
 
     def __init__(self, profile: SandboxProfile, *, worker: str, spent: Any = None) -> None:
         self.profile, self.worker, self.spent = profile, worker, spent
-        self._open: dict[str, _Open] = {}
+        self._open: dict[tuple[str, str], asyncio.Task[_Open]] = {}
         self._kept: dict[str, str] = {}
 
     async def run(self, code: str, *, run: str, dispatch: str, tools: Tools | None = None,
                   calls: int = 50) -> dict[str, Any]:
         """Run `code`; while it runs, answer its calls to `tools`, at most `calls` of them."""
-        opened = await self._session(run, dispatch)
-        opened.programs += 1
-        path = f"{WORK}/program_{opened.programs}.py"
+        box = await self._session(run, dispatch)
+        box.programs += 1
+        path = f"{WORK}/program_{box.programs}.py"
         if tools is not None:
-            await opened.session.put(f"{WORK}/tools.py", TOOLS_MODULE.format(names=sorted(tools), mark=MARK).encode())
-        await opened.session.put(path, code.encode())
+            await box.session.put(f"{WORK}/tools.py", TOOLS_MODULE.format(names=sorted(tools), mark=MARK).encode())
+        await box.session.put(path, code.encode())
         began = time.monotonic()
         try:
-            result = await opened.session.run(["python", path], timeout_s=self.profile.program_timeout_s,
-                                              answer=_answering(tools, calls) if tools is not None else None)
+            result = await box.session.run(["python", path], timeout_s=self.profile.program_timeout_s,
+                                           answer=_answering(tools, calls) if tools is not None else None)
         finally:
             seconds = time.monotonic() - began
             record_sandbox_seconds(seconds)  # the call's meter (ADR-0162), beside the run's tally
@@ -99,37 +103,48 @@ class SandboxedPython:
                 self.spent.of(run).of(self.worker).sandbox_seconds += seconds
         return {"exit_code": result.exit_code, "timed_out": result.timed_out,
                 "stdout": result.stdout[-SHOWN_CHARS:], "stderr": result.stderr[-SHOWN_CHARS // 2:],
-                "outputs": await self._outputs(opened, run)}
+                "outputs": await self._outputs(box, run)}
 
     async def close(self, *, run: str, dispatch: str) -> None:
-        opened = self._open.pop(dispatch, None)
-        if opened is None:
+        starting = self._open.pop((run, dispatch), None)
+        if starting is None:
             return
+        session = (await starting).session
         try:
             if self.profile.keep_across_pause:
-                self._kept[run] = await opened.session.snapshot()
+                self._kept[run] = await session.snapshot()
         finally:
-            await opened.session.close()
+            await session.close()
 
     async def _session(self, run: str, dispatch: str) -> _Open:
-        if dispatch not in self._open:
-            tags = {"run": run[:63], "worker": self.worker, "profile": self.profile.name}
-            session = await sandbox_backend(self.profile.provider).start(self.profile, tags=tags,
-                                                                         restore=self._kept.get(run))
-            self._open[dispatch] = _Open(session)
-        return self._open[dispatch]
+        """The dispatch's sandbox, started by its first program. Held from the moment it is asked for, and shielded: the
+        provider goes on starting one whose program was cancelled, and the turn's next program is to share it."""
+        key = (run, dispatch)
+        if key not in self._open:
+            self._open[key] = asyncio.create_task(self._start(run, dispatch))
+            opened(run, partial(self.close, run=run, dispatch=dispatch))
+        return await asyncio.shield(self._open[key])
 
-    async def _outputs(self, opened: _Open, run: str) -> list[str]:
+    async def _start(self, run: str, dispatch: str) -> _Open:
+        tags = {"run": run[:63], "worker": self.worker, "profile": self.profile.name}
+        try:
+            return _Open(await sandbox_backend(self.profile.provider).start(self.profile, tags=tags,
+                                                                           restore=self._kept.get(run)))
+        except Exception:
+            self._open.pop((run, dispatch), None)  # so the next program tries again
+            raise
+
+    async def _outputs(self, box: _Open, run: str) -> list[str]:
         """New files in `/outputs`, where they now are: copied to the store, or already in the mounted bucket."""
         outputs, found = self.profile.outputs, []
-        for path in await opened.session.list(OUTPUTS):
-            if path in opened.copied:
+        for path in await box.session.list(OUTPUTS):
+            if path in box.copied:
                 continue
-            opened.copied.add(path)
+            box.copied.add(path)
             relative = path[len(OUTPUTS):].lstrip("/")
             if isinstance(outputs, HostCopy):
                 key = "/".join(part for part in (outputs.prefix, run, self.worker, relative) if part)
-                found.append(await output_store(outputs.store).put(key, await opened.session.get(path)))
+                found.append(await output_store(outputs.store).put(key, await box.session.get(path)))
             elif isinstance(outputs, BucketMount):
                 key = "/".join(part for part in (outputs.key_prefix.strip("/"), relative) if part)
                 found.append(f"bucket://{outputs.bucket}/{key}")

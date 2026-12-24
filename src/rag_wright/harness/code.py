@@ -43,6 +43,8 @@ from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.constants import TAG_NOSTREAM
 from langgraph.prebuilt import ToolRuntime
 
+from rag_wright.harness.opened import dispatch_of
+
 logger = logging.getLogger(__name__)
 
 Mode = Literal["react", "ptc", "codeact", "rlm"]
@@ -135,17 +137,11 @@ def with_its_code(spec: dict[str, Any], *, profile: Any, sub_model: Any = None) 
         own, mode = {**own, "tools": [*own.get("tools", []), *_sub_queries(own, acting, sub_model)]}, "codeact"
     if acting.runtime == "sandbox":
         return _sandboxed(own, acting, mode)
-    from langchain_quickjs import CodeInterpreterMiddleware
-
-    from rag_wright.harness.quickjs import naming_its_limit, packing, unpacking
+    from rag_wright.harness.quickjs import QuickJS
 
     middleware = list(own.get("middleware", []))
     tools = list(own.get("tools", []))
-    bridged = [packing(bridge(tool, middleware)) for tool in tools]
-    interpreter = CodeInterpreterMiddleware(ptc=bridged or None, subagents=False, timeout=acting.timeout_s,
-                                            memory_limit=acting.memory_mb * 1024 * 1024,
-                                            max_ptc_calls=acting.calls_per_program)
-    interpreter.tools = [naming_its_limit(unpacking(program), acting.timeout_s) for program in interpreter.tools]
+    interpreter = QuickJS([bridge(tool, middleware) for tool in tools], acting)
     return {**own, "tools": [] if mode == "codeact" else tools, "middleware": [*middleware, interpreter]}
 
 
@@ -158,7 +154,7 @@ def _sub_queries(spec: dict[str, Any], acting: CodeActing, model: Any) -> list[B
     tally = next((m for m in spec.get("middleware", []) if type(m).__name__ == "SpendTheRunBudget"), None)
 
     def meter(runtime: ToolRuntime) -> Any:
-        return tally.meter(_dispatch_of(runtime.config)[0]) if tally is not None else None
+        return tally.meter(dispatch_of(runtime.config)[0]) if tally is not None else None
 
     def progress(runtime: ToolRuntime) -> Any:
         def told(done: int, total: int) -> None:
@@ -194,7 +190,7 @@ def _sandboxed(spec: dict[str, Any], acting: CodeActing, mode: str) -> dict[str,
     bridged = {tool.name: bridge(tool, middleware) for tool in tools}
 
     async def run_python(code: str, runtime: ToolRuntime) -> dict:
-        run, dispatch = _dispatch_of(runtime.config)
+        run, dispatch = dispatch_of(runtime.config)
         callable_tools = {name: _called(tool, runtime) for name, tool in bridged.items()}
         return await python.run(code, run=run, dispatch=dispatch, tools=callable_tools,
                                 calls=acting.calls_per_program)
@@ -230,15 +226,6 @@ def _described(profile: Any) -> str:
     return f"{profile.cpu:g} CPU, {profile.memory_mb} MB{gpu}, {network}, {profile.program_timeout_s}s a program"
 
 
-def _dispatch_of(config: Any) -> tuple[str, str]:
-    """The run (its thread) and this dispatch of the worker: the worker graph's own namespace, the same for every
-    node inside one dispatch and different for the next."""
-    configurable = (config or {}).get("configurable", {})
-    namespace = str(configurable.get("checkpoint_ns", ""))
-    parts = namespace.split("|")
-    return str(configurable.get("thread_id", "")), "|".join(parts[:-1]) if len(parts) > 1 else namespace
-
-
 class _CloseTheSandbox(AgentMiddleware):
     """Closes the dispatch's sandbox when the worker's dispatch ends (snapshotting it first if the profile says so)."""
 
@@ -249,7 +236,7 @@ class _CloseTheSandbox(AgentMiddleware):
     async def aafter_agent(self, state: Any, runtime: Any) -> None:
         from langgraph.config import get_config
 
-        run, dispatch = _dispatch_of(get_config())
+        run, dispatch = dispatch_of(get_config())
         await self._python.close(run=run, dispatch=dispatch)
 
 

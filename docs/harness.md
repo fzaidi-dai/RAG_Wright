@@ -1002,6 +1002,10 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
   | more, and the work needs all of it | Python in a sandbox profile (below), with pandas or polars in its Dockerfile and the data in its image; a tool's result still crosses into a sandbox as text |
 - **A program that ran out of time is told so**, with its limit (`<error type="Timeout">`), and the worker's next program
   runs. One that awaits a promise nothing resolves is told `Deadlock`.
+- **Each dispatch has its own interpreter**, so one worker may be dispatched several times at once. It is closed when the
+  dispatch ends, or when its run fails, is cancelled or pauses for a person. After a pause the program that paused runs
+  again from its start, with its tools; what earlier programs left on `globalThis` is gone. A cancelled run ends when
+  the program it was in does, at most its `timeout_s` later.
 - In QuickJS a failed call reaches the program as `Host function failed`, without the reason (`langchain_quickjs`);
   the model is given the reason by the error policy. Python programs get the reason (`tools.ToolError`).
 
@@ -1009,7 +1013,7 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
 
 `CodeActing(mode="ptc" or "codeact", runtime="sandbox", sandbox="<profile>")` gives the worker `run_python`: each program runs
 in a sandbox of the named profile, one sandbox per dispatch of the worker, shared by that dispatch's programs, tagged
-with the run and closed when the dispatch ends. A profile is registered once, by name:
+with the run and closed when the dispatch ends, or when its run fails, is cancelled or pauses. A profile is registered once, by name:
 
 ```python
 from rag_wright.harness import HostCopy, SandboxProfile, register_output_store, register_sandbox_profile

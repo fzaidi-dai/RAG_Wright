@@ -38,6 +38,7 @@ from typing import Any
 
 from langgraph.types import Command
 
+from rag_wright.harness.opened import closing_what_it_opened
 from rag_wright.harness.scope import RunScope
 
 logger = logging.getLogger(__name__)
@@ -325,7 +326,8 @@ async def start_run(
     config = _config(settings, identity, context)
     opening = _opening_turn(message, continuation, skills, earlier)
     async with (_accounted(settings, accounting=accounting, run_id=identity),
-                _recorded(agent, context, config, run_id=identity, opening=opening)):
+                _recorded(agent, context, config, run_id=identity, opening=opening),
+                closing_what_it_opened(config["configurable"]["thread_id"])):
         state = await agent.ainvoke(opening, config=config, context=context)
     return RunResult(run_id=identity, context=context, state=state, waiting_on=pending_in(state.get("__interrupt__")))
 
@@ -357,7 +359,8 @@ async def resume_run(
     config = _config(settings, run_id, context)
     pending = await _pending(agent, config)
     async with (_accounted(settings, accounting=accounting, run_id=run_id),
-                _recorded(agent, context, config, run_id=run_id, answer=(pending, answer))):
+                _recorded(agent, context, config, run_id=run_id, answer=(pending, answer)),
+                closing_what_it_opened(config["configurable"]["thread_id"])):
         state = await agent.ainvoke(_resume_command(pending, answer), config=config, context=context)
     return RunResult(run_id=run_id, context=context, state=state, waiting_on=pending_in(state.get("__interrupt__")))
 
@@ -398,7 +401,8 @@ async def stream_run(
     config = _config(settings, identity, context)
     opening = _opening_turn(message, continuation, skills, earlier)
     async with (_accounted(settings, accounting=accounting, run_id=identity),
-                _recorded(agent, context, config, run_id=identity, opening=opening)):
+                _recorded(agent, context, config, run_id=identity, opening=opening),
+                closing_what_it_opened(config["configurable"]["thread_id"])):
         async for namespace, mode, chunk in agent.astream(
             opening,
             config=config,
@@ -428,7 +432,8 @@ async def stream_resume(
     config = _config(settings, run_id, context)
     pending = await _pending(agent, config)
     async with (_accounted(settings, accounting=accounting, run_id=run_id),
-                _recorded(agent, context, config, run_id=run_id, answer=(pending, answer))):
+                _recorded(agent, context, config, run_id=run_id, answer=(pending, answer)),
+                closing_what_it_opened(config["configurable"]["thread_id"])):
         async for namespace, mode, chunk in agent.astream(_resume_command(pending, answer), config=config, context=context,
                                                           subgraphs=True, stream_mode=["updates", "messages", "custom"]):
             yield run_id, namespace, mode, chunk

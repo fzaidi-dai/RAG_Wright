@@ -1,26 +1,37 @@
 """What the harness changes in the QuickJS interpreter it runs a worker's programs in.
 
-**A tool's result is handed to a program as one JSON text.** The interpreter library (`langchain_quickjs`) copies a result into the program one value at a time: 1,941 rows of 29
-cells took 5 s, and 164 s in five programs at once. Nor did the program's time limit see it, because that clock stops
-while a program waits for a tool. One text crosses at once, and the program parses it on its own clock.
+**A tool's result is handed to a program as one JSON text.** The interpreter library (`langchain_quickjs`) copies a
+result into the program one value at a time: 1,941 rows of 29 cells took 5 s, and 164 s in five programs at once. Nor did
+the program's time limit see it, because that clock stops while a program waits for a tool. One text crosses at once, and
+the program parses it on its own clock.
 
 `packing` is the tool's side and `unpacking` the program's. A program is written the same and gets the same values: what
 JSON cannot say (`NaN`, the infinities, a whole number past 2^53) travels beside it and is put back.
 
 **A program stopped by its time limit is told so** (`naming_its_limit`), where the library says it deadlocked.
+
+**Each dispatch of a worker has its own interpreter, closed however its run ends** (`QuickJS`). The library keeps one for
+the run, which two dispatches at once broke, and closes it only when a worker ends normally.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import time
+from functools import partial
 from typing import Any
 
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
+from langchain_quickjs import CodeInterpreterMiddleware
+from langchain_quickjs._repl import _Registry
+from langgraph.config import get_config
 from langgraph.types import Command
 from pydantic import BaseModel
+
+from rag_wright.harness.opened import dispatch_of, opened
 
 #: The one key of a packed result. Every table and list is packed, so a tool's own value is never mistaken for one.
 _PACKED = "packed_json"
@@ -43,6 +54,58 @@ for (const [name, call] of Object.entries(tools)) {
   }, {unpacks: true});
 }
 """.replace("PACKED", _PACKED)
+
+
+class QuickJS(CodeInterpreterMiddleware):
+    """The interpreter a worker's programs run in, reaching `tools` (bridged ones) under `acting`'s limits."""
+
+    def __init__(self, tools: list[BaseTool], acting: Any) -> None:
+        super().__init__(ptc=[packing(tool) for tool in tools] or None, subagents=False, timeout=acting.timeout_s,
+                         memory_limit=acting.memory_mb * 1024 * 1024, max_ptc_calls=acting.calls_per_program)
+        self._registry = _OnePerDispatch(**{name: value for name, value in vars(self._registry).items()
+                                            if not name.startswith("_")})
+        self.tools = [naming_its_limit(unpacking(program), acting.timeout_s) for program in self.tools]
+
+    def _repl_for_eval(self, thread_id: str) -> Any:
+        """The library gives an interpreter its tools before a model call, and a resumed run comes straight here."""
+        interpreter = super()._repl_for_eval(thread_id)
+        if self._ptc:
+            interpreter.install_tools(self._ptc)
+        return interpreter
+
+
+class _OnePerDispatch(_Registry):
+    """The library's interpreters, kept by dispatch where it keeps them by run."""
+
+    def get(self, thread_id: str) -> Any:
+        return super().get(_key(thread_id))
+
+    def get_if_exists(self, thread_id: str) -> Any:
+        return super().get_if_exists(_key(thread_id))
+
+    def evict(self, thread_id: str) -> None:
+        super().evict(_key(thread_id))
+
+    async def aevict(self, thread_id: str) -> None:
+        await super().aevict(_key(thread_id))
+
+    def _build_slot_locked(self, thread_id: str) -> Any:
+        run, _ = _here(thread_id)
+        # In a thread: closing one waits for the program in it, up to that program's time limit.
+        opened(run, partial(asyncio.to_thread, super().evict, thread_id))
+        return super()._build_slot_locked(thread_id)
+
+
+def _key(thread_id: str) -> str:
+    return "|".join(_here(thread_id))
+
+
+def _here(thread_id: str) -> tuple[str, str]:
+    """The run and the dispatch this is called in; the library's own key outside a run."""
+    try:
+        return dispatch_of(get_config())
+    except RuntimeError:
+        return thread_id, ""
 
 
 def _calling(tool: BaseTool, call: Any) -> BaseTool:
