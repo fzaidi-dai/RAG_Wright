@@ -14,6 +14,8 @@ goes through `start_run` / `resume_run` / `stream_run`. The harness reaches the 
 """
 
 from rag_wright.harness.accounting import accounted_run
+from rag_wright.harness.agent_eval import (NoAnswer, RunPaused, RunStopped, ToolRefused, agent_task,
+                                           answers_given_before)
 from rag_wright.harness.agent import CHAT_MANAGER_PROMPT, build_chat_agent
 from rag_wright.harness.budget import RunSpend, TierSpend, WhatTheRunSpent
 from rag_wright.harness.code import CodeActing
@@ -144,6 +146,7 @@ __all__ = [
     "TrajectoryStore", "FileTrajectories", "PostgresTrajectories", "RunSummary", "register_trajectory_store",
     "check_trajectory_store", "export_trajectory", "RunVerdict", "record_verdict", "verdicts_on",
     "JudgedTurn", "judged_turns", "write_cases", "load_cases",
+    "agent_task", "answers_given_before", "NoAnswer", "RunStopped", "RunPaused", "ToolRefused",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",
     "Grading", "regrade", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",

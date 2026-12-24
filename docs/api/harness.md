@@ -62,9 +62,9 @@ What a paused run is waiting on: one `question` to show, and the `needs` behind 
 
 One product's agent, opened at the tier `entry` names, for any surface to drive.
 
-#### `AgentDoor.ask(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None, on_event: 'OnEvent | None' = None, budget: 'Any' = None) -> 'RunResult'`
+#### `AgentDoor.ask(self, context: 'RunScope', message: 'str', *, run_id: 'str | None' = None, on_event: 'OnEvent | None' = None, budget: 'Any' = None, earlier: 'Sequence[tuple[str, str]]' = ()) -> 'RunResult'`
 
-Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is told each event as it happens; `budget` replaces the definition's for this run. Raises `RunBusy` when a call is working on `run_id` now.
+Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is told each event as it happens; `budget` replaces the definition's for this run. `earlier` starts a run that goes on from a conversation held elsewhere: what was asked and what was answered, turn by turn. Raises `RunBusy` when a call is working on `run_id` now.
 
 #### `AgentDoor.answer(self, context: 'RunScope', run_id: 'str', answer: 'Any', *, on_event: 'OnEvent | None' = None) -> 'RunResult'`
 
@@ -626,6 +626,22 @@ One judgement of a finished run: whether it `passed`, a `score` on the judge's o
 
 One turn of a run, with the last verdict on it.
 
+### `NoAnswer`
+
+A case's run ended without an answer to score.
+
+### `RunStopped`
+
+It was cut off: by its own budget or cap, or by the eval's spending cap.
+
+### `RunPaused`
+
+It asked a person something the case has no answer to.
+
+### `ToolRefused`
+
+It called a tool the eval may not run.
+
 ### `RecordTheContext(sink: 'dict[str, Any]', label: 'str') -> 'None'`
 
 Capture the system prompt and every message an agent sees, and what it said, on every turn, into `sink`.
@@ -1006,7 +1022,7 @@ Refuse a scope the substrate cannot key or bound. Raises `ValueError`.
 
 Called where a run begins rather than where a namespace is built: a bad scope should fail the run, not the first memory write, which is far from the cause.
 
-### `start_run(agent: 'Any', context: 'RunScope', *, message: 'str', continuation: 'Any' = None, skills: 'dict[str, str] | None' = None, run_id: 'str | None' = None, settings: 'Any' = None, accounting: 'Any' = None) -> 'RunResult'`
+### `start_run(agent: 'Any', context: 'RunScope', *, message: 'str', continuation: 'Any' = None, skills: 'dict[str, str] | None' = None, earlier: 'Sequence[tuple[str, str]]' = (), run_id: 'str | None' = None, settings: 'Any' = None, accounting: 'Any' = None) -> 'RunResult'`
 
 Begin a run under `context`, and supply it to every invocation.
 
@@ -1028,7 +1044,7 @@ Answer a run that paused for a person, and re-supply its context.
 
 **The caller owes a FRESHLY RESOLVED context, and this is the call where that matters most.** A resume can arrive long after the run paused; re-reading the session rather than reusing the paused run's tenancy is what makes a withdrawn membership or a suspended customer end access AT THE RESUME rather than at some expiry -- the same property `get_tenant` buys on the request path. Passing a context stored alongside the paused run would read as working and quietly lose it.
 
-### `stream_run(agent: 'Any', context: 'RunScope', *, message: 'str', continuation: 'Any' = None, skills: 'dict[str, str] | None' = None, run_id: 'str | None' = None, settings: 'Any' = None, accounting: 'Any' = None) -> 'AsyncIterator[tuple[str, Any, str, Any]]'`
+### `stream_run(agent: 'Any', context: 'RunScope', *, message: 'str', continuation: 'Any' = None, skills: 'dict[str, str] | None' = None, earlier: 'Sequence[tuple[str, str]]' = (), run_id: 'str | None' = None, settings: 'Any' = None, accounting: 'Any' = None) -> 'AsyncIterator[tuple[str, Any, str, Any]]'`
 
 Begin a run and yield `(run_id, namespace, mode, chunk)` as it happens.
 
@@ -1373,6 +1389,18 @@ Raises `FileExistsError` rather than write over a reviewer's work, and `ValueErr
 The completed file as a gold set. `checks` are the names of the product's own checks, the only ones a case may name.
 
 An item's `input` is `{"request", "earlier", "questions"}`, its `expected` is what the reviewer wrote or `None`, and its `metadata` has the `check`, and the `scope`, `run_id`, `turn` and `runs` it came from. Raises `GoldImportError` for a case with neither an expected result nor a check, naming every one, and for anything else that would make the set wrong. A reviewer leaves a case out by deleting its row.
+
+### `agent_task(door: 'AgentDoor', context_for: 'Callable[[GoldItem], RunScope]', *, cap_usd: 'float', may_run: 'Collection[str]' = (), answers: 'Answers' = answers_given_before, max_output_tokens: 'int' = 32000) -> 'Callable[[GoldItem], Awaitable[Any]]'`
+
+The task that asks `door`'s agent each case of `load_cases`, with the case's earlier turns before it. It returns the agent's answer: the report a worker ends on, as a record, or its text.
+
+`context_for` says which scope a case runs in: that of the product's test data, usually, since the tools named in `may_run` run for real there. `may_run` holds tool names, and naming a tool that is itself an agent lets that agent use all of its own. `cap_usd` is the most the model calls of every case together may cost, for as long as the task is used; a call holds the most it could cost first, `max_output_tokens` included, so cases run side by side need room for each.
+
+Raises `RunStopped`, `RunPaused` or `ToolRefused` where a run gives no answer.
+
+### `answers_given_before(case: 'GoldItem', asked: 'Pending') -> 'str | None'`
+
+What the person answered in the judged run, if the agent asks the same question again.
 
 ### `every_call(sink: 'dict[str, Any]') -> 'list[dict[str, Any]]'`
 

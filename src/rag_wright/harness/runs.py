@@ -30,7 +30,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from enum import StrEnum
@@ -103,7 +103,7 @@ def outcome_of(snapshot: Any) -> RunOutcome:
     if values.get("__interrupt__") or getattr(snapshot, "interrupts", None):
         return RunOutcome.WAITING_ON_A_PERSON
 
-    messages = values.get("messages") or []
+    messages = _this_turn(values.get("messages") or [])
     spoke = [m for m in messages if _is_an_answer(m)]
     if spoke or _ends_on_its_report(values.get("structured_response"), messages):
         return RunOutcome.COMPLETE
@@ -112,6 +112,21 @@ def outcome_of(snapshot: Any) -> RunOutcome:
     # type was itself wrong once (a deadline expiry and a provider timeout shared one type).
     returned = [m for m in messages if type(m).__name__ == "ToolMessage"]
     return RunOutcome.PARTIAL if returned else RunOutcome.NOTHING_CAME_BACK
+
+
+def _this_turn(messages: list[Any]) -> list[Any]:
+    """The messages since the person last spoke. **An earlier turn's answer is not this one's**: a chat's second question,
+    stopped by its budget, read back as complete on the answer to the first."""
+    asked = [at for at, message in enumerate(messages) if type(message).__name__ == "HumanMessage"]
+    return messages[asked[-1] + 1:] if asked else messages
+
+
+def the_answer_in(state: dict[str, Any]) -> Any:
+    """What a complete run answered: the report it ended on, as a record, or its last word's text."""
+    messages, report = _this_turn(state.get("messages") or []), state.get("structured_response")
+    if _ends_on_its_report(report, messages):
+        return report.model_dump(mode="json")
+    return str(next(message for message in reversed(messages) if _is_an_answer(message)).text)
 
 
 def _ends_on_its_report(report: Any, messages: list[Any]) -> bool:
@@ -219,9 +234,9 @@ def _require_context_schema(agent: Any) -> None:
         )
 
 
-def _opening_turn(message: str, continuation: Any,
-                  skills: dict[str, str] | None = None) -> dict[str, Any]:
-    """The turn's input: the user's message, and the view they were looking at.
+def _opening_turn(message: str, continuation: Any, skills: dict[str, str] | None = None,
+                  earlier: Sequence[tuple[str, str]] = ()) -> dict[str, Any]:
+    """The turn's input: the user's message, and the view they were looking at, after any `earlier` turns.
 
     **The view goes in TWICE, and the two copies do different jobs.** The rendered block goes in the
     MESSAGE, because that is what the model reads and what the checkpoint keeps so a later turn still knows
@@ -236,7 +251,9 @@ def _opening_turn(message: str, continuation: Any,
     # to find out. Every tier is seeded rather than only the one with `SkillsMiddleware`: the cost is a
     # few kilobytes of state, and the alternative is this module knowing which tier it is opening.
     turn: dict[str, Any] = {
-        "messages": [{"role": "user", "content": _with_continuation(message, continuation)}],
+        "messages": [*({"role": role, "content": said} for turn in earlier
+                       for role, said in zip(("user", "assistant"), turn, strict=True) if said),
+                     {"role": "user", "content": _with_continuation(message, continuation)}],
         "files": skill_files(skills or {}),
     }
     if continuation is not None:
@@ -271,6 +288,8 @@ async def start_run(
     #: filesystem. **Passed in**, so the substrate ships no product's procedure for batching a
     #: clarification. `None` seeds none.
     skills: dict[str, str] | None = None,
+    #: What was asked and answered before, for a conversation this run is not the record of.
+    earlier: Sequence[tuple[str, str]] = (),
     run_id: str | None = None,
     settings: Any = None,
     accounting: Any = None,
@@ -304,7 +323,7 @@ async def start_run(
     identity = run_id or uuid.uuid4().hex
 
     config = _config(settings, identity, context)
-    opening = _opening_turn(message, continuation, skills)
+    opening = _opening_turn(message, continuation, skills, earlier)
     async with (_accounted(settings, accounting=accounting, run_id=identity),
                 _recorded(agent, context, config, run_id=identity, opening=opening)):
         state = await agent.ainvoke(opening, config=config, context=context)
@@ -353,6 +372,8 @@ async def stream_run(
     #: filesystem. **Passed in**, so the substrate ships no product's procedure for batching a
     #: clarification. `None` seeds none.
     skills: dict[str, str] | None = None,
+    #: What was asked and answered before, for a conversation this run is not the record of.
+    earlier: Sequence[tuple[str, str]] = (),
     run_id: str | None = None,
     settings: Any = None,
     accounting: Any = None,
@@ -375,7 +396,7 @@ async def stream_run(
     identity = run_id or uuid.uuid4().hex
 
     config = _config(settings, identity, context)
-    opening = _opening_turn(message, continuation, skills)
+    opening = _opening_turn(message, continuation, skills, earlier)
     async with (_accounted(settings, accounting=accounting, run_id=identity),
                 _recorded(agent, context, config, run_id=identity, opening=opening)):
         async for namespace, mode, chunk in agent.astream(

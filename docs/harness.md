@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-148 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+154 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -490,6 +490,31 @@ written over. A spreadsheet's cell holds 32,767 characters; a longer text is ref
 `gold` is a `GoldSet` for the [eval toolkit](evals.md), kept off any hosted backend (`local_only`). Each case names its
 runs in `metadata` (`scope`, `runs`): when you delete a tenant's runs, delete its cases too. Cases of several tenants are
 refused in one file unless every one has `cross_tenant_use`.
+
+**Run your agent on the cases**, through its own door:
+
+```python
+from rag_wright.api import arun_eval
+from rag_wright.harness import agent_task
+
+task = agent_task(door, context_for=lambda case: test_context, may_run={"search_cloths", "read_sheet"}, cap_usd=0.25)
+report = await arun_eval(gold, task, [my_scorer], repeats=3, concurrency=4)
+```
+
+- **No tool runs until you name it** in `may_run`: only you know which ones change data. The model still sees every tool; a
+  case that calls one you did not name ends as an error, `ToolRefused`. The ones you name run for real, so let
+  `context_for` give the scope of your test data. Naming a tool that is an agent allows all of that agent's tools, and a
+  sandbox's own network and writable mounts are not covered.
+- **`cap_usd` is for the whole eval**, beside your own spend caps. A call holds the most it could cost before it is sent, so
+  a small cap with many cases side by side is reached early: lower `concurrency` or `max_output_tokens`.
+- **A run that gave no answer is an error, not a wrong answer**: `RunStopped` (by its budget, a cap or the eval's cap),
+  `RunPaused` (it asked a person something) or `ToolRefused`. `EvalReport` keeps errors apart, and a scorer counts them
+  wrong.
+- When the agent asks what it asked in the judged run, it gets the person's answer from then. Its wording must be the same,
+  apart from spaces and case; to answer more, pass `answers=`, a function of the case and the question.
+- Each case starts with its earlier turns, as the words that were said, without the tool calls behind them, and with an
+  empty memory. Nothing is charged; usage still goes to your sink, under the agent's name with `/eval`.
+- The runs are recorded like any other, with ids that start with `eval-`.
 
 **In PostgreSQL**, for several servers, search and totals (the `rag-wright[postgres]` extra). Two roles: the one that
 creates the tables, once, when you deploy, and the one the product connects as, which the database holds to one tenant at

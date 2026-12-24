@@ -25,7 +25,7 @@ import dataclasses
 import logging
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -208,13 +208,15 @@ class AgentDoor:
                                    **named)
 
     async def ask(self, context: RunScope, message: str, *, run_id: str | None = None,
-                  on_event: OnEvent | None = None, budget: Any = None) -> RunResult:
+                  on_event: OnEvent | None = None, budget: Any = None,
+                  earlier: Sequence[tuple[str, str]] = ()) -> RunResult:
         """Start a run, or a further turn of `run_id`'s, and wait for it; what became of it, read back. `on_event` is
-        told each event as it happens; `budget` replaces the definition's for this run. Raises `RunBusy` when a call
+        told each event as it happens; `budget` replaces the definition's for this run. `earlier` starts a run that goes on
+        from a conversation held elsewhere: what was asked and what was answered, turn by turn. Raises `RunBusy` when a call
         is working on `run_id` now."""
         identity = run_id or uuid.uuid4().hex
         async with self._working(context, identity):
-            await self._start(context, identity, message, on_event, budget)
+            await self._start(context, identity, message, on_event, budget, earlier=earlier)
         return await self._settled(context, identity)
 
     async def answer(self, context: RunScope, run_id: str, answer: Any, *,
@@ -315,19 +317,19 @@ class AgentDoor:
     # --- the work, with and without a caller waiting on it ---------------------------------------------
 
     async def _start(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None,
-                     budget: Any = None, reserved: str | None = None) -> None:
+                     budget: Any = None, reserved: str | None = None, earlier: Sequence[tuple[str, str]] = ()) -> None:
         async with self._metered(context, run_id, starts=True, reserved=reserved):
-            await self._start_unmetered(context, run_id, message, on_event, budget)
+            await self._start_unmetered(context, run_id, message, on_event, budget, earlier)
 
     async def _start_unmetered(self, context: RunScope, run_id: str, message: str, on_event: OnEvent | None,
-                               budget: Any) -> None:
+                               budget: Any, earlier: Sequence[tuple[str, str]]) -> None:
         agent = self._agent(context, run_id, budget)
         if on_event is None:
             await start_run(agent, context, message=message, run_id=run_id, settings=self.settings,
-                            accounting=self.accounting, skills=self.skills)
+                            accounting=self.accounting, skills=self.skills, earlier=earlier)
             return
         await _told(stream_run(agent, context, message=message, run_id=run_id, settings=self.settings,
-                               accounting=self.accounting, skills=self.skills), on_event)
+                               accounting=self.accounting, skills=self.skills, earlier=earlier), on_event)
 
     async def _resume(self, context: RunScope, run_id: str, answer: Any, on_event: OnEvent | None,
                       reserved: str | None = None) -> None:
