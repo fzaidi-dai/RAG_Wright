@@ -49,4 +49,7 @@ SpreadsheetBench 2's code has no licence: run it unmodified and never copy it he
    `PYTHONPATH=harbor UV_PROJECT=<this repo>/eval/model_routing/harbor_env uv run --no-sync python harbor/make_tasks.py --out tasks --category Template`
 3. `.env` holds `OPENROUTER_API_KEY`, `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
 
+Each Harbor trial keeps what our worker did in `agent/trajectories/`, an ATIF v2.0 record with the grader's verdict on it
+(`verdicts_on`), and a v1.8 copy in `agent/trajectory.json` for Harbor's own tools.
+
 `HARBOR_TELEMETRY=0` is set for every run made here. Set it yourself when calling `harbor` by hand, and never use `--upload`.

@@ -1,6 +1,6 @@
 # ADR-0169: An agent run's lasting record is an ATIF v2.0 trajectory
 
-**Status:** accepted (AT-1 to AT-3b, `docs/specs/atif/plan.md`) · **Date:** 2026-12-24 · **Builds on:** ADR-0139, ADR-0167
+**Status:** accepted (AT-1 to AT-4, `docs/specs/atif/plan.md`) · **Date:** 2026-12-24 · **Builds on:** ADR-0139, ADR-0167
 
 ## Context
 
@@ -37,7 +37,10 @@ and, later, training need each run's full record in a form other tools read. The
 11. **The database keeps tenants apart**, by row-level security, beside the queries that name the scope. PostgreSQL does
     not use a word index under it, so the search is a function of the tables' owner that keeps to the tenant itself
     (measured on 60,000 records: 130 ms without it, under 2 ms with).
-12. What ATIF has no field for goes in the extension `io.dreamai.rag-wright`.
+12. **A verdict is one more record of the run** (`record_verdict`), given whenever it is known. Nothing is written over,
+    the last one stands, and none means unknown. A verdict that cannot be written raises, unlike a recording that fails.
+    A tier's grade against the product's rules is kept apart from it: it judges behaviour, not the result.
+13. What ATIF has no field for goes in the extension `io.dreamai.rag-wright`.
 
 ## Consequences
 
@@ -50,4 +53,4 @@ and, later, training need each run's full record in a form other tools read. The
 - With PostgreSQL, a process that crashes loses the last fraction of a second of its runs.
 - Agreement is recorded as it was when the segment ran. When a tenant withdraws it, the product deletes the records or
   stops using them.
-- Harbor 0.31.0 reads ATIF v1.8, so its own tools need a converted copy (AT-4).
+- Harbor 0.31.0 reads ATIF v1.8, so the benchmark runner puts a converted copy where Harbor's tools look for one.

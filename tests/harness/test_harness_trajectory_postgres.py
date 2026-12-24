@@ -26,8 +26,8 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool
 
-from rag_wright.harness import (FileTrajectories, PostgresTrajectories, check_trajectory_store, export_trajectory,
-                                register_trajectory_store, trajectories)
+from rag_wright.harness import (FileTrajectories, PostgresTrajectories, RunVerdict, check_trajectory_store,
+                                export_trajectory, record_verdict, register_trajectory_store, trajectories, verdicts_on)
 from tests.harness.fabric import FabricContext, _a_context
 from tests.harness.precedents import _call
 from tests.harness.test_harness_trajectories import _all
@@ -132,6 +132,27 @@ def test_A_CALL_IS_KEPT_AS_THE_MODEL_WROTE_IT(database: Database) -> None:
     store.append(SCOPE, "one", record)
     (back,) = store.read(SCOPE, "one")
     assert json.dumps(back) == json.dumps(record), "its arguments in the order it gave them"
+
+
+@pytest.mark.postgres
+def test_A_RUN_IS_FOUND_BY_ITS_LAST_VERDICT_AND_ONE_NOBODY_JUDGED_IS_NEITHER(database: Database) -> None:
+    store = database.store()
+    for run_id in ("good", "corrected", "scored", "unknown"):
+        _run(store, run_id=run_id)
+    record_verdict(SCOPE, "good", RunVerdict(passed=True, by="a test"))
+    record_verdict(SCOPE, "corrected", RunVerdict(passed=True, by="a test"))
+    record_verdict(SCOPE, "corrected", RunVerdict(passed=False, by="a reviewer"), store=database.store())
+    record_verdict(SCOPE, "scored", RunVerdict(passed=None, by="a judge", score=0.4))
+
+    assert {r.run_id: r.passed for r in store.runs(SCOPE)} == {
+        "good": True, "corrected": False, "scored": None, "unknown": None}
+    assert [r.run_id for r in store.runs(SCOPE, passed=False)] == ["corrected"]
+    assert [r.run_id for r in store.runs(SCOPE, passed=True)] == ["good"]
+    assert [v.by for v in verdicts_on(SCOPE, "corrected")] == ["a test", "a reviewer"]
+    (run,) = store.runs(SCOPE, passed=True)
+    assert (run.status, run.model_calls, run.input_tokens) == ("completed", 1, 100), "a verdict changes no count"
+    with pytest.raises(LookupError):
+        record_verdict(("another-tenant", *SCOPE[1:]), "good", RunVerdict(passed=False, by="a stranger"))
 
 
 @pytest.mark.postgres

@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import atif
 import httpx
 import openai
 import pytest
@@ -20,7 +21,8 @@ from eval.model_routing import bfcl, harbor_bench, judge, mtrag, sample, termina
 from eval.model_routing import run as campaigns
 from eval.model_routing.ledger import Ledger, LimitReached, PayFirst
 from eval.model_routing.terminal import scripted_model as _model
-from eval.model_routing.worker import Row, Worker
+from eval.model_routing.worker import Row, Scope, Worker
+from rag_wright.harness import FileTrajectories, register_trajectory_store, verdicts_on
 from tests.harness.precedents import _call
 
 CHEAP = "qwen4-35b"
@@ -327,7 +329,7 @@ def test_THE_WORKER_REACHES_THE_CONTAINER_THROUGH_ITS_PARENT(tmp_path: Path) -> 
 
 def _trial(folder: Path, row: Row | None, **result: Any) -> Row:
     agent = folder / "task__x" / "agent"
-    agent.mkdir(parents=True)
+    agent.mkdir(parents=True, exist_ok=True)
     (agent.parent / "result.json").write_text(json.dumps(result))
     if row is not None:
         (agent / "row.json").write_text(json.dumps(row.record()))
@@ -349,6 +351,44 @@ def test_HARBORS_VERDICT_IS_READ_AND_NO_VERDICT_IS_NOT_A_FAILURE(tmp_path: Path)
     refused = Row("terminal", "t", CHEAP, 0, run="r", outcome="error: LimitReached: no money")
     assert _trial(tmp_path / "g", refused, **wrong).passed is None
     assert harbor_bench.read(Row("terminal", "t", CHEAP, 0), tmp_path / "nothing").broke
+
+
+def test_A_TRIAL_KEEPS_WHAT_ITS_WORKER_DID_WITH_THE_GRADERS_VERDICT(tmp_path: Path) -> None:
+    """The worker's own record in the trial's folder, and the copy Harbor's tools read."""
+    scope, agent = Scope("terminal").scope, tmp_path / "job" / "task__x" / "agent"
+    row = Row("terminal", "t", CHEAP, 0, run="r")
+    store = FileTrajectories(agent / "trajectories")
+
+    async def go() -> Row:
+        async def ran(command: str, timeout_s: int) -> str:
+            return "hello.txt"
+
+        return await terminal.do({"row": row.record(), "ledger": str(Ledger(tmp_path / "l.db", 1.0).path), "instruction": "Go."},
+                                 SimpleNamespace(run=ran),
+                                 model=_model(_call("terminal", {"command": "ls"}, "1"), _report("did it")))
+
+    register_trajectory_store(store)
+    try:
+        done = asyncio.run(go())
+    finally:
+        register_trajectory_store(None)
+    graded = _trial(tmp_path / "job", done, verifier_result={"rewards": {"reward": 0.0}})
+
+    (verdict,) = verdicts_on(scope, graded.run, store=store)
+    assert graded.passed is False and (verdict.passed, verdict.score) == (False, 0.0)
+    copy = atif.v1.Trajectory.model_validate_json((agent / "trajectory.json").read_text())
+    assert copy.schema_version == "ATIF-v1.8"
+    assert [c.arguments for s in copy.steps for c in s.tool_calls or [] if c.function_name == "terminal"] == [{"command": "ls"}]
+
+
+def test_A_RECORD_THAT_CANNOT_BE_READ_DOES_NOT_COST_THE_RUN(tmp_path: Path) -> None:
+    store = FileTrajectories(tmp_path / "job" / "task__x" / "agent" / "trajectories")
+    path = store.folder(Scope("terminal").scope, "r") / "events.atif-e.jsonl"
+    path.parent.mkdir(parents=True)
+    path.write_text("not a record\n")
+    row = _trial(tmp_path / "job", Row("terminal", "t", CHEAP, 0, run="r", outcome="done"),
+                 verifier_result={"rewards": {"reward": 1.0}})
+    assert row.passed is True and row.detail["record"]
 
 
 def test_A_CONTAINERS_MONEY_IS_THE_CAMPAIGNS_AND_NOT_THE_RUNS(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

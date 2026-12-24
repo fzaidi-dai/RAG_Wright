@@ -47,7 +47,8 @@ class TrajectoryStore(Protocol):
 
     def flush(self, scope: tuple[str, ...], run_id: str) -> None:
         """Return once every server can read what was added to the run: a segment of it has ended, and the next may be
-        another server's. For a store that writes later than it is told; others have nothing to do."""
+        another server's. Raises when it could not be written. For a store that writes later than it is told; others have
+        nothing to do."""
         ...
 
     def delete(self, scope: tuple[str, ...], run_id: str | None = None) -> None:

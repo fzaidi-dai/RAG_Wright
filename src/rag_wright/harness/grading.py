@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from langchain.agents.middleware.types import AgentMiddleware
+from langchain_core.callbacks import adispatch_custom_event
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage, messages_from_dict, messages_to_dict
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field, ValidationError
@@ -192,6 +193,9 @@ _A_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 #: What the grader CANNOT return, but we can. A grader that raised, or overran its deadline, produces
 #: this -- and it is a distinct value on purpose: silence would read as a pass.
 GRADER_ERROR = "grader_error"
+
+#: The event the run's callbacks are told a tier's grade by, which puts it on the run's record.
+GRADED = "rag_wright_graded"
 
 #: How much transcript the grader sees. **Bounded, or the grader's bill scales with the run it judges.**
 #: The first user message is always kept whatever the tail holds: without the request, "did it do what
@@ -677,7 +681,12 @@ class GradeThisTier(AgentMiddleware):
     async def aafter_agent(self, state: Any, runtime: Any) -> None:
         """Grade this tier's run. Returns no state update, ever -- see the class."""
         self._hand_back(state.get("messages") or [])
-        self._report(await self._verdict(state.get("messages") or [], _run_of(runtime)))
+        verdict = await self._verdict(state.get("messages") or [], _run_of(runtime))
+        try:
+            await adispatch_custom_event(GRADED, verdict)
+        except Exception:  # observation, as `on_recording` is
+            logger.warning("grade_not_recorded tier=%s", self._tier, exc_info=True)
+        self._report(verdict)
 
     async def _verdict(self, messages: list[Any], run: str) -> dict[str, Any]:
         """The verdict within the pass deadline, or `GRADER_ERROR` saying why there is none. **Never raises**: the live

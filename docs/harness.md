@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-141 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+144 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -441,6 +441,20 @@ eval from a failed run), name a folder in `RAG_TRAJECTORY_DIR` and every run lea
   may be used for anyone else: `cross_tenant_use`, `False` unless the run's context has a `cross_tenant_use` that is
   `True`. Check every segment of a run before using it beyond its tenant.
 
+**Say how a run turned out**, when that is known: a test's result at once, a customer's complaint days later, from any
+server. A run nobody has judged is unknown, not passed; a later verdict stands over an earlier one, and both are kept.
+
+```python
+from rag_wright.harness import RunVerdict, record_verdict, verdicts_on
+
+record_verdict(("acme", "ss26"), "run-1", RunVerdict(passed=False, by="a reviewer", why="The cloth is 140 gsm, not 120."))
+last = verdicts_on(("acme", "ss26"), "run-1")[-1]
+```
+
+It raises when the run has no record or the verdict could not be written, and it may block, so call it with
+`asyncio.to_thread` from async code. How each tier behaved, when the run is graded against your rules (section 8), is
+recorded by itself, as a `grade` on that tier's trajectory. That says nothing of whether the answer was right.
+
 **In PostgreSQL**, for several servers, search and totals (the `rag-wright[postgres]` extra). Two roles: the one that
 creates the tables, once, when you deploy, and the one the product connects as, which the database holds to one tenant at
 a time:
@@ -459,13 +473,15 @@ week = datetime.now(UTC) - timedelta(days=7)
 for run in store.runs(("acme",), status="failed", since=week, text="washed linen"):
     print(run.run_id, run.error, run.models, run.cost_usd)
     export_trajectory(store, run.scope, run.run_id, f"exports/{run.run_id}")  # an ATIF file, for any tool that reads it
+
+wrong = store.runs(("acme",), passed=False)  # by their last verdict: each is a case for an eval
 ```
 
 - **The agent does not wait for it.** Records are written in the background, a quarter of a second at a time, and only the
   end of a run (or of its part before a question) waits for them. With the database away, recording ends and the run goes
   on. A process that crashes loses what it had not written yet.
 - **A reporting tool reads the table `runs`** in the schema `rag_wright_trajectories`: a row a run, with its tenant, status,
-  models, calls, errors, tokens and cost. The database shows it no row until it names a tenant, with
+  models, calls, errors, tokens, cost and last verdict (`passed`, empty when unknown). The database shows it no row until it names a tenant, with
   `SELECT set_config('ragwright.tenant', 'acme', false)`. For totals over every tenant, give your own operators' tool a
   role with `BYPASSRLS`.
 - **Images and long texts** are in the database too, or in another store with `blobs=`, such as `FileTrajectories` or your

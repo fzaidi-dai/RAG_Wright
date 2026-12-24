@@ -140,11 +140,11 @@ _(no docstring)_
 
 _(no docstring)_
 
-#### `PostgresTrajectories.runs(self, scope: 'tuple[str, ...]', *, status: 'str | None' = None, model: 'str | None' = None, text: 'str | None' = None, since: 'datetime | None' = None, until: 'datetime | None' = None, limit: 'int' = 100) -> 'list[RunSummary]'`
+#### `PostgresTrajectories.runs(self, scope: 'tuple[str, ...]', *, status: 'str | None' = None, model: 'str | None' = None, text: 'str | None' = None, passed: 'bool | None' = None, since: 'datetime | None' = None, until: 'datetime | None' = None, limit: 'int' = 100) -> 'list[RunSummary]'`
 
-The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they ended, a model they used, when they started (from `since`, before `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`).
+The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they ended, a model they used, whether they were judged to have `passed`, when they started (from `since`, before `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`).
 
-### `RunSummary(scope: 'tuple[str, ...]', run_id: 'str', agent: 'str | None', status: 'str | None', error: 'str | None', started: 'datetime', updated: 'datetime', models: 'list[str]', model_calls: 'int', tool_calls: 'int', errors: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', cross_tenant_use: 'bool') -> None`
+### `RunSummary(scope: 'tuple[str, ...]', run_id: 'str', agent: 'str | None', status: 'str | None', error: 'str | None', started: 'datetime', updated: 'datetime', models: 'list[str]', model_calls: 'int', tool_calls: 'int', errors: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', cross_tenant_use: 'bool', passed: 'bool | None') -> None`
 
 What one run came to. Counts and cost are of the whole run, its workers and nested agents included.
 

@@ -72,7 +72,7 @@ class EngineWorker(BaseAgent):
                 told = {"stdout": "", "stderr": f"{type(error).__name__}: {error}", "code": -1}
             await tell({"id": asked["id"], **told})
 
-        await tell({**self.asked, "instruction": instruction})
+        await tell({**self.asked, "instruction": instruction, "trajectories": str(self.logs_dir / "trajectories")})
         running: set[asyncio.Task] = set()
         async for line in worker.stdout:
             said = json.loads(line)

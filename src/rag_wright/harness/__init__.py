@@ -90,6 +90,7 @@ from rag_wright.harness.tiers import (
 )
 from rag_wright.harness.tracing import harness_tracing_on
 from rag_wright.harness.trajectory_store import register_trajectory_store
+from rag_wright.harness.verdicts import RunVerdict, record_verdict, verdicts_on
 from rag_wright.harness.withhold import withhold
 from rag_wright.harness.workers import CANNOT_ASK, DO_WHAT_WAS_ASKED, WorkerReport, build_worker, worker_spec
 
@@ -139,7 +140,7 @@ __all__ = [
     "ORCHESTRATING_PATH",
     # the store each run's trajectory goes to
     "TrajectoryStore", "FileTrajectories", "PostgresTrajectories", "RunSummary", "register_trajectory_store",
-    "check_trajectory_store", "export_trajectory",
+    "check_trajectory_store", "export_trajectory", "RunVerdict", "record_verdict", "verdicts_on",
     # what a run did, recorded; and grading it against the rules
     "RecordTheContext", "every_call", "spend", "compare", "transcript", "describe",
     "Grading", "regrade", "GradeThisTier", "grading_middleware", "rule_tools", "Verdict", "GRADER_ERROR",

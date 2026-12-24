@@ -1,6 +1,6 @@
 # ATIF trajectories: plan and ledger
 
-**Status:** approved 2026-12-24; AT-1 to AT-3b done, AT-4 in progress. Decision: ADR-0169. Each later task is approved on its own.
+**Status:** approved 2026-12-24; COMPLETE 2026-12-24, AT-1 to AT-4 done. Decision: ADR-0169. Each later task is approved on its own.
 
 ## Goal
 
@@ -46,7 +46,7 @@ a tool's result is read from the next model call's messages, and only its times 
 | AT-2 | The whole story: sub-agents and nested agents linked to the call that started them, retries and moves to a stronger model, questions to a person and their answers, resumed runs and later turns in the run's one file without repeats, summaries of a long conversation. What a program calls is recorded, and traced to Langfuse | a paused, resumed, two-worker cascade run consolidates into one linked session with nothing twice | done |
 | AT-3a | What a record may hold, and where it goes: consent status and tenant on each record, secrets redacted before anything is stored, a storage interface with the file store behind it, images and large results kept apart and named by reference | one tenant's records cannot be reached through another's; a planted key never reaches a store | done |
 | AT-3b | The PostgreSQL store: every event as JSON, and one row per run (tenant, status, models, tokens, cost, errors) to search and total; tenant separation enforced by the database; deletion of a tenant's records; export as a valid ATIF file; events written in small batches in the background | a run stored there exports to the same trajectories as the file store; one tenant's session reads no other's rows; two servers continue one run | done |
-| AT-4 | Verdicts, late ones included, in the engine's extension; the Harbor benchmark agent saves its trajectories, with a v1.8 copy for Harbor 0.31.0 | a graded run and a Harbor trial each carry their verdict | in progress |
+| AT-4 | Verdicts, late ones included, in the engine's extension; the Harbor benchmark agent saves its trajectories, with a v1.8 copy for Harbor 0.31.0 | a graded run and a Harbor trial each carry their verdict | done |
 
 Left out: token ids and log probabilities, which only reinforcement learning needs, on a model we serve ourselves; and
 the framework's shortening of long arguments in old memory-file writes, which stay recorded as first written.

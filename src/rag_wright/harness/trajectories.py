@@ -58,6 +58,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphBubbleUp
 
 from rag_wright.api import TrajectoryStore
+from rag_wright.harness.grading import GRADED
 from rag_wright.harness.models import generation_id_of, is_an_agents_turn, real_cost_of
 from rag_wright.harness.patterns import ATTEMPT
 from rag_wright.harness.redaction import Redaction
@@ -247,8 +248,7 @@ class TrajectoryRecorder(BaseCallbackHandler):
         self._agents.setdefault(self._root, _Agent())
         self._write(self._root, trajectory={"status": "running", "agent": {"name": agent}})
         # A record of its own, since a later segment's would replace it on the trajectory.
-        self._put({"type": "extension", "session_id": run_id, "trajectory_id": self._root,
-                   "extension": {"namespace": EXTENSION, "data": {"started": _now(), **about}}})
+        self._extend(self._root, {"started": _now(), **about})
 
     # --- what a model was asked, and what it said ---
 
@@ -347,8 +347,12 @@ class TrajectoryRecorder(BaseCallbackHandler):
 
     @_never_breaks_the_run
     def on_custom_event(self, name: str, data: Any, *, metadata: dict[str, Any] | None = None, **kwargs: Any) -> None:
-        """A member's attempt ended or paused; the member's agent is the graph of the step that ran it."""
+        """A member's attempt ended or paused; the member's agent is the graph of the step that ran it. Or a tier was
+        graded, in a step of its own."""
         about = metadata or {}
+        if name == GRADED:
+            self._extend(self._agent_of(about), {"grade": data, "given": _now()})
+            return
         agent = self._id(about.get(RUN_THREAD) or self._thread, *_path(about))
         if name == ATTEMPT and agent in self._agents:
             status = {"waiting": WAITING, "failed": "failed"}.get(data["outcome"], "completed")
@@ -450,6 +454,10 @@ class TrajectoryRecorder(BaseCallbackHandler):
         event = {"event_id": event_id or uuid.uuid4().hex, "timestamp": _now(), **payload}
         self._agents[agent].note(
             self._put({"type": "event", "session_id": self._run, "trajectory_id": agent, "event": event})["event"])
+
+    def _extend(self, agent: str, data: dict[str, Any]) -> None:
+        self._put({"type": "extension", "session_id": self._run, "trajectory_id": agent,
+                   "extension": {"namespace": EXTENSION, "data": data}})
 
     def _put(self, record: dict[str, Any]) -> dict[str, Any]:
         """Store a record as plain JSON with no secret in it: what a store is given, and so what is read back."""

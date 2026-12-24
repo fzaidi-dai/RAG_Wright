@@ -18,8 +18,12 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+import atif
+
+from rag_wright.harness import FileTrajectories, RunVerdict, record_verdict
+
 from eval.model_routing.ledger import Ledger
-from eval.model_routing.worker import BROKE, Row
+from eval.model_routing.worker import BROKE, Row, Scope
 
 HERE = Path(__file__).resolve().parent
 #: Modal's sandbox prices in dollars an hour for a core and for a GiB, read on 2026-12-24.
@@ -127,4 +131,21 @@ def read(row: Row, folder: Path, said: str = "") -> Row:
     elif not row.broke:
         row.outcome = f"{BROKE}no verdict from the grader"
     row.detail |= {"rewards": rewards, "trial": str(trials[0].parent)}
+    try:
+        _finish_the_record(row, trials[0].parent / "agent")
+    except Exception as error:  # noqa: BLE001 - its record must not cost a graded run, which is paid for
+        row.detail["record"] = f"{type(error).__name__}: {error}"[:400]
     return row
+
+
+def _finish_the_record(row: Row, agent: Path) -> None:
+    """Put the grader's verdict on the run's ATIF record, and a copy of the record in ATIF v1.8 where Harbor's own tools
+    look for one: Harbor 0.31.0 reads no later version."""
+    store, scope = FileTrajectories(agent / "trajectories"), Scope(row.bench).scope
+    path = store.folder(scope, row.run) / "events.atif-e.jsonl"
+    if not path.exists():
+        return  # the worker was stopped before it began
+    if row.passed is not None:
+        record_verdict(scope, row.run, RunVerdict(row.passed, "the benchmark's own tests", row.score), store=store)
+    (run,) = atif.downgrade_to_v1(atif.consolidate(atif.load(path)))
+    (agent / "trajectory.json").write_text(json.dumps(run.to_json_dict(), ensure_ascii=False))

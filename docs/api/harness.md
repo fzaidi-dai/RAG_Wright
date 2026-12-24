@@ -602,13 +602,17 @@ _(no docstring)_
 
 _(no docstring)_
 
-#### `PostgresTrajectories.runs(self, scope: 'tuple[str, ...]', *, status: 'str | None' = None, model: 'str | None' = None, text: 'str | None' = None, since: 'datetime | None' = None, until: 'datetime | None' = None, limit: 'int' = 100) -> 'list[RunSummary]'`
+#### `PostgresTrajectories.runs(self, scope: 'tuple[str, ...]', *, status: 'str | None' = None, model: 'str | None' = None, text: 'str | None' = None, passed: 'bool | None' = None, since: 'datetime | None' = None, until: 'datetime | None' = None, limit: 'int' = 100) -> 'list[RunSummary]'`
 
-The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they ended, a model they used, when they started (from `since`, before `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`).
+The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they ended, a model they used, whether they were judged to have `passed`, when they started (from `since`, before `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`).
 
-### `RunSummary(scope: 'tuple[str, ...]', run_id: 'str', agent: 'str | None', status: 'str | None', error: 'str | None', started: 'datetime', updated: 'datetime', models: 'list[str]', model_calls: 'int', tool_calls: 'int', errors: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', cross_tenant_use: 'bool') -> None`
+### `RunSummary(scope: 'tuple[str, ...]', run_id: 'str', agent: 'str | None', status: 'str | None', error: 'str | None', started: 'datetime', updated: 'datetime', models: 'list[str]', model_calls: 'int', tool_calls: 'int', errors: 'int', input_tokens: 'int', output_tokens: 'int', cost_usd: 'float', cross_tenant_use: 'bool', passed: 'bool | None') -> None`
 
 What one run came to. Counts and cost are of the whole run, its workers and nested agents included.
+
+### `RunVerdict(passed: 'bool | None', by: 'str', score: 'float | None' = None, why: 'str' = '', given: 'datetime' = <factory>) -> None`
+
+One judgement of a finished run: whether it `passed`, a `score` on the judge's own scale, or both.
 
 ### `RecordTheContext(sink: 'dict[str, Any]', label: 'str') -> 'None'`
 
@@ -1331,6 +1335,14 @@ The rules every `TrajectoryStore` keeps. Raises `AssertionError` naming the rule
 ### `export_trajectory(store: 'TrajectoryStore', scope: 'tuple[str, ...]', run_id: 'str', folder: 'str | Path') -> 'Path'`
 
 Write one run as an ATIF v2.0 events file in `folder`, with its images and long texts beside it, for the `atif` package or any tool that reads the format; the file's path. Raises `LookupError` when the store has no such run, and `FileExistsError` rather than write over a file.
+
+### `record_verdict(scope: 'tuple[str, ...]', run_id: 'str', verdict: 'RunVerdict', *, store: 'TrajectoryStore | None' = None) -> 'None'`
+
+Add `verdict` to the record of a run that has ended or waits, in the registered store or `store`. It has been written when this returns, so it may block: from async code, use `asyncio.to_thread`. Raises `LookupError` when the run has no record there, and the store's own error when it cannot be written.
+
+### `verdicts_on(scope: 'tuple[str, ...]', run_id: 'str', *, store: 'TrajectoryStore | None' = None) -> 'list[RunVerdict]'`
+
+What the run was judged to be, in the order it was said: the last stands. **None means unknown, not passed.**
 
 ### `every_call(sink: 'dict[str, Any]') -> 'list[dict[str, Any]]'`
 

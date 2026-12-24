@@ -1,10 +1,11 @@
 """The engine's half of a Harbor task: a worker with one tool, `terminal`, whose commands are run by the process that
 started this one (`harbor_env/engine_agent.py`). They talk in lines of JSON over stdin and stdout.
 
-    in   {"instruction", "row", "ledger", "run_limit_usd"}, then {"id", "stdout", "stderr", "code"} for each command
+    in   {"instruction", "row", "ledger", "run_limit_usd", "trajectories"}, then {"id", "stdout", "stderr", "code"} for each command
     out  {"id", "command", "timeout_s"} for each command, and {"row"} last
 
-What was run and what came back is also printed, which `engine_agent.py` keeps in the task's `worker.log`.
+What was run and what came back is also printed, which `engine_agent.py` keeps in the task's `worker.log`. The run's ATIF
+record goes to the folder `trajectories`, as it happens, so a worker that is stopped leaves what it did.
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ from typing import Any
 from dotenv import load_dotenv
 from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
+
+from rag_wright.harness import FileTrajectories, register_trajectory_store
 
 from eval.model_routing.ledger import Ledger
 from eval.model_routing.worker import Row, Worker
@@ -115,6 +118,7 @@ async def main() -> None:
     lines = asyncio.StreamReader(limit=2**24)  # not a thread reading stdin: one left waiting would keep the process alive
     await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(lines), sys.stdin)
     asked = json.loads(await lines.readline())
+    register_trajectory_store(FileTrajectories(asked["trajectories"]))
     container = Container(lines.readline, write)
     listening = asyncio.create_task(container.listen())
     row = await do(asked, container, model=_from_file(asked["script"]) if asked.get("script") else None)

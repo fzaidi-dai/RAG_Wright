@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS {s}.runs (
     agent text, status text, error text, started timestamptz, updated timestamptz, models text[] NOT NULL DEFAULT '{{}}',
     model_calls bigint NOT NULL DEFAULT 0, tool_calls bigint NOT NULL DEFAULT 0, errors bigint NOT NULL DEFAULT 0,
     input_tokens bigint NOT NULL DEFAULT 0, output_tokens bigint NOT NULL DEFAULT 0, cost_usd numeric NOT NULL DEFAULT 0,
-    cross_tenant_use boolean NOT NULL DEFAULT false,
+    cross_tenant_use boolean NOT NULL DEFAULT false, passed boolean,
     PRIMARY KEY (tenant, scope, run_id), CHECK (scope[1] = tenant));
 CREATE INDEX IF NOT EXISTS runs_started ON {s}.runs (tenant, started DESC);
 CREATE TABLE IF NOT EXISTS {s}.blobs (
@@ -115,7 +115,7 @@ segments AS (SELECT * FROM run WHERE about ? 'started'),
 root AS (SELECT seq, event->'trajectory' AS told FROM run
          WHERE agent = (SELECT agent FROM segments ORDER BY seq LIMIT 1) AND event ? 'trajectory')
 INSERT INTO {{s}}.runs (tenant, scope, run_id, agent, status, error, started, updated, models, model_calls, tool_calls,
-                      errors, input_tokens, output_tokens, cost_usd, cross_tenant_use)
+                      errors, input_tokens, output_tokens, cost_usd, cross_tenant_use, passed)
 SELECT %(tenant)s, %(scope)s, %(run_id)s,
     (SELECT told#>>'{{{{agent,name}}}}' FROM root WHERE told#>'{{{{agent,name}}}}' IS NOT NULL ORDER BY seq DESC LIMIT 1),
     (SELECT told->>'status' FROM root WHERE told ? 'status' ORDER BY seq DESC LIMIT 1),
@@ -129,12 +129,14 @@ SELECT %(tenant)s, %(scope)s, %(run_id)s,
     coalesce(sum((event#>>'{{{{step,metrics,input_tokens}}}}')::bigint), 0),
     coalesce(sum((event#>>'{{{{step,metrics,output_tokens}}}}')::bigint), 0),
     coalesce(sum((event#>>'{{{{step,metrics,cost_usd}}}}')::numeric), 0),
-    coalesce((SELECT bool_and(about->'cross_tenant_use' = 'true') FROM segments), false)
+    coalesce((SELECT bool_and(about->'cross_tenant_use' = 'true') FROM segments), false),
+    (SELECT (about#>>'{{{{verdict,passed}}}}')::boolean FROM run WHERE about#>>'{{{{verdict,passed}}}}' IS NOT NULL
+     ORDER BY seq DESC LIMIT 1)
 FROM run
 ON CONFLICT (tenant, scope, run_id) DO UPDATE SET (agent, status, error, started, updated, models, model_calls, tool_calls,
-    errors, input_tokens, output_tokens, cost_usd, cross_tenant_use) = (EXCLUDED.agent, EXCLUDED.status, EXCLUDED.error,
+    errors, input_tokens, output_tokens, cost_usd, cross_tenant_use, passed) = (EXCLUDED.agent, EXCLUDED.status, EXCLUDED.error,
     EXCLUDED.started, EXCLUDED.updated, EXCLUDED.models, EXCLUDED.model_calls, EXCLUDED.tool_calls, EXCLUDED.errors,
-    EXCLUDED.input_tokens, EXCLUDED.output_tokens, EXCLUDED.cost_usd, EXCLUDED.cross_tenant_use)
+    EXCLUDED.input_tokens, EXCLUDED.output_tokens, EXCLUDED.cost_usd, EXCLUDED.cross_tenant_use, EXCLUDED.passed)
 """
 
 
@@ -159,6 +161,8 @@ class RunSummary:
     cost_usd: float
     #: Whether every part of it may be used for anyone but its tenant.
     cross_tenant_use: bool
+    #: The last verdict on it (`record_verdict`). **`None` is unknown**: nobody has said.
+    passed: bool | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +262,8 @@ class PostgresTrajectories:
     def flush(self, scope: tuple[str, ...], run_id: str) -> None:
         run = validate_run(scope, run_id)
         self._written(lambda held: held == run)
+        with self._changed:
+            self._refuse_if_lost(run)
 
     def delete(self, scope: tuple[str, ...], run_id: str | None = None) -> None:
         validate_run(scope, run_id)
@@ -272,19 +278,20 @@ class PostgresTrajectories:
     # --- finding runs ---
 
     def runs(self, scope: tuple[str, ...], *, status: str | None = None, model: str | None = None,
-             text: str | None = None, since: datetime | None = None, until: datetime | None = None,
-             limit: int = 100) -> list[RunSummary]:
+             text: str | None = None, passed: bool | None = None, since: datetime | None = None,
+             until: datetime | None = None, limit: int = 100) -> list[RunSummary]:
         """The runs of `scope` and of the narrower scopes in it, newest first, that are all of what is asked: how they
-        ended, a model they used, when they started (from `since`, before `until`), and words said or used in one step of
-        them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`)."""
+        ended, a model they used, whether they were judged to have `passed`, when they started (from `since`, before
+        `until`), and words said or used in one step of them (`text`, as a web search is written: `washed linen`, `"exact words"`, `-not`)."""
         validate_run(scope)
         asked = {"status = %(status)s": status, "%(model)s = ANY (models)": model, "started >= %(since)s": since,
-                 "started < %(until)s": until,
+                 "started < %(until)s": until, "passed = %(passed)s": passed,
                  "(scope, run_id) IN (SELECT scope, run_id FROM {s}.runs_that_say(%(text)s))": text}
         where = " AND ".join([_WITHIN, *(condition for condition, value in asked.items() if value is not None)])
         columns = ", ".join(column.name for column in fields(RunSummary))
         rows = self._ask(scope, f"SELECT {columns} FROM {{s}}.runs WHERE {where} ORDER BY started DESC, run_id LIMIT %(limit)s",
-                         status=status, model=model, since=since, until=until, text=text, limit=limit)
+                         status=status, model=model, since=since, until=until, text=text, passed=passed,
+                         limit=limit)
         return [RunSummary(**{**dict(zip(columns.split(", "), row)), "scope": tuple(row[0]),
                               "cost_usd": float(row[13])}) for row in rows]
 
@@ -343,8 +350,7 @@ class PostgresTrajectories:
 
     def _hold(self, item: _Item) -> None:
         with self._changed:
-            if item.run in self._lost:
-                raise RuntimeError(f"run {item.run[1]!r} could not be written to its database, so its record ends here")
+            self._refuse_if_lost(item.run)
             if self._queue and self._size + item.size > _MOST_HELD:
                 self._give_up(item.run)
                 raise RuntimeError("the trajectories' database is too far behind: too much is held for it")
@@ -357,6 +363,10 @@ class PostgresTrajectories:
                 self._writer = threading.Thread(target=self._write_all, name="trajectories", daemon=True)
                 self._writer.start()
             self._changed.notify_all()
+
+    def _refuse_if_lost(self, run: _Run) -> None:
+        if run in self._lost:
+            raise RuntimeError(f"run {run[1]!r} could not be written to its database, so its record ends here")
 
     def _written(self, mine: Callable[[_Run], bool]) -> None:
         """Wait until what is held of these runs is written, or given up."""
