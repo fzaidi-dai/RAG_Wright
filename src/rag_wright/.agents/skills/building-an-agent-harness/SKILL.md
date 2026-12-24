@@ -544,6 +544,9 @@ The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 
   no tool results, the stronger model read every document again and cost more than starting afresh; with them it did not.
 - **Several cheap models?** Make the cascade's first member a `Route`: it chooses who tries, and the task still moves up at
   most once. Worth it only when your measurements show the cheap models failing on different kinds of task.
+- **Choosing by kind of task?** Declare a `RoutePolicy` rather than writing the function: the members each kind prefers,
+  what it needs, your measured quality and a floor. Code keeps a task from a model that cannot read or hold it, and
+  refuses when none can. It trusts the profile, so state `input_kinds` and `context_tokens` there.
 - **Measure on your own tasks before you choose the members.** Give each model the same tasks through your real worker,
   grade with something other than the model, and compare pass rate, cost and time. A handful of tasks finds the faults in
   your setup; it does not rank the models.

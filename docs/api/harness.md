@@ -210,11 +210,11 @@ A memory operation reached the store with no run context.
 
 How a worker may act by writing code. The default is no code at all.
 
-### `Route(members: 'Mapping[str, str | dict[str, Any]]', default: 'str', choose: 'Choose | None' = None, when: 'Mapping[str, str]' = <factory>, threshold: 'float' = 0.5) -> None`
+### `Route(members: 'Mapping[str, str | dict[str, Any]]', default: 'str', choose: 'Choose | RoutePolicy | None' = None, when: 'Mapping[str, str]' = <factory>, threshold: 'float' = 0.5) -> None`
 
 Choose one member for each task; only it runs.
 
-`choose` is the product's or the engine's function. Without one, the decision model chooses from `when`, what each member is for. The `default` runs whenever there is no usable choice: the decision model is unavailable or less sure than `threshold`, or the function declined, failed, or named no member.
+`choose` is the product's function, or a `RoutePolicy`, which chooses by kind of task. Without one, the decision model chooses from `when`, what each member is for. The `default` runs whenever there is no usable choice: the decision model is unavailable or less sure than `threshold`, or the function declined, failed, or named no member.
 
 ### `RouteTask(worker: 'str', brief: 'str', members: 'tuple[str, ...]', context: 'Any', run: 'str') -> None`
 
@@ -223,6 +223,36 @@ What a route's function is given: the task to choose a member for.
 ### `Chosen(member: 'str', why: 'str' = '') -> None`
 
 A member, and why it was chosen, in words for the record.
+
+### `Refused(why: 'str') -> None`
+
+No member takes the task, and why. The worker ends without running one.
+
+### `RoutePolicy(kinds: 'Mapping[str, TaskKind]', kind_of: 'KindOf | None' = None, floor: 'float | None' = None, when_none_fits: "Literal['refuse', 'default']" = 'refuse') -> None`
+
+A `Route`'s `choose`, declared: `Route(members, default=, choose=RoutePolicy(kinds={...}))`.
+
+A task runs on the first member its kind prefers that qualifies, then the default, then the others in order. A task of no known kind starts at the default. As the first member of a `Cascade`, it hands a task no cheap member qualifies for to the stronger one, and moves nothing up to a stronger one that does not qualify.
+
+#### `RoutePolicy.check_members(self, members: 'Iterable[str]') -> 'None'`
+
+Refuse a preference for a member the route does not have.
+
+#### `RoutePolicy.kind_for(self, task: 'Any', decider: 'Any', threshold: 'float') -> 'tuple[str | None, str]'`
+
+The task's kind, and how it was told, or why it was not.
+
+#### `RoutePolicy.unfit(self, kind: 'str | None', carried: 'Needs', member: 'str', profile: 'Any') -> 'str'`
+
+Why `member`, on a model with this `profile` (`None`: unknown), does not qualify; empty when it does.
+
+#### `RoutePolicy.first_fit(self, kind: 'str | None', carried: 'Needs', profiles: 'Mapping[str, Any]', default: 'str') -> 'tuple[str | None, str]'`
+
+The first member that qualifies, in the order this kind prefers them, and why those before it do not.
+
+### `TaskKind(when: 'str' = '', prefer: 'tuple[str, ...]' = (), input_kinds: 'frozenset[str]' = frozenset(), context_tokens: 'int' = 0, quality: 'Mapping[str, float]' = <factory>) -> None`
+
+One kind of task.
 
 ### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Route]', check: 'Check | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False) -> None`
 
@@ -238,7 +268,7 @@ An attempt is accepted when it reports, its `status` is `done`, and `check`, if 
 
 What a cascade's check is given: a finished report, and the task it answers.
 
-### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>) -> None`
+### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>, refused: 'str' = '') -> None`
 
 What one dispatch of a worker with a pattern did.
 

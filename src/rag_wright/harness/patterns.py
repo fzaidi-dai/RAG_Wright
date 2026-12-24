@@ -42,6 +42,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
+from rag_wright.harness.policy import Refused, RoutePolicy, carried_by
 from rag_wright.harness.stalled import STOPPED
 from rag_wright.harness.tracing import add_to_span
 
@@ -51,6 +52,8 @@ logger = logging.getLogger(__name__)
 MOVED_UP = "rag_wright_moved_up"
 #: What `STOPPED` says of a report the last member's check rejected.
 NOT_ACCEPTED = "not_accepted"
+#: And of a task no member qualified for.
+REFUSED = "refused"
 #: Characters of tool results a brief repeats: enough to spare most re-reading (MR-2), and a bound on what it costs.
 BRIEF_RESULTS = 24_000
 #: Characters of one call's arguments a brief shows.
@@ -86,23 +89,23 @@ class Chosen:
     why: str = ""
 
 
-#: A route's function: the member for a task (its name, or a `Chosen` saying why), or `None` for the default.
-Choose = Callable[[RouteTask], "Chosen | str | None | Awaitable[Chosen | str | None]"]
+#: A route's function: the member for a task (its name, or a `Chosen` saying why), `None` for the default, or `Refused`.
+Choose = Callable[[RouteTask], "Chosen | Refused | str | None | Awaitable[Chosen | Refused | str | None]"]
 
 
 @dataclass(frozen=True, slots=True)
 class Route:
     """Choose one member for each task; only it runs.
 
-    `choose` is the product's or the engine's function. Without one, the decision model chooses from `when`, what each
-    member is for. The `default` runs whenever there is no usable choice: the decision model is unavailable or less
-    sure than `threshold`, or the function declined, failed, or named no member.
+    `choose` is the product's function, or a `RoutePolicy`, which chooses by kind of task. Without one, the decision
+    model chooses from `when`, what each member is for. The `default` runs whenever there is no usable choice: the
+    decision model is unavailable or less sure than `threshold`, or the function declined, failed, or named no member.
     """
 
     #: `{name: model id, or a worker_spec}`: this worker on that model, or a specialist returning the same report.
     members: Mapping[str, str | dict[str, Any]]
     default: str
-    choose: Choose | None = None
+    choose: Choose | RoutePolicy | None = None
     when: Mapping[str, str] = field(default_factory=dict)
     threshold: float = 0.5
 
@@ -116,6 +119,8 @@ class Route:
             raise ValueError("with no `choose`, `when` says what each member is for: name every member in it")
         if not 0.0 <= self.threshold <= 1.0:
             raise ValueError(f"threshold={self.threshold!r} is not a probability")
+        if isinstance(self.choose, RoutePolicy):
+            self.choose.check_members(self.members)
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,6 +226,8 @@ class PatternRun:
     pattern: str
     members: tuple[str, ...]
     attempts: list[Attempt] = field(default_factory=list)
+    #: Why no member was given the task; empty when one was.
+    refused: str = ""
 
 
 def check_members(spec: dict[str, Any]) -> None:
@@ -259,6 +266,8 @@ class _State(FilesystemState):
     member: NotRequired[str]
     why: NotRequired[str]
     record: NotRequired[int]
+    #: The kind of task a policy found it to be, which a move up is checked against.
+    kind: NotRequired[str | None]
     #: What a cascade's second member is given in place of the task; empty for the first.
     handed: NotRequired[str]
 
@@ -275,7 +284,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     product's, for a member with none of its own; `spent`, the run's tally, and `budget`, what the run is held to.
     """
     worker, pattern = spec["name"], spec["pattern"]
-    kind = type(pattern).__name__.lower()
+    pattern_name = type(pattern).__name__.lower()
     specs = members_of(spec)
     names, route = tuple(specs), _route_of(pattern)
     #: Who a cascade moves up to.
@@ -284,20 +293,53 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     if isinstance(pattern, Cascade) and not pattern.repeat_safe and any(member["tools"] for member in specs.values()):
         _warn_it_may_repeat(worker)
 
-    async def choose(state: _State, runtime: Runtime) -> dict[str, Any]:
+    policy = route.choose if route is not None and isinstance(route.choose, RoutePolicy) else None
+    profiles = {name: _profile_of(member.get("model_id") or model_id) for name, member in specs.items()}
+
+    def unfit(member: str, kind: str | None, state: _State) -> str:
+        """Why the policy says this member cannot take the task; empty when it can, or there is no policy."""
+        return "" if policy is None else policy.unfit(kind, carried_by(state["messages"]), member, profiles[member])
+
+    async def by_policy(state: _State, task: RouteTask) -> tuple[Chosen | Refused, str | None]:
+        """The policy's choice, or, in a cascade, the stronger member when no cheap one qualifies; and the kind."""
+        kind, told = await policy.kind_for(task, decider, route.threshold)
+        cheap = {name: profiles[name] for name in route.members}
+        member, passed = policy.first_fit(kind, carried_by(state["messages"]), cheap, route.default)
+        if member is None and isinstance(pattern, Cascade):
+            why = unfit(large, kind, state)
+            member, passed = None if why else large, "; ".join(filter(None, (passed, why)))
+        if member is None and policy.when_none_fits == "refuse":
+            return Refused(f"{told}, and none qualifies: {passed}"), kind
+        if member is None:
+            return Chosen(route.default, f"the default, though none qualifies: {told}; {passed}"), kind
+        return Chosen(member, "; ".join(filter(None, (told, passed)))), kind
+
+    async def choose(state: _State, runtime: Runtime) -> Command:
+        kind = state.get("kind")
         run = _run_of(runtime)
         records = spent.of(run).patterns
-        if "member" in state:
-            chosen = Chosen(state["member"], "it holds this conversation")
-        elif isinstance(pattern, Cascade) and (asker := _owed_an_answer(records, worker)):
+        task = RouteTask(worker, _brief(state), tuple(route.members), runtime.context, run) if route is not None else None
+        holder = state.get("member")
+        # a later message may bring what the member holding the conversation cannot take
+        if holder and not unfit(holder, kind, state):
+            chosen = Chosen(holder, "it holds this conversation")
+        elif asker := _owed_an_answer(records, worker):
             chosen = Chosen(asker, ASKED)
+            if policy is not None:  # the member is settled; a move up is still checked against the kind
+                kind, _told = await policy.kind_for(task, decider, route.threshold)
         elif route is None:
             chosen = Chosen(names[0], "it tries first")
+        elif policy is not None:
+            chosen, kind = await by_policy(state, task)
         else:
-            chosen = await _choose(route, RouteTask(worker, _brief(state), tuple(route.members), runtime.context, run),
-                                   decider)
-        records.append(PatternRun(worker, kind, names))
-        return {"member": chosen.member, "why": chosen.why, "record": len(records) - 1, "handed": ""}
+            chosen = await _choose(route, task, decider)
+        records.append(record := PatternRun(worker, pattern_name, names))
+        if isinstance(chosen, Refused):
+            record.refused = chosen.why
+            runtime.stream_writer({"dispatch": asdict(record)})
+            return Command(goto=END, update={"messages": [_refusal(chosen.why)], "structured_response": None})
+        return Command(goto="attempt", update={"member": chosen.member, "why": chosen.why, "record": len(records) - 1,
+                                               "handed": "", "kind": kind})
 
     async def attempt(state: _State, runtime: Runtime) -> dict[str, Any] | Command:
         name, run = state["member"], _run_of(runtime)
@@ -305,7 +347,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         # a resume in another process starts with a fresh tally, which does not have the dispatch's record
         record = records[state["record"]] if state["record"] < len(records) else None
         if record is None:
-            records.append(record := PatternRun(worker, kind, names))
+            records.append(record := PatternRun(worker, pattern_name, names))
         if not record.attempts or record.attempts[-1].member != name:  # else a resume of the same attempt
             record.attempts.append(Attempt(name, specs[name].get("model_id") or model_id, state["why"]))
         tried = record.attempts[-1]
@@ -328,9 +370,12 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
                 tried.not_accepted = await _why_not(pattern, tried, failed, reached, Checked(
                     worker, name, _brief(state), reached.get("structured_response"), runtime.context, run))
                 if tried.not_accepted and name != large:
-                    if _calls_left(spent, budget, f"{worker}/{large}", run) >= ENOUGH_CALLS:
+                    if why := unfit(large, state.get("kind"), state):
+                        tried.not_accepted += f"; it does not move up: {why}"
+                    elif _calls_left(spent, budget, f"{worker}/{large}", run) >= ENOUGH_CALLS:
                         return Command(goto="attempt", update=_moving_up(state, name, large, tried, given, reached))
-                    tried.not_accepted += "; the run's budget has too little left to move up"
+                    else:
+                        tried.not_accepted += "; the run's budget has too little left to move up"
         finally:
             runtime.stream_writer({"dispatch": asdict(record)})
         if failed is not None:
@@ -340,10 +385,9 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         return _handed_up(reached, state)
 
     graph = StateGraph(_State, context_schema=context_schema, input_schema=_Asked, output_schema=_Answered)
-    graph.add_node("choose", choose)
+    graph.add_node("choose", choose, destinations=("attempt", END))
     graph.add_node("attempt", attempt, destinations=("attempt", END))
     graph.add_edge(START, "choose")
-    graph.add_edge("choose", "attempt")
     return graph.compile(name=worker)
 
 
@@ -476,7 +520,19 @@ def _handed_up(reached: dict[str, Any], state: _State) -> dict[str, Any]:
     return {**reached, "messages": [m for m in reached["messages"] if m.id != MOVED_UP]} if state.get("handed") else reached
 
 
-async def _choose(route: Route, task: RouteTask, decider: Any) -> Chosen:
+def _refusal(why: str) -> AIMessage:
+    """What a worker that ran no member says: a stop, never an answer."""
+    return AIMessage(content=f"This task was not started: {why}. Asking again the same way will be refused again.",
+                     additional_kwargs={STOPPED: REFUSED})
+
+
+def _profile_of(model_id: str | None) -> Any:
+    from rag_wright.api import profile_for
+
+    return profile_for(model_id) if model_id else None
+
+
+async def _choose(route: Route, task: RouteTask, decider: Any) -> Chosen | Refused:
     """The member for `task`: the function's, or the decision model's, or the default with the reason it runs."""
     if route.choose is None:
         routed = await decider.choose(task.run, task.brief, WHICH_MEMBER, route.when)
@@ -495,6 +551,8 @@ async def _choose(route: Route, task: RouteTask, decider: Any) -> Chosen:
         return Chosen(route.default, f"the default: choosing failed ({type(error).__name__})")
     if chosen is None:
         return Chosen(route.default, "the default: no member was chosen")
+    if isinstance(chosen, Refused):
+        return chosen
     chosen = chosen if isinstance(chosen, Chosen) else Chosen(chosen, "chosen by the product's function")
     if chosen.member not in route.members:
         logger.warning("route_chose_no_member worker=%s chose=%r members=%s", task.worker, chosen.member, task.members)

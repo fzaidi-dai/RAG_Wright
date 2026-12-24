@@ -280,7 +280,7 @@ def test_A_DISPATCHS_RECORD_IS_TOLD_WHEN_ITS_ATTEMPT_ENDS() -> None:
 
     (told,) = [json.loads(json.dumps(e.data)) for e in events if e.name == "dispatch"]
     (attempt,) = told.pop("attempts")
-    assert told == {"worker": "matcher", "pattern": "route", "members": ["small", "large"]}
+    assert told == {"worker": "matcher", "pattern": "route", "members": ["small", "large"], "refused": ""}
     assert (attempt["member"], attempt["outcome"], attempt["model_calls"], attempt["cost_usd"]) == ("large", "done", 1, 0.001)
 
 
@@ -346,3 +346,21 @@ def test_A_WORKER_WITH_NO_PATTERN_IS_HANDED_TO_THE_LIBRARY_AS_BEFORE() -> None:
     model, _ = recording(AIMessage(content="x"))
     build_orchestrator(_a_context(), _resources(), _settings(), model=model,
                        definition=dataclasses.replace(_fabric(), surface=PrecedentSurface(), workers=(_matcher(None),)))
+
+
+def test_A_PERSONS_ANSWER_GOES_TO_THE_MEMBER_THAT_ASKED_AND_NOT_THROUGH_THE_ROUTE_AGAIN() -> None:
+    """The answer arrives as a new dispatch with another brief, which the route could give to a member that never asked."""
+    def again(what: str, ident: str) -> AIMessage:
+        return _call("task", {"description": what, "subagent_type": "matcher"}, ident)
+
+    asks = _call("FabricFindings", {"status": "blocked", "need": "Which season?", "swatches": []}, "b1")
+    door = _door(Route(MODELS, default="small", choose=lambda task: "large" if "summer" not in task.brief else "small"),
+                 DISPATCH, asks, again("Match poplin, for summer.", "t2"), _reports("poplin"),
+                 again("Match twill, for summer.", "t3"), _reports("twill", ident="r3"), AIMessage(content="Matched."),
+                 entry="orchestrator")
+    paused, spent = _ask(door)
+    assert paused.waiting_on.question == "Which season?"
+    asyncio.run(door.answer(_a_context(), "r", "Summer"))
+
+    assert [(p.attempts[0].member, p.attempts[0].why) for p in spent.patterns][1:] == [
+        ("large", "it asked the person"), ("small", "chosen by the product's function")]

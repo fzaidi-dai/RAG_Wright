@@ -33,6 +33,11 @@ whole history again at full price.
 9. **Every dispatch leaves a record** (`PatternRun`), told as a run event and seen as spans in Langfuse. Learned
    routing will be built from these.
 
+10. **A route's choice can be declared by kind of task** (`RoutePolicy`, MR-6, 2026-12-24): preferred members, what the
+    kind needs, and measured quality with a floor. Code checks each member's profile, and what is unknown does not
+    qualify. When none qualifies the task is refused, unless the product runs the default; in a cascade it goes to the
+    stronger member first. The policy learns nothing.
+
 ## Consequences
 
 - A product cuts cost with one argument, and its orchestrator, budgets, questions and resumes work as before.

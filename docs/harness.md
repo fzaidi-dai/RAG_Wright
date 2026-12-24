@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-131 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+134 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -1004,6 +1004,36 @@ Cascade({"cheap": Route({"lookup": "qwen3.8-27b-or", "reasoning": "deepseek-flas
 The members are then `lookup`, `reasoning` and `strong`; `cheap` only names the route. A task still moves up at most once,
 and always to `strong`, never to the other cheap member. One record holds the route's reason and both attempts. A question
 handed up by a cheap member (`blocked_moves_up=False`) is answered to that member, whatever the route would choose by then.
+
+**Choosing by policy.** `RoutePolicy` is a route's `choose`, declared by kind of task and checked in code:
+
+```python
+from rag_wright.harness import Route, RoutePolicy, TaskKind
+
+policy = RoutePolicy(floor=0.8, kinds={
+    "lookup": TaskKind(when="One plain lookup.", prefer=("small",), quality={"small": 0.92, "large": 0.95}),
+    "photo": TaskKind(when="Reading a photo of a report.", prefer=("large",), input_kinds=frozenset({"image"}),
+                      quality={"large": 0.88})})
+Route({"small": "deepseek-flash", "large": "qwen3.8-27b-or"}, default="small", choose=policy)
+```
+
+- **The kind** comes from your `kind_of` function, or from the decision model reading each kind's `when`. A task it cannot
+  place has no kind and starts at the default.
+- **The member** is the first that qualifies: those the kind prefers, then the default, then the others.
+- **It qualifies when its model's profile says it can**: it reads what the task carries and what the kind needs
+  (`input_kinds`), and holds it (`context_tokens`). With a `floor`, its measured `quality` on this kind must reach it.
+  **What is not known does not qualify**: a profile that does not state its input kinds is not given images, and with a
+  floor a member you have not measured is not used. Fill in `ModelProfile.input_kinds` and `context_tokens`.
+- **When none qualifies the task is refused**: no model runs, the worker says why, and the record's `refused` holds it.
+  `when_none_fits="default"` runs the default instead. A function of your own may return `Refused(why)` too.
+- **As a cascade's first member**, a policy sends a task no cheap member qualifies for straight to the stronger one, and
+  never moves a task up to a stronger one that does not qualify. With a `floor`, give the stronger member's `quality` for
+  each kind too, or nothing moves up to it.
+- **A conversation that stays with one member** leaves it when a later message brings what it cannot take.
+
+It does not learn: the preferences and qualities are yours, from your own tasks.
+
+**A person's answer goes to the member that asked**, in a `Route` as in a `Cascade`, and not through the choice again.
 
 **The record.** Each dispatch leaves a `PatternRun`: the members, and an `Attempt` for each try, with its `outcome`, `why` it
 ran, `not_accepted`, calls, tokens and cost. It is told as `dispatch` run events (section 5), and in Langfuse each attempt is
