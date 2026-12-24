@@ -1000,8 +1000,8 @@ worker_spec("swatch_checker", "Checks swatches against a buyer's standard.", pro
   | up to some 20,000 rows of 30 cells | return the rows from the tool, and let the program compute |
   | more, and a query can narrow it | filter or total in the tool's own database, and return the result |
   | more, and the work needs all of it | Python in a sandbox profile (below), with pandas or polars in its Dockerfile and the data in its image; a tool's result still crosses into a sandbox as text |
-- In QuickJS a program stopped by `timeout_s` after its first `await` is reported as `Deadlock`, not `Timeout`
-  (`langchain_quickjs`).
+- **A program that ran out of time is told so**, with its limit (`<error type="Timeout">`), and the worker's next program
+  runs. One that awaits a promise nothing resolves is told `Deadlock`.
 - In QuickJS a failed call reaches the program as `Host function failed`, without the reason (`langchain_quickjs`);
   the model is given the reason by the error policy. Python programs get the reason (`tools.ToolError`).
 

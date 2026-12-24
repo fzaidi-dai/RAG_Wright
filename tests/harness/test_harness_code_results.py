@@ -25,11 +25,12 @@ from tests.harness.test_harness_patterns import _metered
 ROWS = [{"id": number, **{f"cell_{cell}": number * cell / 7 for cell in range(28)}} for number in range(1_941)]
 
 
-async def _programs(value: Any, *programs: str, timeout_s: float = 10.0) -> list[str]:
+async def _programs(value: Any, *programs: str, timeout_s: float = 10.0, tool_takes_s: float = 0.0) -> list[str]:
     """What each program, run in turn by one worker whose `read` tool gives `value`, sent back to the model."""
     @tool
-    def read() -> Any:
+    async def read() -> Any:
         """Read the records."""
+        await asyncio.sleep(tool_takes_s)
         if isinstance(value, Exception):
             raise value
         return value
@@ -106,7 +107,28 @@ def test_FIVE_PROGRAMS_READING_MANY_ROWS_AT_ONCE_ARE_QUICK() -> None:
 
 
 def test_THE_TIME_LIMIT_COVERS_READING_THE_RESULT() -> None:
-    """The library calls a limit reached after an `await` a deadlock; either way the program is stopped."""
     looped = "const rows = await tools.read({}); let n = 0; for (const row of rows) { for (const key in row) n++; } n"
 
-    assert "<error" in _program(ROWS * 12, looped, timeout_s=0.15)
+    assert 'type="Timeout"' in _program(ROWS * 12, looped, timeout_s=0.15)
+
+
+def test_A_PROGRAM_STOPPED_AFTER_AN_AWAIT_IS_TOLD_ITS_TIME_LIMIT() -> None:
+    """PS-115: the library calls it a deadlock, and tells the model to look for a missing resolver."""
+    code = "console.log('read'); await tools.read({}); while (true) {}"
+    stopped, after = asyncio.run(_programs([1], code, "(await tools.read({})).length", timeout_s=0.4))
+
+    assert 'type="Timeout"' in stopped and "0.4 s" in stopped and "Deadlock" not in stopped, stopped
+    assert stopped.startswith("<stdout>\nread"), "what it printed is kept"
+    assert "<result>1</result>" in after, "the next program runs"
+
+
+def test_A_PROMISE_NOTHING_RESOLVES_IS_STILL_A_DEADLOCK() -> None:
+    assert 'type="Deadlock"' in _program([1], "await tools.read({}); await new Promise(() => {})")
+
+
+def test_A_PROGRAM_THAT_PRINTS_THE_WORDS_OF_A_DEADLOCK_IS_LEFT_ALONE() -> None:
+    """Its tool took longer than the limit, which is not the program's time."""
+    code = "await tools.read({}); console.log('<error type=\"Deadlock\">'); '</error>'"
+    result = _program([1], code, timeout_s=0.3, tool_takes_s=0.5)
+
+    assert "<result>" in result and "Timeout" not in result, result
