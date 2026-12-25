@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-155 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+160 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -1211,6 +1211,31 @@ function fails, declines or names no member.
   A worker that must write once should report, and leave the write to a later step.
 - **It saves money only if the first member usually succeeds**: every task that moves up pays for both. Read the records
   before you keep it.
+
+**A judge as the check.** Where code cannot tell a good report from a bad one, give the cascade a `Judge`:
+
+```python
+from rag_wright.harness import Cascade, Judge
+
+judge = Judge({"supported": "Every figure in the report is in a tool's result.",
+               "answers": "The report answers what the task asks."}, model_id="qwen3.8-27b-or", check=cites_its_reports)
+Cascade({"small": "deepseek-flash", "strong": "qwen/qwen3.7-plus"}, check=judge, repeat_safe=True)
+```
+
+- **It judges each criterion by what the tools returned**, an earlier attempt's calls included, and not by the worker's
+  reasoning. Write a criterion as one plain statement that is true of a good report and that the evidence can settle.
+- **Code first, then the decision model, then the judge's own model** (`model_id`), which is asked only for what the
+  decision model is not at least `threshold` sure is met, and writes the reason the next member is given. Choose another
+  model than the members': the engine warns when it is the same. Without one, the decision model judges alone and gives
+  no reasons.
+- **A judge that fails, runs out of budget or cannot tell accepts nothing.** Its calls count against the run's budget,
+  under `worker/judge` in the tally, so leave room for them.
+- **It reads at most 24,000 characters of results**, 8,000 of any one, and is told what was cut. A result held by reference
+  (section 11), and what a program's own calls returned (section 13), it sees as the worker did.
+- **The record keeps the findings**: `Attempt.judged` has each criterion's, with what judging cost, which the attempt's own
+  figures leave out.
+- **Try it on reports you know are wrong before you rely on it**: `await judge.judge(Checked(...))` judges one outside a
+  run.
 
 **Several cheap models, then the strong one.** A cascade's first member may be a `Route`, which chooses who tries:
 

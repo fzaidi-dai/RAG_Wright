@@ -55,3 +55,18 @@ whole history again at full price.
 - **Subagents the model arranges itself:** a tool's question to a person is lost there, and starts bypass the bounds.
 - **A graph language for products:** named patterns cover the need, and each can be tested once in the engine.
 - **Passing the whole history on:** see decision 5.
+
+## Addendum: judging and comparing answers (WP-6, 2026-12-25)
+
+- **Two questions, two parts.** `Same` says whether two reports give the same answer and never which is right; `Judge` says
+  whether one meets the product's criteria. Votes will be counted with the first, and answers accepted by the second.
+- **Code, then the decision model, then a model that writes.** The last is asked only for what the decision model is not
+  sure is met. That costs a second call exactly when an answer is about to be sent back, which costs far more, and gives
+  the reason the next attempt needs.
+- **Doubt never helps an answer**: unsure is "different" for `Same` and "not accepted" for `Judge`.
+- **The judge sees the evidence, not the reasoning**, and its model is the product's to name. The engine warns when it is a
+  member's own model, and has no default for it: with none, the decision model judges alone.
+- **Measured** on a small gold set we wrote (`tests/harness/data/judging_gold.json`), once: 0 of 10 different pairs called
+  the same, 9 of 10 same pairs recognised; 0 of 7 wrong reports accepted, 5 of 5 good ones accepted; 39 calls, $0.001.
+  Too few to give an error rate: a product measures its own criteria.
+- **Not taken:** `RubricMiddleware`, whose failed grader leaves the unchecked answer standing.

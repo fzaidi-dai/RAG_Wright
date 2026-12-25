@@ -44,6 +44,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command
 
+from rag_wright.harness.judging import Called, Judge, Judgement, what_was_called
 from rag_wright.harness.policy import Refused, RoutePolicy, carried_by
 from rag_wright.harness.stalled import STOPPED
 from rag_wright.harness.tracing import add_to_span
@@ -64,6 +65,9 @@ BRIEF_RESULTS = 24_000
 BRIEF_ARGS = 500
 #: The model calls a move up needs left in the run's budget: to read, to act and to report.
 ENOUGH_CALLS = 3
+
+#: What a judge's calls are tallied under, `worker/judge`.
+JUDGE = "judge"
 
 #: Why a member starts a dispatch that brings the answer to its question.
 ASKED = "it asked the person"
@@ -138,6 +142,8 @@ class Checked:
     report: Any
     context: Any
     run: str
+    #: What its tools returned, an earlier attempt's included: the next member is given those results too.
+    evidence: tuple[Called, ...] = ()
 
 
 #: A cascade's check: why a report is not accepted, or `None` when it is.
@@ -163,8 +169,8 @@ class Cascade:
 
     #: Two of them, in the order they try. `{name: model id, or a worker_spec}`, as a `Route`'s; the first may be a `Route`.
     members: Mapping[str, str | dict[str, Any] | Route]
-    #: Why a `done` report is not good enough, or `None`. One that raises accepts nothing.
-    check: Check | None = None
+    #: Why a `done` report is not good enough, or `None`: your function, or a `Judge`. One that raises accepts nothing.
+    check: Check | Judge | None = None
     #: `False` sends a blocked first attempt's question straight to the person.
     blocked_moves_up: bool = True
     #: Whether the task may be done twice: a first attempt's changes stand when the second begins. Only the product
@@ -181,6 +187,8 @@ class Cascade:
         if isinstance(first, Route) and large in first.members:
             raise ValueError(f"{large!r} names both a member of the route and the one the task moves up to")
         _refuse_nested({name: member for name, member in self.members.items() if not isinstance(member, Route)})
+        if isinstance(self.check, Judge) and JUDGE in _members(self):
+            raise ValueError(f"no member may be named {JUDGE!r}: the judge's calls are tallied under it")
 
 
 def _refuse_nested(members: Mapping[str, Any]) -> None:
@@ -220,6 +228,8 @@ class Attempt:
     calls_without_cost: int = 0
     #: Why a cascade did not accept it; empty when it was accepted, or has not ended.
     not_accepted: str = ""
+    #: What a `Judge` found, and what judging cost, which the figures above leave out; `None` when none was asked.
+    judged: Judgement | None = None
 
 
 @dataclass(slots=True)
@@ -274,6 +284,8 @@ class _State(FilesystemState):
     kind: NotRequired[str | None]
     #: What a cascade's second member is given in place of the task; empty for the first.
     handed: NotRequired[str]
+    #: What an earlier attempt's tools returned, for a judge.
+    seen: NotRequired[list[dict[str, Any]]]
 
 
 class _Answered(FilesystemState):
@@ -296,6 +308,9 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     agents = {name: build(member, f"{worker}/{name}") for name, member in specs.items()}
     if isinstance(pattern, Cascade) and not pattern.repeat_safe and any(member["tools"] for member in specs.values()):
         _warn_it_may_repeat(worker)
+    judge = pattern.check if isinstance(pattern, Cascade) and isinstance(pattern.check, Judge) else None
+    if judge is not None and judge.model_id in {member.get("model_id") or model_id for member in specs.values()}:
+        _warn_it_judges_itself(worker, judge.model_id)
 
     policy = route.choose if route is not None and isinstance(route.choose, RoutePolicy) else None
     profiles = {name: _profile_of(member.get("model_id") or model_id) for name, member in specs.items()}
@@ -351,7 +366,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
             runtime.stream_writer({"dispatch": asdict(record)})
             return Command(goto=END, update={"messages": [_refusal(chosen.why)], "structured_response": None})
         return Command(goto="attempt", update={"member": chosen.member, "why": chosen.why, "record": len(records) - 1,
-                                               "handed": "", "kind": kind})
+                                               "handed": "", "seen": [], "kind": kind})
 
     async def attempt(state: _State, runtime: Runtime) -> dict[str, Any] | Command:
         name, run = state["member"], _run_of(runtime)
@@ -379,13 +394,18 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
                     raise
                 failed = error
             if isinstance(pattern, Cascade):
-                tried.not_accepted = await _why_not(pattern, tried, failed, reached, Checked(
-                    worker, name, _brief(state), reached.get("structured_response"), runtime.context, run))
+                # a second member's conversation repeats what the first was given, so only its own calls are added
+                earlier = [Called(**one) for one in state.get("seen") or ()]
+                evidence = (*earlier, *_called(reached, since=len(given["messages"]) if state.get("handed") else 0))
+                tried.not_accepted = await _why_not(pattern, tried, failed, Checked(
+                    worker, name, _brief(state), reached.get("structured_response"), runtime.context, run, evidence),
+                    decider, _meter(spent, budget, f"{worker}/{JUDGE}", run))
                 if tried.not_accepted and name != large:
                     if why := unfit(large, state.get("kind"), state) or await no_money(large, state):
                         tried.not_accepted += f"; it does not move up: {why}"
                     elif _calls_left(spent, budget, f"{worker}/{large}", run) >= ENOUGH_CALLS:
-                        return Command(goto="attempt", update=_moving_up(state, name, large, tried, given, reached))
+                        return Command(goto="attempt", update={**_moving_up(state, name, large, tried, given, reached),
+                                                               "seen": [asdict(call) for call in evidence] if pattern.check else []})
                     else:
                         tried.not_accepted += "; the run's budget has too little left to move up"
         finally:
@@ -405,6 +425,13 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
 
 
 # --- the cascade ----------------------------------------------------------------------------------------------------
+
+
+@functools.cache
+def _warn_it_judges_itself(worker: str, model_id: str | None) -> None:
+    """Said once a process, however many runs build the worker."""
+    logger.warning("worker %s: its judge is asked on %s, which one of its members runs on too. A model tends to miss its own "
+                   "mistakes: give the `Judge` another `model_id`.", worker, model_id)
 
 
 @functools.cache
@@ -432,8 +459,8 @@ def _owed_an_answer(records: list[PatternRun], worker: str) -> str | None:
     return owed[0] if owed else None
 
 
-async def _why_not(cascade: Cascade, tried: Attempt, failed: Exception | None, reached: dict[str, Any],
-                   answer: Checked) -> str:
+async def _why_not(cascade: Cascade, tried: Attempt, failed: Exception | None, answer: Checked, decider: Any,
+                   meter: Any) -> str:
     """Why this attempt is not accepted, or an empty string."""
     if failed is not None:
         return f"it failed ({type(failed).__name__})"
@@ -450,21 +477,32 @@ async def _why_not(cascade: Cascade, tried: Attempt, failed: Exception | None, r
     if cascade.check is None:
         return ""
     try:
-        why = cascade.check(answer)
-        if inspect.isawaitable(why):
-            why = await why
+        if isinstance(cascade.check, Judge):
+            tried.judged = await cascade.check.judge(answer, decider=decider, meter=meter)
+            why = tried.judged.why
+        else:
+            why = cascade.check(answer)
+            if inspect.isawaitable(why):
+                why = await why
     except Exception as error:  # noqa: BLE001 - an answer nobody could check is not known to be good
         logger.warning("cascade_check_failed worker=%s", answer.worker, exc_info=True)
         why = f"the check itself failed ({type(error).__name__})"
     return f"its report did not pass the check: {why}" if why else ""
 
 
+def _meter(spent: Any, budget: Any, tier: str, run: str) -> Any:
+    """What holds calls made for `tier` to a worker's share of the run's budget."""
+    from rag_wright.harness.budget import WORKER, SpendTheRunBudget
+
+    return SpendTheRunBudget(spent, budget, tier=tier, depth=WORKER).meter(run)
+
+
 def _calls_left(spent: Any, budget: Any, tier: str, run: str) -> int:
     """The model calls a worker may still make in this run, and, in a nested agent, out of its caller's share."""
-    from rag_wright.harness.budget import WORKER, SpendTheRunBudget
+    from rag_wright.harness.budget import WORKER
     from rag_wright.harness.nesting import callers_meter
 
-    own = SpendTheRunBudget(spent, budget, tier=tier, depth=WORKER).meter(run).left()
+    own = _meter(spent, budget, tier, run).left()
     caller = callers_meter()
     return own if caller is None else min(own, caller.left() - WORKER * budget.reserve)
 
@@ -505,6 +543,14 @@ def brief_after(task: str, why: str, report: Any, messages: list) -> str:
         if lines else "It called no tool.",
         "Do the task yourself. Use what these results show without asking for them again, correct what the attempt got "
         "wrong, and do not repeat a change that is right as it stands.\n</earlier_attempt>"]))
+
+
+def _called(reached: dict[str, Any], *, since: int = 0) -> list[Called]:
+    """What tools returned in the member's conversation, `since` a message in it, without its bookkeeping and report."""
+    from rag_wright.harness.budget import OWN_TOOLS
+
+    report = type(reached.get("structured_response")).__name__
+    return what_was_called(reached.get("messages", [])[since:], but=OWN_TOOLS | {report})
 
 
 def _as_json(report: Any) -> str:

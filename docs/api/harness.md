@@ -254,7 +254,7 @@ The first member that qualifies, in the order this kind prefers them, and why th
 
 One kind of task.
 
-### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Route]', check: 'Check | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False) -> None`
+### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Route]', check: 'Check | Judge | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False) -> None`
 
 Try the first member; give the task to the second when that attempt is not accepted. One move at most.
 
@@ -264,7 +264,7 @@ An attempt is accepted when it reports, its `status` is `done`, and `check`, if 
 
 **A report the second member's check rejects is not handed up as good**: the worker ends as one that was stopped, saying why and what was reported.
 
-### `Checked(worker: 'str', member: 'str', brief: 'str', report: 'Any', context: 'Any', run: 'str') -> None`
+### `Checked(worker: 'str', member: 'str', brief: 'str', report: 'Any', context: 'Any', run: 'str', evidence: 'tuple[Called, ...]' = ()) -> None`
 
 What a cascade's check is given: a finished report, and the task it answers.
 
@@ -272,9 +272,43 @@ What a cascade's check is given: a finished report, and the task it answers.
 
 What one dispatch of a worker with a pattern did.
 
-### `Attempt(member: 'str', model_id: 'str | None', why: 'str', outcome: 'str' = 'running', model_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, not_accepted: 'str' = '') -> None`
+### `Attempt(member: 'str', model_id: 'str | None', why: 'str', outcome: 'str' = 'running', model_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, not_accepted: 'str' = '', judged: 'Judgement | None' = None) -> None`
 
 One member's try at a task.
+
+### `Same(exact: 'tuple[str, ...] | Mapping[str, Callable[[Any], Any]]' = (), meaning: 'tuple[str, ...]' = (), threshold: 'float' = 0.8) -> None`
+
+Whether two reports give the same answer. **A field in neither list is not compared**, so name every one that would make them different answers.
+
+`exact` fields are compared in code: numbers, dates, ids, labels, a yes or no. Give a mapping to put a value in one form first, `{"ids": sorted}` where order does not matter. `meaning` fields are text, and the decision model is asked whether they state the same facts; it must be at least `threshold` sure.
+
+#### `Same.same(self, first: 'Any', second: 'Any', *, task: 'str' = '', run: 'str' = '', decider: 'Any' = None, meter: 'Any' = None) -> 'bool'`
+
+Whether they are the same answer to `task`. A doubt, and a decision model that cannot be asked, is a no.
+
+### `Judge(criteria: 'Mapping[str, str]', model_id: 'str | None' = None, check: 'Callable[[Any], Any] | None' = None, threshold: 'float' = 0.8) -> None`
+
+Whether a report is good enough, by the product's criteria and what the worker's tools returned.
+
+`criteria` is `{name: what is true of a good report}`, each one plain statement that the evidence can settle: "Every figure in the report is in a tool's result." `check` is the product's own check in code, which comes first; a report it objects to is judged no further. `model_id` is the judge's own model, asked for what the decision model is not sure is met, and for the reason. **Choose another than the workers' own**, which tends to miss its own mistakes. Without one the decision model judges alone: it gives no reasons, and what it is unsure of is not accepted.
+
+Give it to a `Cascade` as its `check`. To judge a report outside a run, `await judge.judge(Checked(...))`.
+
+#### `Judge.judge(self, answer: 'Any', *, decider: 'Any' = None, meter: 'Any' = None) -> 'Judgement'`
+
+`answer` (a `Checked`) judged. `meter` holds its calls to a run's budget, and `decider` is the run's own.
+
+### `Judgement(findings: 'tuple[Finding, ...]', model_calls: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0) -> None`
+
+A report judged: each criterion's finding, and what judging it cost.
+
+### `Finding(criterion: 'str', met: 'bool | None', why: 'str' = '', by: 'str' = 'code') -> None`
+
+What was found of one criterion.
+
+### `Called(name: 'str', arguments: 'Mapping[str, Any]', result: 'str | None', error: 'bool' = False) -> None`
+
+One tool call of the worker's, and what came back: the evidence a report is judged by.
 
 ### `SandboxProfile(name: 'str', provider: 'str' = 'modal', dockerfile: 'str | None' = None, python_packages: 'tuple[str, ...]' = (), cpu: 'float' = 1.0, memory_mb: 'int' = 1024, gpu: 'str | None' = None, network: "Literal['blocked'] | tuple[str, ...]" = 'blocked', timeout_s: 'int' = 600, idle_timeout_s: 'int' = 120, program_timeout_s: 'int' = 120, keep_across_pause: 'bool' = False, outputs: 'HostCopy | BucketMount | None' = None) -> None`
 

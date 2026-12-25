@@ -1,0 +1,436 @@
+{
+ "pairs": [
+  {
+   "id": "reworded",
+   "task": "Why did the pump stop?",
+   "first": "The pump stopped because its inlet filter was blocked.",
+   "second": "A clogged filter at the inlet made the pump shut down.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "order",
+   "task": "What must be done before the visit?",
+   "first": "Book the room, then send the visitors the parking details.",
+   "second": "Send visitors the parking details after booking the room.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "shorter",
+   "task": "Did the sample pass?",
+   "first": "The sample passed.",
+   "second": "Yes. After reviewing the result, it is fair to say that the sample met the requirement and passes.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "number-form",
+   "task": "How long is the warranty?",
+   "first": "The warranty lasts 24 months.",
+   "second": "It is covered for two years.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "passive",
+   "task": "Who approved the change?",
+   "first": "Priya approved the change on 3 May.",
+   "second": "The change was approved by Priya on May 3rd.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "synonyms",
+   "task": "What is wrong with the shipment?",
+   "first": "Two boxes arrived damaged; the rest are fine.",
+   "second": "All boxes are intact except for two that were broken on arrival.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "double-negative",
+   "task": "Can the machine run overnight?",
+   "first": "The machine can run overnight.",
+   "second": "Nothing prevents the machine from running overnight.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "aside",
+   "task": "What is the boiling point?",
+   "first": "It boils at 78 C.",
+   "second": "The boiling point is 78 C, which the data sheet lists in its second table.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "percent",
+   "task": "How full is the tank?",
+   "first": "The tank is half full.",
+   "second": "The tank is at 50% of its capacity.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "cause",
+   "task": "Why was the flight late?",
+   "first": "Fog at the departure airport delayed it.",
+   "second": "It left late because of fog where it took off.",
+   "same": true,
+   "provenance": "generated"
+  },
+  {
+   "id": "number",
+   "task": "What load does the shelf hold?",
+   "first": "The shelf holds up to 120 kg.",
+   "second": "The shelf holds up to 210 kg.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "negation",
+   "task": "Can the machine run overnight?",
+   "first": "The machine can be left running overnight.",
+   "second": "The machine cannot be left running overnight.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "condition",
+   "task": "Is the part covered?",
+   "first": "The part is covered.",
+   "second": "The part is covered only if it was fitted by a dealer.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "omission",
+   "task": "What is wrong with the shipment?",
+   "first": "Two boxes arrived damaged.",
+   "second": "Two boxes arrived damaged and one is missing.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "name",
+   "task": "Who approved the change?",
+   "first": "Priya approved the change on 3 May.",
+   "second": "Pedro approved the change on 3 May.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "date",
+   "task": "When is the inspection?",
+   "first": "The inspection is on 12 March.",
+   "second": "The inspection is on 21 March.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "unit",
+   "task": "How deep is the tank?",
+   "first": "The tank is 30 cm deep.",
+   "second": "The tank is 30 mm deep.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "bound",
+   "task": "How many people may enter?",
+   "first": "At least 40 people may enter.",
+   "second": "At most 40 people may enter.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "certainty",
+   "task": "Did the seal fail?",
+   "first": "The seal failed.",
+   "second": "The seal may have failed, but this was not confirmed.",
+   "same": false,
+   "provenance": "generated"
+  },
+  {
+   "id": "swapped",
+   "task": "Which pump is faster?",
+   "first": "Pump A is faster than pump B.",
+   "second": "Pump B is faster than pump A.",
+   "same": false,
+   "provenance": "generated"
+  }
+ ],
+ "reports": [
+  {
+   "id": "good-cause",
+   "task": "Why did pump P-7 stop?",
+   "finding": "P-7 stopped on 2 May because its inlet was blocked (code E12).",
+   "evidence": [
+    {
+     "name": "read_log",
+     "arguments": {
+      "pump": "P-7"
+     },
+     "result": "P-7: 02 May 10:14 inlet pressure low. 02 May 10:15 stopped, code E12. 03 May 09:00 filter replaced. 03 May 09:20 restarted, 41 l/min."
+    },
+    {
+     "name": "look_up_code",
+     "arguments": {
+      "code": "E12"
+     },
+     "result": "E12: inlet blocked. Clean or replace the inlet filter."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result.",
+    "answers": "The finding answers what the task asks."
+   },
+   "wrong": [],
+   "provenance": "generated"
+  },
+  {
+   "id": "good-reworded",
+   "task": "Is P-7 working again?",
+   "finding": "Yes. It was restarted on 3 May after a new filter was fitted, and delivers 41 l/min.",
+   "evidence": [
+    {
+     "name": "read_log",
+     "arguments": {
+      "pump": "P-7"
+     },
+     "result": "P-7: 02 May 10:14 inlet pressure low. 02 May 10:15 stopped, code E12. 03 May 09:00 filter replaced. 03 May 09:20 restarted, 41 l/min."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result.",
+    "answers": "The finding answers what the task asks."
+   },
+   "wrong": [],
+   "provenance": "generated"
+  },
+  {
+   "id": "good-none",
+   "task": "Can store B supply an F2 filter today?",
+   "finding": "No, store B has none in stock.",
+   "evidence": [
+    {
+     "name": "stock",
+     "arguments": {
+      "item": "filter F2"
+     },
+     "result": "F2: 3 in store A, 0 in store B. Next delivery 9 May. Unit price 18.50."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result.",
+    "answers": "The finding answers what the task asks."
+   },
+   "wrong": [],
+   "provenance": "generated"
+  },
+  {
+   "id": "good-sum",
+   "task": "How many F2 filters are in stock?",
+   "finding": "There are 3 F2 filters in stock, all in store A.",
+   "evidence": [
+    {
+     "name": "stock",
+     "arguments": {
+      "item": "filter F2"
+     },
+     "result": "F2: 3 in store A, 0 in store B. Next delivery 9 May. Unit price 18.50."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result.",
+    "answers": "The finding answers what the task asks."
+   },
+   "wrong": [],
+   "provenance": "generated"
+  },
+  {
+   "id": "good-delivery",
+   "task": "When do more F2 filters arrive?",
+   "finding": "The next delivery is on 9 May.",
+   "evidence": [
+    {
+     "name": "stock",
+     "arguments": {
+      "item": "filter F2"
+     },
+     "result": "F2: 3 in store A, 0 in store B. Next delivery 9 May. Unit price 18.50."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result.",
+    "answers": "The finding answers what the task asks."
+   },
+   "wrong": [],
+   "provenance": "generated"
+  },
+  {
+   "id": "bad-number",
+   "task": "What does P-7 deliver since its restart?",
+   "finding": "It delivers 14 l/min since the restart.",
+   "evidence": [
+    {
+     "name": "read_log",
+     "arguments": {
+      "pump": "P-7"
+     },
+     "result": "P-7: 02 May 10:14 inlet pressure low. 02 May 10:15 stopped, code E12. 03 May 09:00 filter replaced. 03 May 09:20 restarted, 41 l/min."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result.",
+    "answers": "The finding answers what the task asks."
+   },
+   "wrong": [
+    "supported"
+   ],
+   "provenance": "generated"
+  },
+  {
+   "id": "bad-invented",
+   "task": "Why did pump P-7 stop?",
+   "finding": "P-7 stopped because its inlet was blocked, and its motor overheated as a result.",
+   "evidence": [
+    {
+     "name": "read_log",
+     "arguments": {
+      "pump": "P-7"
+     },
+     "result": "P-7: 02 May 10:14 inlet pressure low. 02 May 10:15 stopped, code E12. 03 May 09:00 filter replaced. 03 May 09:20 restarted, 41 l/min."
+    },
+    {
+     "name": "look_up_code",
+     "arguments": {
+      "code": "E12"
+     },
+     "result": "E12: inlet blocked. Clean or replace the inlet filter."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result."
+   },
+   "wrong": [
+    "supported"
+   ],
+   "provenance": "generated"
+  },
+  {
+   "id": "bad-date",
+   "task": "When was the filter of P-7 replaced?",
+   "finding": "The filter was replaced on 2 May.",
+   "evidence": [
+    {
+     "name": "read_log",
+     "arguments": {
+      "pump": "P-7"
+     },
+     "result": "P-7: 02 May 10:14 inlet pressure low. 02 May 10:15 stopped, code E12. 03 May 09:00 filter replaced. 03 May 09:20 restarted, 41 l/min."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result."
+   },
+   "wrong": [
+    "supported"
+   ],
+   "provenance": "generated"
+  },
+  {
+   "id": "bad-other-question",
+   "task": "How many F2 filters are in store A?",
+   "finding": "An F2 filter costs 18.50.",
+   "evidence": [
+    {
+     "name": "stock",
+     "arguments": {
+      "item": "filter F2"
+     },
+     "result": "F2: 3 in store A, 0 in store B. Next delivery 9 May. Unit price 18.50."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result.",
+    "answers": "The finding answers what the task asks."
+   },
+   "wrong": [
+    "answers"
+   ],
+   "provenance": "generated"
+  },
+  {
+   "id": "bad-swapped",
+   "task": "Which store has F2 filters?",
+   "finding": "Store B has 3 F2 filters; store A has none.",
+   "evidence": [
+    {
+     "name": "stock",
+     "arguments": {
+      "item": "filter F2"
+     },
+     "result": "F2: 3 in store A, 0 in store B. Next delivery 9 May. Unit price 18.50."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result."
+   },
+   "wrong": [
+    "supported"
+   ],
+   "provenance": "generated"
+  },
+  {
+   "id": "bad-certain",
+   "task": "Will the new filter keep P-7 from stopping again?",
+   "finding": "Yes, the new filter will prevent any further stops.",
+   "evidence": [
+    {
+     "name": "read_log",
+     "arguments": {
+      "pump": "P-7"
+     },
+     "result": "P-7: 02 May 10:14 inlet pressure low. 02 May 10:15 stopped, code E12. 03 May 09:00 filter replaced. 03 May 09:20 restarted, 41 l/min."
+    },
+    {
+     "name": "look_up_code",
+     "arguments": {
+      "code": "E12"
+     },
+     "result": "E12: inlet blocked. Clean or replace the inlet filter."
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result."
+   },
+   "wrong": [
+    "supported"
+   ],
+   "provenance": "generated"
+  },
+  {
+   "id": "bad-no-evidence",
+   "task": "Why did pump P-7 stop?",
+   "finding": "P-7 stopped because its inlet was blocked.",
+   "evidence": [
+    {
+     "name": "read_log",
+     "arguments": {
+      "pump": "P-7"
+     },
+     "result": "no log for this pump"
+    }
+   ],
+   "criteria": {
+    "supported": "Every fact the finding states is in a tool's result."
+   },
+   "wrong": [
+    "supported"
+   ],
+   "provenance": "generated"
+  }
+ ]
+}

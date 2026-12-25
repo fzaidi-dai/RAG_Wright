@@ -124,7 +124,8 @@ def _turns_judged(store: TrajectoryStore, scope: tuple[str, ...], run_id: str) -
                                     tuple(one.asked.values()), one.answer, verdict, False)
         elif turns and record["type"] == "event":
             speaker, about = record["trajectory_id"], record["event"].get("trajectory") or {}
-            if about.get("parent_trajectory_id") == root and "parent_action_id" not in about:
+            if (about.get("parent_trajectory_id") == root and about.get("parent_reason") == "subagent"
+                    and "parent_action_id" not in about):  # a model asked on the side, a judge say, speaks for nobody
                 speakers.add(speaker)
             if speaker in speakers:
                 _heard(turns[-1], speaker, record["event"], whole)
