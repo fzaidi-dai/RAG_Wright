@@ -66,7 +66,8 @@ def test_a_view_calls_a_tool_for_the_callers_scope():
     client, _ = _client()
 
     found = client.post("/tools/find_similar_faults", json={"arguments": {"symptom": "pump leaking"}}).json()
-    assert found["structuredContent"]["similar"] == ["pump P-3 leaking", "pump P-7 leaking"]
+    assert found["structuredContent"]["similar"] == {"site-1": ["pump P-3 leaking"],
+                                                    "site-2": ["pump P-7 leaking"]}
     assert client.post("/tools/list_open_tickets", json={"arguments": {}}).json()["content"][0]["text"] == \
         "2 open at site-1"
     assert client.post("/tools/not_a_tool", json={"arguments": {}}).status_code == 403

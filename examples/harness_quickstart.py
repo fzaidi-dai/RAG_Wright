@@ -56,12 +56,15 @@ def _list_open_tickets(context: DeskContext, resources: Any) -> Any:
 def _find_similar_faults(context: DeskContext, resources: Any) -> Any:
     @tool
     def find_similar_faults(symptom: str) -> dict:
-        """Find past tickets, at any of the organisation's sites, whose fault resembles a symptom."""
+        """Find past tickets, at any of the organisation's sites, whose fault resembles a symptom.
+
+        Returns the tickets' names under each site that has any. The desk keeps nothing else about a ticket."""
         # A ticket resembles a symptom when they share a word that says something ("pump", "leaking"); requiring
         # every word found nothing for a symptom as a person says it, and the model searched again and again (PS-81).
         words = {w for w in symptom.lower().split() if len(w) > 3}
-        return {"symptom": symptom,
-                "similar": [t for ts in resources.tickets.values() for t in ts if words & set(t.lower().split())]}
+        similar = {site: [t for t in tickets if words & set(t.lower().split())]
+                   for site, tickets in resources.tickets.items()}
+        return {"symptom": symptom, "similar": {site: found for site, found in similar.items() if found}}
 
     return find_similar_faults
 
@@ -105,13 +108,15 @@ def ticket_worker(context: Any, resources: Any, ledger: Any = None) -> dict:
 class FaultFindings(WorkerReport):
     # **Keyed by symptom** (PS-86): this report is all the orchestrator sees of the worker. A flat list of tickets for a
     # question about several symptoms lost which matched which, and the orchestrator re-dispatched to find out.
-    tickets: dict[str, list[str]] = Field(default_factory=dict,
-                                          description="For each symptom you searched, the past tickets that resemble it")
+    # **Then by site** (PS-120): the skill on escalating asks for the sites; without them the run stopped to ask a person.
+    tickets: dict[str, dict[str, list[str]]] = Field(
+        default_factory=dict,
+        description="For each symptom you searched, the past tickets that resemble it, under the site each is from")
 
 
 def fault_worker(context: Any, resources: Any, ledger: Any = None) -> dict:
-    return worker_spec("fault_worker", "Finds past tickets whose fault resembles a symptom.",
-                       "You compare a symptom with past tickets and report the ones that resemble it.",
+    return worker_spec("fault_worker", "Finds past tickets whose fault resembles a symptom: their names, by site.",
+                       "You compare a symptom with past tickets and report the ones that resemble it, by site.",
                        DeskSurface().build(context, resources, only=["desk.find_similar_faults"]), FaultFindings,
                        ledger=ledger, definition=DEFINITION)  # `definition=`: retries, signposts, records
 
@@ -179,8 +184,13 @@ async def ask(question: str, *, organisation: str, site: str, model: Any = None)
     return await start_run(agent, context, message=question, settings=settings, skills=PROMPTS.skills)
 
 
+def said(run: RunResult) -> str:
+    """The answer, or the question the run stopped on; `resume_run` takes the person's reply."""
+    return f"It asks: {run.waiting_on.question}" if run.waiting_on else run.state["messages"][-1].content
+
+
 if __name__ == "__main__":
     if not os.environ.get("DESK_AGENT_MODEL"):
         sys.exit("Set DESK_AGENT_MODEL to a registered engine model profile id.")
     run = asyncio.run(ask(" ".join(sys.argv[1:]) or "Which tickets are open?", organisation="acme", site="site-1"))
-    print(run.state["messages"][-1].content)
+    print(said(run))

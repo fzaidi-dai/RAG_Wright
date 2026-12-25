@@ -72,8 +72,7 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 >   `deepseek-flash`; Qwen stays selectable.
 >
 > `tasks.md` is the short live ledger. Open there: PS-112 (waits until we have asked TexWright), PS-119 (waits for a
-> `langchain-quickjs` release), PS-120 (the quickstart's tickets with
-> their sites) and EV-7 (optional). Each workstream keeps its plan and ledger under
+> `langchain-quickjs` release) and EV-7 (optional). Each workstream keeps its plan and ledger under
 > `docs/specs/<name>/`, and `plan.md` lists them. The release history is `CHANGELOG.md`, with a migration guide for each
 > release under `docs/specs/public-surface/`; the task history before 2026-12 is
 > `docs/archive/misc/tasks-ledger-2026-07-to-2026-12.md`.

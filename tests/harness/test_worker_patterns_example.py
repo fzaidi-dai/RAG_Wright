@@ -37,15 +37,15 @@ def example(monkeypatch: pytest.MonkeyPatch) -> Any:
     return module
 
 
-def _found(ticket: str, ident: str) -> AIMessage:
-    return _call("FaultFindings", {"status": "done", "tickets": {"pump leaking": [ticket]}}, ident)
+def _found(ticket: str, ident: str, site: str = "site-2") -> AIMessage:
+    return _call("FaultFindings", {"status": "done", "tickets": {"pump leaking": {site: [ticket]}}}, ident)
 
 
 @pytest.mark.parametrize("corrects", [True, False])
 def test_A_REPORT_THE_JUDGE_REJECTS_IS_TRIED_AGAIN_AND_THEN_MOVES_UP(example: Any, corrects: bool) -> None:
     again = [_found("pump P-7 leaking", "f4")]
     if not corrects:
-        again.insert(0, _found("door sensor stuck", "f3"))  # the second try is wrong too, so the strong model answers
+        again.insert(0, _found("door sensor stuck", "f3", "site-1"))  # wrong again: the strong model answers
     model = scripted(
         _call("task", {"description": example.QUESTION, "subagent_type": "orchestrator"}, "c1"),
         _call("task", {"description": "List the open tickets.", "subagent_type": "ticket_worker"}, "o1"),
@@ -62,7 +62,7 @@ def test_A_REPORT_THE_JUDGE_REJECTS_IS_TRIED_AGAIN_AND_THEN_MOVES_UP(example: An
     assert run.state["messages"][-1].content == "Two are open, and P-7 leaked before."
     assert [(a["member"], a["why"]) for a in tickets["attempts"]] == [("small", "a short brief: one lookup")]
     first, *_second, last = faults["attempts"]
-    assert "no record of ['pump P-9 leaking']" in first["not_accepted"] and last["not_accepted"] == ""
+    assert "no record of ['pump P-9 leaking at site-2']" in first["not_accepted"] and last["not_accepted"] == ""
     assert [a["member"] for a in faults["attempts"]] == (["small"] * 2 if corrects else ["small", "small", "strong"])
 
 

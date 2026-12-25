@@ -40,7 +40,7 @@ QUESTION = "Which tickets are open here, and which past tickets resemble a pump 
 
 
 #: Without it a worker may stop to ask a person for details the desk does not have.
-ALL_THERE_IS = "A ticket's name is all the desk holds about it: report names, word for word, and nothing more."
+ALL_THERE_IS = "A ticket's name and site are all the desk holds about it: report them word for word, and nothing more."
 
 
 def models() -> dict[str, str]:
@@ -72,8 +72,9 @@ def judge_of(resources: Any) -> Judge:
     def only_real_tickets(answer: Checked) -> str | None:
         """Why the report is not good enough, or `None`."""
         # read here, not when the worker is made: the engine also makes it with no resources, to see its tools
-        known = {ticket for tickets in resources.tickets.values() for ticket in tickets}
-        unknown = {t for found in answer.report.tickets.values() for t in found} - known
+        unknown = {f"{ticket} at {site}" for by_site in answer.report.tickets.values()
+                   for site, tickets in by_site.items() for ticket in tickets
+                   if ticket not in resources.tickets.get(site, [])}
         return f"the desk has no record of {sorted(unknown)}" if unknown else None
 
     return Judge({"alike": "Every ticket in the report has the same kind of fault as the symptom it is listed under."},
@@ -92,17 +93,16 @@ def fault_worker(context: Any, resources: Any, ledger: Any = None) -> dict:
 
 RESOURCES = desk.DeskResources(tickets={"site-1": ["pump P-3 leaking", "door sensor stuck"],
                                         "site-2": ["pump P-7 leaking"]})
-# without the desk's skill on escalating, which needs each ticket's site: these tools do not return it, so a model asks
-PROMPTS = dataclasses.replace(desk.PROMPTS, skills={})
-DEFINITION = dataclasses.replace(desk.DEFINITION, workers=(ticket_worker, fault_worker), prompts=PROMPTS)
+DEFINITION = dataclasses.replace(desk.DEFINITION, workers=(ticket_worker, fault_worker))
 
 
 # --- 3. Try the judge before relying on it, on reports you know are right and wrong. ------------------------
 
-#: `{symptom: the tickets reported for it}`, and whether that is right. Yours come from your own records, both kinds.
-KNOWN = (({"pump leaking at the seal": ["pump P-7 leaking"]}, True),
-         ({"pump leaking at the seal": ["door sensor stuck"]}, False),   # a real ticket, and another fault
-         ({"pump leaking at the seal": ["pump P-9 leaking"]}, False))    # no such ticket
+#: `{symptom: the tickets reported for it, by site}`, and whether that is right. Take yours, of both kinds, from your
+#: own records.
+KNOWN = (({"pump leaking at the seal": {"site-2": ["pump P-7 leaking"]}}, True),
+         ({"pump leaking at the seal": {"site-1": ["door sensor stuck"]}}, False),   # a real ticket, and another fault
+         ({"pump leaking at the seal": {"site-2": ["pump P-9 leaking"]}}, False))    # no such ticket
 
 
 async def try_the_judge() -> list[tuple[dict, bool, Judgement]]:
@@ -127,7 +127,7 @@ async def try_the_judge() -> list[tuple[dict, bool, Judgement]]:
 async def ask(question: str, *, model: Any = None) -> tuple[RunResult, list[dict]]:
     """The run, and the last record told of each dispatch of a worker."""
     door = AgentDoor(definition=DEFINITION, resources_for=lambda context: RESOURCES, model=model, name="desk",
-                     settings=SimpleNamespace(agent_model=models()["small"]), skills=PROMPTS.skills)
+                     settings=SimpleNamespace(agent_model=models()["small"]), skills=desk.PROMPTS.skills)
     records: dict[str, dict] = {}
 
     def keep(event: Any) -> None:
@@ -148,8 +148,7 @@ if __name__ == "__main__":
                   f"{'accepted' if judgement.accepted else f'rejected, {judgement.why}'}")
         sys.exit()
     result, dispatches = asyncio.run(ask(" ".join(sys.argv[1:]) or QUESTION))
-    waiting = result.waiting_on  # a run may stop on a question; `AgentDoor.answer` takes the person's reply
-    print(f"It asks: {waiting.question}" if waiting else result.state["messages"][-1].content, "\n")
+    print(desk.said(result), "\n")  # when it asks, `AgentDoor.answer` takes the person's reply
     for dispatch in dispatches:
         print(f"{dispatch['worker']} ({dispatch['pattern']})")
         for tried in dispatch["attempts"]:

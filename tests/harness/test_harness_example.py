@@ -64,7 +64,9 @@ def test_A_SYMPTOM_AS_A_PERSON_SAYS_IT_FINDS_THE_SIMILAR_TICKETS() -> None:
 
     found = search.invoke({"symptom": "Pump P-3 leaking at the seal"})
 
-    assert found["similar"] == ["pump P-3 leaking", "pump P-7 leaking"]
+    # by site (PS-120): the desk's skill on escalating asks for the sites, and a model that cannot see them asks a person
+    assert found["similar"] == {"site-1": ["pump P-3 leaking"], "site-2": ["pump P-7 leaking"]}
+    assert search.invoke({"symptom": "door sensor"})["similar"] == {"site-1": ["door sensor stuck"]}
 
 
 def test_THE_WORKERS_REPORT_KEEPS_WHICH_TICKET_MATCHED_WHICH_SYMPTOM() -> None:
@@ -72,8 +74,18 @@ def test_THE_WORKERS_REPORT_KEEPS_WHICH_TICKET_MATCHED_WHICH_SYMPTOM() -> None:
     which ticket matched which symptom, and the orchestrator re-dispatched one worker five times for one symptom."""
     example = _example()
 
-    report = example.FaultFindings(status="done", tickets={"pump leaking": ["pump P-3 leaking", "pump P-7 leaking"],
-                                                          "belt slipping": []})
+    report = example.FaultFindings(status="done", tickets={
+        "pump leaking": {"site-1": ["pump P-3 leaking"], "site-2": ["pump P-7 leaking"]}, "belt slipping": {}})
 
-    assert report.tickets["pump leaking"] == ["pump P-3 leaking", "pump P-7 leaking"]
-    assert report.tickets["belt slipping"] == []
+    assert report.tickets["pump leaking"] == {"site-1": ["pump P-3 leaking"], "site-2": ["pump P-7 leaking"]}
+    assert report.tickets["belt slipping"] == {}
+
+
+def test_A_QUESTION_THE_RUN_STOPS_ON_IS_SHOWN() -> None:
+    """**PS-120**: a run that stopped to ask printed an empty line, so the person never saw the question."""
+    example = _example()
+    model = scripted(_call("ask_the_user", {"question": "Which pump?"}, "c1"))
+
+    run = asyncio.run(example.ask("Is it leaking again?", organisation="acme", site="site-1", model=model))
+
+    assert example.said(run) == "It asks: Which pump?"

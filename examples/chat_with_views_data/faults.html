@@ -34,9 +34,10 @@
     symptom = found.symptom ?? symptom;
     document.getElementById("title").textContent = `Past tickets like “${symptom}”`;
     const list = document.getElementById("faults");
-    list.replaceChildren(...((found.similar ?? []).length ? found.similar : ["None found"]).map((ticket) => {
+    const tickets = Object.entries(found.similar ?? {}).flatMap(([site, names]) => names.map((name) => `${name} (${site})`));
+    list.replaceChildren(...(tickets.length ? tickets : ["None found"]).map((text) => {
       const item = document.createElement("li");
-      item.textContent = ticket;
+      item.textContent = text;
       return item;
     }));
   };
