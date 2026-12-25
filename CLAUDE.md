@@ -55,30 +55,25 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 
 ## Start of every session
 
-> **CURRENT STATE (2026-12-25).** `rag-wright` 0.24.0 is the last release (2026-12-17, PR #33); release only when we
-> ask (`docs/releasing.md`). No workstream is active, so agree the next one first. The last three, each COMPLETE:
-> **evals from failed runs** (`docs/specs/agent-run-evals/plan.md`), **ATIF trajectories** (`docs/specs/atif/plan.md`,
-> ADR-0169) and **worker patterns** (`docs/specs/worker-patterns/plan.md`), with model routing on them (MR-5 and Part D
-> parked). `tasks.md` has the open items; the next release's guide is
-> `docs/specs/public-surface/migration-0.25.0.md`. Since the release and before those,
-> **PS-99** (ADR-0165): every role defaults to the named profile `deepseek-flash`
-> (OpenRouter's newest DeepSeek Flash; Qwen stays selectable), and every model-call path traces to Langfuse when
-> tracing is on. Then **chat views** (`docs/specs/chat-views/plan.md`, ADR-0166), COMPLETE 2026-12-18: MCP App views
-> in a product's own chat (`AgentDefinition.views`, the `view` run event, `AgentDoor.view_resource` /
-> `call_from_view`, the reference host `examples/chat_with_views.py`), MCP servers as worker tools
-> (`McpToolSurface`, `CombinedSurface`), and `function` and `agent_skill` capabilities served over MCP. Before it, **MCP Apps** (`docs/specs/mcp-apps/plan.md`, ADR-0164), is
-> COMPLETE 2026-12-17: views on served MCP tools (`HtmlView`, `PrefabView` with the `rag-wright[apps]` extra,
-> `add_views`), the agent's run view (`build_agent_mcp(view=True)`), the `building-an-mcp-app` skill and
-> `examples/mcp_app.py`, live in MCPJam and in claude.ai behind OAuth. Before it, **MCP credits**
-> (`docs/specs/mcp-credits/plan.md`, ADR-0162), **agent capabilities** (`docs/specs/agent-capabilities/plan.md`,
-> ADR-0160, ADR-0161) and **harness over MCP** (`docs/specs/harness-mcp/plan.md`, ADR-0159).
-> TexWright adopts 0.24.0 against `docs/specs/public-surface/migration-0.24.0.md`. Before it, **engine slimming** was COMPLETED
-> (`docs/specs/engine-slimming/plan.md`, findings in its `grounding-ledger.md`): the reference pack left the engine
-> (Part A, ADR-0150), and every record was grounded against the code (Part B: every ADR, `SPEC.md`, `tasks.md`/`plan.md`,
-> the doc set, the user guides, the skills and this file). `tasks.md` is the short live ledger: where the work is and the open items (EV-7,
-> PS-112, PS-119, the ADR-0015 re-check). Each workstream keeps its
-> plan and ledger under `docs/specs/<name>/`; `plan.md` lists them. The release history is `CHANGELOG.md` and each
-> release's migration guide under `docs/specs/public-surface/`; the task history before 2026-12 is
+> **CURRENT STATE (2026-12-25).** The last release is `rag-wright` 0.24.0 (2026-12-17); 0.25.0 is the next, with its
+> migration guide written (`docs/specs/public-surface/migration-0.25.0.md`). Check `CHANGELOG.md` for whether it is out,
+> and release only when we ask (`docs/releasing.md`). **No workstream is active: agree the next one first.**
+>
+> Finished since 0.24.0, newest first, each COMPLETE:
+> - **AG-5a** (ADR-0146 addendum): an agent opened at the orchestrator takes its first step with its own model, so it can
+>   ask the person. **PS-113 to PS-118**: secrets out of Langfuse, faster QuickJS programs, and interpreters and
+>   sandboxes that close however a run ends and keep their files across a person's answer.
+> - **Evals from failed runs** (`docs/specs/agent-run-evals/plan.md`) and **ATIF trajectories**
+>   (`docs/specs/atif/plan.md`, ADR-0169): a lasting record of each run, and cases made from the wrong answers.
+> - **Worker patterns** (`docs/specs/worker-patterns/plan.md`, ADR-0167), with model routing on them (MR-5 and Part D
+>   parked) and spend caps (ADR-0168).
+> - **Chat views** (`docs/specs/chat-views/plan.md`, ADR-0166) and **PS-99** (ADR-0165): every role defaults to
+>   `deepseek-flash`; Qwen stays selectable.
+>
+> `tasks.md` is the short live ledger. Open there: PS-112 (waits until we have asked TexWright), PS-119 (waits for a
+> `langchain-quickjs` release) and EV-7 (optional). Each workstream keeps its plan and ledger under
+> `docs/specs/<name>/`, and `plan.md` lists them. The release history is `CHANGELOG.md`, with a migration guide for each
+> release under `docs/specs/public-surface/`; the task history before 2026-12 is
 > `docs/archive/misc/tasks-ledger-2026-07-to-2026-12.md`.
 >
 > **The doc set:** `docs/concepts.md`, `docs/architecture.md`, `docs/installation.md`, `docs/configuration.md`,
