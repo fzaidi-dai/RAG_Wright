@@ -31,6 +31,8 @@ def _blocked(need: str = "Which season?") -> AIMessage:
 
 def _vote_door(pattern: Vote, scripts: dict[int, list], entry: str = "worker", above: tuple = (), **more: Any) -> Any:
     """A door whose attempts each follow a script of their own, by number; `above` is the orchestrator's."""
+    from rag_wright.models.usage import record_usage
+
     door = _door(pattern, *above, entry=entry, **more)
     kind, left = type(door.model), {number: list(script) for number, script in scripts.items()}
     plain, asked = kind._generate, []
@@ -44,6 +46,7 @@ def _vote_door(pattern: Vote, scripts: dict[int, list], entry: str = "worker", a
             said = left[number].pop(0)
             if isinstance(said, Exception):
                 raise said
+            record_usage("scripted", input_tokens=10, output_tokens=1, cost=0.001)
             return ChatResult(generations=[ChatGeneration(message=said.model_copy(update={"id": f"{number}-{len(left[number])}"}))])
 
     door.model = Voters(messages=door.model.messages, disable_streaming=True)

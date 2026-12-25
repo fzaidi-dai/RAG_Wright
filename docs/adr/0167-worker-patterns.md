@@ -102,3 +102,12 @@ whole history again at full price.
 - **A judge that cannot be asked ends it at once** (`Finding.by == "nobody"`): no other answer could be judged either.
 - **A cascade of two members that each try once is as it was**, except that it no longer moves up when a `Judge` cannot be
   asked. `Judge` had not been released.
+
+## Addendum: a cascade that begins with a vote (WP-10, 2026-12-25)
+
+- **The cascade's check reads the majority answer too.** Agreement is not correctness, and a shared mistake would otherwise
+  never reach the stronger model.
+- **The vote runs as one attempt of the cascade**, a graph inside its step, and keeps a record of its own marked `within`.
+  Its cost is that attempt's, so the two records must not be added together.
+- **The next member is told what every attempt called, failed ones included**, since what those calls changed still stands.
+- **Only a `Vote`, not a `BestOf`**: a `BestOf` has a judge already, and nothing has asked for one here.

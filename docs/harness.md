@@ -1304,6 +1304,31 @@ Vote({"a": "deepseek-flash"}, times=3, temperature=0.7, same=same, repeat_safe=T
 - **The record** has `settled`, how the vote ended, and `agreed`, the attempts that gave the answer. Each `Attempt` has its
   `number`, which the `member` event carries as `attempt`. Comparing is tallied under `worker/same`.
 
+**Cheap models vote, then the strong one: a `Vote` first in a `Cascade`.**
+
+```python
+from rag_wright.harness import Cascade, Judge, Same, Vote
+
+judge = Judge({"supported": "Every figure in the report is in a tool's result."}, model_id="qwen3.8-27b-or")
+cheap = Vote({"a": "deepseek-flash", "b": "qwen4-35b"}, same=Same(exact=("composition", "weight_gsm")))
+Cascade({"cheap": cheap, "strong": "qwen/qwen3.7-plus"}, check=judge, repeat_safe=True)
+```
+
+| the vote | what happens |
+|---|---|
+| most agree, and `check` accepts the answer (or there is no check) | that is the answer; the strong model never runs |
+| most agree, and `check` rejects the answer | the strong model gets the task, with the reason |
+| no majority, all blocked, or all failed | the strong model gets the task, with the competing answers |
+
+- **Give it a check.** A mistake every attempt makes wins its vote, and only a check can catch it. That costs one judgement for
+  each vote that is settled.
+- **The strong model is told what every attempt's tools returned**, each result once. The judge reads the majority answer by
+  the results of the attempt that gave it.
+- **A vote is one try and is not held again**, whatever `tries` is; the later members have theirs.
+- **It leaves two records.** The cascade's has the vote as one attempt, with its whole cost. The vote's own has each attempt,
+  and its `within` names the cascade's step. Add up the records whose `within` is empty, or the vote is counted twice.
+- **`repeat_safe` is the cascade's to say**, for its vote too.
+
 **Several attempts and the best one: `BestOf`.**
 
 ```python

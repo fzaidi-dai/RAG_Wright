@@ -38,7 +38,7 @@ from langgraph.types import Command, Overwrite, Send
 from rag_wright.harness.decisions import record_the_report
 from rag_wright.harness.judging import Judge, Judgement, Same
 from rag_wright.harness.opened import as_attempt
-from rag_wright.harness.patterns import (ATTEMPT, ENOUGH_CALLS, JUDGE, Attempt, Checked, Pattern, PatternRun, _Answered,
+from rag_wright.harness.patterns import (ATTEMPT, ENOUGH_CALLS, JUDGE, SAME, Attempt, Checked, Pattern, PatternRun, _Answered, _Voted,
                                          _Asked, _brief, _called, _calls_left, _meter, _run, _run_of, _warn_it_judges_itself,
                                          _warn_it_may_repeat, members_of, not_completed, refuse_nested, report_type_of)
 
@@ -46,8 +46,6 @@ logger = logging.getLogger(__name__)
 
 #: The most attempts a pattern may ask for: in a vote, finding who agrees with whom takes twice as long with each one more.
 MOST_ATTEMPTS = 15
-#: What the calls that compare two answers are tallied under, `worker/same`.
-SAME = "same"
 #: The event the run's callbacks are told when one attempt's report is returned, with the place of the attempt that gave it.
 RETURNED = "rag_wright_returned"
 
@@ -166,6 +164,8 @@ class _State(FilesystemState):
     #: The pairs of attempts whose answers are the same, and how many attempts had been compared.
     alike: NotRequired[list[list[int]]]
     compared: NotRequired[int]
+    #: What every attempt's tools returned; kept only for a cascade.
+    called: Annotated[list[dict[str, Any]], operator.add]
 
 
 @dataclass(frozen=True, slots=True)
@@ -194,8 +194,9 @@ class _One(TypedDict):
 
 
 def build_several(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str], Any], spent: Any, budget: Any,
-                  decider: Any, model_id: str | None, context_schema: Any) -> Any:
-    """The graph of a worker with a `Vote` or a `BestOf`; its parameters are `patterns.build_pattern`'s."""
+                  decider: Any, model_id: str | None, context_schema: Any, within: str = "") -> Any:
+    """The graph of a worker with a `Vote` or a `BestOf`; its parameters are `patterns.build_pattern`'s. `within` is a
+    cascade's name for the vote it begins with, which is also handed what every attempt's tools returned."""
     worker, pattern = spec["name"], spec["pattern"]
     pattern_name = "vote" if isinstance(pattern, Vote) else "best_of"
     specs = members_of(spec)
@@ -217,7 +218,7 @@ def build_several(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         """The dispatch's record; a new one when the run was resumed in another process, whose tally has none."""
         records = spent.of(run).patterns
         if index >= len(records):
-            records.append(PatternRun(worker, pattern_name, names))
+            records.append(PatternRun(worker, pattern_name, names, within=within))
         return records[min(index, len(records) - 1)]
 
     def start(state: _State, numbers: range, record: int) -> list[Send]:
@@ -226,10 +227,10 @@ def build_several(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
 
     async def begin(state: _State, runtime: Runtime) -> Command:
         records = spent.of(_run_of(runtime)).patterns
-        records.append(PatternRun(worker, pattern_name, names))
+        records.append(PatternRun(worker, pattern_name, names, within=within))
         index = len(records) - 1
         return Command(goto=start(state, range(1, at_first + 1), index),
-                       update={"record": index, "tried": Overwrite([]), "alike": [], "compared": 0})
+                       update={"record": index, "tried": Overwrite([]), "alike": [], "compared": 0, "called": Overwrite([])})
 
     async def attempt(one: _One, runtime: Runtime) -> dict[str, Any]:
         number, run, place = one["number"], _run_of(runtime), runtime.execution_info.checkpoint_ns
@@ -255,7 +256,9 @@ def build_several(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
             runtime.stream_writer({"dispatch": asdict(record)})
             await adispatch_custom_event(ATTEMPT, {"pattern": pattern_name, **asdict(tried)})
         report = reached.pop("structured_response", None)
-        return {"tried": [_Tried(number=number, member=name, outcome=tried.outcome, place=place, reached=reached,
+        # told as it goes: when every attempt fails the graph has no last word, and what they changed still stands
+        called = _called(reached.get("messages", [])[len(one["given"]["messages"]):], report_type) if within else []
+        return {"called": [asdict(call) for call in called], "tried": [_Tried(number=number, member=name, outcome=tried.outcome, place=place, reached=reached,
                                  report=None if report is None else report.model_dump_json(round_trip=True))]}
 
     async def count(state: _State, runtime: Runtime) -> Command:
@@ -310,7 +313,8 @@ def build_several(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         most, tried = len(groups[0]) if groups else 0, len(state["tried"])
         if most >= needed:
             return _Settled(f"{most} of {pattern.attempts} agreed", groups[0][0], agreed=groups[0])
-        how = f"no majority: {needed} of {pattern.attempts} had to give the same answer, and {most or 'none'} did"
+        found = f"only {most} of {pattern.attempts} answers agreed" if most > 1 else "no two answers agreed"
+        how = f"no majority: {found}, and {needed} had to"
         more = needed - most
         if tried + more <= pattern.attempts:
             if _calls_left(spent, budget, f"{worker}/{names[0]}", run) >= more * ENOUGH_CALLS:
@@ -356,7 +360,8 @@ def build_several(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         pairs = [pair for pair in combinations(answers, 2) if pair[1] > state["compared"]]
         return [pair for pair, held in zip(pairs, await asyncio.gather(*map(same, pairs)), strict=True) if held]
 
-    graph = StateGraph(_State, context_schema=context_schema, input_schema=_Asked, output_schema=_Answered)
+    graph = StateGraph(_State, context_schema=context_schema, input_schema=_Asked,
+                       output_schema=_Voted if within else _Answered)
     graph.add_node("begin", begin, destinations=("attempt",))
     graph.add_node("attempt", attempt, input_schema=_One)
     graph.add_node("count", count, destinations=("attempt", END))

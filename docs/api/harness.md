@@ -254,7 +254,7 @@ The first member that qualifies, in the order this kind prefers them, and why th
 
 One kind of task.
 
-### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Route]', check: 'Check | Judge | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False, tries: 'int' = 1, max_tries: 'int | None' = None) -> None`
+### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Pattern]', check: 'Check | Judge | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False, tries: 'int' = 1, max_tries: 'int | None' = None) -> None`
 
 Try the first member; give the task to the next when its attempt is not accepted, until one is or none is left.
 
@@ -262,7 +262,7 @@ An attempt is accepted when it reports, its `status` is `done`, and `check`, if 
 
 **With `tries` a member whose report is rejected tries again first**, in its own conversation, with what the check said. One that reports the same again moves up at once. `{"a": model}` with `tries=3` is one agent whose work is checked.
 
-**The first may be a `Route`**, which chooses one of its own members to try: `{"cheap": Route(...), "strong": ...}`. The task moves up past the route's other members. A question the chosen member asked a person is answered to that member, whatever the route would choose by then.
+**The first may be a `Route`**, which chooses one of its own members to try: `{"cheap": Route(...), "strong": ...}`. The task moves up past the route's other members. A question the chosen member asked a person is answered to that member, whatever the route would choose by then. **Or a `Vote`**, whose members all try: `{"cheap": Vote(...), ...}`. With no majority the task moves up. So does an answer they agree on that `check` rejects, since a mistake they all make wins the vote. A vote is one try, and is not held again.
 
 **A report nobody accepted is not handed up as good**: the worker ends as one that was stopped, saying why and what came closest. It ends early when the judge cannot be asked, and when two members in turn leave it unable to tell: another attempt would not change that.
 
@@ -290,7 +290,7 @@ Whether an answer is good enough, and how many criteria it meets.
 
 What a cascade's check is given: a finished report, and the task it answers.
 
-### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>, refused: 'str' = '', settled: 'str' = '', agreed: 'tuple[int, ...]' = ()) -> None`
+### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>, refused: 'str' = '', settled: 'str' = '', agreed: 'tuple[int, ...]' = (), within: 'str' = '') -> None`
 
 What one dispatch of a worker with a pattern did.
 

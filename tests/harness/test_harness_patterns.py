@@ -281,7 +281,7 @@ def test_A_DISPATCHS_RECORD_IS_TOLD_WHEN_ITS_ATTEMPT_ENDS() -> None:
     (told,) = [json.loads(json.dumps(e.data)) for e in events if e.name == "dispatch"]
     (attempt,) = told.pop("attempts")
     assert told == {"worker": "matcher", "pattern": "route", "members": ["small", "large"], "refused": "", "settled": "",
-                    "agreed": []}
+                    "agreed": [], "within": ""}
     assert (attempt["member"], attempt["outcome"], attempt["model_calls"], attempt["cost_usd"]) == ("large", "done", 1, 0.001)
 
 

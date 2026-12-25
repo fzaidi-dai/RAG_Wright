@@ -32,9 +32,10 @@ import functools
 import inspect
 import json
 import logging
+import operator
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import asdict, dataclass, field
-from typing import Any, NotRequired, TypedDict
+from dataclasses import asdict, dataclass, field, replace
+from typing import Annotated, Any, NotRequired, TypedDict
 
 from deepagents.middleware.filesystem import FilesystemState
 from langchain_core.callbacks import adispatch_custom_event
@@ -60,6 +61,8 @@ MOVED_UP = "rag_wright_moved_up"
 NOT_ACCEPTED = "not_accepted"
 #: And of a task no member qualified for.
 REFUSED = "refused"
+#: How what is said of a task nobody completed begins.
+NOT_COMPLETED = "This task was not completed: "
 #: How the reason of a report the check rejected begins.
 REJECTED = "its report did not pass the check: "
 #: Characters of tool results a brief repeats: enough to spare most re-reading (MR-2), and a bound on what it costs.
@@ -71,6 +74,8 @@ ENOUGH_CALLS = 3
 
 #: What a judge's calls are tallied under, `worker/judge`.
 JUDGE = "judge"
+#: What the calls that compare two answers are tallied under, `worker/same`.
+SAME = "same"
 
 #: Why a member starts a dispatch that brings the answer to its question.
 ASKED = "it asked the person"
@@ -173,7 +178,9 @@ class Cascade(Pattern):
 
     **The first may be a `Route`**, which chooses one of its own members to try: `{"cheap": Route(...), "strong": ...}`.
     The task moves up past the route's other members. A question the chosen member asked a person is answered to that
-    member, whatever the route would choose by then.
+    member, whatever the route would choose by then. **Or a `Vote`**, whose members all try: `{"cheap": Vote(...), ...}`.
+    With no majority the task moves up. So does an answer they agree on that `check` rejects, since a mistake they all make
+    wins the vote. A vote is one try, and is not held again.
 
     **A report nobody accepted is not handed up as good**: the worker ends as one that was stopped, saying why and what
     came closest. It ends early when the judge cannot be asked, and when two members in turn leave it unable to tell:
@@ -181,8 +188,8 @@ class Cascade(Pattern):
     """
 
     #: In the order they try, the cheapest first. `{name: model id, or a worker_spec}`, as a `Route`'s; the first may be a
-    #: `Route`. One is enough with `tries`.
-    members: Mapping[str, str | dict[str, Any] | Route]
+    #: `Route` or a `Vote`. One is enough with `tries`.
+    members: Mapping[str, str | dict[str, Any] | Pattern]
     #: Why a `done` report is not good enough, or `None`: your function, or a `Judge`. One that raises accepts nothing.
     check: Check | Judge | None = None
     #: `False` sends a blocked first attempt's question straight to the person.
@@ -205,13 +212,16 @@ class Cascade(Pattern):
             raise ValueError("a member tries again when its report is rejected: give the cascade a `check`")
         if self.max_tries is not None and self.max_tries < len(self.members):
             raise ValueError(f"max_tries={self.max_tries!r} leaves some of {len(self.members)} members without a try")
-        if any(isinstance(member, Route) for member in later):
-            raise ValueError("only a cascade's first member may be a `Route`: a task moves up to one member")
-        if isinstance(first, Route) and not later:
-            raise ValueError("a `Route` tries first in a cascade: name the member the task moves up to")
-        if isinstance(first, Route) and (taken := set(first.members) & set(self.members)):
-            raise ValueError(f"{sorted(taken)[0]!r} names both a member of the route and one the task moves up to")
-        refuse_nested({name: member for name, member in self.members.items() if not isinstance(member, Route)})
+        if any(_leads(member) for member in later):
+            raise ValueError("only a cascade's first member may be a `Route` or a `Vote`: a task moves up to one member")
+        if _leads(first):
+            if not later:
+                raise ValueError("a `Route` or a `Vote` tries first in a cascade: name the member the task moves up to")
+            if taken := set(first.members) & set(self.members):
+                raise ValueError(f"{sorted(taken)[0]!r} names both a member of the first and one the task moves up to")
+        refuse_nested({name: member for name, member in self.members.items() if not _leads(member)})
+        if _vote_of(self) is not None and SAME in self.members:
+            raise ValueError(f"no member may be named {SAME!r}: the vote's comparisons are tallied under it")
         if isinstance(self.check, Judge) and JUDGE in _members(self):
             raise ValueError(f"no member may be named {JUDGE!r}: the judge's calls are tallied under it")
 
@@ -228,6 +238,21 @@ def refuse_nested(members: Mapping[str, Any]) -> None:
         raise ValueError("a member is one worker: it cannot have a pattern of its own")
 
 
+def _leads(member: Any) -> bool:
+    """Whether it is a pattern a cascade may begin with."""
+    from rag_wright.harness.voting import Vote
+
+    return isinstance(member, Route | Vote)
+
+
+def _vote_of(pattern: Pattern) -> Any:
+    """The vote a cascade begins with, or `None`."""
+    from rag_wright.harness.voting import Vote
+
+    first = next(iter(pattern.members.values()))
+    return first if isinstance(pattern, Cascade) and isinstance(first, Vote) else None
+
+
 def _route_of(pattern: Route | Cascade) -> Route | None:
     """The route that chooses who starts: the pattern itself, or a cascade's first member; `None` when it is fixed."""
     first = pattern if isinstance(pattern, Route) else next(iter(pattern.members.values()))
@@ -235,9 +260,9 @@ def _route_of(pattern: Route | Cascade) -> Route | None:
 
 
 def _members(pattern: Pattern) -> dict[str, str | dict[str, Any]]:
-    """Every member that can run, by name, a route's own in its place."""
+    """Every member that can run, by name, those of a route or a vote in its place."""
     return {name: member for key, own in pattern.members.items()
-            for name, member in (own.members if isinstance(own, Route) else {key: own}).items()}
+            for name, member in (own.members if isinstance(own, Pattern) else {key: own}).items()}
 
 
 @dataclass(slots=True)
@@ -245,7 +270,7 @@ class Attempt:
     """One member's try at a task."""
 
     member: str
-    #: The model it ran on; `None` for a model passed in rather than configured.
+    #: The model it ran on; `None` for a model passed in rather than configured, and for a vote, whose own record has them.
     model_id: str | None
     why: str
     #: Its report's own `status`; `waiting` for a person; `budget`, `cap` or `reply_did_nothing` when it was stopped;
@@ -279,6 +304,9 @@ class PatternRun:
     #: majority gave the answer.
     settled: str = ""
     agreed: tuple[int, ...] = ()
+    #: For a vote a cascade began with, the cascade's name for it. What its attempts cost is in that attempt of the
+    #: cascade's record too: count one or the other.
+    within: str = ""
 
 
 def check_members(spec: dict[str, Any]) -> None:
@@ -288,7 +316,7 @@ def check_members(spec: dict[str, Any]) -> None:
         if isinstance(member, dict) and member["response_format"] != spec["response_format"]:
             raise ValueError(f"member {name!r} of worker {spec['name']!r} returns another report: every member "
                              "returns the worker's")
-    if (same := getattr(spec["pattern"], "same", None)) is not None:
+    if (same := getattr(_vote_of(spec["pattern"]) or spec["pattern"], "same", None)) is not None:
         if unknown := {*same.exact, *same.meaning} - set(report_type_of(spec).model_fields):
             raise ValueError(f"worker {spec['name']!r} compares {sorted(unknown)}, which its report does not have")
 
@@ -369,6 +397,13 @@ class _Answered(FilesystemState):
     """What the worker hands back, as an ordinary worker's graph does."""
 
 
+class _Voted(_Answered):
+    """What a vote hands to the cascade it begins."""
+
+    #: What all its attempts' tools returned, and not only those of the answer it gives.
+    called: Annotated[list[dict[str, Any]], operator.add]
+
+
 def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str], Any], spent: Any, budget: Any,
                   decider: Any, model_id: str | None, context_schema: Any) -> Any:
     """The graph of a worker with a pattern.
@@ -384,8 +419,15 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     worker, pattern = spec["name"], spec["pattern"]
     pattern_name = type(pattern).__name__.lower()
     specs = members_of(spec)
-    names, route, report_type = tuple(specs), _route_of(pattern), report_type_of(spec)
-    agents = {name: build(member, f"{worker}/{name}") for name, member in specs.items()}
+    route, vote, report_type = _route_of(pattern), _vote_of(pattern), report_type_of(spec)
+    names = tuple(pattern.members) if vote is not None else tuple(specs)
+    agents = {name: build(specs[name], f"{worker}/{name}") for name in names if name in specs}
+    if vote is not None:
+        from rag_wright.harness.voting import build_several
+
+        safe = replace(vote, repeat_safe=True)  # what may be repeated is the cascade's to say
+        agents[names[0]] = build_several({**spec, "pattern": safe}, build=build, spent=spent, budget=budget, decider=decider,
+                                         model_id=model_id, context_schema=context_schema, within=names[0])
     if isinstance(pattern, Cascade) and not pattern.repeat_safe and any(member["tools"] for member in specs.values()):
         _warn_it_may_repeat(worker, "Cascade")
     judge = pattern.check if isinstance(pattern, Cascade) and isinstance(pattern.check, Judge) else None
@@ -471,8 +513,8 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
             records.append(record := PatternRun(worker, pattern_name, names))
         tried = next((a for a in record.attempts if a.number == so_far["number"]), None)  # there already on a resume
         if tried is None:
-            record.attempts.append(tried := Attempt(name, specs[name].get("model_id") or model_id, state["why"],
-                                                    number=so_far["number"]))
+            used = specs[name].get("model_id") or model_id if name in specs else None
+            record.attempts.append(tried := Attempt(name, used, state["why"], number=so_far["number"]))
         about = {"worker": worker, "member": name, "model_id": tried.model_id, "why": tried.why, "attempt": tried.number}
         runtime.stream_writer({"member": about, "namespace": runtime.execution_info.checkpoint_ns})
         given = _given(state)
@@ -489,13 +531,17 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
                     raise
                 failed = error
             if isinstance(pattern, Cascade):
-                calls = [*(Called(**one) for one in so_far.get("calls", ())),
-                         *_called(reached.get("messages", [])[len(given["messages"]):], report_type)]
-                evidence = (*_called(state["messages"], report_type), *calls)
+                earlier = [Called(**one) for one in so_far.get("calls", ())]
+                own = _called(reached.get("messages", [])[len(given["messages"]):], report_type)
+                evidence = (*_called(state["messages"], report_type), *earlier, *own)
+                every = [Called(**one) for one in reached.pop("called", ())] or own  # a vote's, of all its attempts
+                calls = [*earlier, *(call for n, call in enumerate(every) if vote is None or call not in every[:n])]
                 tried.not_accepted = await _why_not(pattern, tried, failed, Checked(
                     worker, name, _brief(state), reached.get("structured_response"), runtime.context, run, evidence),
                     decider, _meter(spent, budget, f"{worker}/{JUDGE}", run))
                 if tried.not_accepted:
+                    if tried.outcome == NOT_ACCEPTED:  # a vote with no majority, whose last word has the answers it had
+                        tried.not_accepted = str(reached["messages"][-1].content).removeprefix(NOT_COMPLETED)
                     so_far = _with_this(so_far, tried, reached.get("structured_response"), calls)
                     member, why = await who_is_next(state, tried, so_far, run)
                     if member is not None:
@@ -522,7 +568,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         name, later, judged = tried.member, later_than(tried.member), tried.judged
         if judged is not None and judged.unasked:
             return None, "the judge could not be asked, so another answer could not be judged either"
-        again = (tried.outcome == "done" and so_far["nth"] < pattern.tries and tried.number + len(later) < pattern.most
+        again = (tried.outcome == "done" and name in specs and so_far["nth"] < pattern.tries and tried.number + len(later) < pattern.most
                  and not so_far.get("same_again"))
         if again and not await no_money(name, state):
             member, to_do = name, "try again"
@@ -571,7 +617,7 @@ def _owed_an_answer(records: list[PatternRun], worker: str) -> str | None:
 
     Nothing ties a new dispatch to the question, so each question is owed one dispatch that starts at the member that
     asked it. In another process the tally is fresh, and the dispatch starts as any other."""
-    mine = [record.attempts for record in records if record.worker == worker and record.attempts]
+    mine = [record.attempts for record in records if record.worker == worker and record.attempts and not record.within]
     # one not accepted moved up instead of asking
     owed = [attempts[-1].member for attempts in mine
             if attempts[-1].outcome == "blocked" and not attempts[-1].not_accepted]
@@ -650,7 +696,8 @@ def _going_on(state: _State, tried: Attempt, so_far: _SoFar, member: str, reache
         going["nth"] += 1
         before, said = reached["messages"], _rejected(tried.not_accepted)
     else:
-        why = f"moved up from {tried.member}: {'its report was rejected' if tried.outcome == 'done' else tried.outcome}"
+        ended = {"done": "its report was rejected", NOT_ACCEPTED: "its attempts did not agree"}.get(tried.outcome, tried.outcome)
+        why = f"moved up from {tried.member}: {ended}"
         going.update(nth=1, undecided=tried.judged.undecided if tried.judged is not None else [])
         going.pop("report", None)
         latest = max(i for i, m in enumerate(state["messages"]) if isinstance(m, HumanMessage))
@@ -721,7 +768,7 @@ def _as_json(report: Any) -> str:
 
 def not_completed(reached: dict[str, Any], why: str, reports: list[Any]) -> dict[str, Any]:
     """A member's state with `reports`, which nobody may rely on, told as a stop and never as an answer."""
-    said = AIMessage(content=f"This task was not completed: {why.rstrip('.')}. What was reported, not to be relied on: "
+    said = AIMessage(content=f"{NOT_COMPLETED}{why.rstrip('.')}. What was reported, not to be relied on: "
                              f"{'; '.join(map(_as_json, reports))}", additional_kwargs={STOPPED: NOT_ACCEPTED})
     return {**reached, "messages": [*reached["messages"], said], "structured_response": None}
 
