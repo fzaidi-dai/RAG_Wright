@@ -98,11 +98,11 @@ class _Tools:
         return {t.name for t in self.tools}
 
 
-def _definition(prompt: str, tools: list[Any], note: str, calls: int) -> AgentDefinition:
+def _definition(prompt: str, tools: list[Any], note: str, calls: int, report: type[WorkerReport]) -> AgentDefinition:
     surface = _Tools(tools)
 
     def worker(context: Any, resources: Any, ledger: Any = None) -> dict:
-        return worker_spec("worker", "Does the task.", prompt, surface.build(context, resources), Report, ledger=ledger,
+        return worker_spec("worker", "Does the task.", prompt, surface.build(context, resources), report, ledger=ledger,
                            definition=definition, model_calls=calls, tool_calls=calls * 4)
 
     prompts = AgentPrompts(chat="", orchestrator="", memory="{agent_memory}", skills={},
@@ -123,7 +123,8 @@ class Worker:
 
     def __init__(self, row: Row, ledger: Ledger, *, prompt: str, tools: Callable[[], list[Any]] | list[Any] = (),
                  note: str = "The filesystem is yours, for notes. The task is not on it.", calls: int = 40,
-                 run_limit_usd: float | None = None, model: Any = None) -> None:
+                 run_limit_usd: float | None = None, model: Any = None, report: type[WorkerReport] = Report) -> None:
+        self.report = report
         self.row, self.ledger, self.tools = row, ledger, tools if callable(tools) else (lambda: list(tools))
         self.prompt, self.note, self.calls = prompt, note, calls
         made = model or agent_chat_model(None, row.model)
@@ -133,9 +134,9 @@ class Worker:
                               worker="worker", model=self.model, name="model-routing")
 
     def _define(self) -> AgentDefinition:
-        return _definition(self.prompt, self.tools(), self.note, self.calls)
+        return _definition(self.prompt, self.tools(), self.note, self.calls, self.report)
 
-    async def ask(self, message: str) -> Report | None:
+    async def ask(self, message: str) -> Any:
         """The report of this turn, or None with `row.outcome` saying why there is none."""
         self.door.definition = self._define()  # a turn may bring new tools
         began, row = time.monotonic(), self.row

@@ -1,7 +1,7 @@
 # Worker patterns: plan and ledger
 
 **Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4, WP-4b, WP-5, MR-6 and MR-7. Part 2 (several answers,
-judged answers) redesigned and approved 2026-12-25; WP-6 to WP-10 done, WP-10b and WP-11 open. Evidence: [research.md](research.md). Decision: ADR-0167.
+judged answers) redesigned and approved 2026-12-25; WP-6 to WP-10b done, WP-10c and WP-11 open. Evidence: [research.md](research.md). Decision: ADR-0167.
 
 ## Goal
 
@@ -101,7 +101,8 @@ Redesigned and approved 2026-12-25. It no longer waits for MR-5.
 | WP-8 (done 2026-12-25) | **`BestOf`.** The `Judge` marks each answer by itself, and code takes the one that meets the most criteria | An answer that misses a required criterion is never returned as good; the order of the answers does not change the winner |
 | WP-9 (done 2026-12-25) | **`Cascade` with more models, `tries` and `max_tries`**, generate and check being its one-model case | Today's cascades run unchanged; a retry gets the judge's reasons; the last model always has a try left; an answer that never passes reads `partial` |
 | WP-10 (done 2026-12-25) | **`Vote` as a cascade's first step** | Cheap models that disagree move up once to the next model; so does a majority answer the cascade's check or `Judge` rejects, with the reasons; a majority it accepts, or one with no check, does not |
-| WP-10b | **Measure whether a second try on a cheap model pays**, on a small set of tasks and never the full public benchmarks. The exact number of calls and the cost are approved before anything runs | For answers the check rejected: how often the second try fixes one, what it costs with its judgement, and what going straight to the stronger model costs and how often that is right. WP-11 writes its advice on `tries` from this |
+| WP-10b (done 2026-12-25: [second-try.md](second-try.md)) | **Measure whether a second try on a cheap model pays**, on a small set of tasks and never the full public benchmarks. The exact number of calls and the cost are approved before anything runs | For answers the check rejected: how often the second try fixes one, what it costs with its judgement, and what going straight to the stronger model costs and how often that is right. WP-11 writes its advice on `tries` from this |
+| WP-10c | **A second try gives a whole report**: the words a member tries again with say that its new report replaces the old one | A test of the words; the tasks of WP-10b whose second try lost calls, live, keep them |
 | WP-11 | **Skill and docs**: when to use which, temperature, choosing a judge | The documentation checks pass; the example runs live |
 
 **`Same`: are two answers the same?** It never says which is right. The product names the report's fields that matter.
@@ -155,7 +156,7 @@ two workers running together cannot both write (`harness/grading.py`).
 ## Order with model routing
 
 WP-1 → WP-1b → WP-1c → WP-2 → WP-3 → MR-1 (profiles for the two new models) → MR-2 (can Gemini work from a brief) → WP-4 → WP-5 → MR-3 to
-MR-4 (MR-5 parked 2026-12-24) → WP-4b → MR-6 onward. Then WP-6 → WP-7 → WP-8 → WP-9 → WP-10 → WP-10b → WP-11.
+MR-4 (MR-5 parked 2026-12-24) → WP-4b → MR-6 onward. Then WP-6 → WP-7 → WP-8 → WP-9 → WP-10 → WP-10b → WP-10c → WP-11.
 
 MR-1 and MR-2 come before the cascade because its brief depends on what MR-2 finds. WP-2 can be tested live on models
 that are already registered.

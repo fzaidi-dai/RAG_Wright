@@ -26,6 +26,9 @@ before its limit; `run` again once the others have settled.
 | `terminal`: Terminal-Bench 2.0 | Harbor on Modal | the task's own tests |
 | `sheets`: SpreadsheetBench 2 Verified, no chart tasks | Harbor in local Docker | its cell comparison, in a container without a network |
 
+`second_try.py` is a measurement of its own on BFCL's single requests: whether a cheap model whose answer a judge rejected
+should try again (`docs/specs/worker-patterns/second-try.md`).
+
 ## Setting up
 
 Everything downloaded goes in `data/model_routing/` (not in git), at these versions:
