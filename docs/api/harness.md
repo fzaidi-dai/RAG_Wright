@@ -272,6 +272,18 @@ Attempt the task several times, each by itself, and return the answer most of th
 
 **With no majority there is no answer**: the worker ends as one that was stopped, with the answers that competed. A `judge` chooses among them instead: the one it accepts, and if it accepts several that differ, the one most attempts gave. If that leaves it open and an attempt was blocked, its question goes to the person.
 
+### `BestOf(members: 'Mapping[str, str | dict[str, Any]]', judge: 'Judge', required: 'tuple[str, ...] | None' = None, times: 'int' = 1, temperature: 'float | None' = None, repeat_safe: 'bool' = False) -> None`
+
+Attempt the task several times, each by itself, and return the answer that meets the most of the judge's criteria.
+
+For work with many good answers, where no two would agree: a summary, a plan, a draft. The judge marks each answer by itself, by what that attempt's own tools returned, and code takes the one that meets the most criteria. Among equals the earlier attempt's is returned, so name the member you prefer first.
+
+**An answer that misses a `required` criterion is never returned as good**, nor one the judge's own `check` rejects or nobody could judge. When none is good enough the worker ends as one that was stopped, with the one that came closest and why, unless an attempt was blocked: its question goes to the person.
+
+#### `BestOf.mark(self, judgement: 'Judgement | None') -> 'tuple[bool, int]'`
+
+Whether an answer is good enough, and how many criteria it meets.
+
 ### `Checked(worker: 'str', member: 'str', brief: 'str', report: 'Any', context: 'Any', run: 'str', evidence: 'tuple[Called, ...]' = ()) -> None`
 
 What a cascade's check is given: a finished report, and the task it answers.
@@ -1270,7 +1282,7 @@ A worker has no middleware and no subagents of its own, so letting the parent bu
 
 **`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is built, after every other middleware, and only on a model whose profile allows the mode.
 
-**`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap one and moves up once, a `Vote` returns what most of several attempts say. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+**`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap one and moves up once, a `Vote` returns what most of several attempts say, a `BestOf` the one a judge marks highest. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
 
 **`temperature` is this worker's alone, and 0 without it**, the most repeatable setting. Raise it for work with several good answers, or for a `Vote` of one model. What its programs ask a model (`rlm`) stays at 0.
 

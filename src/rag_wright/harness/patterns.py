@@ -102,7 +102,7 @@ Choose = Callable[[RouteTask], "Chosen | Refused | str | None | Awaitable[Chosen
 
 
 class Pattern:
-    """How a worker's attempts are arranged: a `Route`, a `Cascade` or a `Vote`."""
+    """How a worker's attempts are arranged: a `Route`, a `Cascade`, a `Vote` or a `BestOf`."""
 
     __slots__ = ()
 
@@ -237,7 +237,7 @@ class Attempt:
     not_accepted: str = ""
     #: What a `Judge` found, and what judging cost, which the figures above leave out; `None` when none was asked.
     judged: Judgement | None = None
-    #: Its place in a vote, from 1; 0 in the other patterns.
+    #: Its place among the attempts of a `Vote` or a `BestOf`, from 1; 0 in the other patterns.
     number: int = 0
 
 
@@ -251,7 +251,7 @@ class PatternRun:
     attempts: list[Attempt] = field(default_factory=list)
     #: Why no member was given the task; empty when one was.
     refused: str = ""
-    #: How a vote was settled, and the attempts, by number, that gave the answer it returned by majority.
+    #: How a `Vote` or a `BestOf` was settled, and the attempts, by number, whose majority gave the answer.
     settled: str = ""
     agreed: tuple[int, ...] = ()
 
@@ -326,10 +326,10 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     product's, for a member with none of its own; `spent`, the run's tally, and `budget`, what the run is held to.
     """
     if not isinstance(spec["pattern"], Route | Cascade):
-        from rag_wright.harness.voting import build_vote
+        from rag_wright.harness.voting import build_several
 
-        return build_vote(spec, build=build, spent=spent, budget=budget, decider=decider, model_id=model_id,
-                          context_schema=context_schema)
+        return build_several(spec, build=build, spent=spent, budget=budget, decider=decider, model_id=model_id,
+                             context_schema=context_schema)
     worker, pattern = spec["name"], spec["pattern"]
     pattern_name = type(pattern).__name__.lower()
     specs = members_of(spec)

@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-161 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+162 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -1153,7 +1153,7 @@ worker_spec("season_planner", "Plans a season's fabrics.", prompt,
   before the fix, an inner question the worker was not told about: it reworded its brief blind and called again. A
   degraded pause now carries the question back (`needed`).
 
-## 15. How a worker's attempts are arranged: `Route`, `Cascade` and `Vote`
+## 15. How a worker's attempts are arranged: `Route`, `Cascade`, `Vote` and `BestOf`
 
 Give a worker `pattern=` in `worker_spec` (ADR-0167) to run it on more than one model, or more than once:
 
@@ -1163,6 +1163,7 @@ Give a worker `pattern=` in `worker_spec` (ADR-0167) to run it on more than one 
 | `Route` | chooses one member for each task; only it runs | you can tell from the task which model it needs |
 | `Cascade` | the first member tries; the second gets the task if that attempt is not accepted | a cheap model usually succeeds, and code can often tell when it did not |
 | `Vote` | several attempts, none seeing another; the answer most of them give is returned | an occasional slip is costly, and two answers can be compared |
+| `BestOf` | several attempts, each marked by a `Judge`; the one that meets the most criteria is returned | the work has many good answers, so no two would agree: a summary, a plan, a draft |
 
 ```python
 from rag_wright.harness import Cascade, Checked, worker_spec
@@ -1279,8 +1280,30 @@ Vote({"a": "deepseek-flash"}, times=3, temperature=0.7, same=same, repeat_safe=T
 - **The record** has `settled`, how the vote ended, and `agreed`, the attempts that gave the answer. Each `Attempt` has its
   `number`, which the `member` event carries as `attempt`. Comparing is tallied under `worker/same`.
 
+**Several attempts and the best one: `BestOf`.**
+
+```python
+from rag_wright.harness import BestOf, Judge
+
+judge = Judge({"supported": "Every figure in the summary is in a tool's result.",
+               "complete": "Every test that failed is mentioned.",
+               "brief": "The summary is at most five sentences."}, model_id="qwen3.8-27b-or")
+BestOf({"a": "deepseek-flash", "b": "qwen4-35b"}, judge=judge, required=("supported",), repeat_safe=True)
+```
+
+- **Every attempt runs**, together, and the judge marks each answer by itself, by what that attempt's own tools returned.
+  It never compares two, so their order cannot sway it. Code takes the one that meets the most criteria.
+- **`required` names what an answer must meet**; the others only rank. Left out, all of them are required. An answer that
+  misses one, that the judge's `check` rejects, or that nobody could judge is never returned as good.
+- **Among equals the earlier attempt's is returned**: name the member you prefer first.
+- **When none is good enough** the run reads `partial`, and its last message holds the one that came closest and why. A
+  blocked attempt's question goes to the person instead.
+- **It costs every attempt and a judgement of each**, all from the run's budget, so leave room for the judge
+  (`RunBudget`). `times`, `temperature` and `repeat_safe` are as a `Vote`'s.
+- **Vote or best of?** Vote when the answer is a fact, a number or a label. Take the best when it is a piece of writing.
+
 **Temperature.** Every agent runs at 0, the most repeatable setting, though not a guarantee of the same words twice.
-`worker_spec(temperature=)` sets a worker's own, and `Vote(temperature=)` its members'. One model voting with itself at 0
+`worker_spec(temperature=)` sets a worker's own, and `Vote(temperature=)` or `BestOf(temperature=)` its members'. One model voting with itself at 0
 mostly repeats itself, so its agreement says little, and the engine warns of it. The decision model and a judge stay at 0.
 
 **Choosing by policy.** `RoutePolicy` is a route's `choose`, declared by kind of task and checked in code:

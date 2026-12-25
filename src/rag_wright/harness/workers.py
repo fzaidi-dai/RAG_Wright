@@ -312,7 +312,7 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
     built, after every other middleware, and only on a model whose profile allows the mode.
 
     **`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap
-    one and moves up once, a `Vote` returns what most of several attempts say. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+    one and moves up once, a `Vote` returns what most of several attempts say, a `BestOf` the one a judge marks highest. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
 
     **`temperature` is this worker's alone, and 0 without it**, the most repeatable setting. Raise it for work with
     several good answers, or for a `Vote` of one model. What its programs ask a model (`rlm`) stays at 0.

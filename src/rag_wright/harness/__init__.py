@@ -51,7 +51,7 @@ from rag_wright.harness.oauth import DEFAULT_CLIENT_REDIRECTS, McpAuth, mcp_auth
 from rag_wright.harness.memory import MemoryWithoutTenancy, scope_namespace_of, shared_namespace_of
 from rag_wright.harness.models import agent_chat_model
 from rag_wright.harness.judging import Called, Finding, Judge, Judgement, Same
-from rag_wright.harness.voting import Vote
+from rag_wright.harness.voting import BestOf, Vote
 from rag_wright.harness.patterns import Attempt, Cascade, Checked, Chosen, PatternRun, Route, RouteTask
 from rag_wright.harness.policy import Refused, RoutePolicy, TaskKind
 from rag_wright.harness.preflight import (
@@ -125,7 +125,7 @@ __all__ = [
     # workers and their reports; a worker that acts by writing code
     "worker_spec", "CodeActing",
     # how a worker's attempts are arranged, and the record each dispatch leaves
-    "Route", "RouteTask", "Chosen", "Refused", "RoutePolicy", "TaskKind", "Cascade", "Vote", "Checked", "PatternRun", "Attempt",
+    "Route", "RouteTask", "Chosen", "Refused", "RoutePolicy", "TaskKind", "Cascade", "Vote", "BestOf", "Checked", "PatternRun", "Attempt",
     # whether two answers are the same, and whether one is good enough
     "Same", "Judge", "Judgement", "Finding", "Called",
     # where a worker's Python runs: named sandbox profiles over a provider

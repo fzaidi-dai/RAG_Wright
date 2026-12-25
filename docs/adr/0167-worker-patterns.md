@@ -82,3 +82,12 @@ whole history again at full price.
 - **0 stays the default temperature.** The engine never raises it, and warns when one model votes with itself at 0.
 - **A judge chooses only when asked to and only without a majority.** If it accepts two answers that differ and got as
   many votes, it has not chosen.
+
+## Addendum: the best of several attempts (WP-8, 2026-12-25)
+
+- **The judge marks each answer by itself and code compares the marks.** A judge shown several answers tends to favour one
+  by its place among them.
+- **Some criteria are required and the rest rank.** All are required unless the product names them, so nothing is let
+  through because a setting was forgotten.
+- **Among equals the earlier attempt wins**, by the product's order of members and not by which finished first.
+- **`BestOf` and `Vote` are one graph** (`harness/voting.py`), which differ in how many attempts start and how they settle.
