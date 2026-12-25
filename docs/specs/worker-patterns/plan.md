@@ -100,7 +100,7 @@ Redesigned and approved 2026-12-25. It no longer waits for MR-5.
 | WP-7 (done 2026-12-25) | **The temperature setting, and `Vote`.** `worker_spec(temperature=)` and `Vote(temperature=)`; 0 stays the default | Votes are counted in code; one failed member does not fail the rest; a settled vote starts no more attempts; no majority reads `partial` with the answers that competed; a restart does not rerun finished members; the budget holds |
 | WP-8 | **`BestOf`.** The `Judge` marks each answer by itself, and code takes the one that meets the most criteria | An answer that misses a required criterion is never returned as good; the order of the answers does not change the winner |
 | WP-9 | **`Cascade` with more models, `tries` and `max_tries`**, generate and check being its one-model case | Today's cascades run unchanged; a retry gets the judge's reasons; the last model always has a try left; an answer that never passes reads `partial` |
-| WP-10 | **`Vote` as a cascade's first step** | Cheap models that disagree move up once to the next model; a settled vote does not |
+| WP-10 | **`Vote` as a cascade's first step** | Cheap models that disagree move up once to the next model; so does a majority answer the cascade's check or `Judge` rejects, with the reasons; a majority it accepts, or one with no check, does not |
 | WP-11 | **Skill and docs**: when to use which, temperature, choosing a judge | The documentation checks pass; the example runs live |
 
 **`Same`: are two answers the same?** It never says which is right. The product names the report's fields that matter.
@@ -128,6 +128,10 @@ model. It moves up early when a model fails, is blocked, or a retry changes noth
 evidence to decide, which another model would not change. When every model misses the same criterion, the record says the
 criterion or the judge may be wrong. The product gives the order: price per token misleads, because models write very
 different amounts.
+
+**`Vote` as a cascade's first step.** Agreement is not correctness: a mistake every attempt makes wins its vote. So the
+cascade's check or `Judge` also reads the majority answer, and one it rejects goes to the next model with the reasons.
+That is one more judgement for each settled vote, and only when the product gave a judge.
 
 **Temperature.** 0 everywhere unless the product sets it, and the engine never raises it by itself. `Same` and `Judge` are
 always at 0. One agent voting with itself at 0 gives a warning, since its attempts will mostly repeat. 0 is the most
@@ -178,3 +182,4 @@ first. The benchmark spending stays in the model-routing plan.
 | A blocked report moves up before asking the person | 2026-12-23 |
 | Declaring a worker safe to repeat is optional, because its writes may be idempotent and only the product knows; undeclared is a warning, not a refusal | 2026-12-23 |
 | Part 2 as above. With no majority, `partial`, and a judge chooses only when asked to; the judge is by default another model than the worker's; a retry continues the worker's own conversation; the temperature stays 0 unless the product sets it; a judge works across a cascade of models with a total number of tries | 2026-12-25 |
+| In a cascade, a majority answer is judged too before it is accepted (WP-10); before, a settled vote never moved up | 2026-12-25 |
