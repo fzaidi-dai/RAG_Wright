@@ -55,11 +55,10 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 
 ## Start of every session
 
-> **CURRENT STATE (2026-12-25).** The last release is `rag-wright` 0.24.0 (2026-12-17); 0.25.0 is the next, with its
-> migration guide written (`docs/specs/public-surface/migration-0.25.0.md`). Check `CHANGELOG.md` for whether it is out,
-> and release only when we ask (`docs/releasing.md`). **No workstream is active: agree the next one first.**
+> **CURRENT STATE (2026-12-25).** The last release is `rag-wright` 0.25.0 (2026-12-25, PR #34; migration guide
+> `docs/specs/public-surface/migration-0.25.0.md`). Release only when we ask (`docs/releasing.md`). **No workstream is active: agree the next one first.**
 >
-> Finished since 0.24.0, newest first, each COMPLETE:
+> Released in 0.25.0, newest first, each COMPLETE:
 > - **AG-5a** (ADR-0146 addendum): an agent opened at the orchestrator takes its first step with its own model, so it can
 >   ask the person. **PS-113 to PS-118**: secrets out of Langfuse, faster QuickJS programs, and interpreters and
 >   sandboxes that close however a run ends and keep their files across a person's answer.
