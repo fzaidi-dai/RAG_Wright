@@ -4,6 +4,63 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.24.0...0.25.0) (2026-12-25)
+
+
+### Features
+
+* **api:** agent runs can be kept in PostgreSQL, searched and totalled (AT-3b) ([34c01b4](https://github.com/fzaidi-dai/RAG_Wright/commit/34c01b443cb157de712df27100d08244d36112d1))
+* **api:** two evals can be compared case by case, before and after a change (EF-4) ([c6064a0](https://github.com/fzaidi-dai/RAG_Wright/commit/c6064a0102f7b21407fae1aa4d76b64e0c654c69))
+* **CV-1:** one view registry on AgentDefinition, shared with the operations server (ADR-0166) ([6b65544](https://github.com/fzaidi-dai/RAG_Wright/commit/6b65544b28b0b0c7c2756ac000fcac999d7168be))
+* **CV-2:** a viewed tool's result reaches the client as a view run event (ADR-0166) ([b2b3dc0](https://github.com/fzaidi-dai/RAG_Wright/commit/b2b3dc0976ff654f8c740ddfa8445865119dc196))
+* **CV-3:** AgentDoor.view_resource and call_from_view, the host's server calls for a product's own chat (ADR-0166) ([4e78646](https://github.com/fzaidi-dai/RAG_Wright/commit/4e78646d59befcbc8c957db81d72fa81a900bebc))
+* **CV-4:** a reference host for MCP App views in a product's own chat (ADR-0166) ([3442825](https://github.com/fzaidi-dai/RAG_Wright/commit/34428252b1475e73e2ec0e75d0cf5ee325603b6f))
+* **CV-5:** MCP servers as a tool surface, with the caller's credentials and the served views (ADR-0166) ([95b1a80](https://github.com/fzaidi-dai/RAG_Wright/commit/95b1a80ca6f6fca4f75050faff18a7d51271ec35))
+* **CV-6:** function capabilities and agent skills served over MCP (ADR-0166) ([db7f550](https://github.com/fzaidi-dai/RAG_Wright/commit/db7f550a17b7fca378356c5bf04a28ff4bdc1a5a))
+* **harness:** a cascade's first member may be a route, so one of several cheap models tries (WP-4b) ([575f2b3](https://github.com/fzaidi-dai/RAG_Wright/commit/575f2b344b3e72518323130bd3aeb15deecce5a9))
+* **harness:** a cheap member tries first, and the task moves up once when its attempt is not accepted (WP-4) ([d3677bc](https://github.com/fzaidi-dai/RAG_Wright/commit/d3677bcd8449e1ff88c5dd10ff880a02b4927fd8))
+* **harness:** a model's profile can say how long one agent call may take (PS-110) ([7253e3d](https://github.com/fzaidi-dai/RAG_Wright/commit/7253e3d2bf3943d09e8dfc57084624320b385ca5))
+* **harness:** a product's agent can be run on its eval cases, changing nothing (EF-3) ([fcaceef](https://github.com/fzaidi-dai/RAG_Wright/commit/fcaceefcaf0d74ee5cd9399fe5723c8fc66d01fe))
+* **harness:** a route's choice declared by kind of task and checked in code (MR-6) ([d56b174](https://github.com/fzaidi-dai/RAG_Wright/commit/d56b174bb9e9fa45380f10ca02aaafecdc8bd923))
+* **harness:** a run carries its verdict, however late it is given (AT-4) ([40d02a7](https://github.com/fzaidi-dai/RAG_Wright/commit/40d02a77ed019f367e9d7a842f01db3ec0dc7ae5))
+* **harness:** a run leaves one linked ATIF record, however often it is resumed (AT-2) ([5ea65ac](https://github.com/fzaidi-dai/RAG_Wright/commit/5ea65ac49e607416185f70f342f7ea1c552c462e))
+* **harness:** every agent run can leave a full ATIF record (AT-1) ([cda61f7](https://github.com/fzaidi-dai/RAG_Wright/commit/cda61f705fd8b331d8122aad2477ad5f9ba171d4))
+* **harness:** grade a tier's rules N per decision-model call and fall back per rule (PS-104) ([ce86697](https://github.com/fzaidi-dai/RAG_Wright/commit/ce86697bf65e0e7396bce040c14c3f3c6c6c688a))
+* **harness:** hand back a graded tier's recording and regrade it offline (PS-102) ([5a2caf6](https://github.com/fzaidi-dai/RAG_Wright/commit/5a2caf6326fc789f723e95d44c0d3dc898a26863))
+* **harness:** judged answers become eval cases a reviewer completes (EF-2) ([e6f7245](https://github.com/fzaidi-dai/RAG_Wright/commit/e6f724563b7acf671ddf798a15f364fd8c680d82))
+* **harness:** members of a pattern are seen in the run events and in Langfuse (WP-3) ([6c01639](https://github.com/fzaidi-dai/RAG_Wright/commit/6c016395ee25a1aa3bf1b1e3ccc111acefd942c5))
+* **harness:** run records hold no secrets, name their tenant, and go to a store of the product's choice (AT-3a) ([b9a229a](https://github.com/fzaidi-dai/RAG_Wright/commit/b9a229a55c56d940394dcef273987a01fd044b95))
+* **harness:** spend caps for a day, a week or a month, for the deployment and each tenant (MR-7) ([ede8e4a](https://github.com/fzaidi-dai/RAG_Wright/commit/ede8e4a05e5c15de34584ad0fac0b3b5083ad359))
+* **harness:** the answers judged wrong can be read back from the runs' records (EF-1) ([40dffc2](https://github.com/fzaidi-dai/RAG_Wright/commit/40dffc2d57434f487d1407be2de7c034378e6ce9))
+* **harness:** the decision model's grading state has its own bound (PS-103) ([885abe8](https://github.com/fzaidi-dai/RAG_Wright/commit/885abe803b7327a16a0e161d8b238fb33fd9bdeb))
+* **models:** prices, context and cached tokens on model profiles, and three profiles for routing (MR-1) ([08b0d5f](https://github.com/fzaidi-dai/RAG_Wright/commit/08b0d5ffd8d66a2ed787c7ab20fff0d8e2d5c36f))
+* **PS-99:** deepseek-flash is the default model; every model call is traced (ADR-0165) ([bc2df72](https://github.com/fzaidi-dai/RAG_Wright/commit/bc2df72841ba6fa99b9294d1053f6819a5eb786c))
+
+
+### Bug Fixes
+
+* **api:** several servers can open a new SQLite credit ledger at the same moment ([07d94d4](https://github.com/fzaidi-dai/RAG_Wright/commit/07d94d423db51286c676e38533d6faf24417abb1))
+* **harness,tracing:** review of PS-113 to PS-115, with their docs and skills ([4500d5f](https://github.com/fzaidi-dai/RAG_Wright/commit/4500d5f8c9e7215f0d56a7866ee95efb4b93e7a4))
+* **harness:** a model call counts towards the budget when it starts (WP-1) ([2cb032c](https://github.com/fzaidi-dai/RAG_Wright/commit/2cb032cabc635fa954ef4846251849424e9df55d))
+* **harness:** a nested agent's calls count against its caller as they are made (WP-1b) ([a48f4b9](https://github.com/fzaidi-dai/RAG_Wright/commit/a48f4b93e133a80fde3a461aea57f249cbfa1397))
+* **harness:** a program stopped by its time limit is told so, not that it deadlocked (PS-115) ([2fd3aa1](https://github.com/fzaidi-dai/RAG_Wright/commit/2fd3aa136a0ca82f675e3e6d57922f56e662a942))
+* **harness:** a QuickJS program reads a large tool result quickly, on its own clock (PS-114) ([9af7633](https://github.com/fzaidi-dai/RAG_Wright/commit/9af763302135a65037fb1308bfc025ea40a4c939))
+* **harness:** a run closes what its workers opened, however it ends (PS-116) ([52921e1](https://github.com/fzaidi-dai/RAG_Wright/commit/52921e1547054d8e6f6743ddd859c4b972555f39))
+* **harness:** a run stopped by a per-invocation cap is cut off, not complete (WP-1c) ([82c760b](https://github.com/fzaidi-dai/RAG_Wright/commit/82c760bb90f90f7411b7b77b71d60a8d4851b191))
+* **harness:** a served tool is held by its exposed name; McpToolSurface.connect(only=) (PS-107) ([aef5b58](https://github.com/fzaidi-dai/RAG_Wright/commit/aef5b5835c92a92fc1b357720b76bb4c61e52f54))
+* **harness:** a snapshot the provider no longer has costs a run its files, not the run (PS-117a) ([1be4b2c](https://github.com/fzaidi-dai/RAG_Wright/commit/1be4b2cde797d318b7571f23a070a4cc416056d6))
+* **harness:** a worker entry that reported is complete; its report type is named to the checkpointer (PS-108) ([f80a4e8](https://github.com/fzaidi-dai/RAG_Wright/commit/f80a4e8ebd35c821e94a6b5aeca38bfc6c1a7c52))
+* **harness:** an orchestrator that opens the run takes its first step itself, so it can ask (AG-5a) ([7fef9cf](https://github.com/fzaidi-dai/RAG_Wright/commit/7fef9cffa2d3bf37f224cbd87c8d62461fb5ae16))
+* **harness:** check a list of identifiers element by element (PS-101) ([e56c72a](https://github.com/fzaidi-dai/RAG_Wright/commit/e56c72ad823b0b5ed1c1cc00f2d525e476004f58))
+* **harness:** record a refused tool call and detect reaching elsewhere after one (PS-100) ([ace9795](https://github.com/fzaidi-dai/RAG_Wright/commit/ace979524b6b234d706458d7df93269ec39e3a10))
+* **harness:** regrade returns a failed grading as a grader_error verdict (PS-105) ([6c94d3e](https://github.com/fzaidi-dai/RAG_Wright/commit/6c94d3e4357ebad5e595b8b04adc6bc34fb9d552))
+* **harness:** the question encoder loads only for an agent whose tools ask a question (PS-109) ([d446fcd](https://github.com/fzaidi-dai/RAG_Wright/commit/d446fcdbcf739570ce195317afc10fd8ede6e156))
+* **harness:** what a run had before it asked the person is there after the answer (PS-117) ([238133d](https://github.com/fzaidi-dai/RAG_Wright/commit/238133d40c793575d6a8164c4a112f9500c74fb3))
+* **models:** a streamed agent turn records its served model once (PS-106) ([7c4226b](https://github.com/fzaidi-dai/RAG_Wright/commit/7c4226bf87ad1300e3c7039369e1c57a29d12cd3))
+* **models:** the jev-latest decision profile names a model that exists, and has a fallback (PS-111) ([38cca44](https://github.com/fzaidi-dai/RAG_Wright/commit/38cca44660c3e21fb9ea422294de778f2f1e1e28))
+* **sandboxes:** a sandbox whose setting up fails is ended, not left running (PS-118) ([9667157](https://github.com/fzaidi-dai/RAG_Wright/commit/9667157f014659dcd7c8941c54642310ecb0394b))
+* **tracing:** no secret reaches Langfuse, at any trace level (PS-113) ([322406c](https://github.com/fzaidi-dai/RAG_Wright/commit/322406cdf7cc283040e784761826ad23c8f4e7ed))
+
 ## [0.24.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.23.0...0.24.0) (2026-12-17)
 
 
