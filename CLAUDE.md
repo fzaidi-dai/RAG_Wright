@@ -56,7 +56,8 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 ## Start of every session
 
 > **CURRENT STATE (2026-12-25).** The last release is `rag-wright` 0.25.0 (2026-12-25, PR #34; migration guide
-> `docs/specs/public-surface/migration-0.25.0.md`). Release only when we ask (`docs/releasing.md`). **No workstream is active: agree the next one first.**
+> `docs/specs/public-surface/migration-0.25.0.md`). Release only when we ask (`docs/releasing.md`). **Active: worker patterns, Part 2**
+> (`docs/specs/worker-patterns/plan.md`, WP-6 to WP-11): votes, judged answers and longer cascades.
 >
 > Released in 0.25.0, newest first, each COMPLETE:
 > - **AG-5a** (ADR-0146 addendum): an agent opened at the orchestrator takes its first step with its own model, so it can
@@ -64,7 +65,7 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 >   sandboxes that close however a run ends and keep their files across a person's answer.
 > - **Evals from failed runs** (`docs/specs/agent-run-evals/plan.md`) and **ATIF trajectories**
 >   (`docs/specs/atif/plan.md`, ADR-0169): a lasting record of each run, and cases made from the wrong answers.
-> - **Worker patterns** (`docs/specs/worker-patterns/plan.md`, ADR-0167), with model routing on them (MR-5 and Part D
+> - **Worker patterns, Part 1** (`docs/specs/worker-patterns/plan.md`, ADR-0167), with model routing on them (MR-5 and Part D
 >   parked) and spend caps (ADR-0168).
 > - **Chat views** (`docs/specs/chat-views/plan.md`, ADR-0166) and **PS-99** (ADR-0165): every role defaults to
 >   `deepseek-flash`; Qwen stays selectable.

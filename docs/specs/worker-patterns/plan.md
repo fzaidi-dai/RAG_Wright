@@ -1,6 +1,7 @@
 # Worker patterns: plan and ledger
 
-**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4, WP-4b, WP-5, MR-6 and MR-7. Evidence: [research.md](research.md). Decision: ADR-0167.
+**Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4, WP-4b, WP-5, MR-6 and MR-7. Part 2 (several answers,
+judged answers) redesigned and approved 2026-12-25; WP-6 to WP-11 are open. Evidence: [research.md](research.md). Decision: ADR-0167.
 
 ## Goal
 
@@ -89,15 +90,54 @@ One at a time, each with an approval gate. Every code task ends with a live test
 | WP-5 (done 2026-12-24) | **Documents.** ADR-0167, `docs/harness.md`, the harness skill, a runnable example | The documentation checks pass; the example runs live |
 | WP-4b (done 2026-12-24) | **A cascade that first chooses.** Its first member may be a `Route`, so one of several cheap models tries before the move up. In the plan's sketch and left out of WP-4; approved 2026-12-24, before MR-6 | The route's choice and both attempts are in one record; the stronger member still runs at most once; a person's answer returns to the member that asked |
 
-### Part 2: several answers (after model routing's solo runs, MR-5)
+### Part 2: several answers, and answers that are checked
+
+Redesigned and approved 2026-12-25. It no longer waits for MR-5.
 
 | Id | Task | Accepted when |
 |---|---|---|
-| WP-6 | **Parallel answers.** Vote and best-of on one shared part. The product says how two reports are compared; ties and too few answers have a stated result | Votes are counted in code; one failed member does not fail the rest; a restart does not rerun finished members; the budget holds |
-| WP-7 | **Generate and check.** Decide between `RubricMiddleware` and our own `Grading`, by a comparison, then build it | A failing report is redone with the reason, within a fixed number of rounds; the checker's calls are in the tally |
+| WP-6 | **`Same` and `Judge`**, the two parts the rest is built on. `Judge` also works at once as a `Cascade`'s `check` | On a gold set of pairs, no two answers that differ in a fact are called the same; on planted mistakes, no wrong answer is passed; a judge that fails, or cannot tell, accepts nothing; a judge's calls count against the run's budget and are not read as the agent's words |
+| WP-7 | **The temperature setting, and `Vote`.** `worker_spec(temperature=)` and `Vote(temperature=)`; 0 stays the default | Votes are counted in code; one failed member does not fail the rest; a settled vote starts no more attempts; no majority reads `partial` with the answers that competed; a restart does not rerun finished members; the budget holds |
+| WP-8 | **`BestOf`.** The `Judge` marks each answer by itself, and code takes the one that meets the most criteria | An answer that misses a required criterion is never returned as good; the order of the answers does not change the winner |
+| WP-9 | **`Cascade` with more models, `tries` and `max_tries`**, generate and check being its one-model case | Today's cascades run unchanged; a retry gets the judge's reasons; the last model always has a try left; an answer that never passes reads `partial` |
+| WP-10 | **`Vote` as a cascade's first step** | Cheap models that disagree move up once to the next model; a settled vote does not |
+| WP-11 | **Skill and docs**: when to use which, temperature, choosing a judge | The documentation checks pass; the example runs live |
 
-Part 2 waits because MR-5 shows how often two cheap models disagree when one is wrong. That tells us whether comparing
-answers is worth its cost.
+**`Same`: are two answers the same?** It never says which is right. The product names the report's fields that matter.
+Exact fields (numbers, dates, ids, labels, yes or no) are compared in code, and a difference there settles it. For
+fields compared by meaning, the decision model is given the task and both texts and asked whether they differ in a fact
+that matters. Unsure, or unavailable, counts as different, so no majority is invented. An answer joins a group only when
+it matches every answer in it.
+
+**`Judge`: is this answer good enough?** Each criterion is met, not met, or cannot be told, with a reason. The product's
+own check in code runs first, then the decision model, then an LLM for what is unsettled or needs a written reason. It is
+shown the task, the report and what the tools returned, and never the worker's own reasoning. A judge that fails or
+cannot tell accepts nothing.
+
+**`Vote`.** One agent N times and several agents once are the same pattern: no attempt sees another. It starts just
+enough attempts for a majority, and more only when they disagree. A majority is more than half of the N asked for, so
+failed attempts do not lower the bar. It returns one of the winning reports as it was written, never a blend. With no
+majority the worker reads `partial`, unless the product asked for a `Judge` to choose. A blocked attempt does not vote; a
+person is asked once, and only when there is no majority without them.
+
+**`Cascade` with a judge.** The cheapest model answers and the judge checks it. A rejected model tries again in its own
+conversation, with the judge's reasons, up to `tries` (1 unless set). The next model gets a brief: the task, the last
+report, what the tools returned, and the judge's reasons from every attempt so far. It ends when an answer passes or
+`max_tries` is used, and then reads `partial` with the best attempt and why it failed. One try is always kept for the last
+model. It moves up early when a model fails, is blocked, or a retry changes nothing; it stops when the judge lacks the
+evidence to decide, which another model would not change. When every model misses the same criterion, the record says the
+criterion or the judge may be wrong. The product gives the order: price per token misleads, because models write very
+different amounts.
+
+**Temperature.** 0 everywhere unless the product sets it, and the engine never raises it by itself. `Same` and `Judge` are
+always at 0. One agent voting with itself at 0 gives a warning, since its attempts will mostly repeat. 0 is the most
+repeatable setting, not a guarantee.
+
+**Why not `RubricMiddleware`.** When its grader fails, the answer nobody checked stands as the result
+(`grader_error`), and it shows its grader at most 30 messages of 4,000 characters. Its rubric is also one state key, which
+two workers running together cannot both write (`harness/grading.py`).
+
+**To measure:** whether a second try on a cheap model is worth its cost, before recommending `tries=2`.
 
 ### Not planned
 
@@ -110,7 +150,7 @@ answers is worth its cost.
 ## Order with model routing
 
 WP-1 → WP-1b → WP-1c → WP-2 → WP-3 → MR-1 (profiles for the two new models) → MR-2 (can Gemini work from a brief) → WP-4 → WP-5 → MR-3 to
-MR-4 (MR-5 parked 2026-12-24) → WP-4b → MR-6 onward.
+MR-4 (MR-5 parked 2026-12-24) → WP-4b → MR-6 onward. Then WP-6 → WP-7 → WP-8 → WP-9 → WP-10 → WP-11.
 
 MR-1 and MR-2 come before the cascade because its brief depends on what MR-2 finds. WP-2 can be tested live on models
 that are already registered.
@@ -137,3 +177,4 @@ first. The benchmark spending stays in the model-routing plan.
 | The design and the order above | 2026-12-23 |
 | A blocked report moves up before asking the person | 2026-12-23 |
 | Declaring a worker safe to repeat is optional, because its writes may be idempotent and only the product knows; undeclared is a warning, not a refusal | 2026-12-23 |
+| Part 2 as above. With no majority, `partial`, and a judge chooses only when asked to; the judge is by default another model than the worker's; a retry continues the worker's own conversation; the temperature stays 0 unless the product sets it; a judge works across a cascade of models with a total number of tries | 2026-12-25 |
