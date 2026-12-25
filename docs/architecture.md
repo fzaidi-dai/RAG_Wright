@@ -172,7 +172,7 @@ flag; a model id carries its backend and access (ADR-0100).
 
 | role | model |
 |---|---|
-| every `ModelRole` (structured reasoning and its secondary, general, summarization, function classification, vision OCR) | Qwen3.8-27B, profile `qwen3.8-27b-modal-or` (through OpenRouter today; it accepts images, so one served model covers OCR too) |
+| every `ModelRole` (structured reasoning and its secondary, general, summarization, function classification, vision OCR) | profile `deepseek-flash`, through OpenRouter (ADR-0165); it accepts images, so one model covers OCR too |
 | typed decisions (`jev_decision`) | Jev, `DecisionModelProfile` `jev-1.14`, falling back to `pplx-decider-v1.2` (ADR-0147; `RAG_DECISION_MODEL` overrides) |
 
 Override one role with `RAG_MODEL_<ROLE>`, every role with `RAG_MODEL_ALL`; a workspace can carry its own models

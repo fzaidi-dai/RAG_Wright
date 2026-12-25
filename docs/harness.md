@@ -1177,7 +1177,19 @@ worker_spec("lab_report_reader", "Reads lab reports.", prompt, tools, Findings, 
                             repeat_safe=True))
 ```
 
-A runnable product with one worker of each kind, run by the engine's tests, is `examples/worker_patterns.py`.
+A runnable product with a `Route`, and a `Cascade` whose judge can be tried on known answers first, is
+`examples/worker_patterns.py`. The engine's tests run it.
+
+**Start with one model and one attempt.** Add a pattern when your own records show which tasks go wrong:
+
+| what you see | use |
+|---|---|
+| the cheap model is right most of the time, and code or a judge can tell when it is not | `Cascade` |
+| it is wrong now and then, never the same way twice, and the answer is a fact, a number or a label | `Vote` |
+| both: cheap models slip, and some tasks are too hard for them | a `Vote` first in a `Cascade`, with a check |
+| the task itself says which model it needs | `Route` |
+| a piece of writing that is sometimes good and sometimes not | `BestOf` |
+| it is wrong in the same way each time | none of these: look at the prompt, the tools and the data |
 
 **A member** is a model id, meaning this worker on that model, or another `worker_spec`, a specialist with its own prompt
 and tools that returns the same report. Each is a full worker, with its own caps, grading and code mode. The orchestrator
@@ -1238,8 +1250,12 @@ Cascade({"small": "deepseek-flash", "strong": "qwen/qwen3.7-plus"}, check=judge,
   (section 11), and what a program's own calls returned (section 13), it sees as the worker did.
 - **The record keeps the findings**: `Attempt.judged` has each criterion's, with what judging cost, which the attempt's own
   figures leave out.
-- **Try it on reports you know are wrong before you rely on it**: `await judge.judge(Checked(...))` judges one outside a
-  run.
+- **Try it on reports you know are right, and on ones you know are wrong, before you rely on it**:
+  `await judge.judge(Checked(...))` judges one outside a run, and the example does it. A judge that rejects right answers
+  does harm as well as cost money: when we measured one, 7 of the 16 answers it rejected were right, and most of those ended
+  wrong after another try or the stronger model. When a model judges badly, try another one.
+- **Leave form to code** (`Judge(check=)`): types, required fields, allowed values, totals. The mistaken rejections we saw
+  were mostly of form, such as `5` where a decimal number was asked for.
 
 **Trying again with the reason, then the next model: `tries`.**
 
@@ -1261,8 +1277,9 @@ Cascade({"only": "deepseek-flash"}, check=judge, tries=3, repeat_safe=True)  # o
 - **It ends early where another attempt would not help**: when the judge cannot be asked, and when two members in turn leave
   it unable to tell. The first may only not have looked, so one such report still moves up.
 - **When every member misses the same criterion**, `settled` on the record says so: the criterion, or the judge, may be wrong.
-- **`tries` is 1 unless you set it.** Whether a second try on a cheap model pays is a question for your own tasks: the record
-  has the cost of each attempt and why it was rejected.
+- **`tries` is 1 unless you set it. Set 2 on a cheap member once you have tried the judge.** On 80 short tasks a second try
+  corrected 5 of 7 real mistakes for $0.0007, with its judgement, where the strong model corrected 6 for $0.024. The tasks
+  used no tools and seven is few, so read your own records: they have the cost of each attempt and why it was rejected.
 
 **Several cheap models, then the strong one.** A cascade's first member may be a `Route`, which chooses who tries:
 
@@ -1355,6 +1372,11 @@ BestOf({"a": "deepseek-flash", "b": "qwen4-35b"}, judge=judge, required=("suppor
 `worker_spec(temperature=)` sets a worker's own, and `Vote(temperature=)` or `BestOf(temperature=)` its members'. One model voting with itself at 0
 mostly repeats itself, so its agreement says little, and the engine warns of it. The decision model and a judge stay at 0.
 
+- **Leave it at 0** for one attempt, for different models voting, and wherever a figure or a label must come out the same.
+- **Raise it when one model makes several attempts** (`times=`), so that they differ. The 0.7 above is a common
+  starting point and not one we measured: lower it if attempts begin to fail or to report nonsense.
+- **It does not make a model more accurate.** Different models differ more usefully than one model at a higher setting.
+
 **Choosing by policy.** `RoutePolicy` is a route's `choose`, declared by kind of task and checked in code:
 
 ```python
@@ -1389,4 +1411,4 @@ It does not learn: the preferences and qualities are yours, from your own tasks.
 ran, `not_accepted`, calls, tokens and cost. It is told as `dispatch` run events (section 5), and in Langfuse each attempt is
 a span. `not_accepted` can quote the report, so treat the record as the tenant's data; the span carries only `why`.
 
-**Not supported:** any other pattern inside a pattern, and more than one move up.
+**Not supported:** a pattern inside another, except a `Route` or a `Vote` as a cascade's first member.

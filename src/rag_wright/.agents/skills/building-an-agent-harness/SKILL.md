@@ -98,7 +98,7 @@ and to verify it, not to build it again; a product that cards them as its own wo
 | what one question may spend | **yours**: `AgentDefinition.budget` (`RunBudget`, per question, counted from the person's latest message: model calls, tool calls, a reserve each tier keeps for the tiers above it, and `dispatches`, the workers the orchestrator may dispatch per thing asked), and `worker_spec(..., model_calls=, tool_calls=)` for one worker's cap per dispatch; what each tier spent, and what it dispatched or had refused, is `WhatTheRunSpent`, passed as `build_chat_agent(spent=)` |
 | what a worker hands back | **yours**: its report, a `WorkerReport` subclass, is the whole of what the orchestrator reads of it (DeepAgents returns the structured report as the `task` reply, not the worker's messages or tool results); key it the way the plan asks, or the orchestrator re-dispatches to recover what the report dropped |
 | which model each worker reasons with | **yours**: `definition.model_id_for` for every tier, or `worker_spec(..., model_id=)` for one worker; the tier builds it through the profile seam, meters it under its own id and names it on that worker's verdicts |
-| a worker on more than one model | **yours to declare**: `worker_spec(..., pattern=)` (ADR-0167), a `Route` (one model per task) or a `Cascade` (a cheap model first, one move up); **the tier's** to run, count and record. See "A cheap model first" below, and `examples/worker_patterns.py` |
+| a worker on more than one model | **yours to declare**: `worker_spec(..., pattern=)` (ADR-0167), a `Route` (one model per task), a `Cascade` (cheap models first), a `Vote` or a `BestOf` (several attempts); **the tier's** to run, count and record. See "More than one model, or more than one attempt" below, and `examples/worker_patterns.py` |
 | the agent's skills | **yours**: `AgentPrompts.skills` is `{path: text}`, so keep the files anywhere version-controlled and load them |
 | your rules, decision points, gold sets, the replay test against YOUR asking tools | **yours**; the grading, the ledger and the instruments are the tier's: declare `rules` and pass `grading=Grading(on_evaluation)` to `build_chat_agent`, and every tier with a rule (the chat-manager included) is recorded and graded |
 
@@ -524,33 +524,58 @@ Nothing fails. The variance simply comes back wearing the pin's name.
 *that* tier. The planning tier's job is decomposition and its decisions are the hardest; leave it thinking
 until you have measured it.
 
-## A cheap model first, and a stronger one when it fails
+## More than one model, or more than one attempt
 
 The engine's tier does this for a worker (`pattern=`, `docs/harness.md` section 15). What it cannot decide for you:
 
-- **Start with one model.** Add a pattern when your records show what a task costs and how often the cheap model fails.
-  Every task that moves up pays for both attempts.
-- **`Route` or `Cascade`?** Route when the task itself tells you which model it needs. Cascade when only the attempt does.
-- **The check is the part that matters.** Without one, a cascade notices only an attempt that failed, stopped or said it
-  was blocked, never a confident wrong answer. Use code for what code can settle: ids that exist, totals that add up,
-  citations that are present. It is exact, free and repeatable. Use a model for what needs judgement: is every claim
-  supported by the passage it cites, is the whole question answered. `check` may be async and call one.
-- **A model as the check:** ask specific questions, not whether the answer is good. It is given the report, not what the
-  tools returned, so put the evidence in the report or fetch it. Prefer another model than the worker's. Measure it first on
-  answers you know are good and bad: too lenient lets errors through, too strict pays for the stronger model needlessly. A
-  check that raises rejects the answer, so decide what an outage of the judge should do.
-- **A judge inside the worker** (a graph node or a middleware) is a different thing: it lets the same model try again. For
-  the task to move up, the worker must end `blocked` or without a report.
-- **Return the reason, in words the next model can use.** It goes into the brief: "the desk has no record of P-9" tells it
-  what to redo, and "invalid" does not.
-- **A failing check is visible.** Rejected twice, the run reads `partial`. Many of those mean the check is wrong, or the
-  task is failing for a reason no model fixes: missing data, a broken tool or a bad prompt.
-- **Decide `repeat_safe` by reading the worker's tools.** Being able to repeat a write is not enough: the second model may
-  write a different value, and the first one's stays. Let such a worker report, and write in a later step.
+**Which pattern, if any.** Start with one model and one attempt, and read your records first.
+
+| what the records show | pattern |
+|---|---|
+| the cheap model is usually right, and code or a judge can tell when it is not | `Cascade`: cheapest first |
+| slips now and then, never the same twice; the answer is a fact, a number or a label | `Vote`: the answer most attempts give |
+| both of these | a `Vote` as the cascade's first member, with a check |
+| the task itself tells you which model it needs | `Route` |
+| writing that is sometimes good and sometimes not | `BestOf`: a judge marks each attempt |
+| wrong in the same way each time | none: the prompt, a tool or the data is at fault |
+
+**The check is the part that matters.**
+
+- Without one a cascade notices only an attempt that failed, stopped or said it was blocked, and a vote returns a mistake
+  that every attempt makes. Neither notices a confident wrong answer.
+- **Code for what code can settle**: ids that exist, totals that add up, citations that are present, types and allowed
+  values. It is exact, free and repeatable. `Judge(check=)` runs it first.
+- **A `Judge` for what needs reading.** It is shown the task, the report and what the tools returned. Give it one plain
+  statement for each thing that is true of a good report ("Every figure in the report is in a tool's result"), never "the
+  answer is good". Prefer another model than the workers'.
+- **Try the judge before you rely on it**, on reports you know are right as well as wrong (`judge.judge(Checked(...))`;
+  the engine's example does this). One that is too lenient lets errors through. One that is too strict does more harm: when
+  we measured one, 7 of the 16 answers it rejected were right, and most ended wrong afterwards, because the next attempt
+  believed the judge. Its mistakes were mostly about form, which belongs in code.
+- **Return the reason, in words the next attempt can use.** "The desk has no record of P-9" tells it what to redo, and
+  "invalid" does not.
+- **A failing check is visible.** With every attempt rejected the run reads `partial`. Many of those mean the check is
+  wrong, or the task fails for a reason no model fixes: missing data, a broken tool or a bad prompt.
+- **A judge that cannot be asked accepts nothing**, so an outage of the judge shows as `partial` runs too.
+
+**A second try, `tries=`.** It is 1 by default. Set 2 on a cheap member once the judge has proved itself: on 80 short tasks
+without tools a second try corrected 5 of 7 real mistakes for $0.0007, where the strong model corrected 6 for $0.024. Seven
+is few and long tasks may differ, so read what your own attempts cost and why they were rejected. `max_tries` bounds them
+all, and every later member keeps one.
+
+**Temperature.** Leave it at 0. Raise it only where one model makes several attempts (`Vote` or `BestOf` with `times=`), since
+at 0 they mostly repeat each other. 0.7 is a common start, not one we measured. It adds variety and not accuracy: different models are worth more than one
+model at a higher setting. A judge stays at 0.
+
+**The rest:**
+
+- **Every attempt costs.** A task that moves up pays for both models, and a vote pays for at least two attempts.
+- **Decide `repeat_safe` by reading the worker's tools.** Being able to repeat a write is not enough: the second attempt may
+  write a different value, and the first one's stays, a losing vote's too. Let such a worker report, and write in a later step.
 - **Hand over what was found, not only what failed.** Measured (25 of 25 handovers finished correctly): given a brief with
   no tool results, the stronger model read every document again and cost more than starting afresh; with them it did not.
-- **Several cheap models?** Make the cascade's first member a `Route`: it chooses who tries, and the task still moves up at
-  most once. Worth it only when your measurements show the cheap models failing on different kinds of task.
+- **Several cheap models?** Make the cascade's first member a `Route`: it chooses who tries, and the task then moves up
+  past the route's other members. Worth it only when your measurements show the cheap models failing on different kinds of task.
 - **Choosing by kind of task?** Declare a `RoutePolicy` rather than writing the function: the members each kind prefers,
   what it needs, your measured quality and a floor. Code keeps a task from a model that cannot read or hold it, and
   refuses when none can. It trusts the profile, so state `input_kinds` and `context_tokens` there.
@@ -793,7 +818,8 @@ as does the last line.
 - [ ] Every tool that interrupts does nothing before its question
 - [ ] A bound exists for model calls, tool calls and re-dispatch, and each is a count rather than a request
 - [ ] Retry middleware is INNER of the error middleware, and failures raise rather than returning as content
-- [ ] A worker with a `Cascade` has a check that code can be sure of, returning a reason, and a decided `repeat_safe`
+- [ ] A worker with a `Cascade`, or a `Vote` first in one, has a check that returns a reason, and a decided `repeat_safe`
+- [ ] A `Judge` was tried on reports known to be right and on ones known to be wrong; matters of form are checked in code
 - [ ] A measured zero is recorded; an unmeasured run is not recorded as zero
 - [ ] Each decision point is in exactly one of the four states, and a test asserts the partition
 - [ ] Each graded rule carries both its instruction and its criterion on one object

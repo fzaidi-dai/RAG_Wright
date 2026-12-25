@@ -56,8 +56,9 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 ## Start of every session
 
 > **CURRENT STATE (2026-12-25).** The last release is `rag-wright` 0.25.0 (2026-12-25, PR #34; migration guide
-> `docs/specs/public-surface/migration-0.25.0.md`). Release only when we ask (`docs/releasing.md`). **Active: worker patterns, Part 2**
-> (`docs/specs/worker-patterns/plan.md`, WP-6 to WP-11): votes, judged answers and longer cascades.
+> `docs/specs/public-surface/migration-0.25.0.md`). Release only when we ask (`docs/releasing.md`). No workstream is active.
+> Complete since that release: worker patterns, Part 2 (`docs/specs/worker-patterns/plan.md`, WP-6 to WP-11): votes, judged
+> answers and longer cascades.
 >
 > Released in 0.25.0, newest first, each COMPLETE:
 > - **AG-5a** (ADR-0146 addendum): an agent opened at the orchestrator takes its first step with its own model, so it can
@@ -71,7 +72,8 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 >   `deepseek-flash`; Qwen stays selectable.
 >
 > `tasks.md` is the short live ledger. Open there: PS-112 (waits until we have asked TexWright), PS-119 (waits for a
-> `langchain-quickjs` release) and EV-7 (optional). Each workstream keeps its plan and ledger under
+> `langchain-quickjs` release), PS-120 (the quickstart's tickets with
+> their sites) and EV-7 (optional). Each workstream keeps its plan and ledger under
 > `docs/specs/<name>/`, and `plan.md` lists them. The release history is `CHANGELOG.md`, with a migration guide for each
 > release under `docs/specs/public-surface/`; the task history before 2026-12 is
 > `docs/archive/misc/tasks-ledger-2026-07-to-2026-12.md`.

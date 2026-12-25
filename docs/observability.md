@@ -54,7 +54,7 @@ register_secret_patterns([r"ACCT-\d{8}"])
 | field | meaning |
 |---|---|
 | `name` | the call-site **label** (ADR-0058), e.g. `span-relevance`, `query-constraints` |
-| `model` | the engine model id the call was made with; by default every role uses the Qwen3.8-27B profile `qwen3.8-27b-modal-or` (`models/profiles.py`), unless a `RAG_MODEL_*` override names another |
+| `model` | the engine model id the call was made with; by default every role uses the profile `deepseek-flash` (`models/profiles.py`, ADR-0165), unless a `RAG_MODEL_*` override names another |
 | `usage_details` | `{"input": <prompt tokens>, "output": <completion tokens>}` |
 | `cost_details` | `{"total": <USD>}` — the provider's **actual** reported cost, passed through on **both paths**: `astream_text` via the cost-capturing streaming client (issue 0021), `build_structured` via the raw response's `token_usage.cost` (issue 0025). `cost` is None (→ Langfuse prices from its table) only when the backend does not surface it (e.g. self-hosted vLLM) |
 | `metadata` | `label`, `role`, `stage` (`astream_text`\|`build_structured`), `latency_ms`, `document_id` (inside `traced_run`), + any caller metadata |
