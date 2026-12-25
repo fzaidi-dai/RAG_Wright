@@ -61,6 +61,7 @@ from rag_wright.api import Redaction, TrajectoryStore
 from rag_wright.harness.grading import GRADED
 from rag_wright.harness.models import generation_id_of, is_an_agents_turn, real_cost_of
 from rag_wright.harness.patterns import ATTEMPT
+from rag_wright.harness.voting import RETURNED
 from rag_wright.harness.scope import RunScope, may_be_used_for_others
 from rag_wright.harness.trajectory_store import trajectory_store_in_use
 
@@ -352,6 +353,11 @@ class TrajectoryRecorder(BaseCallbackHandler):
         about = metadata or {}
         if name == GRADED:
             self._extend(self._agent_of(about), {"grade": data, "given": _now()})
+            return
+        if name == RETURNED:
+            agent = self._id(about.get(RUN_THREAD) or self._thread, *data["place"].split("|"))
+            if agent in self._agents:
+                self._write(agent, trajectory={"extensions": {EXTENSION: {"returned": True}}})
             return
         agent = self._id(about.get(RUN_THREAD) or self._thread, *_path(about))
         if name == ATTEMPT and agent in self._agents:

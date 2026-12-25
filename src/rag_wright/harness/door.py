@@ -61,7 +61,7 @@ def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, mod
     schema, so it is read back and resumed like any tier and carries the run's scope."""
     from rag_wright.harness.budget import WhatTheRunSpent
     from rag_wright.harness.decider import Decider
-    from rag_wright.harness.patterns import build_pattern
+    from rag_wright.harness.patterns import build_pattern, report_type_of
     from rag_wright.harness.seen import WhatTheRunCalled
     from rag_wright.harness.shown import shows_its_views
     from rag_wright.harness.workers import build_worker
@@ -84,8 +84,7 @@ def _worker(context: Any, resources: Any, settings: Any, *, definition: Any, mod
     # **The report is the product's own type**, which the state schema does not name, so LangGraph's checkpointer is
     # told of it here, whichever saver the door holds; one not told warns now and will refuse it (PS-108)
     if checkpointer is not None and hasattr(checkpointer, "with_allowlist"):
-        report = spec["response_format"]  # the class, or a `ToolStrategy` holding it (a class's `.schema` is a method)
-        checkpointer = checkpointer.with_allowlist(_types_in(report if isinstance(report, type) else report.schema))
+        checkpointer = checkpointer.with_allowlist(_types_in(report_type_of(spec)))
     return child.copy(update={"checkpointer": checkpointer, "store": store,
                               "context_schema": definition.context_schema})
 

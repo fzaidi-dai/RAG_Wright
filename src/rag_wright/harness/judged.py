@@ -127,6 +127,8 @@ def _turns_judged(store: TrajectoryStore, scope: tuple[str, ...], run_id: str) -
             if (about.get("parent_trajectory_id") == root and about.get("parent_reason") == "subagent"
                     and "parent_action_id" not in about):  # a model asked on the side, a judge say, speaks for nobody
                 speakers.add(speaker)
+            if speaker in turns[-1].reports and (about.get("extensions") or {}).get(EXTENSION, {}).get("returned"):
+                turns[-1].reports = {speaker: turns[-1].reports[speaker]}  # the attempt whose answer a vote returned
             if speaker in speakers:
                 _heard(turns[-1], speaker, record["event"], whole)
             if speaker == root and about.get("status") == "completed" and turns[-1].reports:

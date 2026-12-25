@@ -287,7 +287,8 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
             tool_calls: int | None = None,
             same_question: dict[str, Any] | None = None,
             code: Any = None,
-            pattern: Any = None) -> dict[str, Any]:
+            pattern: Any = None,
+            temperature: float | None = None) -> dict[str, Any]:
     """A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 
     A worker has no middleware and no subagents of its own, so letting the parent build it keeps one model
@@ -311,8 +312,12 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
     built, after every other middleware, and only on a model whose profile allows the mode.
 
     **`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap
-    one and moves up once. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+    one and moves up once, a `Vote` returns what most of several attempts say. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+
+    **`temperature` is this worker's alone, and 0 without it**, the most repeatable setting. Raise it for work with
+    several good answers, or for a `Vote` of one model. What its programs ask a model (`rlm`) stays at 0.
     """
+    check_temperature(temperature)
     if definition is not None:
         retry_on = retry_on or definition.retry_on
         message_for = message_for if message_for is not None else definition.message_for
@@ -340,6 +345,7 @@ def worker_spec(name: str, description: str, prompt: str, tools: list, report: t
                  model_calls=model_calls, tool_calls=tool_calls, holding=holding, same_question=same_question)
     spec = {**spec, "code_acting": code} if code is not None else spec
     spec = {**spec, "model_id": model_id} if model_id else spec
+    spec = {**spec, "temperature": temperature} if temperature is not None else spec
     if pattern is None:
         return spec
     spec = {**spec, "pattern": pattern}
@@ -394,16 +400,24 @@ def with_what_it_can_call(description: str, tools: list) -> str:
     return f"{description}\n\nIt can call:\n" + "\n".join(lines)
 
 
-def with_its_model(spec: dict[str, Any], settings: Any) -> dict[str, Any]:
-    """The spec as the library takes it: a worker's own `model_id` made into its `model`.
+def check_temperature(temperature: float | None) -> None:
+    if temperature is not None and not 0.0 <= temperature <= 2.0:
+        raise ValueError(f"temperature={temperature!r} is not between 0 and 2")
+
+
+def with_its_model(spec: dict[str, Any], settings: Any, model_id: str | None = None) -> dict[str, Any]:
+    """The spec as the library takes it: a worker's own `model_id` or `temperature` made into its `model`. `model_id` is
+    the product's, for a worker with a temperature and no model of its own; `None` when a built model was passed in.
 
     **Built here, never handed over as a string**: DeepAgents resolves a string itself, without the engine's profile --
-    no endpoint, no key, no meter. A spec with no `model_id` is returned as it is, and the worker runs its parent's.
+    no endpoint, no key, no meter. A spec with neither is returned as it is, and the worker runs its parent's.
     """
-    if "model_id" not in spec:
-        return spec
-    own = {key: value for key, value in spec.items() if key != "model_id"}
-    return {**own, "model": agent_chat_model(settings, spec["model_id"])}
+    own = {key: value for key, value in spec.items() if key not in ("model_id", "temperature")}
+    chosen = spec.get("model_id") or (model_id if "temperature" in spec else None)
+    if chosen is None:
+        return own
+    warmth = {"temperature": spec["temperature"]} if "temperature" in spec else {}
+    return {**own, "model": agent_chat_model(settings, chosen, **warmth)}
 
 
 def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
@@ -452,7 +466,7 @@ def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
 
     # **A model passed in is the worker's**, for a scripted test, so it wins over the worker's own `model_id`.
     if model is not None:
-        spec = {key: value for key, value in spec.items() if key != "model_id"}
+        spec = {key: value for key, value in spec.items() if key not in ("model_id", "temperature")}
     # **Held to a run's budget as a worker under an orchestrator is** (PS-80), so it compiles to the same graph: the
     # run's own tally and budget when it is the whole agent (`AgentDoor(entry="worker")`), fresh ones otherwise.
     spec = budgeted(spec, spent if spent is not None else WhatTheRunSpent(), budget or RunBudget(), tier=tier)
@@ -470,7 +484,7 @@ def build_worker(spec: dict[str, Any], settings: Any, *, model: Any = None,
         # it compiles every child. Its own tools and prompt are irrelevant and deliberately empty.
         tools=[],
         system_prompt="This agent exists only to compile its subagent and is never invoked.",
-        subagents=[with_its_model(spec, settings)],
+        subagents=[with_its_model(spec, settings, model_id)],
     )
     return _compiled_subagent(parent, spec["name"])
 

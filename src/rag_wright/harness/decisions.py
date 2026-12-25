@@ -38,6 +38,7 @@ from typing import Any
 from langchain.agents.middleware.types import AgentMiddleware
 
 from rag_wright.harness.decider import ROUTED
+from rag_wright.harness.opened import this_attempt
 from rag_wright.harness.patterns import MOVED_UP
 from rag_wright.harness.seen import run_key
 
@@ -216,6 +217,16 @@ class WhatTheRunDecided:
         return self.runs.setdefault(key, DecisionLedger(points=self.points))
 
 
+def record_the_report(ledger: WhatTheRunDecided | None, run: str, tier: str, report: Any) -> None:
+    """`D7` for a report that was chosen among several attempts at one dispatch."""
+    if ledger is None:
+        return
+    here = ledger.of(run)
+    here.record("D7", tier=tier, chose=str(getattr(report, "status", "")),
+                inputs={"need": _text(getattr(report, "need", None) or ""),
+                        "dispatch": max(1, here.dispatches.count(tier)), "tries": 1})
+
+
 def _clipped(inputs: dict[str, Any]) -> dict[str, Any]:
     return {
         key: (value[:KEEP_CHARS] if isinstance(value, str) else value)
@@ -357,7 +368,8 @@ class RecordTheDecisions(AgentMiddleware):
         messages = getattr(request, "messages", None) or []
         if len(messages) != 1 or getattr(messages[0], "type", "") != "human":
             return
-        if MOVED_UP in messages[0].additional_kwargs:  # the same dispatch, on a cascade's second member
+        # the same dispatch, on a cascade's second member or a vote's further attempt
+        if MOVED_UP in messages[0].additional_kwargs or this_attempt() not in ("", "#1"):
             return
 
         here = self._ledger.of(run_key(request))
@@ -482,7 +494,7 @@ class RecordTheDecisions(AgentMiddleware):
         tool call named after the schema"* -- rather than inventing a second shape for one fact. A worker
         makes many tool calls and exactly one report; the report is the one carrying `status`.
         """
-        if not self._is_worker:
+        if not self._is_worker or this_attempt():  # a vote's attempt reports to the vote, which records what it returns
             return
         for call in _tool_calls(response):
             args = call.get("args") or {}

@@ -1,7 +1,7 @@
 # Worker patterns: plan and ledger
 
 **Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4, WP-4b, WP-5, MR-6 and MR-7. Part 2 (several answers,
-judged answers) redesigned and approved 2026-12-25; WP-6 done, WP-7 to WP-11 open. Evidence: [research.md](research.md). Decision: ADR-0167.
+judged answers) redesigned and approved 2026-12-25; WP-6 and WP-7 done, WP-8 to WP-11 open. Evidence: [research.md](research.md). Decision: ADR-0167.
 
 ## Goal
 
@@ -97,7 +97,7 @@ Redesigned and approved 2026-12-25. It no longer waits for MR-5.
 | Id | Task | Accepted when |
 |---|---|---|
 | WP-6 (done 2026-12-25) | **`Same` and `Judge`**, the two parts the rest is built on. `Judge` also works at once as a `Cascade`'s `check` | On a gold set of pairs, no two answers that differ in a fact are called the same; on planted mistakes, no wrong answer is passed; a judge that fails, or cannot tell, accepts nothing; a judge's calls count against the run's budget and are not read as the agent's words |
-| WP-7 | **The temperature setting, and `Vote`.** `worker_spec(temperature=)` and `Vote(temperature=)`; 0 stays the default | Votes are counted in code; one failed member does not fail the rest; a settled vote starts no more attempts; no majority reads `partial` with the answers that competed; a restart does not rerun finished members; the budget holds |
+| WP-7 (done 2026-12-25) | **The temperature setting, and `Vote`.** `worker_spec(temperature=)` and `Vote(temperature=)`; 0 stays the default | Votes are counted in code; one failed member does not fail the rest; a settled vote starts no more attempts; no majority reads `partial` with the answers that competed; a restart does not rerun finished members; the budget holds |
 | WP-8 | **`BestOf`.** The `Judge` marks each answer by itself, and code takes the one that meets the most criteria | An answer that misses a required criterion is never returned as good; the order of the answers does not change the winner |
 | WP-9 | **`Cascade` with more models, `tries` and `max_tries`**, generate and check being its one-model case | Today's cascades run unchanged; a retry gets the judge's reasons; the last model always has a try left; an answer that never passes reads `partial` |
 | WP-10 | **`Vote` as a cascade's first step** | Cheap models that disagree move up once to the next model; a settled vote does not |

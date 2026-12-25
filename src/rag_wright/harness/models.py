@@ -123,7 +123,7 @@ def turn_deadline_of(model: Any) -> float:
     return max(MODEL_TURN_DEADLINE_S, own * MODEL_ATTEMPTS + RETRY_BACKOFF_BUDGET_S) if own else MODEL_TURN_DEADLINE_S
 
 
-def agent_chat_model(settings: Any, model_id: str) -> Any:
+def agent_chat_model(settings: Any, model_id: str, *, temperature: float = 0.0) -> Any:
     """The agent's chat model, built by the engine and bounded by our clocks.
 
     **`model_id` is a PARAMETER.** It used to be read from one product's setting name, in the
@@ -150,6 +150,7 @@ def agent_chat_model(settings: Any, model_id: str) -> Any:
     own = api.profile_for(model_id).agent_call_timeout_s
     model = api.agent_chat_model(
         model_id,
+        temperature=temperature,
         trace=False,
         # a reply that is not streamed sends nothing while the model thinks, so the socket waits as long as the attempt
         timeout=own or MODEL_REQUEST_TIMEOUT_S,

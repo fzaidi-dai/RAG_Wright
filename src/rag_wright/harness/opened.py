@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -27,6 +28,24 @@ def dispatch_of(config: Any) -> tuple[str, str]:
     node inside one dispatch and different for the next; empty when the worker is the whole agent."""
     configurable = (config or {}).get("configurable", {})
     return str(configurable.get("thread_id", "")), str(configurable.get("checkpoint_ns", "")).rpartition("|")[0]
+
+
+_ATTEMPT: ContextVar[str] = ContextVar("rag_wright_attempt", default="")
+
+
+@contextmanager
+def as_attempt(number: int) -> Iterator[None]:
+    """What runs inside is attempt `number` of several at one task, which must not see each other's work."""
+    held = _ATTEMPT.set(f"#{number}")
+    try:
+        yield
+    finally:
+        _ATTEMPT.reset(held)
+
+
+def this_attempt() -> str:
+    """What sets this attempt's records apart from the others', `#2` say; empty when it is the only one."""
+    return _ATTEMPT.get()
 
 
 def opened(run: str, close: Close) -> None:

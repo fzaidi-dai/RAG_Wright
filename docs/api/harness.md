@@ -264,15 +264,23 @@ An attempt is accepted when it reports, its `status` is `done`, and `check`, if 
 
 **A report the second member's check rejects is not handed up as good**: the worker ends as one that was stopped, saying why and what was reported.
 
+### `Vote(members: 'Mapping[str, str | dict[str, Any]]', same: 'Same', times: 'int' = 1, judge: 'Judge | None' = None, temperature: 'float | None' = None, repeat_safe: 'bool' = False) -> None`
+
+Attempt the task several times, each by itself, and return the answer most of the attempts give.
+
+`{"a": model}` with `times=3` asks one agent three times; three members ask each once. The members take turns, in order. The report returned is the first of those that agree, as it was written. A vote needs more than half of all the attempts asked for, so of three, two.
+
+**With no majority there is no answer**: the worker ends as one that was stopped, with the answers that competed. A `judge` chooses among them instead: the one it accepts, and if it accepts several that differ, the one most attempts gave. If that leaves it open and an attempt was blocked, its question goes to the person.
+
 ### `Checked(worker: 'str', member: 'str', brief: 'str', report: 'Any', context: 'Any', run: 'str', evidence: 'tuple[Called, ...]' = ()) -> None`
 
 What a cascade's check is given: a finished report, and the task it answers.
 
-### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>, refused: 'str' = '') -> None`
+### `PatternRun(worker: 'str', pattern: 'str', members: 'tuple[str, ...]', attempts: 'list[Attempt]' = <factory>, refused: 'str' = '', settled: 'str' = '', agreed: 'tuple[int, ...]' = ()) -> None`
 
 What one dispatch of a worker with a pattern did.
 
-### `Attempt(member: 'str', model_id: 'str | None', why: 'str', outcome: 'str' = 'running', model_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, not_accepted: 'str' = '', judged: 'Judgement | None' = None) -> None`
+### `Attempt(member: 'str', model_id: 'str | None', why: 'str', outcome: 'str' = 'running', model_calls: 'int' = 0, input_tokens: 'int' = 0, output_tokens: 'int' = 0, cost_usd: 'float' = 0.0, calls_without_cost: 'int' = 0, not_accepted: 'str' = '', judged: 'Judgement | None' = None, number: 'int' = 0) -> None`
 
 One member's try at a task.
 
@@ -1174,7 +1182,7 @@ The planning tier, compiled as an agent in its own right.
 
 `model`, `tools`, `system_prompt` and `extra_middleware` are overridable for tests and evals; **production passes none of them.** `system_prompt` and `extra_middleware` exist so an eval can run the two orchestration arms through the REAL builder rather than assembling its own agent -- an eval that builds its own would be measuring something the product does not ship.
 
-### `agent_chat_model(settings: 'Any', model_id: 'str') -> 'Any'`
+### `agent_chat_model(settings: 'Any', model_id: 'str', *, temperature: 'float' = 0.0) -> 'Any'`
 
 The agent's chat model, built by the engine and bounded by our clocks.
 
@@ -1248,7 +1256,7 @@ The operations some worker holds, derived from the workers themselves.
 
 A middleware that keeps `names` off the tier it is attached to.
 
-### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None, same_question: 'dict[str, Any] | None' = None, code: 'Any' = None, pattern: 'Any' = None) -> 'dict[str, Any]'`
+### `worker_spec(name: 'str', description: 'str', prompt: 'str', tools: 'list', report: 'type', ledger: 'Any' = None, *, retry_on: 'tuple[type[BaseException], ...]' = (), message_for: 'Any' = None, signposts: 'Any' = None, repeatable: 'frozenset[str]' = frozenset(), question_argument: 'dict[str, str] | None' = None, framings: 'tuple[str, ...]' = (), carry_forward: 'Any' = None, read_framing: 'Any' = None, definition: 'Any' = None, model_id: 'str | None' = None, model_calls: 'int | None' = None, tool_calls: 'int | None' = None, same_question: 'dict[str, Any] | None' = None, code: 'Any' = None, pattern: 'Any' = None, temperature: 'float | None' = None) -> 'dict[str, Any]'`
 
 A `SubAgent` spec, deliberately the opposite choice from the orchestrator's `CompiledSubAgent`.
 
@@ -1262,7 +1270,9 @@ A worker has no middleware and no subagents of its own, so letting the parent bu
 
 **`code`, a `CodeActing`, lets the worker act by writing code** (ADR-0161): `ptc` adds `eval`, a program that may call its tools; `codeact` leaves `eval` as its only way to act. It is made into an interpreter when the worker is built, after every other middleware, and only on a model whose profile allows the mode.
 
-**`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap one and moves up once. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+**`pattern` arranges the worker's attempts**: a `Route` chooses one member for each task, a `Cascade` tries a cheap one and moves up once, a `Vote` returns what most of several attempts say. A member is this worker on another model, or a specialist returning the same report. The tier above still sees this one worker (`patterns`).
+
+**`temperature` is this worker's alone, and 0 without it**, the most repeatable setting. Raise it for work with several good answers, or for a `Vote` of one model. What its programs ask a model (`rlm`) stays at 0.
 
 ### `register_sandbox_profile(profile: 'SandboxProfile') -> 'None'`
 

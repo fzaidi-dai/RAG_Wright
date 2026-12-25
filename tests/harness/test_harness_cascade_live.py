@@ -19,12 +19,13 @@ pytestmark = pytest.mark.model
 MODELS = {"cheap": "deepseek-v4.1-flash", "strong": "gemini-4-neon"}
 
 
-def _ask(check: Any, entry: str, message: str, members: Any = MODELS) -> tuple[Any, Any]:
+def _ask(check: Any, entry: str, message: str, members: Any = MODELS, pattern: Any = None,
+         report: type = FabricFindings) -> tuple[Any, Any]:
     def matcher(context: Any, resources: Any, ledger: Any = None) -> dict:
         return worker_spec("matcher", "Finds fabric compositions matching a requirement set.",
                            "Call match_compositions with the requirement, then report the matching ids in `swatches`.",
-                           FabricToolSurface().build(context, resources), FabricFindings, ledger=ledger,
-                           definition=_fabric(), pattern=Cascade(members, check=check, repeat_safe=True))
+                           FabricToolSurface().build(context, resources), report, ledger=ledger,
+                           definition=_fabric(), pattern=pattern or Cascade(members, check=check, repeat_safe=True))
 
     door = AgentDoor(definition=dataclasses.replace(_fabric(), workers=(matcher,), routing=None,
                                                     model_id_for=lambda _settings: MODELS["cheap"]),

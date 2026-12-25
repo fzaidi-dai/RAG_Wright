@@ -70,3 +70,15 @@ whole history again at full price.
   the same, 9 of 10 same pairs recognised; 0 of 7 wrong reports accepted, 5 of 5 good ones accepted; 39 calls, $0.001.
   Too few to give an error rate: a product measures its own criteria.
 - **Not taken:** `RubricMiddleware`, whose failed grader leaves the unchecked answer standing.
+
+## Addendum: votes, and a worker's temperature (WP-7, 2026-12-25)
+
+- **One agent N times and N agents once are one pattern**, `Vote(members, times=)`. A majority is more than half of the
+  attempts asked for, so failures cannot lower it, and everyone in it agrees with everyone else in it.
+- **Each attempt is its own step of the graph** (LangGraph's `Send`), so a restart or a pause keeps those that finished.
+  Reports are held in the graph's state as JSON: a product's type does not come back from an orchestrator's checkpoint.
+- **What a run shares is kept apart per attempt**: the record of tool calls, which would serve one attempt another's
+  answers, the decision ledger and a sandbox's kept files. A judged turn read back has the answer the vote returned.
+- **0 stays the default temperature.** The engine never raises it, and warns when one model votes with itself at 0.
+- **A judge chooses only when asked to and only without a majority.** If it accepts two answers that differ and got as
+  many votes, it has not chosen.

@@ -101,8 +101,14 @@ class Chosen:
 Choose = Callable[[RouteTask], "Chosen | Refused | str | None | Awaitable[Chosen | Refused | str | None]"]
 
 
+class Pattern:
+    """How a worker's attempts are arranged: a `Route`, a `Cascade` or a `Vote`."""
+
+    __slots__ = ()
+
+
 @dataclass(frozen=True, slots=True)
-class Route:
+class Route(Pattern):
     """Choose one member for each task; only it runs.
 
     `choose` is the product's function, or a `RoutePolicy`, which chooses by kind of task. Without one, the decision
@@ -122,7 +128,7 @@ class Route:
             raise ValueError("a route needs at least two members to choose between")
         if self.default not in self.members:
             raise ValueError(f"the default {self.default!r} is not one of the members {sorted(self.members)}")
-        _refuse_nested(self.members)
+        refuse_nested(self.members)
         if self.choose is None and set(self.when) != set(self.members):
             raise ValueError("with no `choose`, `when` says what each member is for: name every member in it")
         if not 0.0 <= self.threshold <= 1.0:
@@ -151,7 +157,7 @@ Check = Callable[[Checked], "str | None | Awaitable[str | None]"]
 
 
 @dataclass(frozen=True, slots=True)
-class Cascade:
+class Cascade(Pattern):
     """Try the first member; give the task to the second when that attempt is not accepted. One move at most.
 
     An attempt is accepted when it reports, its `status` is `done`, and `check`, if there is one, finds nothing wrong.
@@ -186,13 +192,14 @@ class Cascade:
             raise ValueError("only a cascade's first member may be a `Route`: a task moves up to one member")
         if isinstance(first, Route) and large in first.members:
             raise ValueError(f"{large!r} names both a member of the route and the one the task moves up to")
-        _refuse_nested({name: member for name, member in self.members.items() if not isinstance(member, Route)})
+        refuse_nested({name: member for name, member in self.members.items() if not isinstance(member, Route)})
         if isinstance(self.check, Judge) and JUDGE in _members(self):
             raise ValueError(f"no member may be named {JUDGE!r}: the judge's calls are tallied under it")
 
 
-def _refuse_nested(members: Mapping[str, Any]) -> None:
-    if any(isinstance(member, Route | Cascade) or isinstance(member, dict) and "pattern" in member
+def refuse_nested(members: Mapping[str, Any]) -> None:
+    """Refuse a member that is several agents itself."""
+    if any(isinstance(member, Pattern) or isinstance(member, dict) and "pattern" in member
            for member in members.values()):
         raise ValueError("a member is one worker: it cannot have a pattern of its own")
 
@@ -203,7 +210,7 @@ def _route_of(pattern: Route | Cascade) -> Route | None:
     return first if isinstance(first, Route) else None
 
 
-def _members(pattern: Route | Cascade) -> dict[str, str | dict[str, Any]]:
+def _members(pattern: Pattern) -> dict[str, str | dict[str, Any]]:
     """Every member that can run, by name, a route's own in its place; a cascade's last is the one it moves up to."""
     return {name: member for key, own in pattern.members.items()
             for name, member in (own.members if isinstance(own, Route) else {key: own}).items()}
@@ -230,6 +237,8 @@ class Attempt:
     not_accepted: str = ""
     #: What a `Judge` found, and what judging cost, which the figures above leave out; `None` when none was asked.
     judged: Judgement | None = None
+    #: Its place in a vote, from 1; 0 in the other patterns.
+    number: int = 0
 
 
 @dataclass(slots=True)
@@ -242,14 +251,27 @@ class PatternRun:
     attempts: list[Attempt] = field(default_factory=list)
     #: Why no member was given the task; empty when one was.
     refused: str = ""
+    #: How a vote was settled, and the attempts, by number, that gave the answer it returned by majority.
+    settled: str = ""
+    agreed: tuple[int, ...] = ()
 
 
 def check_members(spec: dict[str, Any]) -> None:
-    """Refuse a member that returns another report: the tier above is promised one shape."""
+    """Refuse a member that returns another report: the tier above is promised one shape. And a vote that compares a
+    field the report does not have."""
     for name, member in _members(spec["pattern"]).items():
         if isinstance(member, dict) and member["response_format"] != spec["response_format"]:
             raise ValueError(f"member {name!r} of worker {spec['name']!r} returns another report: every member "
                              "returns the worker's")
+    if (same := getattr(spec["pattern"], "same", None)) is not None:
+        if unknown := {*same.exact, *same.meaning} - set(report_type_of(spec).model_fields):
+            raise ValueError(f"worker {spec['name']!r} compares {sorted(unknown)}, which its report does not have")
+
+
+def report_type_of(spec: dict[str, Any]) -> Any:
+    """The class of a worker's report: its `response_format`, or what a `ToolStrategy` holds."""
+    report = spec["response_format"]
+    return report if isinstance(report, type) else report.schema  # a class's own `.schema` is a method
 
 
 def members_of(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -257,7 +279,11 @@ def members_of(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
     if "pattern" not in spec:
         return {spec["name"]: spec}
     own = {key: value for key, value in spec.items() if key != "pattern"}
-    return {name: {**own, "model_id": member} if isinstance(member, str) else _as_member(member, spec["name"])
+    # a vote's temperature is over the worker's, and a specialist's own over that
+    warmth = getattr(spec["pattern"], "temperature", None)
+    warmth = {} if warmth is None else {"temperature": warmth}
+    return {name: {**own, **warmth, "model_id": member} if isinstance(member, str) else
+            {**warmth, **_as_member(member, spec["name"])}
             for name, member in _members(spec["pattern"]).items()}
 
 
@@ -299,6 +325,11 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     `build(member_spec, tally_name)` compiles one member as the tier above compiles a plain worker. `model_id` is the
     product's, for a member with none of its own; `spent`, the run's tally, and `budget`, what the run is held to.
     """
+    if not isinstance(spec["pattern"], Route | Cascade):
+        from rag_wright.harness.voting import build_vote
+
+        return build_vote(spec, build=build, spent=spent, budget=budget, decider=decider, model_id=model_id,
+                          context_schema=context_schema)
     worker, pattern = spec["name"], spec["pattern"]
     pattern_name = type(pattern).__name__.lower()
     specs = members_of(spec)
@@ -307,7 +338,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     large = names[-1]
     agents = {name: build(member, f"{worker}/{name}") for name, member in specs.items()}
     if isinstance(pattern, Cascade) and not pattern.repeat_safe and any(member["tools"] for member in specs.values()):
-        _warn_it_may_repeat(worker)
+        _warn_it_may_repeat(worker, "Cascade")
     judge = pattern.check if isinstance(pattern, Cascade) and isinstance(pattern.check, Judge) else None
     if judge is not None and judge.model_id in {member.get("model_id") or model_id for member in specs.values()}:
         _warn_it_judges_itself(worker, judge.model_id)
@@ -386,7 +417,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         failed: Exception | None = None
         try:
             try:
-                await _run(agents[name], given, tried, about, reached)
+                await _run(agents[name], given, tried, about, reached, report_type_of(spec))
             except GraphBubbleUp:
                 raise
             except Exception as error:
@@ -414,7 +445,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         if failed is not None:
             raise failed
         if tried.not_accepted and tried.outcome == "done":
-            return _withheld(reached, tried.not_accepted, state)
+            return not_completed(_handed_up(reached, state), tried.not_accepted, [reached["structured_response"]])
         return _handed_up(reached, state)
 
     graph = StateGraph(_State, context_schema=context_schema, input_schema=_Asked, output_schema=_Answered)
@@ -435,13 +466,13 @@ def _warn_it_judges_itself(worker: str, model_id: str | None) -> None:
 
 
 @functools.cache
-def _warn_it_may_repeat(worker: str) -> None:
+def _warn_it_may_repeat(worker: str, pattern: str) -> None:
     """Said once a process, however many runs build the worker."""
     logger.warning(
-        "worker %s has a Cascade and tools, and does not say `repeat_safe=True`: its task may be done twice. Changes "
-        "that can be repeated are not enough: two models may write different values, and a first attempt's change "
-        "stands after it is rejected. Declare `repeat_safe=True` if that is safe, or let the worker report and a later "
-        "step write.", worker)
+        "worker %s has a %s and tools, and does not say `repeat_safe=True`: its task may be done more than once. Changes "
+        "that can be repeated are not enough: two attempts may write different values, and the change of one whose "
+        "answer is not used stands. Declare `repeat_safe=True` if that is safe, or let the worker report and a later "
+        "step write.", worker, pattern)
 
 
 def _owed_an_answer(records: list[PatternRun], worker: str) -> str | None:
@@ -557,12 +588,11 @@ def _as_json(report: Any) -> str:
     return report.model_dump_json() if hasattr(report, "model_dump_json") else json.dumps(report, default=str)
 
 
-def _withheld(reached: dict[str, Any], why: str, state: _State) -> dict[str, Any]:
-    """The last member's rejected report, told as a stop and never as an answer."""
+def not_completed(reached: dict[str, Any], why: str, reports: list[Any]) -> dict[str, Any]:
+    """A member's state with `reports`, which nobody may rely on, told as a stop and never as an answer."""
     said = AIMessage(content=f"This task was not completed: {why}. What was reported, not to be relied on: "
-                             f"{_as_json(reached['structured_response'])}", additional_kwargs={STOPPED: NOT_ACCEPTED})
-    result = _handed_up(reached, state)
-    return {**result, "messages": [*result["messages"], said], "structured_response": None}
+                             f"{'; '.join(map(_as_json, reports))}", additional_kwargs={STOPPED: NOT_ACCEPTED})
+    return {**reached, "messages": [*reached["messages"], said], "structured_response": None}
 
 
 def _given(state: _State) -> dict[str, Any]:
@@ -621,7 +651,7 @@ async def _choose(route: Route, task: RouteTask, decider: Any) -> Chosen | Refus
 
 
 async def _run(agent: Any, given: dict[str, Any], attempt: Attempt, about: dict[str, Any],
-               reached: dict[str, Any]) -> None:
+               reached: dict[str, Any], report_type: Any) -> None:
     """The member run on what it is `given`, its state kept in `reached` as it goes, and its outcome and what it spent
     added to `attempt` (a resume adds to the same one)."""
     from rag_wright.api import measure_usage, traced_item
@@ -631,6 +661,10 @@ async def _run(agent: Any, given: dict[str, Any], attempt: Attempt, about: dict[
         try:
             async for state in agent.astream(given, stream_mode="values"):
                 reached.update(state)
+            if isinstance(report := reached.get("structured_response"), dict):
+                # an attempt that had finished when another paused is entered again, and ends at once on what the
+                # checkpoint kept, which does not have the product's own types
+                reached["structured_response"] = report_type.model_validate(report, by_name=True)
             attempt.outcome = _outcome(reached)
         except GraphBubbleUp as pause:
             attempt.outcome, paused = "waiting", pause

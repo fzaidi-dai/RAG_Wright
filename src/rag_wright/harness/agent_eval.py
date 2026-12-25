@@ -22,7 +22,7 @@ from langchain_core.tools import StructuredTool
 
 from rag_wright.api import GoldItem, InMemorySpend, SpendCap, SpendLimits, spend_scope
 from rag_wright.harness.door import AgentDoor
-from rag_wright.harness.patterns import Cascade, Route
+from rag_wright.harness.patterns import Pattern
 from rag_wright.harness.runs import Pending, RunOutcome, RunResult, the_answer_in
 from rag_wright.harness.scope import RunScope
 
@@ -160,10 +160,10 @@ class _Restricted:
         kept = {**spec, "tools": [tool if tool.name in self.allowed else self._refusing(tool) for tool in spec["tools"]]}
         return {**kept, "pattern": self._pattern(spec["pattern"])} if "pattern" in spec else kept
 
-    def _pattern(self, pattern: Route | Cascade) -> Route | Cascade:
+    def _pattern(self, pattern: Pattern) -> Pattern:
         """The pattern with its specialists' tools restricted as well; a member that is a model id uses the worker's."""
         def member(one: Any) -> Any:
-            if isinstance(one, Route | Cascade):
+            if isinstance(one, Pattern):
                 return self._pattern(one)
             return self._spec(one) if isinstance(one, dict) else one
 

@@ -7,7 +7,7 @@ quiet rather than failing. RuleWright, the first product built on the tier, draf
 **The tables are generated** from the installed tier by `scripts/build_harness_doc.py`, and the test suite fails if
 they drift (`tests/arch/test_api_docs_current.py`). Edit the prose; regenerate the tables.
 <!-- generated:counts -->
-160 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
+161 public names; `AgentDefinition` has 20 fields (14 required; optional: `routing`, `budget`, `hold_over`, `shown_in_full`, `same_question`, `views`); `AgentPrompts` has 11 fields, every one required.
 <!-- /generated -->
 
 | document | answers |
@@ -333,6 +333,7 @@ value still wins.
 | `same_question` | `None` | `definition.same_question` |
 | `code` | `None` | not from the definition: the run's, passed down by the builder |
 | `pattern` | `None` | not from the definition: the run's, passed down by the builder |
+| `temperature` | `None` | not from the definition: the run's, passed down by the builder |
 <!-- /generated -->
 
 With `definition=`, the worker's prompt also gains `definition.prompts.worker_filesystem_note`, unless it already
@@ -1152,15 +1153,16 @@ worker_spec("season_planner", "Plans a season's fabrics.", prompt,
   before the fix, an inner question the worker was not told about: it reworded its brief blind and called again. A
   degraded pause now carries the question back (`needed`).
 
-## 15. How a worker's attempts are arranged: `Route` and `Cascade`
+## 15. How a worker's attempts are arranged: `Route`, `Cascade` and `Vote`
 
-Give a worker `pattern=` in `worker_spec` (ADR-0167) to run it on more than one model:
+Give a worker `pattern=` in `worker_spec` (ADR-0167) to run it on more than one model, or more than once:
 
 | pattern | what it does | use it when |
 |---|---|---|
 | none (the default) | the worker runs once, on its own model | one model does the job at a cost you accept |
 | `Route` | chooses one member for each task; only it runs | you can tell from the task which model it needs |
 | `Cascade` | the first member tries; the second gets the task if that attempt is not accepted | a cheap model usually succeeds, and code can often tell when it did not |
+| `Vote` | several attempts, none seeing another; the answer most of them give is returned | an occasional slip is costly, and two answers can be compared |
 
 ```python
 from rag_wright.harness import Cascade, Checked, worker_spec
@@ -1251,6 +1253,36 @@ The members are then `lookup`, `reasoning` and `strong`; `cheap` only names the 
 and always to `strong`, never to the other cheap member. One record holds the route's reason and both attempts. A question
 handed up by a cheap member (`blocked_moves_up=False`) is answered to that member, whatever the route would choose by then.
 
+**Several attempts and a majority: `Vote`.**
+
+```python
+from rag_wright.harness import Same, Vote
+
+same = Same(exact=("composition", "weight_gsm"), meaning=("finding",))  # fields of the worker's report
+Vote({"a": "deepseek-flash", "b": "qwen4-35b", "c": "qwen/qwen3.7-plus"}, same=same, repeat_safe=True)  # three models
+Vote({"a": "deepseek-flash"}, times=3, temperature=0.7, same=same, repeat_safe=True)                    # one, three times
+```
+
+- **`Same` says what makes two reports one answer.** `exact` fields are compared in code, `meaning` fields by the decision
+  model, and doubt counts as a difference. A field in neither is not compared, so name every one that matters.
+- **More than half of all the attempts must agree**: two of three, three of five. One that failed or was stopped does not
+  lower that. Just enough attempts start together for a majority, and more only while one is still possible.
+- **The report returned is one of theirs, as written**: the first that agreed, never a blend.
+- **No majority, no answer**: the run reads `partial`, and its last message holds the answers that competed. With
+  `judge=Judge(...)`, the judge is asked then, and only then, to choose among them.
+- **A blocked attempt does not vote.** Its question goes to the person only when nothing else settled the vote. The answer
+  starts a new vote. A tool that stops to ask the person asks in each attempt that calls it.
+- **A vote removes slips, not shared mistakes.** An error every attempt makes wins every vote, so different models are
+  worth more than one model repeated.
+- **It costs at least two attempts, and their changes all stand**, the losing ones' too: say `repeat_safe=True` only when
+  that is acceptable. Attempts running together also share the run's budget (`RunBudget`), so leave room for them.
+- **The record** has `settled`, how the vote ended, and `agreed`, the attempts that gave the answer. Each `Attempt` has its
+  `number`, which the `member` event carries as `attempt`. Comparing is tallied under `worker/same`.
+
+**Temperature.** Every agent runs at 0, the most repeatable setting, though not a guarantee of the same words twice.
+`worker_spec(temperature=)` sets a worker's own, and `Vote(temperature=)` its members'. One model voting with itself at 0
+mostly repeats itself, so its agreement says little, and the engine warns of it. The decision model and a judge stay at 0.
+
 **Choosing by policy.** `RoutePolicy` is a route's `choose`, declared by kind of task and checked in code:
 
 ```python
@@ -1285,4 +1317,4 @@ It does not learn: the preferences and qualities are yours, from your own tasks.
 ran, `not_accepted`, calls, tokens and cost. It is told as `dispatch` run events (section 5), and in Langfuse each attempt is
 a span. `not_accepted` can quote the report, so treat the record as the tenant's data; the span carries only `why`.
 
-**Not supported:** any other pattern inside a pattern; more than one move up; and several members answering at once.
+**Not supported:** any other pattern inside a pattern, and more than one move up.

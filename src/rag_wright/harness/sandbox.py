@@ -27,7 +27,7 @@ from rag_wright.api import (OUTPUTS, WORK, BucketMount, HostCopy, SandboxProfile
                             record_sandbox_seconds, sandbox_backend)
 from rag_wright.harness.budget import WhatTheRunSpent
 from rag_wright.harness.handover import snapshot_namespace
-from rag_wright.harness.opened import opened
+from rag_wright.harness.opened import opened, this_attempt
 
 #: How much of a program's output the model is shown.
 SHOWN_CHARS = 4000
@@ -135,17 +135,21 @@ class SandboxedPython:
         finally:
             await box.session.close()
 
+    def _place(self) -> str:
+        """What a snapshot is kept under: the worker, and in a vote the attempt."""
+        return self.worker + this_attempt()
+
     async def _keep(self, run: str, store: Any, snapshot: str) -> None:
         if store is None:
-            self.spent.of(run).snapshots[self.worker] = snapshot
+            self.spent.of(run).snapshots[self._place()] = snapshot
         else:
             # In a thread, as held results are: a product's store may be a synchronous one.
-            await asyncio.to_thread(store.put, snapshot_namespace(run), self.worker, {"snapshot": snapshot}, index=False)
+            await asyncio.to_thread(store.put, snapshot_namespace(run), self._place(), {"snapshot": snapshot}, index=False)
 
     async def _kept(self, run: str, store: Any) -> str | None:
         if store is None:
-            return self.spent.of(run).snapshots.get(self.worker)
-        kept = await asyncio.to_thread(store.get, snapshot_namespace(run), self.worker)
+            return self.spent.of(run).snapshots.get(self._place())
+        kept = await asyncio.to_thread(store.get, snapshot_namespace(run), self._place())
         return kept and kept.value["snapshot"]
 
     async def _session(self, run: str, dispatch: str, store: Any) -> _Open:

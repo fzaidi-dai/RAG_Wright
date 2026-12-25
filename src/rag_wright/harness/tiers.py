@@ -223,7 +223,7 @@ def build_orchestrator(
         """The spec as the library takes it: its own, or the pattern's graph."""
         if "pattern" not in spec:
             return with_its_model(_with_code(budgeted(dressed(spec), tally, definition.budget), model=model,
-                                             model_id=products, settings=settings), settings)
+                                             model_id=products, settings=settings), settings, products)
         graph = build_pattern(spec, spent=tally, budget=definition.budget, decider=Decider(ledger=decisions), model_id=products,
                               context_schema=definition.context_schema,
                               build=lambda member, tier: build_worker(dressed(member), settings, model=model,

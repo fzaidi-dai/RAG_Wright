@@ -40,6 +40,8 @@ from typing import Any
 
 from langchain.agents.middleware.types import AgentMiddleware
 
+from rag_wright.harness.opened import this_attempt
+
 logger = logging.getLogger(__name__)
 
 
@@ -248,8 +250,8 @@ class WhatTheRunHasSeen:
     same_question: dict[str, Any] = field(default_factory=dict)
 
     def of(self, key: str) -> RunRecord:
-        """This run's record, made on first use."""
-        return self.runs.setdefault(key, RunRecord(repeatable=self.repeatable,
+        """This run's record, made on first use; in a vote, this attempt's own, so none is served another's answers."""
+        return self.runs.setdefault(key + this_attempt(), RunRecord(repeatable=self.repeatable,
                                                    question_argument=self.question_argument,
                                                    same_question=self.same_question))
 
