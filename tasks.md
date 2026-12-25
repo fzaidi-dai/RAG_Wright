@@ -10,10 +10,11 @@ this file lists where the work is now and what is still open. The full task hist
 
 - **Last:** worker patterns, Part 2 (`docs/specs/worker-patterns/plan.md`), COMPLETE 2026-12-25, redesigned and approved
   2026-12-25: several answers compared or judged. WP-6 (`Same` and `Judge`) done 2026-12-25; WP-7 done 2026-12-25, WP-8 done 2026-12-25, WP-9 done 2026-12-25, WP-10 done 2026-12-25, WP-10b done 2026-12-25, WP-10c done 2026-12-25, WP-11 done 2026-12-25.
-  For the next release's migration notes: in a `dispatch` event and on a run's record, each attempt has the new
+  In a `dispatch` event and on a run's record, each attempt has the new
   fields `judged` and `number`, and the dispatch `settled`, `agreed` and `within`; a `member` event has `attempt`.
 - **Migration guide:** every "for the migration notes" below is in `docs/specs/public-surface/migration-0.25.0.md`
-  (2026-12-25). A later change that a product would notice goes into a guide for the next release.
+  (2026-12-25), and everything since is in
+  `docs/specs/public-surface/migration-0.26.0.md` (2026-12-26), for the next release.
 - **Before it:** evals from failed runs, `docs/specs/agent-run-evals/plan.md`, COMPLETE 2026-12-25: an answer judged wrong
   becomes a test case. EF-1 (collect them from the runs' records), EF-2 (turn them into cases), EF-3 (run the agent on
   them), EF-4 (compare before and after a fix) and EF-5 (live proof and docs) done. Then PS-113, PS-114 and PS-115, below.

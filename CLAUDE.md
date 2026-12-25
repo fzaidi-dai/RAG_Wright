@@ -55,10 +55,10 @@ The failure mode to avoid, which has happened before: a command fails with "modu
 
 ## Start of every session
 
-> **CURRENT STATE (2026-12-25).** The last release is `rag-wright` 0.25.0 (2026-12-25, PR #34; migration guide
+> **CURRENT STATE (2026-12-26).** The last release is `rag-wright` 0.25.0 (2026-12-25, PR #34; migration guide
 > `docs/specs/public-surface/migration-0.25.0.md`). Release only when we ask (`docs/releasing.md`). No workstream is active.
-> Complete since that release: worker patterns, Part 2 (`docs/specs/worker-patterns/plan.md`, WP-6 to WP-11): votes, judged
-> answers and longer cascades.
+> Pushed on 2026-12-26 for 0.26.0 (guide: `docs/specs/public-surface/migration-0.26.0.md`), until we say it is published:
+> worker patterns, Part 2 (`docs/specs/worker-patterns/plan.md`, WP-6 to WP-11): votes, judged answers, longer cascades.
 >
 > Released in 0.25.0, newest first, each COMPLETE:
 > - **AG-5a** (ADR-0146 addendum): an agent opened at the orchestrator takes its first step with its own model, so it can
