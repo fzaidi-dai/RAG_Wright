@@ -111,3 +111,11 @@ whole history again at full price.
   Its cost is that attempt's, so the two records must not be added together.
 - **The next member is told what every attempt called, failed ones included**, since what those calls changed still stands.
 - **Only a `Vote`, not a `BestOf`**: a `BestOf` has a judge already, and nothing has asked for one here.
+
+## Addendum: what a second try is told (WP-10b and WP-10c, 2026-12-25)
+
+- **A model that tries again is told its new report replaces the last one and must be whole.** Asked only to correct it,
+  3 of 13 sent back the corrected part alone. The report is the answer: nothing merges it with an earlier one.
+- **`tries` stays 1 by default.** A second try cost $0.0007 against $0.024 for a strong model and corrected 5 of 7 real
+  mistakes, but the judge rejected 7 right answers as well (`docs/specs/worker-patterns/second-try.md`): it pays once the
+  judge has been tested, which only the product can do.

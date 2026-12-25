@@ -87,6 +87,15 @@ def test_A_REJECTED_MODEL_TRIES_AGAIN_IN_ITS_OWN_CONVERSATION_WITH_THE_REASON(en
         assert mine == ["Match poplin."], "the person's conversation does not show what the check said"
 
 
+def test_ONE_THAT_TRIES_AGAIN_IS_ASKED_FOR_THE_WHOLE_REPORT() -> None:
+    """Asked only to correct it, a model reported the corrected part and lost what was right (WP-10b)."""
+    from rag_wright.harness.patterns import _rejected
+
+    told = _rejected("its report did not pass the check: the second weight is wrong.")
+    assert told.startswith("Your report was not accepted: the second weight is wrong.")
+    assert "replaces the last one" in told and "what was already right" in told
+
+
 def test_EACH_MODEL_HAS_ITS_TRIES_AND_THEN_THE_NEXT_ONE_DOES() -> None:
     _run, spent = _ask(_door(Cascade(TWO, check=_only_poplin, tries=2), *_said("wool", "silk", "felt", "poplin")))
     assert _members(spent) == ["small", "small", "large", "large"]

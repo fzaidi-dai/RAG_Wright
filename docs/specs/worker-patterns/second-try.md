@@ -12,7 +12,7 @@ model. A rejected answer went both ways: back to the same model, and to Gemini 4
 - **It corrected 5 of the 7 real mistakes.** Gemini corrected 6 of the 7.
 - **The judge was the weak part.** Of 16 answers it rejected, 7 were right already. After the judge's
   mistaken reasons the second try ended right in 1 of the 7, and Gemini in 2.
-- **Three second tries lost calls that were right**, because of how we ask for a correction. That can be fixed (below).
+- **Three second tries lost calls that were right**, because of how we asked for a correction. Fixed since (WP-10c, below).
 
 ## The 16 rejected answers
 
@@ -50,9 +50,11 @@ checker is too strict, and 2 are doubtful (a guessed year, a genre left out with
 2. **Test the judge first, on answers you know are right.** One that rejects right answers costs more than any second try
    saves, and it damages them.
 3. **Settle form in code** (`Judge(check=...)`): types, required fields, allowed values. Leave meaning to the judge.
-4. **Fix our wording.** A model asked to correct its report sent back only the corrected call in 3 of the 13 second tries that were not cut off
-   (`live_parallel_multiple_10`, `_13`, `_16`). `_rejected` in `patterns.py` says "Correct it and report again"; it should say
-   that the new report replaces the old one, so it must be complete.
+4. **Our wording was wrong, and is fixed (WP-10c).** A model asked to correct its report sent back only the corrected call in 3 of the 13 second tries that were not cut off
+   (`live_parallel_multiple_10`, `_13`, `_16`). It was told "Correct it and report again"; it is now also told that the
+   new report replaces the last one, so it must give all of it. The same three tasks, live, with the same reasons from the
+   judge: all three gave the whole report, and two were right. The third differs from the benchmark's answer only by an
+   emoji in a message. The figures above are from before this change.
 
 ## Limits
 

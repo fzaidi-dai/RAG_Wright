@@ -711,8 +711,10 @@ def _going_on(state: _State, tried: Attempt, so_far: _SoFar, member: str, reache
 
 def _rejected(why: str) -> str:
     """What a member that tries again is told."""
-    return (f"Your report was not accepted: {why.removeprefix(REJECTED).rstrip('.')}.\n\nCorrect it and report again. Use what your tools "
-            "already returned, call one only for what is missing, and do not repeat a change that is right as it stands.")
+    return (f"Your report was not accepted: {why.removeprefix(REJECTED).rstrip('.')}.\n\nCorrect it and report again. The new "
+            "report replaces the last one, so give all of it: what was already right as well as what you corrected. Use what "
+            "your tools already returned, call one only for what is missing, and do not repeat a change that is right as it "
+            "stands.")
 
 
 def _in_doubt(record: PatternRun) -> str:
