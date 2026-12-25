@@ -2,8 +2,8 @@
 
 `CodeActing` says how one agent acts; a pattern says which agents attempt the task, and in what order. With `Route` one
 member is chosen for each task, and it alone runs. With `Cascade` (WP-4) the first member, the cheap one, tries, and the
-second gets the task when that attempt is not accepted. The first may be a `Route` (WP-4b), so one of several cheap
-members tries.
+next gets the task when that attempt is not accepted, after as many tries as the product gives each (WP-9). The first may
+be a `Route` (WP-4b), so one of several cheap members tries.
 
 **One worker to everything above it.** The orchestrator, its routing, the decisions a run records and the call record
 all know the worker by its one name; it returns one report. A **member** is that same worker on another model, or a
@@ -38,7 +38,7 @@ from typing import Any, NotRequired, TypedDict
 
 from deepagents.middleware.filesystem import FilesystemState
 from langchain_core.callbacks import adispatch_custom_event
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -53,12 +53,15 @@ logger = logging.getLogger(__name__)
 
 #: The event the run's callbacks are told when a member's attempt ends or pauses, with the attempt (AT-2).
 ATTEMPT = "rag_wright_attempt"
-#: Marks the brief a second member is given: its first turn is not the tier above dispatching the worker again.
+#: Marks what a cascade itself says to a member, the brief or why its report was rejected: neither is the person's message,
+#: nor the tier above dispatching the worker again.
 MOVED_UP = "rag_wright_moved_up"
-#: What `STOPPED` says of a report the last member's check rejected.
+#: What `STOPPED` says of a report that was rejected, with nobody left to try.
 NOT_ACCEPTED = "not_accepted"
 #: And of a task no member qualified for.
 REFUSED = "refused"
+#: How the reason of a report the check rejected begins.
+REJECTED = "its report did not pass the check: "
 #: Characters of tool results a brief repeats: enough to spare most re-reading (MR-2), and a bound on what it costs.
 BRIEF_RESULTS = 24_000
 #: Characters of one call's arguments a brief shows.
@@ -158,43 +161,64 @@ Check = Callable[[Checked], "str | None | Awaitable[str | None]"]
 
 @dataclass(frozen=True, slots=True)
 class Cascade(Pattern):
-    """Try the first member; give the task to the second when that attempt is not accepted. One move at most.
+    """Try the first member; give the task to the next when its attempt is not accepted, until one is or none is left.
 
     An attempt is accepted when it reports, its `status` is `done`, and `check`, if there is one, finds nothing wrong.
-    One that failed, was stopped, or is blocked moves up. The second member gets a brief written by code (the task, why
-    the attempt was not accepted, its report, and its tool calls with what they returned), not its messages. When the
-    second is blocked too, its question goes to the person, and the answer to the second member.
+    One that failed, was stopped, or is blocked moves up. The next member gets a brief written by code (the task, why no
+    attempt so far was accepted, the last report, and every tool call with what it returned), not their messages. When the
+    last is blocked too, its question goes to the person, and the answer to that member.
+
+    **With `tries` a member whose report is rejected tries again first**, in its own conversation, with what the check said.
+    One that reports the same again moves up at once. `{"a": model}` with `tries=3` is one agent whose work is checked.
 
     **The first may be a `Route`**, which chooses one of its own members to try: `{"cheap": Route(...), "strong": ...}`.
-    The task still moves up at most once, to the second and never to another of the route's. A question the chosen
-    member asked a person is answered to that member, whatever the route would choose by then.
+    The task moves up past the route's other members. A question the chosen member asked a person is answered to that
+    member, whatever the route would choose by then.
 
-    **A report the second member's check rejects is not handed up as good**: the worker ends as one that was stopped,
-    saying why and what was reported.
+    **A report nobody accepted is not handed up as good**: the worker ends as one that was stopped, saying why and what
+    came closest. It ends early when the judge cannot be asked, and when two members in turn leave it unable to tell:
+    another attempt would not change that.
     """
 
-    #: Two of them, in the order they try. `{name: model id, or a worker_spec}`, as a `Route`'s; the first may be a `Route`.
+    #: In the order they try, the cheapest first. `{name: model id, or a worker_spec}`, as a `Route`'s; the first may be a
+    #: `Route`. One is enough with `tries`.
     members: Mapping[str, str | dict[str, Any] | Route]
     #: Why a `done` report is not good enough, or `None`: your function, or a `Judge`. One that raises accepts nothing.
     check: Check | Judge | None = None
     #: `False` sends a blocked first attempt's question straight to the person.
     blocked_moves_up: bool = True
-    #: Whether the task may be done twice: a first attempt's changes stand when the second begins. Only the product
+    #: Whether the task may be done more than once: an attempt's changes stand when the next begins. Only the product
     #: knows; undeclared, a worker with tools is warned of once.
     repeat_safe: bool = False
+    #: How often each member may try, while its report is rejected.
+    tries: int = 1
+    #: The most attempts in all; each member's `tries` unless set. Every member still to come keeps one of them.
+    max_tries: int | None = None
 
     def __post_init__(self) -> None:
-        if len(self.members) != 2:
-            raise ValueError("a cascade has two members, the one that tries first and the one it moves up to")
-        first, second = self.members.values()
-        large = list(self.members)[1]
-        if isinstance(second, Route):
+        first, *later = self.members.values()
+        if self.tries < 1:
+            raise ValueError(f"tries={self.tries!r}: each member makes at least one attempt")
+        if not later and self.tries == 1:
+            raise ValueError("a cascade needs two members, the one that tries first and the one it moves up to, or `tries`")
+        if self.tries > 1 and self.check is None:
+            raise ValueError("a member tries again when its report is rejected: give the cascade a `check`")
+        if self.max_tries is not None and self.max_tries < len(self.members):
+            raise ValueError(f"max_tries={self.max_tries!r} leaves some of {len(self.members)} members without a try")
+        if any(isinstance(member, Route) for member in later):
             raise ValueError("only a cascade's first member may be a `Route`: a task moves up to one member")
-        if isinstance(first, Route) and large in first.members:
-            raise ValueError(f"{large!r} names both a member of the route and the one the task moves up to")
+        if isinstance(first, Route) and not later:
+            raise ValueError("a `Route` tries first in a cascade: name the member the task moves up to")
+        if isinstance(first, Route) and (taken := set(first.members) & set(self.members)):
+            raise ValueError(f"{sorted(taken)[0]!r} names both a member of the route and one the task moves up to")
         refuse_nested({name: member for name, member in self.members.items() if not isinstance(member, Route)})
         if isinstance(self.check, Judge) and JUDGE in _members(self):
             raise ValueError(f"no member may be named {JUDGE!r}: the judge's calls are tallied under it")
+
+    @property
+    def most(self) -> int:
+        """The most attempts it makes."""
+        return self.max_tries or len(self.members) * self.tries
 
 
 def refuse_nested(members: Mapping[str, Any]) -> None:
@@ -211,7 +235,7 @@ def _route_of(pattern: Route | Cascade) -> Route | None:
 
 
 def _members(pattern: Pattern) -> dict[str, str | dict[str, Any]]:
-    """Every member that can run, by name, a route's own in its place; a cascade's last is the one it moves up to."""
+    """Every member that can run, by name, a route's own in its place."""
     return {name: member for key, own in pattern.members.items()
             for name, member in (own.members if isinstance(own, Route) else {key: own}).items()}
 
@@ -237,7 +261,7 @@ class Attempt:
     not_accepted: str = ""
     #: What a `Judge` found, and what judging cost, which the figures above leave out; `None` when none was asked.
     judged: Judgement | None = None
-    #: Its place among the attempts of a `Vote` or a `BestOf`, from 1; 0 in the other patterns.
+    #: Its place among the dispatch's attempts, from 1.
     number: int = 0
 
 
@@ -251,7 +275,8 @@ class PatternRun:
     attempts: list[Attempt] = field(default_factory=list)
     #: Why no member was given the task; empty when one was.
     refused: str = ""
-    #: How a `Vote` or a `BestOf` was settled, and the attempts, by number, whose majority gave the answer.
+    #: How a `Vote` or a `BestOf` was settled, or what a cascade nobody passed suggests; and the attempts, by number, whose
+    #: majority gave the answer.
     settled: str = ""
     agreed: tuple[int, ...] = ()
 
@@ -301,6 +326,34 @@ class _Asked(TypedDict):
     files: NotRequired[dict]
 
 
+class _Rejected(TypedDict):
+    """A report that was not accepted."""
+
+    number: int
+    #: How many of a judge's criteria it met.
+    met: int
+    #: As JSON: a product's own type does not come back from a checkpoint under an orchestrator.
+    report: str
+    why: str
+
+
+class _SoFar(TypedDict):
+    #: Which attempt this is of the dispatch, and of this member; both from 1.
+    number: int
+    nth: int
+    #: The conversation this attempt is given in place of the worker's own.
+    given: NotRequired[list]
+    #: What the earlier attempts' tools returned, and why each attempt was not accepted.
+    calls: NotRequired[list[dict[str, Any]]]
+    whys: NotRequired[list[str]]
+    #: This member's own last report, whether it only repeated the one before, and the best rejected so far.
+    report: NotRequired[str]
+    same_again: NotRequired[bool]
+    closest: NotRequired[_Rejected]
+    #: What the judge could not tell of the member before.
+    undecided: NotRequired[list[str]]
+
+
 class _State(FilesystemState):
     #: The member that has the task and why, and the index of the dispatch's record in the run's tally.
     member: NotRequired[str]
@@ -308,10 +361,8 @@ class _State(FilesystemState):
     record: NotRequired[int]
     #: The kind of task a policy found it to be, which a move up is checked against.
     kind: NotRequired[str | None]
-    #: What a cascade's second member is given in place of the task; empty for the first.
-    handed: NotRequired[str]
-    #: What an earlier attempt's tools returned, for a judge.
-    seen: NotRequired[list[dict[str, Any]]]
+    #: Which attempt this is, and in a cascade what the earlier ones left.
+    so_far: NotRequired[_SoFar]
 
 
 class _Answered(FilesystemState):
@@ -333,9 +384,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
     worker, pattern = spec["name"], spec["pattern"]
     pattern_name = type(pattern).__name__.lower()
     specs = members_of(spec)
-    names, route = tuple(specs), _route_of(pattern)
-    #: Who a cascade moves up to.
-    large = names[-1]
+    names, route, report_type = tuple(specs), _route_of(pattern), report_type_of(spec)
     agents = {name: build(member, f"{worker}/{name}") for name, member in specs.items()}
     if isinstance(pattern, Cascade) and not pattern.repeat_safe and any(member["tools"] for member in specs.values()):
         _warn_it_may_repeat(worker, "Cascade")
@@ -357,15 +406,29 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         used = specs[member].get("model_id") or model_id
         return f"{member}: {why}" if used and (why := await asyncio.to_thread(no_room_for, used, state["messages"])) else ""
 
+    def later_than(member: str) -> list[str]:
+        """Who a cascade's task may still move up to from this member."""
+        order = list(pattern.members)
+        return order[order.index(member) + 1:] if member in order else order[1:]  # else it is one of the first's, a route
+
+    async def first_able(members: list[str], kind: str | None, state: _State) -> tuple[str | None, str]:
+        """The first of `members` that can take the task, and why those before it cannot."""
+        whys = []
+        for member in members:
+            if not (why := unfit(member, kind, state) or await no_money(member, state)):
+                return member, "; ".join(whys)
+            whys.append(why)
+        return None, "; ".join(whys)
+
     async def by_policy(state: _State, task: RouteTask) -> tuple[Chosen | Refused, str | None]:
-        """The policy's choice, or, in a cascade, the stronger member when no cheap one qualifies; and the kind."""
+        """The policy's choice, or, in a cascade, the next member that qualifies when no cheap one does; and the kind."""
         kind, told = await policy.kind_for(task, decider, route.threshold)
         cheap = {name: profiles[name] for name in route.members}
         broke = dict(zip(cheap, await asyncio.gather(*(no_money(name, state) for name in cheap)), strict=True))
         member, passed = policy.first_fit(kind, carried_by(state["messages"]), cheap, route.default, broke)
         if member is None and isinstance(pattern, Cascade):
-            why = unfit(large, kind, state) or await no_money(large, state)
-            member, passed = None if why else large, "; ".join(filter(None, (passed, why)))
+            member, why = await first_able(list(pattern.members)[1:], kind, state)
+            passed = "; ".join(filter(None, (passed, why)))
         if member is None and policy.when_none_fits == "refuse":
             return Refused(f"{told}, and none qualifies: {passed}"), kind
         if member is None:
@@ -397,19 +460,20 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
             runtime.stream_writer({"dispatch": asdict(record)})
             return Command(goto=END, update={"messages": [_refusal(chosen.why)], "structured_response": None})
         return Command(goto="attempt", update={"member": chosen.member, "why": chosen.why, "record": len(records) - 1,
-                                               "handed": "", "seen": [], "kind": kind})
+                                               "so_far": _SoFar(number=1, nth=1), "kind": kind})
 
     async def attempt(state: _State, runtime: Runtime) -> dict[str, Any] | Command:
-        name, run = state["member"], _run_of(runtime)
+        name, so_far, run = state["member"], state["so_far"], _run_of(runtime)
         records = spent.of(run).patterns
         # a resume in another process starts with a fresh tally, which does not have the dispatch's record
         record = records[state["record"]] if state["record"] < len(records) else None
         if record is None:
             records.append(record := PatternRun(worker, pattern_name, names))
-        if not record.attempts or record.attempts[-1].member != name:  # else a resume of the same attempt
-            record.attempts.append(Attempt(name, specs[name].get("model_id") or model_id, state["why"]))
-        tried = record.attempts[-1]
-        about = {"worker": worker, "member": name, "model_id": tried.model_id, "why": tried.why}
+        tried = next((a for a in record.attempts if a.number == so_far["number"]), None)  # there already on a resume
+        if tried is None:
+            record.attempts.append(tried := Attempt(name, specs[name].get("model_id") or model_id, state["why"],
+                                                    number=so_far["number"]))
+        about = {"worker": worker, "member": name, "model_id": tried.model_id, "why": tried.why, "attempt": tried.number}
         runtime.stream_writer({"member": about, "namespace": runtime.execution_info.checkpoint_ns})
         given = _given(state)
         #: The attempt's state as last seen, which a failure leaves nothing else of.
@@ -417,7 +481,7 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
         failed: Exception | None = None
         try:
             try:
-                await _run(agents[name], given, tried, about, reached, report_type_of(spec))
+                await _run(agents[name], given, tried, about, reached, report_type)
             except GraphBubbleUp:
                 raise
             except Exception as error:
@@ -425,28 +489,55 @@ def build_pattern(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
                     raise
                 failed = error
             if isinstance(pattern, Cascade):
-                # a second member's conversation repeats what the first was given, so only its own calls are added
-                earlier = [Called(**one) for one in state.get("seen") or ()]
-                evidence = (*earlier, *_called(reached, since=len(given["messages"]) if state.get("handed") else 0))
+                calls = [*(Called(**one) for one in so_far.get("calls", ())),
+                         *_called(reached.get("messages", [])[len(given["messages"]):], report_type)]
+                evidence = (*_called(state["messages"], report_type), *calls)
                 tried.not_accepted = await _why_not(pattern, tried, failed, Checked(
                     worker, name, _brief(state), reached.get("structured_response"), runtime.context, run, evidence),
                     decider, _meter(spent, budget, f"{worker}/{JUDGE}", run))
-                if tried.not_accepted and name != large:
-                    if why := unfit(large, state.get("kind"), state) or await no_money(large, state):
-                        tried.not_accepted += f"; it does not move up: {why}"
-                    elif _calls_left(spent, budget, f"{worker}/{large}", run) >= ENOUGH_CALLS:
-                        return Command(goto="attempt", update={**_moving_up(state, name, large, tried, given, reached),
-                                                               "seen": [asdict(call) for call in evidence] if pattern.check else []})
-                    else:
-                        tried.not_accepted += "; the run's budget has too little left to move up"
+                if tried.not_accepted:
+                    so_far = _with_this(so_far, tried, reached.get("structured_response"), calls)
+                    member, why = await who_is_next(state, tried, so_far, run)
+                    if member is not None:
+                        return Command(goto="attempt", update=_going_on(state, tried, so_far, member, reached))
+                    if why:
+                        tried.not_accepted += f"; {why}"
+                    record.settled = _in_doubt(record)
         finally:
             runtime.stream_writer({"dispatch": asdict(record)})
             await adispatch_custom_event(ATTEMPT, {"pattern": pattern_name, **asdict(tried)})
         if failed is not None:
             raise failed
-        if tried.not_accepted and tried.outcome == "done":
-            return not_completed(_handed_up(reached, state), tried.not_accepted, [reached["structured_response"]])
-        return _handed_up(reached, state)
+        reached = {**reached, "messages": [m for m in reached["messages"] if MOVED_UP not in m.additional_kwargs]}
+        if not tried.not_accepted or tried.outcome != "done":
+            return reached
+        closest, why, report = so_far["closest"], tried.not_accepted, reached["structured_response"]
+        if closest["number"] != tried.number:
+            why = f"none of {tried.number} attempts was accepted, and of the one that came closest, {closest['why']}"
+            report = report_type.model_validate_json(closest["report"], by_name=True)
+        return not_completed(reached, why, [report])
+
+    async def who_is_next(state: _State, tried: Attempt, so_far: _SoFar, run: str) -> tuple[str | None, str]:
+        """Who tries after an attempt that was not accepted: the same member, the next that can, or nobody and why."""
+        name, later, judged = tried.member, later_than(tried.member), tried.judged
+        if judged is not None and judged.unasked:
+            return None, "the judge could not be asked, so another answer could not be judged either"
+        again = (tried.outcome == "done" and so_far["nth"] < pattern.tries and tried.number + len(later) < pattern.most
+                 and not so_far.get("same_again"))
+        if again and not await no_money(name, state):
+            member, to_do = name, "try again"
+        elif not later:
+            return None, ""
+        elif judged is not None and judged.undecided and judged.undecided == so_far.get("undecided"):
+            return None, "it does not move up: the judge cannot tell of two members' reports, and would not of another"
+        else:
+            member, why = await first_able(later, state.get("kind"), state)
+            if member is None:
+                return None, f"it does not move up: {why}"
+            to_do = "move up"
+        if _calls_left(spent, budget, f"{worker}/{member}", run) < ENOUGH_CALLS:
+            return None, f"the run's budget has too little left to {to_do}"
+        return member, ""
 
     graph = StateGraph(_State, context_schema=context_schema, input_schema=_Asked, output_schema=_Answered)
     graph.add_node("choose", choose, destinations=("attempt", END))
@@ -518,7 +609,7 @@ async def _why_not(cascade: Cascade, tried: Attempt, failed: Exception | None, a
     except Exception as error:  # noqa: BLE001 - an answer nobody could check is not known to be good
         logger.warning("cascade_check_failed worker=%s", answer.worker, exc_info=True)
         why = f"the check itself failed ({type(error).__name__})"
-    return f"its report did not pass the check: {why}" if why else ""
+    return f"{REJECTED}{why}" if why else ""
 
 
 def _meter(spent: Any, budget: Any, tier: str, run: str) -> Any:
@@ -538,50 +629,90 @@ def _calls_left(spent: Any, budget: Any, tier: str, run: str) -> int:
     return own if caller is None else min(own, caller.left() - WORKER * budget.reserve)
 
 
-def _moving_up(state: _State, small: str, large: str, tried: Attempt, given: dict[str, Any],
-               reached: dict[str, Any]) -> dict[str, Any]:
-    """The state the second member starts from: a brief, and the first's files, where its large results are kept."""
-    own = reached.get("messages", [])[len(given["messages"]):]
-    brief = brief_after(_brief(state), tried.not_accepted, reached.get("structured_response"), own)
+def _with_this(so_far: _SoFar, tried: Attempt, report: Any, calls: list[Called]) -> _SoFar:
+    """What the attempts have left, with this one, which was not accepted."""
+    so_far = {**so_far, "calls": [asdict(call) for call in calls], "whys": [*so_far.get("whys", ()), tried.not_accepted]}
+    if tried.outcome != "done":
+        return so_far
+    written = report.model_dump_json(round_trip=True)
+    met = sum(found.met is True for found in tried.judged.findings) if tried.judged is not None else 0
+    if "closest" not in so_far or met >= so_far["closest"]["met"]:
+        so_far["closest"] = _Rejected(number=tried.number, met=met, report=written, why=tried.not_accepted)
+    return {**so_far, "report": written, "same_again": written == so_far.get("report")}
+
+
+def _going_on(state: _State, tried: Attempt, so_far: _SoFar, member: str, reached: dict[str, Any]) -> dict[str, Any]:
+    """The state the next attempt starts from, with this one's files, where its large results are kept."""
+    going = {**so_far, "number": tried.number + 1}
+    # `why` is in words of the engine's own: it is told to Langfuse, whatever is captured there, and a report is content
+    if member == tried.member:
+        why = "tries again: its report was rejected"
+        going["nth"] += 1
+        before, said = reached["messages"], _rejected(tried.not_accepted)
+    else:
+        why = f"moved up from {tried.member}: {'its report was rejected' if tried.outcome == 'done' else tried.outcome}"
+        going.update(nth=1, undecided=tried.judged.undecided if tried.judged is not None else [])
+        going.pop("report", None)
+        latest = max(i for i, m in enumerate(state["messages"]) if isinstance(m, HumanMessage))
+        before = state["messages"][:latest]
+        said = brief_after(_brief(state), so_far["whys"], reached.get("structured_response"),
+                           [Called(**call) for call in so_far["calls"]])
+    going["given"] = [*before, HumanMessage(said, id=f"{MOVED_UP}_{going['number']}", additional_kwargs={MOVED_UP: True})]
     files = {"files": reached["files"]} if reached.get("files") else {}
-    # in words of the engine's own: `why` is told to Langfuse, whatever is captured there, and a report is content
-    ended = "its report was rejected" if tried.outcome == "done" else tried.outcome
-    return {"member": large, "why": f"moved up from {small}: {ended}", "handed": brief, **files}
+    return {"member": member, "why": why, "so_far": going, **files}
 
 
-def brief_after(task: str, why: str, report: Any, messages: list) -> str:
-    """What the second member is told of a first attempt, from its record alone: no model writes it.
+def _rejected(why: str) -> str:
+    """What a member that tries again is told."""
+    return (f"Your report was not accepted: {why.removeprefix(REJECTED).rstrip('.')}.\n\nCorrect it and report again. Use what your tools "
+            "already returned, call one only for what is missing, and do not repeat a change that is right as it stands.")
 
-    Its tool calls are all listed, with what they returned while that fits: without the results the second reads
+
+def _in_doubt(record: PatternRun) -> str:
+    """That every member missed the same criterion, which says as much of the judge as of them; empty when they did not,
+    or one was not judged."""
+    last = {tried.member: tried.judged for tried in record.attempts}
+    if len(last) < 2 or None in last.values():
+        return ""
+    missed = set.intersection(*({found.criterion for found in judged.findings if found.met is not True and found.by != "nobody"}
+                                for judged in last.values()))
+    names = ", ".join(f"`{name}`" for name in sorted(missed))
+    return f"no member met {names}: the criterion or the judge may be wrong" if missed else ""
+
+
+def brief_after(task: str, whys: list[str], report: Any, calls: list[Called]) -> str:
+    """What the next member is told of the attempts so far, from their record alone: no model writes it.
+
+    The tool calls are all listed, with what they returned while that fits: without the results the next reads
     everything again and costs more than starting afresh (MR-2), and a call may have changed something."""
-    from rag_wright.harness.budget import OWN_TOOLS
-
-    returned = {m.tool_call_id: str(m.content) for m in messages if isinstance(m, ToolMessage)}
-    own = OWN_TOOLS | {type(report).__name__}
     lines, room = [], BRIEF_RESULTS
-    for call in (call for m in messages if isinstance(m, AIMessage) for call in m.tool_calls if call["name"] not in own):
-        result = returned.get(call["id"], "it did not return")
+    for call in calls:
+        result = "it did not return" if call.result is None else call.result
         if len(result) > room:
             result = "(too long to repeat here: call it again if you need it)"
         else:
             room -= len(result)
-        lines.append(f"- {call['name']}({json.dumps(call['args'], default=str)[:BRIEF_ARGS]}) -> {result}")
+        lines.append(f"- {call.name}({json.dumps(call.arguments, default=str)[:BRIEF_ARGS]}) -> {result}")
+    if len(whys) == 1:
+        tried = f"Another agent tried this task and its attempt was not accepted: {whys[0].rstrip('.')}."
+    else:
+        tried = "\n".join([f"This task was tried {len(whys)} times and no attempt was accepted:",
+                           *(f"- attempt {n}: {why}" for n, why in enumerate(whys, 1))])
     return "\n\n".join(filter(None, [
         task,
-        f"<earlier_attempt>\nAnother agent tried this task and its attempt was not accepted: {why}.",
-        report is not None and f"Its report, which may be wrong: {_as_json(report)}",
+        f"<earlier_attempt>\n{tried}",
+        report is not None and f"{'Its' if len(whys) == 1 else 'The last'} report, which may be wrong: {_as_json(report)}",
         "What it called, and what came back. Anything these calls changed is still changed.\n" + "\n".join(lines)
         if lines else "It called no tool.",
         "Do the task yourself. Use what these results show without asking for them again, correct what the attempt got "
         "wrong, and do not repeat a change that is right as it stands.\n</earlier_attempt>"]))
 
 
-def _called(reached: dict[str, Any], *, since: int = 0) -> list[Called]:
-    """What tools returned in the member's conversation, `since` a message in it, without its bookkeeping and report."""
+def _called(messages: list, report_type: Any) -> list[Called]:
+    """What tools returned in these messages, without the agent's own bookkeeping and its report."""
     from rag_wright.harness.budget import OWN_TOOLS
 
-    report = type(reached.get("structured_response")).__name__
-    return what_was_called(reached.get("messages", [])[since:], but=OWN_TOOLS | {report})
+    return what_was_called(messages, but=OWN_TOOLS | {report_type.__name__})
 
 
 def _as_json(report: Any) -> str:
@@ -590,24 +721,15 @@ def _as_json(report: Any) -> str:
 
 def not_completed(reached: dict[str, Any], why: str, reports: list[Any]) -> dict[str, Any]:
     """A member's state with `reports`, which nobody may rely on, told as a stop and never as an answer."""
-    said = AIMessage(content=f"This task was not completed: {why}. What was reported, not to be relied on: "
+    said = AIMessage(content=f"This task was not completed: {why.rstrip('.')}. What was reported, not to be relied on: "
                              f"{'; '.join(map(_as_json, reports))}", additional_kwargs={STOPPED: NOT_ACCEPTED})
     return {**reached, "messages": [*reached["messages"], said], "structured_response": None}
 
 
 def _given(state: _State) -> dict[str, Any]:
-    """What the member is given: the conversation, its latest message replaced by the brief on a move up."""
+    """What the member is given: the conversation, or in its place what a cascade goes on with."""
     given = {key: state[key] for key in ("messages", "files") if key in state}
-    if state.get("handed"):
-        latest = max(i for i, m in enumerate(given["messages"]) if isinstance(m, HumanMessage))
-        given["messages"] = [*given["messages"][:latest],
-                             HumanMessage(state["handed"], id=MOVED_UP, additional_kwargs={MOVED_UP: True})]
-    return given
-
-
-def _handed_up(reached: dict[str, Any], state: _State) -> dict[str, Any]:
-    """The member's result as the worker's: without the brief, which is not the person's message."""
-    return {**reached, "messages": [m for m in reached["messages"] if m.id != MOVED_UP]} if state.get("handed") else reached
+    return {**given, "messages": state["so_far"].get("given", given["messages"])}
 
 
 def _refusal(why: str) -> AIMessage:

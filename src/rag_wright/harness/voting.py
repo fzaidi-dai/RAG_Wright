@@ -267,7 +267,7 @@ def build_several(spec: dict[str, Any], *, build: Callable[[dict[str, Any], str]
             """This answer judged by its own attempt's evidence; `None` when the judge itself failed."""
             meter = _meter(spent, budget, f"{worker}/{JUDGE}", run)
             answer = Checked(worker, tried[number]["member"], _brief(state), answers[number], runtime.context, run,
-                             tuple(_called(tried[number]["reached"])))
+                             tuple(_called(tried[number]["reached"]["messages"], report_type)))
             try:
                 found = await pattern.judge.judge(answer, decider=decider, meter=meter)
             except Exception:  # noqa: BLE001 - an answer nobody could check is not known to be good

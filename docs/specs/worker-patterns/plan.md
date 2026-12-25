@@ -1,7 +1,7 @@
 # Worker patterns: plan and ledger
 
 **Status:** approved 2026-12-23; WP-1, WP-1b, WP-1c, WP-2 and WP-3 done, and MR-1 and MR-2 of the model-routing plan, WP-4, WP-4b, WP-5, MR-6 and MR-7. Part 2 (several answers,
-judged answers) redesigned and approved 2026-12-25; WP-6 to WP-8 done, WP-9 to WP-11 open. Evidence: [research.md](research.md). Decision: ADR-0167.
+judged answers) redesigned and approved 2026-12-25; WP-6 to WP-9 done, WP-10 and WP-11 open. Evidence: [research.md](research.md). Decision: ADR-0167.
 
 ## Goal
 
@@ -99,7 +99,7 @@ Redesigned and approved 2026-12-25. It no longer waits for MR-5.
 | WP-6 (done 2026-12-25) | **`Same` and `Judge`**, the two parts the rest is built on. `Judge` also works at once as a `Cascade`'s `check` | On a gold set of pairs, no two answers that differ in a fact are called the same; on planted mistakes, no wrong answer is passed; a judge that fails, or cannot tell, accepts nothing; a judge's calls count against the run's budget and are not read as the agent's words |
 | WP-7 (done 2026-12-25) | **The temperature setting, and `Vote`.** `worker_spec(temperature=)` and `Vote(temperature=)`; 0 stays the default | Votes are counted in code; one failed member does not fail the rest; a settled vote starts no more attempts; no majority reads `partial` with the answers that competed; a restart does not rerun finished members; the budget holds |
 | WP-8 (done 2026-12-25) | **`BestOf`.** The `Judge` marks each answer by itself, and code takes the one that meets the most criteria | An answer that misses a required criterion is never returned as good; the order of the answers does not change the winner |
-| WP-9 | **`Cascade` with more models, `tries` and `max_tries`**, generate and check being its one-model case | Today's cascades run unchanged; a retry gets the judge's reasons; the last model always has a try left; an answer that never passes reads `partial` |
+| WP-9 (done 2026-12-25) | **`Cascade` with more models, `tries` and `max_tries`**, generate and check being its one-model case | Today's cascades run unchanged; a retry gets the judge's reasons; the last model always has a try left; an answer that never passes reads `partial` |
 | WP-10 | **`Vote` as a cascade's first step** | Cheap models that disagree move up once to the next model; so does a majority answer the cascade's check or `Judge` rejects, with the reasons; a majority it accepts, or one with no check, does not |
 | WP-11 | **Skill and docs**: when to use which, temperature, choosing a judge | The documentation checks pass; the example runs live |
 
@@ -123,9 +123,9 @@ person is asked once, and only when there is no majority without them.
 **`Cascade` with a judge.** The cheapest model answers and the judge checks it. A rejected model tries again in its own
 conversation, with the judge's reasons, up to `tries` (1 unless set). The next model gets a brief: the task, the last
 report, what the tools returned, and the judge's reasons from every attempt so far. It ends when an answer passes or
-`max_tries` is used, and then reads `partial` with the best attempt and why it failed. One try is always kept for the last
-model. It moves up early when a model fails, is blocked, or a retry changes nothing; it stops when the judge lacks the
-evidence to decide, which another model would not change. When every model misses the same criterion, the record says the
+`max_tries` is used, and then reads `partial` with the best attempt and why it failed. One try is always kept for every
+model still to come. It moves up early when a model fails, is blocked, or a retry changes nothing; it stops when the judge cannot be
+asked, or two models in turn leave it unable to tell (changed in WP-9: the first may only not have looked). When every model misses the same criterion, the record says the
 criterion or the judge may be wrong. The product gives the order: price per token misleads, because models write very
 different amounts.
 

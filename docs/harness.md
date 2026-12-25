@@ -1188,24 +1188,25 @@ member's name, or `Chosen(member, why)`. Without one, the decision model picks f
 what it is for. The default runs when the decision model is unavailable or less sure than `threshold`, and when your
 function fails, declines or names no member.
 
-**`Cascade(members, check=, blocked_moves_up=, repeat_safe=)`.** Two members, in the order they try. What moves a task up:
+**`Cascade(members, check=, tries=, max_tries=, blocked_moves_up=, repeat_safe=)`.** Two members or more, in the order they
+try. What moves a task up:
 
-| the first attempt | what happens |
+| an attempt | what happens |
 |---|---|
-| reports `done`, and `check` returns `None` (or there is no check) | accepted; the second member never runs |
-| reports `done`, and `check` returns a reason | moves up |
+| reports `done`, and `check` returns `None` (or there is no check) | accepted; no later member runs |
+| reports `done`, and `check` returns a reason | the same member tries again while it has `tries` left, then it moves up |
 | failed, reached its cap, or ended without a report | moves up |
 | reports `blocked` | moves up; `blocked_moves_up=False` hands its question up instead |
 | any of these, with fewer than three model calls left in the run's budget | stays, and the record says why |
 
-- **The second member starts from a brief, not the history.** Code writes it: the task, why the attempt was not accepted,
-  its report, and its tool calls with what they returned (up to 24,000 characters of results; past that a call is listed
-  without its result). The first attempt's files are passed on.
-- **A report the second member's check rejects is not handed up as good.** The run reads `partial`, with the reason and
-  the report in its last message, and `structured_response` is `None`. A check that raises accepts nothing, so a broken
-  check shows as `partial` runs.
-- **Both blocked asks the person once**, with the second member's question, and the next dispatch of that worker in the run
-  starts at the second member. After a restart it starts at the first again.
+- **The next member starts from a brief, not the history.** Code writes it: the task, why each attempt so far was not
+  accepted, the last report, and every tool call with what it returned (up to 24,000 characters of results; past that a
+  call is listed without its result). The attempts' files are passed on.
+- **A report nobody accepted is not handed up as good.** The run reads `partial`, with the reason and the report in its last
+  message, and `structured_response` is `None`. With a `Judge` it is the report that met the most criteria. A check that
+  raises accepts nothing, so a broken check shows as `partial` runs.
+- **When the last is blocked too the person is asked once**, with its question, and the next dispatch of that worker in the
+  run starts at that member. After a restart it starts at the first again.
 - **Write a check for what code can be sure of**: an id that exists, a total that adds up, a citation that is present. It
   runs on every `done` report. Read `resources` inside the check, as a tool does: the engine also builds each worker with
   none, to see which tools it holds. A wrong answer that looks right still passes; no pattern removes that risk.
@@ -1240,6 +1241,29 @@ Cascade({"small": "deepseek-flash", "strong": "qwen/qwen3.7-plus"}, check=judge,
 - **Try it on reports you know are wrong before you rely on it**: `await judge.judge(Checked(...))` judges one outside a
   run.
 
+**Trying again with the reason, then the next model: `tries`.**
+
+```python
+from rag_wright.harness import Cascade, Judge
+
+judge = Judge({"supported": "Every figure in the report is in a tool's result."}, model_id="qwen3.8-27b-or")
+Cascade({"small": "deepseek-flash", "middle": "qwen4-35b", "strong": "qwen/qwen3.7-plus"},
+        check=judge, tries=2, max_tries=5, repeat_safe=True)
+Cascade({"only": "deepseek-flash"}, check=judge, tries=3, repeat_safe=True)  # one agent, whose work is checked
+```
+
+- **A rejected member tries again in its own conversation**, with what the check said, so it reads nothing twice. One that
+  reports the same again moves up at once. A failed, stopped or blocked one is not asked again.
+- **`max_tries` holds all the attempts together.** Every member still to come keeps one, so a cheap model's retries never use
+  up the strong one's.
+- **You give the order.** Put the cheapest first by what a task costs on it, not by its price per token: models write very
+  different amounts.
+- **It ends early where another attempt would not help**: when the judge cannot be asked, and when two members in turn leave
+  it unable to tell. The first may only not have looked, so one such report still moves up.
+- **When every member misses the same criterion**, `settled` on the record says so: the criterion, or the judge, may be wrong.
+- **`tries` is 1 unless you set it.** Whether a second try on a cheap model pays is a question for your own tasks: the record
+  has the cost of each attempt and why it was rejected.
+
 **Several cheap models, then the strong one.** A cascade's first member may be a `Route`, which chooses who tries:
 
 ```python
@@ -1250,8 +1274,8 @@ Cascade({"cheap": Route({"lookup": "qwen3.8-27b-or", "reasoning": "deepseek-flas
          "strong": "qwen/qwen3.7-plus"}, check=cites_its_reports)
 ```
 
-The members are then `lookup`, `reasoning` and `strong`; `cheap` only names the route. A task still moves up at most once,
-and always to `strong`, never to the other cheap member. One record holds the route's reason and both attempts. A question
+The members are then `lookup`, `reasoning` and `strong`; `cheap` only names the route. A task moves up to `strong`, never to
+the other cheap member. One record holds the route's reason and both attempts. A question
 handed up by a cheap member (`blocked_moves_up=False`) is answered to that member, whatever the route would choose by then.
 
 **Several attempts and a majority: `Vote`.**

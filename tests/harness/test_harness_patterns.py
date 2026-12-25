@@ -268,7 +268,7 @@ def test_A_CLIENT_IS_TOLD_WHICH_MEMBER_IS_WORKING_AND_CAN_PLACE_ITS_EVENTS(entry
 
     (member,) = [e for e in events if e.name == "member"]
     assert member.data == {"worker": "matcher", "member": "large", "model_id": MODELS["large"],
-                           "why": "the test's choice"}
+                           "why": "the test's choice", "attempt": 1}
     (dossier,) = [e for e in events if e.name == "tool" and e.data["tool"] == "case_dossier"]
     assert member.namespace and dossier.namespace == member.namespace
     assert events.index(member) < events.index(dossier)

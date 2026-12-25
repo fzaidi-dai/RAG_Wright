@@ -145,7 +145,7 @@ class Finding:
     met: bool | None
     #: Why not, or why nobody could tell; empty when it is met.
     why: str = ""
-    #: `code`, `decision_model` or `llm`.
+    #: `code`, `decision_model` or `llm`; `nobody` when there was none to ask.
     by: str = "code"
 
 
@@ -162,6 +162,16 @@ class Judgement:
     @property
     def accepted(self) -> bool:
         return all(found.met is True for found in self.findings)
+
+    @property
+    def undecided(self) -> list[str]:
+        """The criteria nobody could tell of; none when another is known to be missed, which can be corrected."""
+        return [] if any(found.met is False for found in self.findings) else [f.criterion for f in self.findings if f.met is None]
+
+    @property
+    def unasked(self) -> bool:
+        """Whether it is not accepted for no reason but that the judge could not be asked."""
+        return bool(self.undecided) and any(found.by == "nobody" for found in self.findings)
 
     @property
     def why(self) -> str:
@@ -230,7 +240,7 @@ class Judge:
 
         def finding(name: str, text: str) -> Finding:
             if held is None:
-                return Finding(name, None, f"it was not judged: {unavailable}", "decision_model")
+                return Finding(name, None, f"it was not judged: {unavailable}", "nobody")
             if held[name] >= self.threshold:
                 return Finding(name, True, "", "decision_model")
             if held[name] <= 1 - self.threshold:
@@ -259,7 +269,7 @@ class Judge:
             except Exception as error:  # noqa: BLE001 - a judge that cannot be asked accepts nothing, and ends no run
                 logger.warning("judge_failed model=%s", self.model_id, exc_info=True)
                 why = f"the judge failed ({type(error).__name__})"
-        return {name: Finding(name, None, f"it was not judged: {why}", "llm") for name in criteria}
+        return {name: Finding(name, None, f"it was not judged: {why}", "nobody") for name in criteria}
 
 
 def _report(report: Any) -> Any:

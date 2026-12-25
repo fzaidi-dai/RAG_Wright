@@ -254,15 +254,17 @@ The first member that qualifies, in the order this kind prefers them, and why th
 
 One kind of task.
 
-### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Route]', check: 'Check | Judge | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False) -> None`
+### `Cascade(members: 'Mapping[str, str | dict[str, Any] | Route]', check: 'Check | Judge | None' = None, blocked_moves_up: 'bool' = True, repeat_safe: 'bool' = False, tries: 'int' = 1, max_tries: 'int | None' = None) -> None`
 
-Try the first member; give the task to the second when that attempt is not accepted. One move at most.
+Try the first member; give the task to the next when its attempt is not accepted, until one is or none is left.
 
-An attempt is accepted when it reports, its `status` is `done`, and `check`, if there is one, finds nothing wrong. One that failed, was stopped, or is blocked moves up. The second member gets a brief written by code (the task, why the attempt was not accepted, its report, and its tool calls with what they returned), not its messages. When the second is blocked too, its question goes to the person, and the answer to the second member.
+An attempt is accepted when it reports, its `status` is `done`, and `check`, if there is one, finds nothing wrong. One that failed, was stopped, or is blocked moves up. The next member gets a brief written by code (the task, why no attempt so far was accepted, the last report, and every tool call with what it returned), not their messages. When the last is blocked too, its question goes to the person, and the answer to that member.
 
-**The first may be a `Route`**, which chooses one of its own members to try: `{"cheap": Route(...), "strong": ...}`. The task still moves up at most once, to the second and never to another of the route's. A question the chosen member asked a person is answered to that member, whatever the route would choose by then.
+**With `tries` a member whose report is rejected tries again first**, in its own conversation, with what the check said. One that reports the same again moves up at once. `{"a": model}` with `tries=3` is one agent whose work is checked.
 
-**A report the second member's check rejects is not handed up as good**: the worker ends as one that was stopped, saying why and what was reported.
+**The first may be a `Route`**, which chooses one of its own members to try: `{"cheap": Route(...), "strong": ...}`. The task moves up past the route's other members. A question the chosen member asked a person is answered to that member, whatever the route would choose by then.
+
+**A report nobody accepted is not handed up as good**: the worker ends as one that was stopped, saying why and what came closest. It ends early when the judge cannot be asked, and when two members in turn leave it unable to tell: another attempt would not change that.
 
 ### `Vote(members: 'Mapping[str, str | dict[str, Any]]', same: 'Same', times: 'int' = 1, judge: 'Judge | None' = None, temperature: 'float | None' = None, repeat_safe: 'bool' = False) -> None`
 

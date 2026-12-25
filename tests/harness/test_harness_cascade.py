@@ -14,8 +14,8 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from rag_wright.harness import Cascade, Checked, Route, RunBudget, RunOutcome
-from rag_wright.harness.patterns import brief_after
-from tests.harness.fabric import _a_context
+from rag_wright.harness.patterns import _called, brief_after
+from tests.harness.fabric import FabricFindings, _a_context
 from tests.harness.precedents import _call
 from tests.harness.test_harness_patterns import (DISPATCH, MODELS, NoOperations, _ask, _door, _reports, _told,
                                                  ask_the_mill)
@@ -165,7 +165,7 @@ def test_THE_BRIEF_IS_BOUNDED_AND_STILL_LISTS_EVERY_CALL() -> None:
                      ToolMessage(f"row {n} " + "x" * 5000, tool_call_id=f"c{n}", name="case_dossier")]
     messages += [_call("write_todos", {"todos": []}, "own"), ToolMessage("ok", tool_call_id="own", name="write_todos")]
 
-    brief = brief_after("Match.", "it stopped", None, messages)
+    brief = brief_after("Match.", ["it stopped"], None, _called(messages, FabricFindings))
 
     assert len(brief) < 30_000 and "write_todos" not in brief
     assert all(f'case_dossier({{"case": "{n}"}})' in brief for n in range(12))
@@ -256,11 +256,9 @@ def test_THE_DECISION_RECORD_HOLDS_ONE_DISPATCH_AND_ITS_LAST_REPORT() -> None:
 # --- what is refused, and warned of ---------------------------------------------------------------------------------
 
 
-def test_A_CASCADE_HAS_TWO_MEMBERS() -> None:
+def test_A_CASCADE_HAS_SOMEBODY_TO_MOVE_UP_TO() -> None:
     with pytest.raises(ValueError, match="two"):
         Cascade({"small": "deepseek-flash"})
-    with pytest.raises(ValueError, match="two"):
-        Cascade({**MODELS, "third": "deepseek-flash"})
 
 
 @pytest.mark.parametrize(("pattern", "tools", "warned"), [

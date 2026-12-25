@@ -91,3 +91,14 @@ whole history again at full price.
   through because a setting was forgotten.
 - **Among equals the earlier attempt wins**, by the product's order of members and not by which finished first.
 - **`BestOf` and `Vote` are one graph** (`harness/voting.py`), which differ in how many attempts start and how they settle.
+
+## Addendum: longer cascades and trying again (WP-9, 2026-12-25)
+
+- **A rejected member tries again in its own conversation; the next member gets a brief.** The first has read everything
+  already; the second would pay for a long history that led to a wrong answer.
+- **`max_tries` keeps one attempt for every member still to come**, not only for the last, so none is skipped.
+- **A judge that cannot tell of one member's report moves the task up, and of a second's in turn ends it.** The plan had it
+  end at the first. But a judge cannot tell either when the member did not look anything up, which another member would.
+- **A judge that cannot be asked ends it at once** (`Finding.by == "nobody"`): no other answer could be judged either.
+- **A cascade of two members that each try once is as it was**, except that it no longer moves up when a `Judge` cannot be
+  asked. `Judge` had not been released.
