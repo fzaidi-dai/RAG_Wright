@@ -4,6 +4,22 @@ All notable changes to RAG_Wright are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.25.0...0.26.0) (2026-12-25)
+
+
+### Features
+
+* **WP-6:** Same and Judge, whether two answers agree and whether one is good enough ([2a37c05](https://github.com/fzaidi-dai/RAG_Wright/commit/2a37c05cfaa301df9831a86df56ee2d4458201f6))
+* **WP-7:** Vote, the answer most of several attempts give, and a worker's temperature ([819718b](https://github.com/fzaidi-dai/RAG_Wright/commit/819718b3a47bfca8e4c784d53387e0033249a3b2))
+* **WP-8:** BestOf, the answer of several attempts that meets the most of a judge's criteria ([041b390](https://github.com/fzaidi-dai/RAG_Wright/commit/041b390fa04e14f0d418c9656b8c7d269e53b2dc))
+* **WP-9:** a cascade of any number of models, each of which may try again with the judge's reasons ([5722335](https://github.com/fzaidi-dai/RAG_Wright/commit/5722335c3f963ba831cb63180f0cc34b020d0b6e))
+
+
+### Bug Fixes
+
+* **PS-120:** the example desk reports similar tickets by site, and shows a question it stops on ([d6f2749](https://github.com/fzaidi-dai/RAG_Wright/commit/d6f27498bd6516c772d15518d2ee54e61cd97ec1))
+* **WP-10c:** a model that tries again is asked for its whole report ([dc023ad](https://github.com/fzaidi-dai/RAG_Wright/commit/dc023adc7a5b477b3cb76b7dcd066196401dc5bb))
+
 ## [0.25.0](https://github.com/fzaidi-dai/RAG_Wright/compare/0.24.0...0.25.0) (2026-12-25)
 
 
